@@ -9,6 +9,9 @@
 >
 > 新前端文件位置：`index.html`（视图骨架）、`app.js`（渲染与交互，按段落注释分块）、
 > `bridge.js`（数据层，`window.LXR`）。旧站路径相对旧仓库 `src/app/`、`src/lib/`。
+>
+> 逐功能的改造方向与验收口径见 [`FEATURE-UPGRADE-PLAN.md`](./FEATURE-UPGRADE-PLAN.md)，
+> 竞品 UX 依据见 [`COMPETITOR-UX-REVIEW.md`](./COMPETITOR-UX-REVIEW.md)。
 
 ## 1. 主导航（9 个视图）
 

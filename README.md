@@ -7,6 +7,10 @@
 > - 后端接口契约（method / 参数 / 响应 / 错误码）：[`docs/API-CONTRACT.md`](./docs/API-CONTRACT.md)
 > - 旧站功能 → 新前端文件对照： [`docs/FEATURES.md`](./docs/FEATURES.md)
 > - 本地启动、5300/5200、preflight、找后端提需求：[`docs/RUNBOOK.md`](./docs/RUNBOOK.md)
+> - 逐功能优化计划、竞品 UX 调研、岗位数据审计：
+>   [`docs/FEATURE-UPGRADE-PLAN.md`](./docs/FEATURE-UPGRADE-PLAN.md)、
+>   [`docs/COMPETITOR-UX-REVIEW.md`](./docs/COMPETITOR-UX-REVIEW.md)、
+>   [`docs/JOBS-LIST-DATA-AUDIT.md`](./docs/JOBS-LIST-DATA-AUDIT.md)
 
 这个仓库是 Liorvix 的「新前端」工作台，已经从旧 Next 站的 `public/workspace/`
 抽出来，作为**独立可运行项目**存在。它自己的根路径就是站点根：
