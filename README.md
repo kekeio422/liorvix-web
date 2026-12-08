@@ -1,6 +1,14 @@
 # Liorvix 工作台（独立前端）
 
-这个目录是 Liorvix 的「新前端」工作台原型，已经从旧 Next 站的 `public/workspace/`
+> **这是独立仓库 `liorvix-web`**，仓库根就是站点根。后端 API 仍在旧仓库
+> `D:\UserFiles\Desktop\rising path项目`（本地 5200），本仓库不实现任何业务接口。
+>
+> - 仓库边界与硬规则：[`AGENTS.md`](./AGENTS.md)
+> - 后端接口契约（method / 参数 / 响应 / 错误码）：[`docs/API-CONTRACT.md`](./docs/API-CONTRACT.md)
+> - 旧站功能 → 新前端文件对照： [`docs/FEATURES.md`](./docs/FEATURES.md)
+> - 本地启动、5300/5200、preflight、找后端提需求：[`docs/RUNBOOK.md`](./docs/RUNBOOK.md)
+
+这个仓库是 Liorvix 的「新前端」工作台，已经从旧 Next 站的 `public/workspace/`
 抽出来，作为**独立可运行项目**存在。它自己的根路径就是站点根：
 
 - `/` → `index.html`
@@ -18,9 +26,8 @@
 # 1) 先起旧 Next 站（API 来源），另开一个终端
 pnpm dev            # 或 pnpm start，默认 5200
 
-# 2) 再起工作台
-cd workspace-app
-pnpm start          # 等价于 node server.mjs
+# 2) 再起工作台（本仓库根目录）
+node server.mjs     # 等价于 pnpm start
 ```
 
 浏览器打开 <http://127.0.0.1:5300/>。
@@ -95,7 +102,8 @@ $env:PORT=5300; $env:API_ORIGIN='https://app.example.com'; node server.mjs
 
 推荐**同域**部署，让反向代理把路径分开，而不是让浏览器跨域。
 完整方案（拓扑对比、可直接复制的 nginx/systemd、SSE、缓存、OAuth、回滚、验收清单）
-见 [`../docs/workspace-app-deploy.md`](../docs/workspace-app-deploy.md)。最小骨架：
+见旧仓库 `docs/workspace-app-deploy.md`（`D:\UserFiles\Desktop\rising path项目`）；
+本仓库保留可复制的模板在 [`deploy/`](./deploy/README.md)。最小骨架：
 
 ```nginx
 server {
@@ -141,7 +149,7 @@ server {
 不用再手抄一堆 `curl`：
 
 ```bash
-cd workspace-app
+cd 'D:\UserFiles\Desktop\liorvix-web'
 node scripts/preflight.mjs            # 人读输出
 node scripts/preflight.mjs --json     # 给 CI / 部署脚本（有 FAIL 时同样 exit 1）
 ```
@@ -231,6 +239,8 @@ rewrite 挂在 `/workspace/` 下，页面内资源路径全是 `/workspace/xxx`�
 迁移后：
 
 - 目录改成 `workspace-app/`，资源路径去掉 `/workspace` 前缀，由本项目自己服务。
+  （2026-12-08 起 `workspace-app/` 已拆成独立仓库 `liorvix-web`，本文件就是那个仓库的
+  README；下文提到「本项目」时指它自己。）
 - `next.config.ts` 删掉了 `/workspace` 的 rewrite 和它对应的 `Cache-Control` 条目；
   旧站其它路由、redirect、安全头都没动。
 - 旧站现在只承担「API + 老页面」，不再托管工作台。

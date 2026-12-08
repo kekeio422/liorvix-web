@@ -1,0 +1,334 @@
+# 新前端 ↔ 后端 API 契约
+
+> 适用仓库：`liorvix-web`（本仓库）。
+> 后端实现在旧仓库 `D:\UserFiles\Desktop\rising path项目`（Next.js App Router）。
+> **核对方式**：2026-12-08 按本仓库 `bridge.js` / `app.js` 的调用点逐个对到旧仓库
+> `src/app/api/**/route.ts` 的实现，只登记**本仓库真的调用**的接口与字段。
+> 文档里没写的接口 = 本仓库没用到；需要新增接口请走 [`RUNBOOK.md`](./RUNBOOK.md) §4。
+
+## 1. 通用约定
+
+### 1.1 网络形态
+
+同源。浏览器只访问 `http://127.0.0.1:5300`（生产是工作台域名），`server.mjs` 把下面三类
+路径反代到 `API_ORIGIN`（默认 `http://127.0.0.1:5200`，即旧 Next 站）：
+
+| 路径 | 转发目标 | 说明 |
+| --- | --- | --- |
+| `/api/*`、`/login*` | 旧 Next | 全部数据接口 + 登录页（整页 HTML） |
+| `/_next/*` | 旧 Next | 登录页的 JS/CSS；只允许 `GET`/`HEAD`，10s 超时，失败 `502 next_assets_unavailable` |
+
+`config.js` 的 `window.WORKSPACE_CONFIG` 可覆盖：`apiBase` 拼在所有接口路径前、
+`loginBase` 拼在 401 跳转的 `/login?next=` 前。默认空串（同源 + 反代），不要动。
+
+### 1.2 鉴权
+
+- token 存在 `localStorage['liorvix.auth.session.v1']`（由旧站登录页写入该 key，
+  格式 `{ access_token, ... }`）。
+- `bridge.js` 的 `token()` 在 `localhost` / `127.0.0.1` 上**不发送** Bearer（本地开发
+  直接用旧站的匿名/本地鉴权）；其它 host 上带 `Authorization: Bearer <access_token>`。
+- 登录页由旧站提供：`GET /login?next=<本页>`。401 时 `bridge.js` 整页跳过去。
+- 服务端允许登录的来源白名单由**旧站进程**的环境变量 `WORKSPACE_ALLOWED_ORIGINS`
+  控制（逗号分隔；默认含 `http://127.0.0.1:5300` / `http://localhost:5300`）。
+  新前端改域名后必须同步这个变量，否则登录回跳会被拒。
+
+### 1.3 错误信封
+
+绝大多数接口返回 `{ "error": "<中文/英文文案>", "code"?: "<机器码>" }`，用 HTTP 状态码区分类型。
+两个例外：
+
+- 401 固定为 `{ "error": "Sign in required", "code": "AUTH_REQUIRED" }`；
+- `/api/credits`、`/api/account/profile` 用 `{ "data": ..., "error": ... }` 包裹。
+
+`app.js` 对所有非 2xx 的处理：`error.status` 保留状态码，`error.code` 保留机器码，
+429 时读 `Retry-After` 做倒计时。**不要自己编造错误码**，只按下面列出的判断。
+
+### 1.4 岗位数据的访问门槛
+
+`/api/jobs`、`/api/jobs/{id}`、`/similar`、`/verify` 走 `requireJobAccess()`：默认
+**登录后权益**，匿名返回 401。若旧站打开公开开关（`PUBLIC_JOB_DETAIL` 一类部署变量），
+匿名只读会按 IP 限流（10 次/分钟）放行。本仓库不假设匿名可读：拿不到数据就按错误态渲染。
+
+---
+
+## 2. 本仓库实际调用的接口
+
+调用点列到 `文件:行`，改接口时先改这里再改代码。
+
+### 2.1 `GET /api/jobs` — 岗位列表
+
+- 调用点：`bridge.js:872`（首次加载/筛选）、`bridge.js:906`（加载更多）。
+- Query：
+
+| 参数 | 本仓库取值 | 说明 |
+| --- | --- | --- |
+| `page` | `1` | 1-based；与 `offset` 同时给时 **`offset` 优先** |
+| `offset` | 已加载条数 | 加载更多用 |
+| `limit` | `100` | 服务端夹到 1..200，缺省 100 |
+| `summary` | `1` | 只要卡片字段（轻投影）；本仓库始终带 |
+| `search` | 关键词 | 自由文本 |
+| `region` | 可重复 | 地区 |
+| `direction` | 可重复 | 方向 |
+| `sponsorship` | `yes` / `no` / `unknown` | 赞助筛选 |
+| `sort` | 可选 | `relevance`（默认）/ `new` / `latest` / `posted` / `salary`；非法值 400 |
+
+- 200：
+
+```json
+{
+  "jobs": [ { "id": 1, "title": "…", "company": "…", "card_v2": { }, "pagination 之外同旧站字段": "…" } ],
+  "pagination": { "offset": 0, "limit": 100, "returned": 100, "total": 12345,
+                  "total_is_estimate": true, "has_more": true }
+}
+```
+
+  卡片字段（`bridge.js` 的 `mapJob()` 读的就是这些）：`id`、`title`、`company`、
+  `direction`、`region`、`posted_at`、`first_seen_at`、`salary_range`、
+  `experience_min_years` / `experience_max_years`、`card_v2`（或旧的 `card`）里的
+  `company.name` / `company.industry` / `company.fundingStage`、`salary{min,max,interval,currency}`、
+  `location{label,workModel}`、`level`、`sponsorship.kind`（`explicit` / `likely`）、
+  `skills[].name`、`detailHref`。
+
+- 响应头：`X-Jobs-Cache: hit|miss|stale`、`Cache-Control: private, max-age=5`；
+  stale 时还有 `X-Jobs-Cache-Age`。本仓库不消费这些头（只用于线上排障）。
+- 错误：`400 INVALID_PAGE` / `400 INVALID_SORT`、`401 AUTH_REQUIRED`、
+  `500 {"error":"获取岗位列表失败"}`。
+- 前端兜底：有筛选但 0 条是正常结果；**无筛选**却 0 条会抛「接口未返回岗位」进错误态。
+
+### 2.2 `GET /api/jobs/{id}` — 岗位详情
+
+- 调用点：`bridge.js:377` `jobDetail()`；只在打开详情抽屉时调用，30s 内存缓存，
+  关闭抽屉用 `AbortController` 取消。
+- Path：`id` 必须全数字，否则前端直接本地报错不发请求。
+- 200：`{ "job": { … }, "linkCheck": { … } | null }`
+  `job` 里本仓库展示/使用的字段：`id,title,company,region,direction,description,
+  requirements,overview,responsibilities,nice_to_have,requirements_structured,
+  salary_range,valid_through,sponsorship,posted_at,experience_text,
+  experience_min_years,experience_max_years,employment_type,workplace_type,job_url,
+  logo_url,logo_fallback_url,company_profile{profile_status,…},
+  salary_benchmark{p50,currency,sampleSize,…},field_evidence`。
+  `company_profile.profile_status === 'missing'` 时前端当没有公司档案。
+- 错误：`400 {"error":"岗位 ID 无效"}`、`401`、`404 {"error":"岗位不存在"}`、
+  `410 {"error":"该岗位已下架或官网链接已失效","stale":true}`（仅在旧站把
+  `JOBS_DETAIL_VERIFY_ON_GET=1` 打开时才会出现，属于回退开关）、`500`。
+- 注意：详情是聚合接口（库 + logo + 公司档案 + 参考薪资），单条约 20KB、1–4s，
+  所以只在抽屉打开时取，不要预取全列表详情。
+
+### 2.3 `GET /api/jobs/{id}/similar?limit=N` — 相似岗位
+
+- 调用点：`app.js:659` `loadJobSimilar()`；`limit` 由 `JD_SIMILAR_LIMIT` 传入，
+  服务端夹到 1..12、缺省 6。
+- 200：`{ "jobs": [ { id, title, company, location, salary, skills, reason } ] }`
+  `reason` 是推荐原因码（前端用 `JD_SIMILAR_REASON` 映射成中文），未知码就不显示理由。
+- 错误：`400`、`401`、`404 {"error":"岗位不存在"}`、`500`。
+- 前端语义：相似岗位是**附加信息**，失败/空结果都静默隐藏整块，不影响详情主体。
+
+### 2.4 `POST /api/jobs/{id}/verify?dryRun=1` — 官网链接复检
+
+- 调用点：`app.js:700` `scheduleJobVerify()`；抽屉打开后延迟一次，每个 id 只做一次；
+  `dryRun=1` 保证「浏览详情」永远不会把岗位写进下架流程。
+- Body：可为空；也可传 `{ dryRun: true, force: true }`（query 同名参数同样生效）。
+- 200：`{ "verify": { "closed"?: bool, "wouldClose"?: bool, "jobClosed"?: bool,
+  "availability"?: "closed"|…, … } }`
+- `410` 已下架或官网链接失效；`422` 该岗位没有可用官网链接；
+  `502` 已判定关闭但岗位还在架上/写入失败；`400/401/404/500` 同常规。
+- 前端语义：任一 `closed` / `wouldClose` / `jobClosed` / `availability === 'closed'`
+  → 抽屉顶部提示「链接可能失效」，**不关闭抽屉、不隐藏投递入口**；`410`/`502` 同样提示。
+
+### 2.5 `GET /api/jobs/{id}/open` — 投递跳转
+
+- 调用点：`app.js:4681`，点「去官网投递」时 `window.open(..., '_blank')`。
+- 302 重定向到雇主的 `https:` 链接（`Cache-Control: no-store`）。
+- 错误：`400`、`404 该岗位没有可用官网链接`、`410 该岗位已确认下架，已阻止打开失效链接`、
+  `422 岗位官网链接格式无效`、`500`。
+- 注意：这个路由本身**不校验登录**（直接读库），登录门槛靠前面的列表/详情接口。
+
+### 2.6 `/api/favorites` — 收藏
+
+- 调用点：`bridge.js:812`（列表）、`bridge.js:838`（增删）。
+- `GET` → 200 `{ "favorites": [ { "id": 1, "job_id": 42, "created_at": "…", "updated_at": "…" } ] }`
+- `POST` body `{ "job_id": 42 }`（数字；也接受 `jobId`）→
+  201 `{ "favorite": {…} }`；已收藏时 200 `{ "favorite": {…}, "already_exists": true }`。
+- `DELETE` body `{ "job_id": 42 }` → 200 `{ "success": true, "job_id": 42 }`。
+- 错误：`400 岗位 ID 无效`、`404 岗位不存在或已下架`（POST）、`401`、`500`。
+- 前端：本地维护 `LXR.favoriteIds`（Set<string>），失败不乐观更新。
+
+### 2.7 `/api/resume` 与 `/api/resume/{id}` — 简历
+
+- 调用点：`bridge.js:789` `loadResumes()`、`bridge.js:542` `uploadResume()`、
+  `bridge.js:726` `waitForResume()`（轮询）、`bridge.js:585` `deleteResume()`。
+- `GET /api/resume` → 200 `{ "resumes": [ … ] }`（按创建时间倒序，已脱敏）。
+  本仓库读：`id`、`file_name`、`is_primary`、`created_at`、`updated_at`、
+  `processing_status`（`uploaded` / `ready` / `needs_confirmation` / `failed`）、
+  `processing_error`、`segmentation{regions,careerStage,…}`、`segmentation_confirmed`、
+  `profile{intention{visaStatus,roles,locations},education[]…}`。
+  管理员账号拿这个接口是 403（旧站要求走 `/api/admin/resumes`）。
+- `POST /api/resume`：`multipart/form-data`，字段名 `file`；支持 PDF / DOCX / TXT，
+  ≤ 10MB；文件头签名必须和声明格式一致。成功 200 `{ "resume": { … } }`
+  （`processing_status: 'uploaded'`，解析在后台异步跑，前端轮询 GET 直到 `ready` /
+  `needs_confirmation` / `failed`）。
+  错误：`400`（未提供文件/为空/格式不支持/签名不匹配）、`413 简历文件不能超过 10MB`、
+  `401`、`429`（积分不足，`code: CREDITS_*` + `remaining`，功能受积分开关控制）、
+  `500 上传简历失败`。
+- `DELETE /api/resume/{id}` → 200 `{ "success": true, "resume_id"?: … }`；
+  `404 简历不存在或无权访问`；`401`；`500`。服务端会连带清理 `ai_matches`、
+  `applications` 和对象存储里的原文件。
+
+### 2.8 `GET /api/credits` — 积分账户与流水
+
+- 调用点：`bridge.js:750` `loadCredits()`（启动时与 `LXR.refreshCredits()`）。
+- 200：
+
+```json
+{ "data": { "balance": 120, "lifetimeGranted": 200, "lifetimeSpent": 80,
+            "updatedAt": "…",
+            "prices": [ { "metric": "ats_optimize", "displayName": "…", "creditCost": 10, … } ],
+            "ledger": [ { "id": 1, "entry_type": "spend", "delta": -10, "balance_after": 120,
+                          "metric": "ats_optimize", "reason": "…", "metadata": { }, "created_at": "…" } ] },
+  "error": null }
+```
+
+- 错误：`401`、`500 { "data": null, "error": { "code": "CREDIT_QUERY_FAILED", … } }`
+  （这个接口是**嵌套信封**，不是 `{error:"…"}`，前端按 `payload.data` 取）。
+- 响应头 `Cache-Control: private, no-store`。首次访问会补发注册赠送积分。
+
+### 2.9 `GET /api/account/profile` — 账号资料
+
+- 调用点：`bridge.js:771` `loadProfile()`。
+- 200 `{ "data": { "id": "uuid", "email": "…", "displayName": "…", "avatarUrl": null,
+  "preferredRegion": null, "updatedAt": "…" }, "error": null }`
+- 错误：`401`、`500 { "data": null, "error": { "code": "PROFILE_QUERY_FAILED", … } }`。
+- `PATCH` 存在（`displayName` / `avatarUrl` / `preferredRegion`），**本仓库未调用**。
+
+### 2.10 `/api/ai/optimize` — ATS 简历优化
+
+- 调用点：`bridge.js:553`（生成）、`bridge.js:562`（保存）、`bridge.js:571`（历史）。
+- `POST` body：`{ resumeId, jobId?, targetCompany?, targetPosition?, targetRegion?,
+  suggestions?, jdContent? }`。要求简历 `processing_status === 'ready'` 且
+  `segmentation_confirmed === true`。
+  200 `{ "optimized_content": { … }, "resume_data": { … }, "change_items": [ … ] }`。
+  错误：`400 目标岗位 ID 无效`、`401`、`404 简历不存在或无权访问` / `目标岗位不存在或已下架`、
+  `409 请先完成简历解析并确认求职画像`（画像未确认/版本不完整）、
+  `429`（积分不足，`CreditBalanceError`，带 `remaining`）、`502 AI 返回格式无效`、`500`。
+- `GET ?resumeId=&jobId=` → 200 `{ "optimizations": [ … ] }`（最近 20 条；含
+  `score_comparison` / `original_data` 等）。`400` 参数非法、`401`、`500`。
+- `PATCH` body `{ optimizationId, resumeData, changeItems }` → 200 `{ "optimization": {…} }`；
+  `400`、`500`。**本仓库 `bridge.js` 已封装但页面未接**（当前 ATS 视图只做生成与本地对比）。
+
+### 2.11 `POST /api/ai/match` — AI 选岗（SSE）
+
+- 调用点：`bridge.js:719` `matchJobs()` → `app.js:3465`。
+- Body：
+
+```json
+{ "resumeId": 12, "regions": ["美国"], "directions": ["SDE"], "jobTypes": ["校招"],
+  "sponsorship": "yes", "locale": "zh", "stream": true,
+  "reportLimit": 20, "explainLimit": 8, "refresh": false, "preview": false }
+```
+
+  `regions` 是中文地区标签，`directions` 是 `jobs.direction` 取值，`jobTypes` 是
+  `实习|校招|社招`；`jobId`（单个）或 `jobIds[]`（批量）是可选的目标模式，
+  此时不返回流。`stream:true` 只在「非 preview、无 jobId」时生效。
+- SSE：每帧 `data: { "type": "...", ... }`，**没有 `event:` 名**。本仓库处理 5 种：
+
+| `type` | 负载要点 |
+| --- | --- |
+| `stage` | `stage`（`retrieval`/`ranking`/`explaining`/`complete`）、`current`、`total` |
+| `ranked` | `matches[]`（`job_id`,`match_score`,`score_breakdown`,`match_reason`,`evidence`,`key_gaps`,`recommendation_type`,`explain_status`,`blocked`） |
+| `explanation` | `match`（单条补解释，前端 upsert） |
+| `done` | `payload{matches,meta}`（最终结果 + 报告元数据） |
+| `error` | `error`（字符串） |
+
+- 错误（HTTP，非流）：`400`（简历 ID / 目标岗位 ID / `jobIds` 非法）、`401`、`404`、`409`
+  （画像未确认）、`429`（用户级节流，带 `Retry-After`）、`504 AI匹配超时`、`500`。
+  积分不足时旧站也可能以 `429` + `CREDITS_*` 返回，前端把 402/429 都按余额不足处理。
+- 前端语义：`blocked` 的岗位不显示「可投」；`explain_status === 'pending'` 显示
+  「解释生成中」并允许单独重试（见 2.12）。
+
+### 2.12 `POST /api/ai/match/explain` — 补生成匹配解释
+
+- 调用点：`app.js:3596` `explainMatchPending()`；一次最多 8 个 `jobIds`。
+- Body `{ "resumeId": 12, "jobIds": [1,2,3], "locale": "zh" }`
+- 200 `{ "explanations": [ { "job_id": 1, "match_reason": "…", "evidence": [ … ],
+  "key_gaps": [ … ], "suggestions": "…", "explain_status": "ready"|"pending"|"failed" } ] }`
+- 错误：`400`、`401`、`404`、`409`、`429`、`500`；空数组也算失败（前端给重试）。
+- 该接口只补解释，不重新检索/评分。
+
+### 2.13 `GET /api/ai/match?jobId=&resumeId=` — 单岗位已存分数
+
+- 调用点：`app.js:955`，详情抽屉里展示「该岗位与当前简历」的分数。
+- 200：已存的匹配记录（`match_score`、`score_breakdown`、`match_reason` 等）。
+- 错误：`400 简历 ID 必须有效`、`401`、`404`（简历无权访问）、`409`（画像未确认）、
+  `500 读取岗位评分失败`。
+
+### 2.14 `POST /api/interview/chat` — 模拟面试（SSE）
+
+- 调用点：`bridge.js:701` `interviewChat()` → `app.js:2379`。
+- Body（严格 schema，多余字段会 400；常用字段）：
+
+```json
+{ "sessionId": null, "clientRequestId": "<幂等键>", "revision": 0,
+  "inputSource": "system", "jobId": 42, "resumeId": 12,
+  "answer": "…", "language": "zh", "mode": "single", "totalRounds": 1,
+  "targetCompany": "…", "timeout": false, "endInterview": false,
+  "practiceMode": "fresh", "evaluationMode": "dual", "switchNext": false }
+```
+
+  `inputSource` 取值 `asr` / `asr_fallback` / `typed` / `system`：本仓库开场用
+  `system`，文字作答用 `typed`。新会话 `sessionId=null` 且不带 `answer`（开场由系统
+  发起）；继续会话必须带 `sessionId` + `clientRequestId`（8–80 位
+  `[A-Za-z0-9._:-]`）+ `revision`；超时推进用 `timeout:true`；换下一位面试官用
+  `switchNext:true`。
+- SSE 事件（`data: {type,…}`）：`session.ready`、`turn.started`、`interviewer.delta`
+  （流式正文）、`turn.completed`、`round.ended`、`session.completed`（`endedReason`）、
+  `error`。`revision` 随帧下发，前端保存后用于下一轮幂等。
+- HTTP 错误：`400`（JSON 无效/参数无效/缺少幂等键/开场只能由系统发起/回答缺失/
+  `JOB_REQUIRED`）、`401`、`404 面试会话不存在`、`409`（画像未确认、
+  `REVISION_CONFLICT`、`REQUEST_IN_FLIGHT`、`ROUND_NOT_EXPIRED`、`JOB_NOT_AVAILABLE`、
+  画像版本缺失）、`429`（节流，带 `Retry-After`）、`500`。
+- 前端语义：断流/失败保留已出的对话，不重发同一条回答（幂等键由前端生成）。
+
+### 2.15 `POST /api/interview/summary` — 面试报告（SSE）
+
+- 调用点：`bridge.js:705` `interviewSummary()` → `app.js:2532`。
+- Body `{ "sessionId": 123, "language": "zh" }`（`en` 也支持）。
+- SSE：`data: { "done": true, "report": { … } }` 为成功终帧；中间帧可能带进度字段。
+- 错误：`400 总结参数无效` / `面试内容太少`、`401`、`404 面试会话不存在`、
+  `409 请先正常结束面试` / `REPORT_GENERATING`（报告正在生成，稍后重试）、`500`。
+
+### 2.16 鉴权相关
+
+| 接口 | 谁在用 | 说明 |
+| --- | --- | --- |
+| `GET /api/auth/config` | **只有 `scripts/preflight.mjs`** | 200 `{ url, anonKey, captchaEnabled, devAuth }`；preflight 用它判断旧站 Supabase 配置是否就绪 |
+| `GET /login?next=…`（页面） | 401 跳转、用户点登录 | 旧站整页 HTML，`/_next/*` 由本仓库反代；**本仓库不实现登录表单** |
+| `GET /auth/callback`（页面） | 旧站 OAuth 回跳 | 不在本仓库；OAuth 完成后登录态写旧站 origin 的 localStorage |
+
+登录成功后的会话 key 是 `liorvix.auth.session.v1`；`next` 参数只接受旧站白名单里的
+origin（`WORKSPACE_ALLOWED_ORIGINS`）。已知遗留：旧站 `/login` 目前登录成功后固定回
+`/home`，跨站回跳未闭环——这是**旧站**待修项，不要在本仓库兜。
+
+### 2.17 `GET /api/health` — 健康检查（仅 preflight）
+
+- 200 `{ "status": "ok" }`（Supabase 连通）；503 `{ "status": "degraded" }`。
+- 经 5300 反代时，上游不可达会变成本仓库自己返回的
+  `502 { "error": "api_unavailable", "message": "…", "origin": "…" }`。
+
+---
+
+## 3. 明确**没有**用到的接口
+
+下面这些旧站接口真实存在，但本仓库没有调用，接新功能前先确认是否真需要、再补文档：
+`/api/applications`、`/api/personality/assessment`、`/api/networking/*`、
+`/api/apply/*`、`/api/application-profile/*`、`/api/company-dna`、`/api/billing/*`、
+`/api/payments/*`、`/api/dashboard/*`、`/api/admin/**`、`/api/upload/*`、
+`/api/interview/asr|tts|turn-plan|feedback|favorites|jobs`、`/api/ai/optimize/score`、
+`/api/ai/translate-resume*`。
+
+## 4. 契约变更流程
+
+1. 需要新字段/新接口 → 到旧仓库按 `docs/MASTER-PLAN.md` 的规矩提任务（验收 + 回滚），
+   不要在本仓库里改 `src/`。
+2. 旧站合并上线后，先本地 `curl` 确认响应，再更新本文件的对应小节（含错误码）。
+3. 再改 `bridge.js`（数据层）→ `app.js`（视图），最后跑 `node scripts/preflight.mjs`。
+4. 任何「前端先假定字段存在」的写法都算违约：字段缺了要能退化成空态，不能白屏。
