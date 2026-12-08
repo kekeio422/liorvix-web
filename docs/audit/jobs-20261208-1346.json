@@ -1,0 +1,1323 @@
+{
+  "meta": {
+    "tool": "audit-jobs",
+    "version": "1.0.0",
+    "generatedAt": "2026-12-08T05:46:06.125Z",
+    "generatedAtLocal": "2026-12-08 13:46:06 (+08:00)",
+    "api": "http://127.0.0.1:5200",
+    "command": "node scripts/audit-jobs.mjs",
+    "params": {
+      "pages": 3,
+      "limit": 100,
+      "region": null,
+      "timeoutMs": 60000
+    },
+    "node": "v24.20.0",
+    "durationMs": 45,
+    "thresholds": {
+      "firstScreen20UniqueCompanies": 12,
+      "firstScreen20MaxCompany": 2,
+      "mergedTop1SharePct": 15,
+      "salaryCoverageIsRecordOnly": true
+    },
+    "artifacts": {
+      "json": "docs/audit/jobs-20261208-1346.json",
+      "md": "docs/audit/jobs-20261208-1346.md"
+    }
+  },
+  "pages": [
+    {
+      "page": 1,
+      "url": "http://127.0.0.1:5200/api/jobs?page=1&limit=100&summary=1",
+      "httpStatus": 200,
+      "cache": "hit",
+      "ms": 25,
+      "pagination": {
+        "offset": 0,
+        "limit": 100,
+        "returned": 100,
+        "total": 523875,
+        "totalIsEstimate": false,
+        "hasMore": true
+      },
+      "firstId": 671384,
+      "lastId": 671285,
+      "returned": 100,
+      "uniqueIds": 100,
+      "metrics": {
+        "n": 100,
+        "uniqueCompanies": 33,
+        "avgPerCompany": 3,
+        "maxCompany": {
+          "name": "Jobgether",
+          "count": 21,
+          "share": 21
+        },
+        "top3Share": 53,
+        "top10Share": 74,
+        "topCompanies": [
+          {
+            "name": "Jobgether",
+            "count": 21,
+            "share": 21
+          },
+          {
+            "name": "AbbVie",
+            "count": 17,
+            "share": 17
+          },
+          {
+            "name": "Citigroup",
+            "count": 15,
+            "share": 15
+          },
+          {
+            "name": "Qualcomm",
+            "count": 8,
+            "share": 8
+          },
+          {
+            "name": "Amgen",
+            "count": 3,
+            "share": 3
+          },
+          {
+            "name": "Beauty Barrage",
+            "count": 2,
+            "share": 2
+          },
+          {
+            "name": "Coupang",
+            "count": 2,
+            "share": 2
+          },
+          {
+            "name": "Harness",
+            "count": 2,
+            "share": 2
+          },
+          {
+            "name": "Lakefield Veterinary Group",
+            "count": 2,
+            "share": 2
+          },
+          {
+            "name": "Riot Games",
+            "count": 2,
+            "share": 2
+          }
+        ],
+        "longestRun": {
+          "company": "AbbVie",
+          "length": 17,
+          "startIndex": 83
+        },
+        "first": {
+          "ten": {
+            "k": 10,
+            "n": 10,
+            "uniqueCompanies": 9,
+            "maxCompany": {
+              "name": "Riot Games",
+              "count": 2
+            },
+            "companies": [
+              {
+                "name": "Riot Games",
+                "count": 2
+              },
+              {
+                "name": "Aviatrix",
+                "count": 1
+              },
+              {
+                "name": "Channel Corp.",
+                "count": 1
+              },
+              {
+                "name": "Filigran",
+                "count": 1
+              },
+              {
+                "name": "Harness",
+                "count": 1
+              },
+              {
+                "name": "HighLevel",
+                "count": 1
+              },
+              {
+                "name": "Jobgether",
+                "count": 1
+              },
+              {
+                "name": "Samsung Semiconductor",
+                "count": 1
+              },
+              {
+                "name": "Who Gives A Crap",
+                "count": 1
+              }
+            ]
+          },
+          "twenty": {
+            "k": 20,
+            "n": 20,
+            "uniqueCompanies": 9,
+            "maxCompany": {
+              "name": "Jobgether",
+              "count": 11
+            },
+            "companies": [
+              {
+                "name": "Jobgether",
+                "count": 11
+              },
+              {
+                "name": "Riot Games",
+                "count": 2
+              },
+              {
+                "name": "Aviatrix",
+                "count": 1
+              },
+              {
+                "name": "Channel Corp.",
+                "count": 1
+              },
+              {
+                "name": "Filigran",
+                "count": 1
+              },
+              {
+                "name": "Harness",
+                "count": 1
+              },
+              {
+                "name": "HighLevel",
+                "count": 1
+              },
+              {
+                "name": "Samsung Semiconductor",
+                "count": 1
+              },
+              {
+                "name": "Who Gives A Crap",
+                "count": 1
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "page": 2,
+      "url": "http://127.0.0.1:5200/api/jobs?page=2&limit=100&summary=1",
+      "httpStatus": 200,
+      "cache": "stale",
+      "ms": 13,
+      "pagination": {
+        "offset": 100,
+        "limit": 100,
+        "returned": 100,
+        "total": 523871,
+        "totalIsEstimate": false,
+        "hasMore": true
+      },
+      "firstId": 671279,
+      "lastId": 671180,
+      "returned": 100,
+      "uniqueIds": 100,
+      "metrics": {
+        "n": 100,
+        "uniqueCompanies": 26,
+        "avgPerCompany": 3.8,
+        "maxCompany": {
+          "name": "Hewlett Packard Enterprise",
+          "count": 13,
+          "share": 13
+        },
+        "top3Share": 33,
+        "top10Share": 77,
+        "topCompanies": [
+          {
+            "name": "Hewlett Packard Enterprise",
+            "count": 13,
+            "share": 13
+          },
+          {
+            "name": "Labcorp",
+            "count": 12,
+            "share": 12
+          },
+          {
+            "name": "Apple",
+            "count": 8,
+            "share": 8
+          },
+          {
+            "name": "Jobgether",
+            "count": 8,
+            "share": 8
+          },
+          {
+            "name": "Uber",
+            "count": 8,
+            "share": 8
+          },
+          {
+            "name": "Philips",
+            "count": 7,
+            "share": 7
+          },
+          {
+            "name": "Sanofi",
+            "count": 7,
+            "share": 7
+          },
+          {
+            "name": "AMD",
+            "count": 5,
+            "share": 5
+          },
+          {
+            "name": "Meta",
+            "count": 5,
+            "share": 5
+          },
+          {
+            "name": "Shield AI",
+            "count": 4,
+            "share": 4
+          }
+        ],
+        "longestRun": {
+          "company": "Hewlett Packard Enterprise",
+          "length": 13,
+          "startIndex": 23
+        },
+        "first": {
+          "ten": {
+            "k": 10,
+            "n": 10,
+            "uniqueCompanies": 3,
+            "maxCompany": {
+              "name": "Philips",
+              "count": 7
+            },
+            "companies": [
+              {
+                "name": "Philips",
+                "count": 7
+              },
+              {
+                "name": "Syngenta",
+                "count": 2
+              },
+              {
+                "name": "Finch",
+                "count": 1
+              }
+            ]
+          },
+          "twenty": {
+            "k": 20,
+            "n": 20,
+            "uniqueCompanies": 7,
+            "maxCompany": {
+              "name": "Philips",
+              "count": 7
+            },
+            "companies": [
+              {
+                "name": "Philips",
+                "count": 7
+              },
+              {
+                "name": "Apple",
+                "count": 6
+              },
+              {
+                "name": "Syngenta",
+                "count": 3
+              },
+              {
+                "name": "DRW",
+                "count": 1
+              },
+              {
+                "name": "Finch",
+                "count": 1
+              },
+              {
+                "name": "Stratolaunch",
+                "count": 1
+              },
+              {
+                "name": "Suno",
+                "count": 1
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "page": 3,
+      "url": "http://127.0.0.1:5200/api/jobs?page=3&limit=100&summary=1",
+      "httpStatus": 200,
+      "cache": "hit",
+      "ms": 13,
+      "pagination": {
+        "offset": 200,
+        "limit": 100,
+        "returned": 100,
+        "total": 523875,
+        "totalIsEstimate": false,
+        "hasMore": true
+      },
+      "firstId": 671184,
+      "lastId": 671085,
+      "returned": 100,
+      "uniqueIds": 100,
+      "metrics": {
+        "n": 100,
+        "uniqueCompanies": 34,
+        "avgPerCompany": 2.9,
+        "maxCompany": {
+          "name": "Amazon",
+          "count": 18,
+          "share": 18
+        },
+        "top3Share": 34,
+        "top10Share": 66,
+        "topCompanies": [
+          {
+            "name": "Amazon",
+            "count": 18,
+            "share": 18
+          },
+          {
+            "name": "Jobgether",
+            "count": 9,
+            "share": 9
+          },
+          {
+            "name": "Applied Materials",
+            "count": 7,
+            "share": 7
+          },
+          {
+            "name": "KLA",
+            "count": 7,
+            "share": 7
+          },
+          {
+            "name": "Hitachi",
+            "count": 6,
+            "share": 6
+          },
+          {
+            "name": "Abbott",
+            "count": 5,
+            "share": 5
+          },
+          {
+            "name": "Danaher",
+            "count": 5,
+            "share": 5
+          },
+          {
+            "name": "Blue Origin",
+            "count": 3,
+            "share": 3
+          },
+          {
+            "name": "Coupang",
+            "count": 3,
+            "share": 3
+          },
+          {
+            "name": "Figma",
+            "count": 3,
+            "share": 3
+          }
+        ],
+        "longestRun": {
+          "company": "Amazon",
+          "length": 12,
+          "startIndex": 69
+        },
+        "first": {
+          "ten": {
+            "k": 10,
+            "n": 10,
+            "uniqueCompanies": 6,
+            "maxCompany": {
+              "name": "Blue Origin",
+              "count": 3
+            },
+            "companies": [
+              {
+                "name": "Blue Origin",
+                "count": 3
+              },
+              {
+                "name": "Workday",
+                "count": 3
+              },
+              {
+                "name": "NPR",
+                "count": 1
+              },
+              {
+                "name": "OPSWAT",
+                "count": 1
+              },
+              {
+                "name": "Perplexity",
+                "count": 1
+              },
+              {
+                "name": "WorldQuant",
+                "count": 1
+              }
+            ]
+          },
+          "twenty": {
+            "k": 20,
+            "n": 20,
+            "uniqueCompanies": 12,
+            "maxCompany": {
+              "name": "Blue Origin",
+              "count": 3
+            },
+            "companies": [
+              {
+                "name": "Blue Origin",
+                "count": 3
+              },
+              {
+                "name": "Figma",
+                "count": 3
+              },
+              {
+                "name": "Workday",
+                "count": 3
+              },
+              {
+                "name": "Abbott",
+                "count": 2
+              },
+              {
+                "name": "Agile Defense",
+                "count": 2
+              },
+              {
+                "name": "Coupang",
+                "count": 1
+              },
+              {
+                "name": "Hitachi",
+                "count": 1
+              },
+              {
+                "name": "Lakefield Veterinary Group",
+                "count": 1
+              },
+              {
+                "name": "NPR",
+                "count": 1
+              },
+              {
+                "name": "OPSWAT",
+                "count": 1
+              },
+              {
+                "name": "Perplexity",
+                "count": 1
+              },
+              {
+                "name": "WorldQuant",
+                "count": 1
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "merged": {
+    "fetched": 300,
+    "unique": 295,
+    "pageOverlap": 5,
+    "metrics": {
+      "n": 295,
+      "uniqueCompanies": 81,
+      "avgPerCompany": 3.6,
+      "maxCompany": {
+        "name": "Jobgether",
+        "count": 38,
+        "share": 12.9
+      },
+      "top3Share": 24.7,
+      "top10Share": 48.8,
+      "topCompanies": [
+        {
+          "name": "Jobgether",
+          "count": 38,
+          "share": 12.9
+        },
+        {
+          "name": "Amazon",
+          "count": 18,
+          "share": 6.1
+        },
+        {
+          "name": "AbbVie",
+          "count": 17,
+          "share": 5.8
+        },
+        {
+          "name": "Citigroup",
+          "count": 15,
+          "share": 5.1
+        },
+        {
+          "name": "Hewlett Packard Enterprise",
+          "count": 13,
+          "share": 4.4
+        },
+        {
+          "name": "Labcorp",
+          "count": 12,
+          "share": 4.1
+        },
+        {
+          "name": "Apple",
+          "count": 8,
+          "share": 2.7
+        },
+        {
+          "name": "Qualcomm",
+          "count": 8,
+          "share": 2.7
+        },
+        {
+          "name": "Uber",
+          "count": 8,
+          "share": 2.7
+        },
+        {
+          "name": "Applied Materials",
+          "count": 7,
+          "share": 2.4
+        }
+      ],
+      "longestRun": {
+        "company": "AbbVie",
+        "length": 17,
+        "startIndex": 83
+      },
+      "first": {
+        "ten": {
+          "k": 10,
+          "n": 10,
+          "uniqueCompanies": 9,
+          "maxCompany": {
+            "name": "Riot Games",
+            "count": 2
+          },
+          "companies": [
+            {
+              "name": "Riot Games",
+              "count": 2
+            },
+            {
+              "name": "Aviatrix",
+              "count": 1
+            },
+            {
+              "name": "Channel Corp.",
+              "count": 1
+            },
+            {
+              "name": "Filigran",
+              "count": 1
+            },
+            {
+              "name": "Harness",
+              "count": 1
+            },
+            {
+              "name": "HighLevel",
+              "count": 1
+            },
+            {
+              "name": "Jobgether",
+              "count": 1
+            },
+            {
+              "name": "Samsung Semiconductor",
+              "count": 1
+            },
+            {
+              "name": "Who Gives A Crap",
+              "count": 1
+            }
+          ]
+        },
+        "twenty": {
+          "k": 20,
+          "n": 20,
+          "uniqueCompanies": 9,
+          "maxCompany": {
+            "name": "Jobgether",
+            "count": 11
+          },
+          "companies": [
+            {
+              "name": "Jobgether",
+              "count": 11
+            },
+            {
+              "name": "Riot Games",
+              "count": 2
+            },
+            {
+              "name": "Aviatrix",
+              "count": 1
+            },
+            {
+              "name": "Channel Corp.",
+              "count": 1
+            },
+            {
+              "name": "Filigran",
+              "count": 1
+            },
+            {
+              "name": "Harness",
+              "count": 1
+            },
+            {
+              "name": "HighLevel",
+              "count": 1
+            },
+            {
+              "name": "Samsung Semiconductor",
+              "count": 1
+            },
+            {
+              "name": "Who Gives A Crap",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "duplicates": {
+      "exact": {
+        "label": "完全重复（公司 + 标题 + 地点）",
+        "groups": 10,
+        "rowsInGroups": 25,
+        "redundantRows": 15,
+        "redundantRate": 5.1
+      },
+      "titleCrossRegion": {
+        "label": "同标题跨地点（公司 + 标题相同、地点不同）",
+        "groups": 16,
+        "rowsInGroups": 53,
+        "redundantRows": 37,
+        "afterCollapseRows": 258,
+        "redundantRate": 12.5
+      },
+      "companyRegion": {
+        "label": "同公司同地点（>=2 条）",
+        "groups": 43,
+        "rowsInGroups": 125,
+        "redundantRows": 82,
+        "redundantRate": 27.8,
+        "rowRate": 42.4
+      }
+    },
+    "coverage": {
+      "salary": {
+        "label": "薪资（salary_range / card_v2.salary）",
+        "count": 39,
+        "share": 13.2
+      },
+      "validThrough": {
+        "label": "截止日期（valid_through）",
+        "count": 4,
+        "share": 1.4
+      },
+      "postedAt": {
+        "label": "发布时间（posted_at）",
+        "count": 275,
+        "share": 93.2
+      },
+      "sponsorshipExplicit": {
+        "label": "Sponsor 明确（explicit / likely）",
+        "count": 0,
+        "share": 0
+      },
+      "sponsorshipYes": {
+        "label": "Sponsor 强筛值 yes",
+        "count": 0,
+        "share": 0
+      },
+      "experienceMin": {
+        "label": "经验下限（experience_min_years）",
+        "count": 209,
+        "share": 70.8
+      },
+      "region": {
+        "label": "地区（region）",
+        "count": 295,
+        "share": 100
+      },
+      "regionPlaceholder": {
+        "label": "地区占位值（未注明 / 2 Locations）",
+        "count": 14,
+        "share": 4.7
+      },
+      "firstSeenAt": {
+        "label": "首次入库（first_seen_at）",
+        "count": 295,
+        "share": 100
+      }
+    }
+  },
+  "cap2": {
+    "cap": 2,
+    "input": 295,
+    "remaining": 123,
+    "ratio": 41.7,
+    "metrics": {
+      "n": 123,
+      "uniqueCompanies": 81,
+      "avgPerCompany": 1.5,
+      "maxCompany": {
+        "name": "Abbott",
+        "count": 2,
+        "share": 1.6
+      },
+      "top3Share": 4.9,
+      "top10Share": 16.3,
+      "topCompanies": [
+        {
+          "name": "Abbott",
+          "count": 2,
+          "share": 1.6
+        },
+        {
+          "name": "AbbVie",
+          "count": 2,
+          "share": 1.6
+        },
+        {
+          "name": "Agile Defense",
+          "count": 2,
+          "share": 1.6
+        },
+        {
+          "name": "Amazon",
+          "count": 2,
+          "share": 1.6
+        },
+        {
+          "name": "AMD",
+          "count": 2,
+          "share": 1.6
+        },
+        {
+          "name": "Amgen",
+          "count": 2,
+          "share": 1.6
+        },
+        {
+          "name": "Apple",
+          "count": 2,
+          "share": 1.6
+        },
+        {
+          "name": "Applied Materials",
+          "count": 2,
+          "share": 1.6
+        },
+        {
+          "name": "Axsome Therapeutics",
+          "count": 2,
+          "share": 1.6
+        },
+        {
+          "name": "Beauty Barrage",
+          "count": 2,
+          "share": 1.6
+        }
+      ],
+      "longestRun": {
+        "company": "Riot Games",
+        "length": 2,
+        "startIndex": 1
+      },
+      "first": {
+        "ten": {
+          "k": 10,
+          "n": 10,
+          "uniqueCompanies": 9,
+          "maxCompany": {
+            "name": "Riot Games",
+            "count": 2
+          },
+          "companies": [
+            {
+              "name": "Riot Games",
+              "count": 2
+            },
+            {
+              "name": "Aviatrix",
+              "count": 1
+            },
+            {
+              "name": "Channel Corp.",
+              "count": 1
+            },
+            {
+              "name": "Filigran",
+              "count": 1
+            },
+            {
+              "name": "Harness",
+              "count": 1
+            },
+            {
+              "name": "HighLevel",
+              "count": 1
+            },
+            {
+              "name": "Jobgether",
+              "count": 1
+            },
+            {
+              "name": "Samsung Semiconductor",
+              "count": 1
+            },
+            {
+              "name": "Who Gives A Crap",
+              "count": 1
+            }
+          ]
+        },
+        "twenty": {
+          "k": 20,
+          "n": 20,
+          "uniqueCompanies": 17,
+          "maxCompany": {
+            "name": "Beauty Barrage",
+            "count": 2
+          },
+          "companies": [
+            {
+              "name": "Beauty Barrage",
+              "count": 2
+            },
+            {
+              "name": "Jobgether",
+              "count": 2
+            },
+            {
+              "name": "Riot Games",
+              "count": 2
+            },
+            {
+              "name": "Aviatrix",
+              "count": 1
+            },
+            {
+              "name": "Channel Corp.",
+              "count": 1
+            },
+            {
+              "name": "Deutsche Bank",
+              "count": 1
+            },
+            {
+              "name": "Drivemode",
+              "count": 1
+            },
+            {
+              "name": "Filigran",
+              "count": 1
+            },
+            {
+              "name": "Harness",
+              "count": 1
+            },
+            {
+              "name": "HighLevel",
+              "count": 1
+            },
+            {
+              "name": "Lakefield Veterinary Group",
+              "count": 1
+            },
+            {
+              "name": "Podium",
+              "count": 1
+            },
+            {
+              "name": "Quince",
+              "count": 1
+            },
+            {
+              "name": "Samsung Semiconductor",
+              "count": 1
+            },
+            {
+              "name": "Sarvam",
+              "count": 1
+            },
+            {
+              "name": "WelbeHealth",
+              "count": 1
+            },
+            {
+              "name": "Who Gives A Crap",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "afterExactDedupe": {
+      "input": 280,
+      "remaining": 122,
+      "ratio": 43.6,
+      "metrics": {
+        "n": 122,
+        "uniqueCompanies": 81,
+        "avgPerCompany": 1.5,
+        "maxCompany": {
+          "name": "Abbott",
+          "count": 2,
+          "share": 1.6
+        },
+        "top3Share": 4.9,
+        "top10Share": 16.4,
+        "topCompanies": [
+          {
+            "name": "Abbott",
+            "count": 2,
+            "share": 1.6
+          },
+          {
+            "name": "AbbVie",
+            "count": 2,
+            "share": 1.6
+          },
+          {
+            "name": "Agile Defense",
+            "count": 2,
+            "share": 1.6
+          },
+          {
+            "name": "Amazon",
+            "count": 2,
+            "share": 1.6
+          },
+          {
+            "name": "AMD",
+            "count": 2,
+            "share": 1.6
+          },
+          {
+            "name": "Amgen",
+            "count": 2,
+            "share": 1.6
+          },
+          {
+            "name": "Apple",
+            "count": 2,
+            "share": 1.6
+          },
+          {
+            "name": "Applied Materials",
+            "count": 2,
+            "share": 1.6
+          },
+          {
+            "name": "Axsome Therapeutics",
+            "count": 2,
+            "share": 1.6
+          },
+          {
+            "name": "Beauty Barrage",
+            "count": 2,
+            "share": 1.6
+          }
+        ],
+        "longestRun": {
+          "company": "Riot Games",
+          "length": 2,
+          "startIndex": 1
+        },
+        "first": {
+          "ten": {
+            "k": 10,
+            "n": 10,
+            "uniqueCompanies": 9,
+            "maxCompany": {
+              "name": "Riot Games",
+              "count": 2
+            },
+            "companies": [
+              {
+                "name": "Riot Games",
+                "count": 2
+              },
+              {
+                "name": "Aviatrix",
+                "count": 1
+              },
+              {
+                "name": "Channel Corp.",
+                "count": 1
+              },
+              {
+                "name": "Filigran",
+                "count": 1
+              },
+              {
+                "name": "Harness",
+                "count": 1
+              },
+              {
+                "name": "HighLevel",
+                "count": 1
+              },
+              {
+                "name": "Jobgether",
+                "count": 1
+              },
+              {
+                "name": "Samsung Semiconductor",
+                "count": 1
+              },
+              {
+                "name": "Who Gives A Crap",
+                "count": 1
+              }
+            ]
+          },
+          "twenty": {
+            "k": 20,
+            "n": 20,
+            "uniqueCompanies": 17,
+            "maxCompany": {
+              "name": "Beauty Barrage",
+              "count": 2
+            },
+            "companies": [
+              {
+                "name": "Beauty Barrage",
+                "count": 2
+              },
+              {
+                "name": "Jobgether",
+                "count": 2
+              },
+              {
+                "name": "Riot Games",
+                "count": 2
+              },
+              {
+                "name": "Aviatrix",
+                "count": 1
+              },
+              {
+                "name": "Channel Corp.",
+                "count": 1
+              },
+              {
+                "name": "Deutsche Bank",
+                "count": 1
+              },
+              {
+                "name": "Drivemode",
+                "count": 1
+              },
+              {
+                "name": "Filigran",
+                "count": 1
+              },
+              {
+                "name": "Harness",
+                "count": 1
+              },
+              {
+                "name": "HighLevel",
+                "count": 1
+              },
+              {
+                "name": "Lakefield Veterinary Group",
+                "count": 1
+              },
+              {
+                "name": "Podium",
+                "count": 1
+              },
+              {
+                "name": "Quince",
+                "count": 1
+              },
+              {
+                "name": "Samsung Semiconductor",
+                "count": 1
+              },
+              {
+                "name": "Sarvam",
+                "count": 1
+              },
+              {
+                "name": "WelbeHealth",
+                "count": 1
+              },
+              {
+                "name": "Who Gives A Crap",
+                "count": 1
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "distributions": {
+    "region": [
+      {
+        "name": "US",
+        "count": 15,
+        "share": 5.1
+      },
+      {
+        "name": "2 Locations",
+        "count": 8,
+        "share": 2.7
+      },
+      {
+        "name": "Seoul, South Korea",
+        "count": 8,
+        "share": 2.7
+      },
+      {
+        "name": "未注明",
+        "count": 6,
+        "share": 2
+      },
+      {
+        "name": "IN, KA, Bengaluru",
+        "count": 6,
+        "share": 2
+      }
+    ],
+    "direction": [
+      {
+        "name": "Finance",
+        "count": 165,
+        "share": 55.9
+      },
+      {
+        "name": "SDE",
+        "count": 63,
+        "share": 21.4
+      },
+      {
+        "name": "PM",
+        "count": 17,
+        "share": 5.8
+      },
+      {
+        "name": "MKT",
+        "count": 12,
+        "share": 4.1
+      },
+      {
+        "name": "Data",
+        "count": 10,
+        "share": 3.4
+      }
+    ],
+    "regionPlaceholders": {
+      "count": 14,
+      "share": 4.7,
+      "values": [
+        {
+          "name": "2 Locations",
+          "count": 8,
+          "share": 57.1
+        },
+        {
+          "name": "未注明",
+          "count": 6,
+          "share": 42.9
+        }
+      ]
+    }
+  },
+  "thresholds": [
+    {
+      "id": 1,
+      "label": "首屏 20 条唯一公司数（去重 + cap2 后）",
+      "target": ">= 12",
+      "actual": 17,
+      "pass": true,
+      "note": "原始未处理为 9 条（Jobgether 最多 11 条）"
+    },
+    {
+      "id": 2,
+      "label": "首屏 20 条单公司最大条数（cap=2 后）",
+      "target": "<= 2",
+      "actual": 2,
+      "pass": true,
+      "note": "原始未 cap 为 11 条（Jobgether）"
+    },
+    {
+      "id": 3,
+      "label": "合并样本 Top1 公司占比",
+      "target": "<= 15%",
+      "actual": 12.9,
+      "unit": "%",
+      "pass": true
+    },
+    {
+      "id": 4,
+      "label": "薪资覆盖率",
+      "target": "仅记录，不判失败",
+      "actual": 13.2,
+      "unit": "%",
+      "pass": null,
+      "note": "审计建议：覆盖 <90% 时不提供薪资排序"
+    }
+  ],
+  "reference": {
+    "source": "docs/JOBS-LIST-DATA-AUDIT.md（2026-12-08 13:10-13:21 UTC+8 采样）",
+    "perPageUniqueCompanies": [
+      20,
+      34
+    ],
+    "mergedSampleSize": 293,
+    "firstScreen10Companies": 3,
+    "cap2Remaining": 107
+  },
+  "notes": [
+    "单页唯一公司 26-34 家（审计基线 20-34）：与基线一致",
+    "合并样本首屏 10 条唯一公司 9 家（审计基线 3 家）",
+    "去重 + cap2 后 295 -> 123 条（审计基线 293 -> 107）",
+    "阈值 0 项未达标、3 项通过、1 项仅记录"
+  ],
+  "warnings": [
+    "翻页重叠 5 条：数据在持续写入或 API 按 URL 缓存不同快照（审计文档 §1.2），跨页数字有 ±10% 抖动"
+  ]
+}

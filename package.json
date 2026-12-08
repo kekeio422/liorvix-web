@@ -9,6 +9,14 @@
   },
   "scripts": {
     "dev": "node server.mjs",
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "test:e2e": "playwright test --project=mock",
+    "test:e2e:mock": "playwright test tests/e2e/smoke.spec.ts --project=mock",
+    "test:e2e:real": "playwright test tests/e2e/real.spec.ts --project=real",
+    "test:visual": "playwright test tests/e2e/visual.spec.ts --project=mock"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "playwright-core": "1.65.2"
   }
 }

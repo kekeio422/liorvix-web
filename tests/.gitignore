@@ -1,0 +1,5 @@
+.tmp/
+.artifacts/
+screenshots/current/
+_probe*
+_api-*.json

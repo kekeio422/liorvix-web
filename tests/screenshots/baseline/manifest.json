@@ -1,0 +1,205 @@
+{
+  "generatedAt": "2026-12-08T06:08:51.022Z",
+  "referenceTime": "2026-12-08T03:00:00Z",
+  "theme": [
+    "light",
+    "dark"
+  ],
+  "sizes": [
+    "1440x900",
+    "390x844"
+  ],
+  "views": [
+    "jobs",
+    "match",
+    "ats",
+    "mock",
+    "pts",
+    "me",
+    "resume",
+    "msg",
+    "set"
+  ],
+  "entries": [
+    {
+      "file": "tests/screenshots/baseline/ats-1440-dark.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "tests/screenshots/baseline/ats-1440-light.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "tests/screenshots/baseline/ats-390-dark.png",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "tests/screenshots/baseline/ats-390-light.png",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "tests/screenshots/baseline/jobs-1440-dark.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "tests/screenshots/baseline/jobs-1440-light.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "tests/screenshots/baseline/jobs-390-dark.png",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "tests/screenshots/baseline/jobs-390-light.png",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "tests/screenshots/baseline/match-1440-dark.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "tests/screenshots/baseline/match-1440-light.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "tests/screenshots/baseline/match-390-dark.png",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "tests/screenshots/baseline/match-390-light.png",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "tests/screenshots/baseline/me-1440-dark.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "tests/screenshots/baseline/me-1440-light.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "tests/screenshots/baseline/me-390-dark.png",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "tests/screenshots/baseline/me-390-light.png",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "tests/screenshots/baseline/mock-1440-dark.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "tests/screenshots/baseline/mock-1440-light.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "tests/screenshots/baseline/mock-390-dark.png",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "tests/screenshots/baseline/mock-390-light.png",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "tests/screenshots/baseline/msg-1440-dark.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "tests/screenshots/baseline/msg-1440-light.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "tests/screenshots/baseline/msg-390-dark.png",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "tests/screenshots/baseline/msg-390-light.png",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "tests/screenshots/baseline/pts-1440-dark.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "tests/screenshots/baseline/pts-1440-light.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "tests/screenshots/baseline/pts-390-dark.png",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "tests/screenshots/baseline/pts-390-light.png",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "tests/screenshots/baseline/resume-1440-dark.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "tests/screenshots/baseline/resume-1440-light.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "tests/screenshots/baseline/resume-390-dark.png",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "tests/screenshots/baseline/resume-390-light.png",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "tests/screenshots/baseline/set-1440-dark.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "tests/screenshots/baseline/set-1440-light.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "tests/screenshots/baseline/set-390-dark.png",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "tests/screenshots/baseline/set-390-light.png",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}
