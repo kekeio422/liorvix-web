@@ -1,5 +1,5 @@
 // Job detail drawer: metadata, structured sections, match score, similar jobs, and async verify.
-import { jobByKeyOrId, confirmedResumeId } from './state.js';
+import { jobByKeyOrId, confirmedResumeId, JD_RECOMMEND_LABELS } from './state.js';
 import { $, key, esc, IC, ago, fmtN, toast } from './ui.js';
 import { isSaved } from './queue.js';
 
@@ -10,9 +10,6 @@ const JD_VERIFY_DELAY = 1500;
 const JD_SECTION_LABELS = {
   requirements: '任职要求', responsibilities: '工作职责', qualifications: '任职资格',
   benefits: '福利待遇', skills: '技能要求', about: '团队介绍', description: '岗位描述',
-};
-const JD_RECOMMEND_LABELS = {
-  apply_now: '现在就能投', improve_then_apply: '先补一项再投', low_priority: '暂不建议投',
 };
 const JD_SIMILAR_REASON = { like_direction: '同方向', like_region: '同地区', same_company: '同公司' };
 

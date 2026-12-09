@@ -104,6 +104,33 @@ export const SORTS = [
   { k: 'pay', t: '薪资从高到低' },
 ];
 
+export const JD_RECOMMEND_LABELS = {
+  apply_now: '现在就能投',
+  improve_then_apply: '先补一项再投',
+  low_priority: '暂不建议投',
+};
+
+export function dirFromRoles(roles) {
+  const out = [];
+  (roles || []).forEach((r) => {
+    const t = String(r).toLowerCase();
+    let d;
+    if (/machine learning|\bml\b|\bai\b|research|nlp|vision/.test(t)) d = 'ML/AI';
+    else if (/data|analytic|\bbi\b|warehouse/.test(t)) d = 'Data';
+    else if (/product manager|\bpm\b|product/.test(t)) d = 'PM';
+    else if (/quant/.test(t)) d = 'Quant';
+    else if (/finance|account|audit|tax/.test(t)) d = 'Finance';
+    else if (/\bibd\b|trading|s&t/.test(t)) d = 'IBD/S&T';
+    else if (/consult/.test(t)) d = 'Consulting';
+    else if (/risk/.test(t)) d = 'Risk';
+    else if (/market|growth|brand|seo/.test(t)) d = 'MKT';
+    else if (/legal|law|compliance/.test(t)) d = 'Legal';
+    else d = 'SDE';
+    if (out.indexOf(d) < 0) out.push(d);
+  });
+  return out;
+}
+
 // Cross-module callbacks registered during app startup to keep imports cycle-free.
 export const hooks = {
   toast: () => {},
