@@ -45,7 +45,7 @@ export const DIMS = [
     hint: '选了具体国家就不再按洲筛' },
   { st: 'kind', hash: 'kind', param: 'kinds', voc: 'kind', chip: '类型', title: '岗位类型', en: 'JOB TYPE', multi: true, server: true },
   { st: 'func', hash: 'function', param: 'functions', voc: 'func', chip: '职能', title: '职能', en: 'FUNCTION', multi: true, server: true },
-  { st: 'dir', hash: 'direction', param: 'directions', voc: 'dir', chip: '方向', title: '方向', en: 'TRACK', multi: true, server: true,
+  { st: 'dir', hash: 'direction', param: 'directions', voc: 'dir', chip: '方向', title: '方向', en: 'TRACK', multi: true, server: true, hidden: true,
     hint: '方向由服务端按 JD 关键词归类，约一半岗位落入兜底值，分类尚在校准' },
   { st: 'sponsor', hash: 'sponsor', param: 'sponsorship', voc: 'sponsor', chip: 'Sponsor', title: 'Sponsor', en: 'SPONSORSHIP', multi: false, server: true,
     hint: '单选：Sponsor 明确 / 无 / 未知；未知表示接口没给' },
@@ -365,7 +365,10 @@ export function loadFilters() {
   ['q', 'tab', 'sort', 'payMin', 'payMax', 'auto', 'loose'].forEach((k) => {
     if (f[k] !== undefined && f[k] !== null) S[k] = f[k];
   });
-  DIMS.forEach((d) => { if (f[d.st] !== undefined && f[d.st] !== null) S[d.st] = f[d.st]; });
+  DIMS.forEach((d) => {
+    if (d.hidden) { S[d.st] = d.multi ? [] : ''; return; }
+    if (f[d.st] !== undefined && f[d.st] !== null) S[d.st] = f[d.st];
+  });
   normalizeSelection();
   if (S.tab !== 'saved') S.tab = 'all';
   ['payMin', 'payMax'].forEach((k) => { S[k] = Math.max(0, Number(S[k]) || 0); });

@@ -226,15 +226,10 @@ export function renderFilterBody() {
     + '<div class="tx"><b>未公开薪资的岗位也展示</b><span>没写薪资的岗位先留着、排到列表底部；结构维度以服务端返回为准，前端不改写</span></div>'
     + '<button type="button" class="flsw' + (S.loose ? ' on' : '') + '" data-loose aria-pressed="' + (S.loose ? 'true' : 'false') + '" aria-label="缺字段的岗位也展示"><i></i></button>'
     + '</div>';
-  html += dimSectionHTML(DIM_BY_ST.continent);
-  html += dimSectionHTML(DIM_BY_ST.country);
-  html += dimSectionHTML(DIM_BY_ST.kind);
-  html += dimSectionHTML(DIM_BY_ST.func);
-  html += dimSectionHTML(DIM_BY_ST.dir);
-  html += dimSectionHTML(DIM_BY_ST.sponsor);
-  html += dimSectionHTML(DIM_BY_ST.mode);
-  html += dimSectionHTML(DIM_BY_ST.band);
-  html += dimSectionHTML(DIM_BY_ST.posted);
+  ['continent', 'country', 'kind', 'func', 'dir', 'sponsor', 'mode', 'band', 'posted'].forEach((k) => {
+    const d = DIM_BY_ST[k];
+    if (d && !d.hidden) html += dimSectionHTML(d);
+  });
   if (Object.keys(FL.skills).length) {
     html += fSecHTML('技能', 'SKILLS', Object.keys(FL.skills).map((v) => {
       const n = baseList().filter((j) => hasSkill(j, [v])).length;

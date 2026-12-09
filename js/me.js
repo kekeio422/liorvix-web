@@ -1,6 +1,6 @@
 // Candidate profile state, inline editing, gap actions, and resume-to-filter mapping.
 import {
-  state, K_ME, ME_VER, DIMS, DIM_BY_ST, lsGet, lsSet, dimText, payRangeText, dirFromRoles,
+  state, K_ME, ME_VER, DIMS, DIM_BY_ST, lsGet, lsSet, dimText, payRangeText,
 } from './state.js';
 import { $, $$, esc, toast } from './ui.js';
 import { syncVisaUI, clearFilters, applyServerFilters } from './filters.js';
@@ -288,7 +288,8 @@ export function applyResumeFilters(d, silent) {
   DIMS.forEach((x) => { S[x.st] = x.multi ? [] : ''; });
   S.country = d.cc ? [d.cc] : [];
   S.func = fnFromRoles(d.roles);
-  S.dir = dirFromRoles(d.roles);
+  // Decision D3: stop applying imprecise direction buckets on resume auto-filter.
+  S.dir = [];
   S.mode = (d.modePref && d.modePref !== '不限' && normMode(d.modePref)) ? [normMode(d.modePref)] : [];
   S.skills = (d.stack || []).filter((s) => FL.skills[s]).slice(0, 3);
   S.payMin = salaryK(d.salary); S.payMax = 0;
