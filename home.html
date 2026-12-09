@@ -6,12 +6,17 @@
 <title>Liorvix — Every opening, fine print included.</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
 <link rel="stylesheet" href="/assets/fonts/fonts.css" />
+<!-- 关于我们区块的样式（选择器都带 #about 前缀，只作用于这一块） -->
+<link rel="stylesheet" href="/about.css" />
 <script>
   /* 主题：先于渲染决定深浅，避免闪白 */
   (function(){
     var t='light';
     try{ t = localStorage.getItem('lrx_theme') || 'light'; }catch(e){}
     document.documentElement.setAttribute('data-theme', t==='dark'?'dark':'light');
+    /* 有 JS 才把关于我们的首屏入场延后到「纸张抬起来」那一刻；
+       没有 JS 时动画照常按加载时间播放，内容不会因停留而空白。 */
+    document.documentElement.classList.add('js');
   })();
 </script>
 <style>
@@ -269,7 +274,8 @@
   .eyebrow .dot{width:7px;height:7px;border-radius:50%;background:var(--ink);flex:0 0 7px}
   .eyebrow.on-dark{color:var(--h-label)}
   .eyebrow.on-dark .dot{background:var(--h-live)}
-  .eyebrow .dot.live{animation:breathe 2.6s ease-in-out infinite}
+  /* 静态示例数据不再用呼吸点：整页常驻闪动会被读成「一直在刷新」 */
+  .eyebrow .dot.live{animation:none}
   @keyframes breathe{0%,100%{opacity:1}50%{opacity:.35}}
 
   /* 首屏右侧「大屏数据组件」——不套框：信息直接落在深青底上，用间距和对齐分层 */
@@ -290,7 +296,7 @@
   .sc-label .ring{
     position:relative;width:8px;height:8px;flex:0 0 8px;border-radius:50%;
     background:var(--h-live);
-    animation:breathe 2.6s ease-in-out infinite;
+    animation:none;
   }
   @keyframes breathe{0%,100%{opacity:.75}50%{opacity:1}}
 
@@ -355,7 +361,7 @@
     stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke;
   }
   .g-dot{filter:none}
-  .g-halo{animation:breathe 2.6s ease-in-out infinite}
+  .g-halo{animation:none}
   .scg:hover .g-line{stroke:var(--h-spark-h)}
 
   /* 底部两格：数字放大、提亮，但低于主数字 */
@@ -458,7 +464,7 @@
     display:flex;align-items:center;gap:16px;padding:16px 24px;border-bottom:1px solid var(--line-2);
   }
   .bhead .lbl{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink);display:flex;align-items:center;gap:8px}
-  .bhead .lbl .dot{width:6px;height:6px;border-radius:50%;background:var(--lime);border:1px solid rgba(0,0,0,.12);animation:breathe 2.6s ease-in-out infinite}
+  .bhead .lbl .dot{width:6px;height:6px;border-radius:50%;background:var(--lime);border:1px solid rgba(0,0,0,.12)}
   .bhead .upd{margin-left:auto;font-size:12px;color:var(--muted-2);display:flex;align-items:center;gap:8px}
   .bhead .upd .live{width:5px;height:5px;border-radius:50%;background:var(--meter)}
 
@@ -566,7 +572,7 @@
   .tg-e{background:var(--tg-e-bg);color:var(--tg-e-fg)}
   .tg-a{background:var(--tg-a-bg);color:var(--tg-a-fg)}
   .tg-n{background:var(--deep);color:var(--lime);display:inline-flex;align-items:center;gap:4px}
-  .tg-n i{width:4px;height:4px;border-radius:50%;background:var(--lime);display:block;animation:breathe 2s ease-in-out infinite}
+  .tg-n i{width:4px;height:4px;border-radius:50%;background:var(--lime);display:block}
 
   .rside{display:flex;align-items:center;gap:8px}
   .ago{font-size:12px;color:var(--meter);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -669,15 +675,8 @@
   .sec-p{font-size:16px;line-height:24px;color:var(--muted);margin-top:24px;max-width:44ch}
 
   /* ---------- SHEET A：数据说明 ---------- */
-  .src{
-    background:var(--deep);border-radius:var(--r-card);padding:36px;position:relative;overflow:hidden;
-    min-height:470px;display:flex;align-items:flex-end;
-  }
-  .src img{
-    position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 34%;opacity:.5;
-    -webkit-mask-image:linear-gradient(200deg,#000 0%,rgba(0,0,0,.35) 60%,rgba(0,0,0,.1) 100%);
-    mask-image:linear-gradient(200deg,#000 0%,rgba(0,0,0,.35) 60%,rgba(0,0,0,.1) 100%);
-  }
+  /* 旧的 .src 深色图卡规则已删除：首页没有用到它，而「关于我们」里的
+     数据来源表也用了 .src，留下会把这 <table> 变成深色 flex 卡片。 */
   .srccard{
     position:relative;z-index:2;background:var(--sur);border-radius:16px;padding:20px 24px;
     width:100%;box-shadow:none;border:1px solid var(--line);
@@ -1024,7 +1023,145 @@
     .nav-panel-links a:active{transform:none}
   }
 
+  /* =====================================================================
+     02 · 关于我们 —— 章节转场（深色舞台 + 纸张抬起）
+
+     舞台 #about .seam 在视口里停 100svh；纸张 #about .about-sheet 用负上边距
+     叠在舞台上方，往下滚的时候纸张自然从下往上盖住舞台。抬起是原生滚动：
+     1:1、可倒放、不接管滚轮，也不需要逐帧计算。
+     --p（0→1，由页尾脚本写入）只负责画左边那条竖线。
+
+     选择器统一带 #about：about.css 里的 `#about *{margin:0;padding:0}`
+     优先级比单个 class 高，不加前缀会被它按掉。
+     ===================================================================== */
+  .about{position:relative;z-index:1;margin-top:0}
+  /* 与首页首屏（.shell 1240 + 32 内边距）对齐，两段像同一份版面 */
+  #about{--shell:1240px}
+  #about .seam{
+    --seam-hold:76svh;
+    position:relative;
+    height:calc(100svh + var(--seam-hold));
+    background:
+      radial-gradient(80% 52% at 16% 8%, rgba(228,242,34,.10) 0%, rgba(228,242,34,0) 60%),
+      linear-gradient(180deg,#001D21 0%,#002A31 52%,#001A1E 100%);
+    color:#F4F4F0;
+  }
+  #about .seam-pin{position:sticky;top:0;height:100svh;overflow:hidden}
+  /* 文案在「纸张还没盖上来」的那一段里垂直居中，纸一抬起来就从下往上吃掉 */
+  #about .seam-in{
+    position:relative;height:auto;min-height:var(--seam-hold);
+    max-width:1240px;margin:0 auto;padding:72px 32px 24px;
+    display:flex;flex-direction:column;justify-content:center;
+    transform:translateY(calc(var(--p, 0) * -22px));
+  }
+  #about .seam-head{
+    display:flex;align-items:center;justify-content:space-between;gap:16px;
+    font-family:var(--mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;
+    color:rgba(244,244,240,.5);
+  }
+  #about .seam-kick{display:inline-flex;align-items:center;gap:10px}
+  #about .seam-kick i{width:6px;height:6px;border-radius:50%;background:var(--lime);box-shadow:0 0 0 4px rgba(228,242,34,.14)}
+  #about .seam-hint{display:inline-flex;align-items:center;gap:8px;letter-spacing:.08em;transition:opacity .3s var(--ease)}
+  #about .seam-hint svg{width:16px;height:16px;animation:seamNudge 2.6s var(--ease) infinite}
+  @keyframes seamNudge{0%,100%{transform:translateY(-2px);opacity:.45}50%{transform:translateY(3px);opacity:1}}
+  #about .seam-body{display:flex;gap:30px;margin-top:30px;max-width:940px}
+  #about .seam-rule{position:relative;flex:0 0 2px;border-radius:2px;background:rgba(244,244,240,.14)}
+  #about .seam-rule i{
+    position:absolute;inset:0;border-radius:2px;background:var(--lime);
+    transform-origin:top center;transform:scaleY(var(--p, 0));
+  }
+  #about .seam-copy{min-width:0}
+  #about .seam-say{
+    margin:0;font-size:clamp(32px,4.5vw,60px);line-height:1.08;font-weight:400;
+    letter-spacing:-.025em;color:#F7F7F2;
+  }
+  #about .seam-idx{display:flex;flex-wrap:wrap;gap:12px 40px;margin-top:28px}
+  #about .seam-idx a{display:inline-flex;align-items:baseline;gap:10px;font-size:14px;color:rgba(244,244,240,.6);transition:color .18s var(--ease)}
+  #about .seam-idx a b{font-family:var(--mono);font-size:11px;font-weight:400;letter-spacing:.14em;color:rgba(228,242,34,.78)}
+  #about .seam-idx a:hover{color:#F7F7F2}
+  #about .seam-idx a:hover span{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px;text-decoration-color:rgba(228,242,34,.6)}
+  #about .seam-idx a:focus-visible,#about .seam-hint:focus-visible{outline:2px solid var(--lime);outline-offset:4px;border-radius:2px}
+
+  /* 「进入关于我们」：点一下直接滑到纸张这一屏（过程里正好走完转场） */
+  #about .seam-cta{
+    display:inline-flex;align-items:center;gap:10px;width:max-content;
+    margin-top:30px;padding:14px 22px;border-radius:10px;
+    background:var(--lime);color:#0B1210;font-size:14px;font-weight:500;letter-spacing:-.01em;
+    transition:filter .18s var(--ease),transform .18s var(--ease);
+  }
+  #about .seam-cta svg{width:14px;height:14px;flex:0 0 14px}
+  #about .seam-cta:hover{filter:brightness(1.06)}
+  #about .seam-cta:active{transform:translateY(1px)}
+  #about .seam-cta:focus-visible{outline:2px solid #fff;outline-offset:3px}
+  #about-us{scroll-margin-top:0}
+
+  /* 纸张：顶部圆角 + 一道柔和的边，滚动时一直压在舞台上面 */
+  #about .about-sheet{
+    position:relative;z-index:2;margin-top:-100svh;
+    background:var(--paper);
+    border-radius:28px 28px 0 0;
+    box-shadow:0 -26px 70px -26px rgba(0,29,33,.55);
+    padding-bottom:88px;
+  }
+  html[data-theme="dark"] #about .about-sheet{
+    box-shadow:0 -1px 0 rgba(255,255,255,.10),0 -26px 70px -26px rgba(0,0,0,.8);
+  }
+  #about .sheet-grip{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:3;pointer-events:none}
+  #about .sheet-grip i{display:block;width:46px;height:4px;border-radius:9999px;background:rgba(0,29,33,.16)}
+  html[data-theme="dark"] #about .sheet-grip i{background:rgba(255,255,255,.2)}
+
+  /* 关于我们首屏：不再从导航底下钻出来（nav 一直是 sticky） */
+  #about .hero{margin-top:0;padding-top:72px;border-radius:28px 28px 0 0;box-shadow:none}
+  #about .hero-in{padding-top:76px}
+  #about .hero h1{max-width:900px}
+
+  /* 首页遗留的 .dark 会把「收藏入队」里那张深色小卡撑出 12px 外边距 */
+  #about .p-qcard.dark{margin:0}
+
+  /* 首屏入场推迟到纸张抬起来那一刻；没有 JS 时照常播放 */
+  html.js #about .hero h1,
+  html.js #about .hero h1 em,
+  html.js #about .hero .lede,
+  html.js #about .hero-stats .st{animation-play-state:paused}
+  html.js #about.in .hero h1,
+  html.js #about.in .hero h1 em,
+  html.js #about.in .hero .lede,
+  html.js #about.in .hero-stats .st{animation-play-state:running}
+  #about.in .seam-hint{opacity:0}
+
+  /* 导航里的「关于我们」：读到这一段时点亮 */
+  .nav-about{position:relative}
+  .nav-about.on{color:var(--nfg)}
+  .nav-about.on::after{content:'';position:absolute;left:0;right:0;bottom:-6px;height:2px;border-radius:2px;background:var(--lime)}
+  #about{scroll-margin-top:0}
+
+  @media (max-width:760px){
+    #about .seam{--seam-hold:62svh}
+    #about .seam-in{padding:64px 24px 20px}
+    #about .seam-body{gap:18px;margin-top:22px}
+    #about .seam-say{font-size:clamp(27px,8vw,38px)}
+    #about .seam-idx{gap:10px 24px;margin-top:22px}
+    #about .about-sheet{border-radius:20px 20px 0 0;padding-bottom:56px}
+    #about .hero{padding-top:56px;border-radius:20px 20px 0 0}
+  }
+
+  /* 减少动态效果：不固定、不覆盖，章节文案与正文按普通区块依次排开 */
+  @media (prefers-reduced-motion:reduce){
+    #about .seam{height:auto;min-height:0}
+    #about .seam-pin{position:static;height:auto}
+    #about .seam-in{height:auto;padding:88px 32px 64px;transform:none}
+    #about .seam-rule i{transform:none}
+    #about .seam-hint{display:none}
+    #about .about-sheet{margin-top:0;border-radius:0;box-shadow:none}
+    #about .sheet-grip{display:none}
+    #about .hero{padding-top:0;border-radius:0}
+  }
+
 </style></head>
+
+
+
+
 <body>
 
 <!-- ============================ NAV ============================ -->
@@ -1048,7 +1185,7 @@
       <button class="theme-btn" id="themeBtn" type="button" aria-label="切换到深色模式" title="浅色 / 深色">
         <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8Z"/></svg>
         <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2M12 19.6v2M2.4 12h2M19.6 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/></svg>
-      </button>      <a class="nav-about" href="/about">关于我们</a>
+      </button>      <a class="nav-about" href="#about-us">关于我们</a>
       <a class="login" href="/app">进入工作台</a>
     </div>
     <button class="nav-burger" id="navBurger" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="navPanel">
@@ -1069,7 +1206,7 @@
       <a href="/app#jobs">岗位看板</a>
       <a href="/app#ats">ATS 优化</a>
       <a href="/app#mock">AI Mock</a>
-      <a href="/about">关于我们</a>
+      <a href="#about-us">关于我们</a>
       <a class="nav-panel-cta" href="/app">进入工作台</a>
     </nav>
   </div>
@@ -1207,6 +1344,476 @@
   </div>
 </header>
 
+
+<!-- ==== ABOUT BLOCK START ==== -->
+<!-- ============================ 02 · 关于我们 ============================ -->
+<section class="about" id="about">
+
+  <!-- 章节舞台：滚到这里先停住一屏，纸张从下面盖上来 -->
+  <div class="seam">
+    <div class="seam-pin">
+      <div class="seam-in">
+        <div class="seam-head">
+          <span class="seam-kick"><i></i>About · 关于我们</span>
+          <span class="seam-hint">继续下滑
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v13"/><path d="m6.5 12.5 5.5 5.5 5.5-5.5"/></svg>
+          </span>
+        </div>
+        <div class="seam-body">
+          <span class="seam-rule" aria-hidden="true"><i></i></span>
+          <div class="seam-copy">
+            <h2 class="seam-say">关于这个站，<br />先把底交出来。</h2>
+            <a class="seam-cta" href="#about-us">进入关于我们
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v13"/><path d="m6.5 12.5 5.5 5.5 5.5-5.5"/></svg>
+            </a>
+            <nav class="seam-idx" aria-label="关于我们 · 章节">
+              <a href="#why"><b>01</b><span>这个站怎么来的</span></a>
+              <a href="#sources"><b>02</b><span>数据从哪来</span></a>
+              <a href="#bounds"><b>03</b><span>什么不做</span></a>
+            </nav>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 纸：从下方抬起盖住舞台，之后就是关于我们自己的版面 -->
+  <div class="about-sheet" id="about-us">
+    <div class="sheet-grip" aria-hidden="true"><i></i></div>
+
+<!-- ============================ HERO ============================ -->
+<header class="hero">
+  <div class="shell hero-in">
+    <h1>把校招的<em>细枝末节</em>，<br>先替你看完。</h1>
+    <p class="lede">Liorvix 是一个面向国际学生的全球校招岗位库。我们不写攻略、不灌焦虑，只做一件事：让薪资、届别、签证态度都写在明面上，再借 ATS 优化和 AI Mock 把「能不能投、值不值得投」算清楚。</p>
+    <div class="hero-stats">
+      <div class="st"><b>1,284</b><span>当前在招岗位</span><small>覆盖 38 个国家和地区，只收录 New Grad / Entry</small></div>
+      <div class="st"><b>15 min</b><span>数据核对间隔</span><small>过期即下线，下线写进日志，不悄悄消失</small></div>
+      <div class="st"><b>94%</b><span>岗位写明薪资</span><small>剩下 6% 标「未公开」，不猜区间</small></div>
+      <div class="st"><b>0 条</b><span>留存你的简历</span><small>解析在当前会话内完成，关页面即结束</small></div>
+    </div>
+  </div>
+</header>
+
+<!-- ============================ 01 为什么是我们 ============================ -->
+<section class="sheet shell" id="why">
+  <h2>先是两个人在投简历，然后才有了这个站。</h2>
+  <div class="why">
+    <div class="note">
+      <p>2024 年秋天，我们分别从上海和多伦多投同一批岗位。收到第 40 封拒信之后才发现：一半时间花在核对这家到底 sponsor 不 sponsor，另一半花在把简历改成 JD 的样子。</p>
+      <p>于是先做了一张表：岗位、薪资、届别、签证，全部对着官网核一遍。表越做越大，后来就成了今天的 Liorvix。</p>
+      <p class="gray">我们不做求职辅导，也不卖内推。这个站的用处只有一个：把决定「要不要投」的那点信息，一次给全。</p>
+      <div class="sig">
+        <span class="av">李</span>
+        <div class="who">
+          <b>李同学</b>
+          <span>Founder · Shanghai / Toronto</span>
+        </div>
+      </div>
+    </div>
+    <div class="prins">
+      <div class="prin">
+        <span class="no">原则 01</span>
+        <h3>每个岗位只记事实</h3>
+        <p>薪资、届别、签证、办公地，来自公司官网或官方公告；查不到的字段标「未公开」，不补平均值、不猜区间。</p>
+      </div>
+      <div class="prin">
+        <span class="no">原则 02</span>
+        <h3>工具只做一件事</h3>
+        <p>ATS 只看关键词命中，Mock 只按这份 JD 出题。各自给结论，不互相导流，也不把结果包装成「保过」。</p>
+      </div>
+      <div class="prin">
+        <span class="no">原则 03</span>
+        <h3>不收简历做资产</h3>
+        <p>简历解析只在点开分析的那一刻发生，结果在这台设备上就结束了。我们没有任何「简历库」可以拿去卖。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 02 一条链路 ============================ -->
+<section class="chain shell" id="chain">
+  <h2>一条链路，三步走完。</h2>
+  <p class="sec-sub">从看见岗位，到走进面试间。三步都能单独用；串起来，才是一次完整的投递。</p>
+  <div class="chain-steps">
+    <div class="cstep">
+      <span class="num">STEP 01</span>
+      <h3>筛出真能投的</h3>
+      <p>先过签证与届别，再看薪资和办公地。投不了的岗位，不该占掉你一次点击。</p>
+      <div class="fit">按地区 · 职能 · 届别 · 签证筛选</div>
+      <div class="cshot">
+        <div class="m-board">
+          <div class="m-row">
+            <span class="m-tile">V</span>
+            <div><div class="m-l1">Software Engineer, Robotics</div><div class="m-l2">Volt Robotics · Palo Alto</div></div>
+            <span class="m-pay">$140K+</span>
+          </div>
+          <div class="m-row">
+            <span class="m-tile">A</span>
+            <div><div class="m-l1">Quant Analyst, Summer 2027</div><div class="m-l2">Aurora Bank · Toronto</div></div>
+            <span class="m-pay">CAD 45</span>
+          </div>
+          <div class="m-row">
+            <span class="m-tile">M</span>
+            <div><div class="m-l1">Data Engineer, Clinical</div><div class="m-l2">Meridian Health · Boston</div></div>
+            <span class="m-pay">$135K+</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cstep">
+      <span class="num">STEP 02</span>
+      <h3>投之前过一遍 ATS</h3>
+      <p>把 JD 关键词和你的简历对齐，缺什么先补什么，再把建议复制回去改。</p>
+      <div class="fit">关键词命中率 · 缺口 · 优先级</div>
+      <div class="cshot">
+        <div class="m-ats">
+          <div class="m-ring"><span class="m-score">72</span></div>
+          <div class="m-bars">
+            <div><div class="m-lab">关键词</div><div class="m-bar"><em style="--w:72%"></em><i>18/25</i></div></div>
+            <div><div class="m-lab">量化结果</div><div class="m-bar"><em style="--w:50%"></em><i>3/6</i></div></div>
+            <div><div class="m-lab">格式</div><div class="m-bar"><em style="--w:90%"></em><i>9/10</i></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cstep">
+      <span class="num">STEP 03</span>
+      <h3>面之前跑一轮 Mock</h3>
+      <p>按这份 JD 出 6 道题，25 分钟。先被问一遍，上场时才不像第一次听。</p>
+      <div class="fit">6 道题 · 25 分钟 · 逐题反馈</div>
+      <div class="cshot">
+        <div class="m-mock">
+          <div class="m-q">Q 03 / 06</div>
+          <div class="m-qt">挑一个你独立负责的项目：目标是什么，指标怎么定的，最后差在哪。</div>
+          <div class="m-a"><u></u><u></u></div>
+          <div class="m-wave"><s></s><s></s><s></s><s></s><s></s></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 03 边界 ============================ -->
+<section class="bounds shell" id="bounds">
+  <h2>边界写在前面，比承诺有用。</h2>
+  <div class="bd-list">
+    <div class="bd">
+      <span class="num">01</span>
+      <h3>不代投、不卖内推</h3>
+      <p>我们不会替你把简历发给任何公司，也没有「保过」渠道。每一个投递按钮，都通向公司自己的页面。</p>
+    </div>
+    <div class="bd">
+      <span class="num">02</span>
+      <h3>不隐藏薪资</h3>
+      <p>没写薪资的岗位照样进库，但会明确标「未公开」。不用一个估算的数字，让你误判值不值得投。</p>
+    </div>
+    <div class="bd">
+      <span class="num">03</span>
+      <h3>不留你的简历</h3>
+      <p>解析在会话内完成，关掉页面就结束。我们的服务器上没有你的简历副本，也没有可导出的「人才库」。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 04 数据从哪来 ============================ -->
+<section class="sheet shell" id="sources">
+  <h2>数据从哪来，怎么核对。</h2>
+  <p class="sec-sub">只收录能公开核对的岗位。每条记录都带来源和最近一次核对的时间。</p>
+  <table class="src">
+    <thead>
+      <tr><th>来源</th><th>收录什么</th><th>频率</th><th>口径</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td data-th="来源">公司官网招聘页</td>
+        <td data-th="收录什么">岗位、薪资、办公地、届别</td>
+        <td data-th="频率">每 15 分钟比对一次</td>
+        <td data-th="口径">以官网原文为准，官网一改这里就改</td>
+      </tr>
+      <tr>
+        <td data-th="来源">校招官网与公告</td>
+        <td data-th="收录什么">开岗时间、目标届别、签证态度</td>
+        <td data-th="频率">每日 06:00 全量重扫</td>
+        <td data-th="口径">官方公告优先于第三方转载</td>
+      </tr>
+      <tr>
+        <td data-th="来源">内推与社群公开帖</td>
+        <td data-th="收录什么">冷门岗位的线索</td>
+        <td data-th="频率">人工核过后才进库</td>
+        <td data-th="口径">必须附可点的官方链接，否则不收</td>
+      </tr>
+      <tr>
+        <td data-th="来源">用户反馈</td>
+        <td data-th="收录什么">已下线、已关闭、信息有误</td>
+        <td data-th="频率">48 小时内处理</td>
+        <td data-th="口径">核对后下线或修正，并在日志里留痕</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="src-note">缺失字段一律标「未公开」。岗位下线后保留 7 天可查日志，方便你回看当时看到的信息。</p>
+</section>
+
+
+<!-- ============================ 05 使用演示 ============================ -->
+<section class="demo shell" id="demo">
+  <h2>从筛岗位到 Mock，四步走完。</h2>
+  <p class="sec-sub">四步逐章展开：筛选 → 收藏入队 → ATS 优化 → AI Mock。约 9 秒轮转一章，点任意章节可跳转。</p>
+
+  <div class="p-board" id="demoPlayer">
+        <!-- 01 筛选 -->
+        <div class="p-scene on" data-scene="0">
+          <div class="p-head">
+            <span class="p-no">01</span>
+            <div><h3>先筛出真能投的岗位</h3><p>地区、职能、届别三层过滤，签证态度与薪资直接标在卡片上。</p></div>
+            <span class="p-badge">22 → 3</span>
+          </div>
+          <div class="p-searchbig">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="7"></circle><path d="M20 20l-4.4-4.4"></path>
+            </svg>
+            <span class="p-query">Data Engineer · Boston</span><span class="p-caret"></span>
+          </div>
+          <div class="p-chiprow">
+            <span class="p-chip on">地区</span><span class="p-chip on">职能</span><span class="p-chip on">届别</span>
+            <span class="p-chip">签证友好</span><span class="p-chip">最新发布</span>
+          </div>
+          <div class="p-jobs">
+            <div class="p-job">
+              <span class="p-logo">M</span>
+              <div><b>Data Engineer, Clinical Pipeline</b><small>Meridian Health · Boston · Entry</small></div>
+              <span class="p-fit">可投 · OPT</span>
+            </div>
+            <div class="p-job">
+              <span class="p-logo">K</span>
+              <div><b>Software Engineer, Payments</b><small>Kestrel · London · Mid</small></div>
+              <span class="p-fit warn">需赞助</span>
+            </div>
+          </div>
+          <div class="p-listfoot"><span>共 22 条 · 已筛 3 条</span><span>第 1 / 1 页</span></div>
+          <svg class="p-cursor c1" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M3 2l16 9.6-6.9 1 3.9 7.9-2.9 1.4-3.9-8L3 17z" fill="rgba(12,22,24,.9)" stroke="#C9D84A" stroke-width="1.35" stroke-linejoin="round"/></svg>
+          <span class="p-ripple r1"></span>
+        </div>
+
+        <!-- 02 收藏 -->
+        <div class="p-scene" data-scene="1">
+          <div class="p-head">
+            <span class="p-no">02</span>
+            <div><h3>一次收藏，两处待办</h3><p>收藏的岗位同时进入 ATS 与 AI Mock 队列，不用重复录入。</p></div>
+          </div>
+          <div class="p-split">
+            <div class="p-focus">
+              <span class="p-logo">M</span>
+              <b>Data Engineer, Clinical Pipeline</b>
+              <small>Meridian Health · Boston · Entry<br>$135K–165K · 接受 OPT</small>
+              <div class="p-heartline"><span class="p-heart"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 21s-7.2-4.7-9.2-8.8C1.2 8.6 3 5.5 6.4 5.5c2.1 0 3.6 1.1 4.6 2.6 1-1.5 2.5-2.6 4.6-2.6 3.4 0 5.2 3.1 3.6 6.7C19.2 16.3 12 21 12 21z" fill="currentColor"/></svg></span>点一下爱心 · 自动加入两条待办</div>
+            </div>
+            <div class="p-arrowcol"><span>→</span>自动<br>生成</div>
+            <div class="p-queue">
+              <span class="p-qlabel">QUEUE · 同步生成</span>
+              <div class="p-qcard"><i></i><div><b>ATS 待优化</b><small>按这份 JD 对齐关键词</small></div><em>1</em></div>
+              <div class="p-qcard dark"><i></i><div><b>AI Mock 待模拟</b><small>用同一份 JD 出 6 道题</small></div><em>1</em></div>
+            </div>
+          </div>
+          <div class="p-footnote">同一个岗位、同一份 JD：收藏一次，两个环节都不用重复录入。</div>
+          <svg class="p-cursor c2" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 2l16 9.6-6.9 1 3.9 7.9-2.9 1.4-3.9-8L3 17z" fill="rgba(12,22,24,.9)" stroke="#C9D84A" stroke-width="1.35" stroke-linejoin="round"/></svg>
+          <span class="p-ripple r2"></span>
+        </div>
+
+        <!-- 03 ATS -->
+        <div class="p-scene" data-scene="2">
+          <div class="p-head">
+            <span class="p-no">03</span>
+            <div><h3>按 JD 对齐，补上关键词</h3><p>不改事实，只改表达；给出命中率与可直接采纳的改法。</p></div>
+            <span class="p-badge">已优化</span>
+          </div>
+          <div class="p-atsgrid">
+            <div class="p-ring" id="atsDemoRing"><div><span id="atsDemoNum">68%</span><u>ATS SCORE</u></div></div>
+            <div class="p-kws">
+              <div class="p-kw"><span>关键词命中</span><em><i style="--w:96%"></i></em><u>24/25</u></div>
+              <div class="p-kw"><span>量化结果</span><em><i style="--w:78%"></i></em><u>6/6</u></div>
+              <div class="p-kw"><span>格式规范</span><em><i style="--w:88%"></i></em><u>9/10</u></div>
+              <div class="p-kw"><span>ATS 可读</span><em><i style="--w:92%"></i></em><u>4/4</u></div>
+              <div class="p-kwsnote">只调整表达与关键词，不虚构经历。</div>
+            </div>
+          </div>
+          <div class="p-callout"><span>下一步：用这份优化版直接跑 AI Mock</span><b>→</b></div>
+          <svg class="p-cursor c3" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 2l16 9.6-6.9 1 3.9 7.9-2.9 1.4-3.9-8L3 17z" fill="rgba(12,22,24,.9)" stroke="#C9D84A" stroke-width="1.35" stroke-linejoin="round"/></svg>
+          <span class="p-ripple r3"></span>
+        </div>
+
+        <!-- 04 Mock -->
+        <div class="p-scene" data-scene="3">
+          <div class="p-head">
+            <span class="p-no">04</span>
+            <div><h3>用同一份 JD 先模拟一轮</h3><p>6 道题、约 25 分钟，答完给分项报告，再决定投不投。</p></div>
+          </div>
+          <div class="p-mockgrid">
+            <div class="p-mock">
+              <div class="p-mhead"><span class="p-q">Q 03 / 06</span><span class="p-time" id="mockDemoTimer">24:58</span></div>
+              <p class="p-mq">抽一个你独立负责的项目：目标是什么、指标怎么定的，最后差在哪？</p>
+              <span class="p-mtag">建议 90 秒 · 可跳过</span>
+              <div class="p-mlines"><i></i><i></i><i></i></div>
+              <span class="p-mbtn">提交本题 →</span>
+              <div class="p-wave"><s></s><s></s><s></s><s></s><s></s></div>
+            </div>
+            <div class="p-reportcard">
+              <span class="p-rlabel">本轮报告</span>
+              <div class="p-score">82<small>/ 100</small></div>
+              <div class="p-scoreline">表达结构最好，追问应对最弱</div>
+              <div class="p-rrow"><span>表达</span><em><i style="--w:84%"></i></em><u>84</u></div>
+              <div class="p-rrow"><span>数据</span><em><i style="--w:79%"></i></em><u>79</u></div>
+              <div class="p-rrow"><span>追问</span><em><i style="--w:83%"></i></em><u>83</u></div>
+            </div>
+          </div>
+          <div class="p-mockfoot">答完自动生成分项报告 · 可回看逐题回答 · 不影响投递</div>
+          <svg class="p-cursor c4" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 2l16 9.6-6.9 1 3.9 7.9-2.9 1.4-3.9-8L3 17z" fill="rgba(12,22,24,.9)" stroke="#C9D84A" stroke-width="1.35" stroke-linejoin="round"/></svg>
+          <span class="p-ripple r4"></span>
+        </div>
+
+    <div class="p-board-foot">
+      <span class="p-live"><b></b>AUTO</span>
+      <p class="p-cap" id="demoCap">01 · 地区、职能、届别三层过滤，签证与薪资直接标在卡片上。</p>
+      <span class="p-time" id="demoTime">00:00 / 00:09</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ FAQ ============================ -->
+<section class="faqsec" id="faq" data-intro="pending">
+  <div class="shell">
+    <h2 class="stf-title" id="faqTitle" data-text="ASK US|ANYTHING"></h2>
+    <p class="faq-cn"><b>FAQ</b>五个最常被问到的，其余的写信问我们就好。</p>
+
+    <div class="stf-ticker" aria-hidden="true">
+      <div class="stf-ticker-mask">
+        <div class="stf-track">
+          <div class="stf-run">
+            <span>更新频率</span><span>签证态度</span><span>积分怎么算</span><span>ATS 给什么</span><span>简历去哪了</span><span>怎么联系</span>
+          </div>
+          <div class="stf-run">
+            <span>更新频率</span><span>签证态度</span><span>积分怎么算</span><span>ATS 给什么</span><span>简历去哪了</span><span>怎么联系</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <ul class="stf-list" id="faqList">
+      <li class="stf-item" id="q-15min" data-state="closed">
+        <span class="stf-fill" aria-hidden="true"></span>
+        <h3 class="stf-h">
+          <button type="button" class="stf-btn" aria-expanded="false" aria-controls="a-15min">
+            <span class="stf-row"><span class="stf-label">岗位多久更新一次？</span><span class="stf-cell"><svg class="stf-plus" viewBox="0 0 17 17" fill="none" aria-hidden="true"><path d="M8.5 1v15M1 8.5h15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></span></span>
+            <span class="stf-row stf-row--inv" aria-hidden="true"><span class="stf-label">岗位多久更新一次？</span><span class="stf-cell"><svg class="stf-plus" viewBox="0 0 17 17" fill="none"><path d="M8.5 1v15M1 8.5h15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></span></span>
+          </button>
+        </h3>
+        <div class="stf-panel" id="a-15min" role="region">
+          <div class="stf-panel-in">
+            <div class="stf-answer">
+              <div class="stf-text"><p>每 15 分钟与来源比对一次：新岗位即时入库，关闭的岗位即时下线。每次核对都会记一条日志，你可以看到某个岗位最后一次被确认在招的时间。</p></div>
+            </div>
+          </div>
+        </div>
+      </li>
+
+      <li class="stf-item" id="q-visa" data-state="closed">
+        <span class="stf-fill" aria-hidden="true"></span>
+        <h3 class="stf-h">
+          <button type="button" class="stf-btn" aria-expanded="false" aria-controls="a-visa">
+            <span class="stf-row"><span class="stf-label">只收 sponsor 的岗位吗？</span><span class="stf-cell"><svg class="stf-plus" viewBox="0 0 17 17" fill="none" aria-hidden="true"><path d="M8.5 1v15M1 8.5h15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></span></span>
+            <span class="stf-row stf-row--inv" aria-hidden="true"><span class="stf-label">只收 sponsor 的岗位吗？</span><span class="stf-cell"><svg class="stf-plus" viewBox="0 0 17 17" fill="none"><path d="M8.5 1v15M1 8.5h15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></span></span>
+          </button>
+        </h3>
+        <div class="stf-panel" id="a-visa" role="region">
+          <div class="stf-panel-in">
+            <div class="stf-answer">
+              <div class="stf-text"><p>不只看 sponsor 的。所有 New Grad / Entry 且国际生可投的岗位都会收，但签证态度必须标清楚：<b>明确 sponsor</b>、<b>需自行确认</b>、<b>不 sponsor</b>。三种标签都来自官方原文或招聘页 FAQ，不做推断。</p></div>
+            </div>
+          </div>
+        </div>
+      </li>
+
+      <li class="stf-item" id="q-free" data-state="closed">
+        <span class="stf-fill" aria-hidden="true"></span>
+        <h3 class="stf-h">
+          <button type="button" class="stf-btn" aria-expanded="false" aria-controls="a-free">
+            <span class="stf-row"><span class="stf-label">用 ATS 和 AI Mock 要钱吗？</span><span class="stf-cell"><svg class="stf-plus" viewBox="0 0 17 17" fill="none" aria-hidden="true"><path d="M8.5 1v15M1 8.5h15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></span></span>
+            <span class="stf-row stf-row--inv" aria-hidden="true"><span class="stf-label">用 ATS 和 AI Mock 要钱吗？</span><span class="stf-cell"><svg class="stf-plus" viewBox="0 0 17 17" fill="none"><path d="M8.5 1v15M1 8.5h15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></span></span>
+          </button>
+        </h3>
+        <div class="stf-panel" id="a-free" role="region">
+          <div class="stf-panel-in">
+            <div class="stf-answer">
+              <div class="stf-text"><p>浏览与收藏免费，不需要注册。ATS 优化与 AI Mock 走积分：注册送 <b>1,000</b> 分，ATS 一次 <b>10</b> 分，AI Mock 一次 <b>20</b> 分，执行时立即扣除。每一笔都记在「积分流水」里，附带时间和扣后余额。</p></div>
+            </div>
+          </div>
+        </div>
+      </li>
+
+      <li class="stf-item" id="q-ats-edit" data-state="closed">
+        <span class="stf-fill" aria-hidden="true"></span>
+        <h3 class="stf-h">
+          <button type="button" class="stf-btn" aria-expanded="false" aria-controls="a-ats-edit">
+            <span class="stf-row"><span class="stf-label">ATS 会直接帮我改简历吗？</span><span class="stf-cell"><svg class="stf-plus" viewBox="0 0 17 17" fill="none" aria-hidden="true"><path d="M8.5 1v15M1 8.5h15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></span></span>
+            <span class="stf-row stf-row--inv" aria-hidden="true"><span class="stf-label">ATS 会直接帮我改简历吗？</span><span class="stf-cell"><svg class="stf-plus" viewBox="0 0 17 17" fill="none"><path d="M8.5 1v15M1 8.5h15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></span></span>
+          </button>
+        </h3>
+        <div class="stf-panel" id="a-ats-edit" role="region">
+          <div class="stf-panel-in">
+            <div class="stf-answer">
+              <div class="stf-text"><p>不代写。它给你三样东西：命中了哪些关键词、缺了哪些、先改哪一条。建议可以一条条复制回去，自己动手改——因为只有你知道那段经历真实的样子。</p></div>
+            </div>
+          </div>
+        </div>
+      </li>
+
+      <li class="stf-item" id="q-resume" data-state="closed">
+        <span class="stf-fill" aria-hidden="true"></span>
+        <h3 class="stf-h">
+          <button type="button" class="stf-btn" aria-expanded="false" aria-controls="a-resume">
+            <span class="stf-row"><span class="stf-label">我的简历会被保存吗？</span><span class="stf-cell"><svg class="stf-plus" viewBox="0 0 17 17" fill="none" aria-hidden="true"><path d="M8.5 1v15M1 8.5h15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></span></span>
+            <span class="stf-row stf-row--inv" aria-hidden="true"><span class="stf-label">我的简历会被保存吗？</span><span class="stf-cell"><svg class="stf-plus" viewBox="0 0 17 17" fill="none"><path d="M8.5 1v15M1 8.5h15" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></span></span>
+          </button>
+        </h3>
+        <div class="stf-panel" id="a-resume" role="region">
+          <div class="stf-panel-in">
+            <div class="stf-answer">
+              <div class="stf-text"><p>不会。解析只发生在你点开分析的那一次请求里，返回结果后就丢弃。关掉页面即结束，服务器上不留副本，也没有可导出的「人才库」。</p></div>
+            </div>
+          </div>
+        </div>
+      </li>
+    </ul>
+
+    <div class="stf-contact">
+      <p>还有没被回答的问题？</p>
+      <a class="stf-cta" href="mailto:hi@liorvix.com">
+        <span>写信给我们
+          <svg viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M3 9h11M10 4.5 14.5 9 10 13.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span aria-hidden="true">写信给我们
+          <svg viewBox="0 0 18 18" fill="none"><path d="M3 9h11M10 4.5 14.5 9 10 13.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ CTA ============================ -->
+<section class="cta shell">
+  <h2>先看看现在在招的那些岗位。</h2>
+  <p>1,284 条岗位、全部明码。浏览与收藏不需要注册；觉得有用，再进工作台跑 ATS 和 Mock。</p>
+  <div class="cta-acts">
+    <a class="btn btn-lime" href="/#board">浏览全部岗位
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+    </a>
+    <a class="btn btn-ghost" href="/app">进入工作台</a>
+  </div>
+</section>
+  </div>
+</section>
+<!-- ==== ABOUT BLOCK END ==== -->
+
 <!-- ============================ FOOTER ============================ -->
 <footer class="foot">
   <div class="foot-in">
@@ -1231,7 +1838,7 @@
         <li><a href="/app#jobs">岗位看板</a></li>
         <li><a href="/app#ats">ATS 优化</a></li>
         <li><a href="/app#mock">AI Mock</a></li>
-        <li><a href="/about">关于我们</a></li>
+        <li><a href="#about-us">关于我们</a></li>
         <li><a href="/app">进入工作台</a></li>
       </ul>
     </div>
@@ -1639,9 +2246,13 @@ document.addEventListener('keydown',e=>{
     if(mins>=6) sweep();
     later(loopClock,22000,27000);
   }
-  later(loopJob,5000,9000);
-  later(loopExp,14000,22000);
-  later(loopClock,16000,22000);
+  /* 关掉这圈「假实时」轮转：数字每 9–17 秒自己跳一次、最近核对时间也跟着变，
+     整块看板一直在动，读起来像页面在反复刷新。岗位本来就是示例数据，
+     这里停在首屏的静态数字上，要恢复自动跳动把下面四行注释去掉即可。 */
+  // later(loopJob,5000,9000);
+  // later(loopExp,14000,22000);
+  // later(loopClock,16000,22000);
+  window.__lrxFeedPaused = { loopJob, loopExp, loopClock, incoming, expired, sweep };
 })();
 
 /* 首屏数据组件：sparkline 由序列画出来 */
@@ -1799,6 +2410,60 @@ render(); paintChips();
   });
   const onChange=()=>{ if(!mq.matches) close(false); };
   if(mq.addEventListener) mq.addEventListener('change',onChange); else if(mq.addListener) mq.addListener(onChange);
+})();
+</script>
+
+<script src="/about.js"></script>
+<script>
+/* =====================================================================
+   02 · 关于我们 —— 章节转场的滚动驱动
+
+   纸张抬起本身是原生滚动（.about-sheet 的 -100svh 上边距），这里只做三件
+   轻活：把滚动进度写进 --p 画左边那条竖线、纸张盖过一半时给 #about 打 .in
+   （首屏入场与数字累计等这个信号）、顺带点亮导航里的「关于我们」。
+   减少动态效果时整段不接管。
+   ===================================================================== */
+(function(){
+  var about=document.getElementById('about');
+  if(!about) return;
+  var seam=about.querySelector('.seam');
+  var sheet=about.querySelector('.about-sheet');
+  var navAbout=document.querySelector('.nav-about');
+  if(!seam||!sheet) return;
+
+  var reduce=false;
+  try{ reduce=matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+
+  function clamp(v){ return v<0?0:v>1?1:v; }
+  var raf=0, lastOn=false;
+
+  function paint(){
+    raf=0;
+    var vh=window.innerHeight||1;
+    /* p: 纸张顶边从视口底部走到页顶 → 0 → 1 */
+    var p=clamp((vh-sheet.getBoundingClientRect().top)/vh);
+    seam.style.setProperty('--p',p.toFixed(3));
+    if(p>0.55) about.classList.add('in');
+
+    var r=about.getBoundingClientRect();
+    var on=r.top<vh*0.5 && r.bottom>vh*0.5;
+    if(on!==lastOn){
+      lastOn=on;
+      if(navAbout){
+        navAbout.classList.toggle('on',on);
+        if(on) navAbout.setAttribute('aria-current','true');
+        else navAbout.removeAttribute('aria-current');
+      }
+    }
+  }
+  function onScroll(){ if(!raf) raf=requestAnimationFrame(paint); }
+
+  if(!reduce){
+    window.addEventListener('scroll',onScroll,{passive:true});
+    window.addEventListener('resize',onScroll,{passive:true});
+    window.addEventListener('load',onScroll);
+  }
+  onScroll();
 })();
 </script>
 </body>

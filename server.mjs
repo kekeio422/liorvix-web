@@ -115,8 +115,21 @@ const PUBLIC_FILES = new Set([
   'bridge.js',
   'config.js',
   'style.css',
+  // 关于我们已经并进首页：内容样式与交互单独成文件，仍按站点根加载。
+  'about.css',
+  'about.js',
 ]);
 const PUBLIC_DIRS = ['assets', 'js'];
+
+// `/about` used to be its own document; the content now lives inside the
+// homepage scroll (`/#about`). Redirect the old URL instead of keeping two
+// copies. 302 rather than 301 on purpose: this site ships by replacing files
+// in place, and a permanent redirect cached in a browser cannot be undone.
+const REDIRECTS = new Map([
+  ['/about', '/#about-us'],
+  ['/about/', '/#about-us'],
+  ['/about.html', '/#about-us'],
+]);
 
 // Human-facing clean routes. `index.html` stays the workspace SPA because its
 // absolute asset URLs (/js/main.js, /style.css, /assets/*) must keep resolving from
@@ -336,6 +349,12 @@ const server = http.createServer((req, res) => {
       return;
     }
     proxy(req, res, { timeoutMs: NEXT_ASSET_TIMEOUT_MS, kind: 'next' });
+    return;
+  }
+  const redirect = REDIRECTS.get(pathname);
+  if (redirect) {
+    res.writeHead(302, securityFor({ Location: redirect, 'Cache-Control': 'no-store' }));
+    res.end();
     return;
   }
   serveStatic(req, res).catch((error) => {
