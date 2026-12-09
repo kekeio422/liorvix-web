@@ -1,44 +1,218 @@
-// ES module entry point; incrementally absorbs modules from app.js.
-import * as stateMod from './state.js';
-import * as uiMod from './ui.js';
-import * as queueMod from './queue.js';
-import * as queueModalsMod from './queue-modals.js';
-import * as filtersMod from './filters.js';
-import * as jobsMod from './jobs.js';
-import * as detailMod from './detail.js';
-import * as atsMod from './ats.js';
-import * as mockMod from './mock.js';
-import * as resumeMod from './resume.js';
-import * as meMod from './me.js';
-import * as matchMod from './match.js';
+// Native ES Module entrypoint: wires cross-module hooks, binds UI events, syncs bridge & storage, and boots workspace.
+import {
+  state, hooks, K_ATS, K_MOCK, K_SAVED, K_OPT, K_OFF, K_RES, K_RES_CUR,
+  lsGet, lsSet, setJobs, replaceSet, loadVocab, buildDims, applyBridgeFavorites,
+  applyCredits, applyBridgeResumes, resetList, loadFilters, hasServerFilterSelection,
+} from './state.js';
+import { $, go, toast, renderPoints, initTheme, initSidebar, initSet } from './ui.js';
+import { paintBadges, renderQueue } from './queue.js';
+import {
+  renderFilterBody, syncVisaUI, syncFilterMode, closeFilters, jobsHash,
+  parseJobsHash, applyHashFilters, applyServerFilters,
+} from './filters.js';
+import { renderJobs, scheduleSkeleton, clearSkeleton } from './jobs.js';
+import { startOpt, openRunner } from './ats.js';
+import { renderMockRunner } from './mock.js';
+import { renderRes } from './resume.js';
+import {
+  meData, applyBridgeProfile, paintMe, syncMeCard, saveParsedProfile, applyResumeFilters, initMe,
+} from './me.js';
+import { renderMatch, renderMatchBalance } from './match.js';
+import { initEvents } from './events.js';
 
-window.__LRX_MOD__ = window.__LRX_MOD__ || {};
-window.__LRX_MOD__.state = stateMod;
-window.__LRX_MOD__.ui = uiMod;
-window.__LRX_MOD__.queue = { ...queueMod, ...queueModalsMod };
-window.__LRX_MOD__.filters = filtersMod;
-window.__LRX_MOD__.jobs = jobsMod;
-window.__LRX_MOD__.detail = detailMod;
-window.__LRX_MOD__.ats = atsMod;
-window.__LRX_MOD__.mock = mockMod;
-window.__LRX_MOD__.resume = resumeMod;
-window.__LRX_MOD__.me = meMod;
-window.__LRX_MOD__.match = matchMod;
-stateMod.hooks.toast = uiMod.toast;
-stateMod.hooks.go = uiMod.go;
-stateMod.hooks.renderJobs = jobsMod.renderJobs;
-stateMod.hooks.renderFilterBody = filtersMod.renderFilterBody;
-stateMod.hooks.closeFilters = filtersMod.closeFilters;
-stateMod.hooks.jobsHash = filtersMod.jobsHash;
-stateMod.hooks.startOpt = atsMod.startOpt;
-stateMod.hooks.openRunner = atsMod.openRunner;
-stateMod.hooks.renderMockEntry = mockMod.renderMockRunner;
-stateMod.hooks.renderRes = resumeMod.renderRes;
-stateMod.hooks.meData = meMod.meData;
-stateMod.hooks.paintMe = meMod.paintMe;
-stateMod.hooks.syncMeCard = meMod.syncMeCard;
-stateMod.hooks.saveParsedProfile = meMod.saveParsedProfile;
-stateMod.hooks.applyResumeFilters = meMod.applyResumeFilters;
-stateMod.hooks.renderMatch = matchMod.renderMatch;
-stateMod.hooks.renderMatchBalance = matchMod.renderMatchBalance;
-uiMod.initTheme();
+if (window.LXR) window.LXR._moduleEntry = true;
+
+hooks.toast = toast;
+hooks.go = go;
+hooks.renderPoints = renderPoints;
+hooks.renderFilterBody = renderFilterBody;
+hooks.closeFilters = closeFilters;
+hooks.renderQueue = renderQueue;
+hooks.renderMatch = renderMatch;
+hooks.renderMatchBalance = renderMatchBalance;
+hooks.renderRes = renderRes;
+hooks.jobsHash = jobsHash;
+hooks.renderJobs = renderJobs;
+hooks.startOpt = startOpt;
+hooks.openRunner = openRunner;
+hooks.renderMockEntry = renderMockRunner;
+hooks.meData = meData;
+hooks.paintMe = paintMe;
+hooks.syncMeCard = syncMeCard;
+hooks.saveParsedProfile = saveParsedProfile;
+hooks.applyResumeFilters = applyResumeFilters;
+
+initTheme();
+initSidebar();
+initEvents();
+
+function stampOf() {
+  return [K_ATS, K_MOCK, K_SAVED, K_OPT, K_OFF, K_RES, K_RES_CUR]
+    .map((k) => localStorage.getItem(k) || '')
+    .join('\u00a6');
+}
+
+let syncStamp = '';
+let bridgeRefreshTimer = 0;
+let bridgeRefreshMode = 'data';
+
+function refreshBridgeState(mode) {
+  const lxr = window.LXR;
+  if (!lxr) {
+    if (mode === 'init') scheduleSkeleton();
+    return;
+  }
+  setJobs(Array.isArray(lxr.jobs) ? lxr.jobs : (Array.isArray(window.LRX_JOBS) ? window.LRX_JOBS : []));
+  buildDims();
+  if (lxr.favoritesReady && !state.bridgeApplied.favorites) {
+    state.bridgeApplied.favorites = true;
+    applyBridgeFavorites();
+  }
+  if (lxr.creditsReady && lxr.credits && !state.bridgeApplied.credits) {
+    state.bridgeApplied.credits = true;
+    applyCredits(lxr.credits);
+  }
+  if (lxr.resumesReady && !state.bridgeApplied.resumes) {
+    state.bridgeApplied.resumes = true;
+    applyBridgeResumes();
+  }
+  if (lxr.meProfile && !state.bridgeApplied.profile) {
+    state.bridgeApplied.profile = applyBridgeProfile() || state.bridgeApplied.profile;
+  }
+  const jobsArrived = lxr.jobsReady === true || !!lxr.jobsError;
+  const jobsMode = mode === 'jobs' || (mode === 'init' && jobsArrived);
+  if (jobsArrived) clearSkeleton();
+  if (!jobsArrived) {
+    scheduleSkeleton();
+    renderJobs();
+  } else if (jobsMode && lxr.jobsReady && hasServerFilterSelection() && lxr.filterJobs) {
+    applyServerFilters();
+  } else if (state.serverFilterPending === 0) {
+    renderJobs();
+  }
+  renderPoints();
+  paintBadges();
+  paintMe();
+  syncMeCard();
+  renderQueue('ats');
+  renderQueue('mock');
+  renderRes();
+  renderMatchBalance();
+  if (state.view === 'match') renderMatch();
+  syncStamp = stampOf();
+}
+
+function scheduleBridgeRefresh(mode) {
+  if (mode === 'jobs') bridgeRefreshMode = 'jobs';
+  else if (bridgeRefreshMode !== 'jobs') bridgeRefreshMode = mode;
+  if (bridgeRefreshTimer) return;
+  bridgeRefreshTimer = setTimeout(() => {
+    bridgeRefreshTimer = 0;
+    const next = bridgeRefreshMode;
+    bridgeRefreshMode = 'data';
+    refreshBridgeState(next);
+  }, 0);
+}
+
+['lxr:jobs', 'lxr:favorites', 'lxr:profile', 'lxr:credits', 'lxr:resumes', 'lxr:bootstrap'].forEach((name) => {
+  window.addEventListener(name, () => {
+    scheduleBridgeRefresh(name === 'lxr:jobs' ? 'jobs' : 'data');
+  });
+});
+
+// Clean legacy synthetic scores from queue items on startup.
+['ats', 'mock'].forEach((ty) => {
+  state.que[ty] = (state.que[ty] || []).filter((it) => it && it.k && typeof it.k === 'string');
+  state.que[ty].forEach((it) => {
+    delete it.h;
+    if (it.s === 'run') it.s = 'wait';
+    if (it.s === 'done' && !it.summary) it.summary = (ty === 'ats' ? '优化结果已保存' : '面试报告已生成');
+  });
+  lsSet(ty === 'ats' ? K_ATS : K_MOCK, state.que[ty]);
+});
+
+const hashLink = parseJobsHash();
+if (hashLink) applyHashFilters(hashLink);
+else loadFilters();
+syncVisaUI();
+syncFilterMode();
+
+const fEntry = $('#fEdit');
+if (fEntry) fEntry.setAttribute('data-fopen', '');
+if (state.S.sort === 'match') state.S.sort = 'new';
+
+renderJobs();
+renderPoints();
+paintBadges();
+initMe();
+initSet();
+
+const hv = location.hash.replace('#', '');
+if (hashLink) go('jobs');
+else if (hv && $('#v-' + hv)) go(hv);
+
+state.booted = true;
+refreshBridgeState('init');
+loadVocab();
+
+function syncStore() {
+  state.que.ats = lsGet(K_ATS, []);
+  state.que.mock = lsGet(K_MOCK, []);
+  replaceSet(state.saved, lsGet(K_SAVED, []));
+  replaceSet(state.opt, lsGet(K_OPT, []));
+  replaceSet(state.offJobs, lsGet(K_OFF, []));
+  state.resData = lsGet(K_RES, state.resData);
+  state.resCur = lsGet(K_RES_CUR, state.resCur);
+}
+
+function syncAndPaint() {
+  syncStore();
+  paintBadges();
+  renderJobs();
+  renderQueue('ats');
+  renderQueue('mock');
+  renderRes();
+}
+
+setInterval(() => {
+  const s = stampOf();
+  if (s !== syncStamp) { syncStamp = s; syncAndPaint(); }
+}, 1500);
+syncStamp = stampOf();
+
+window.addEventListener('storage', (ev) => {
+  if (!ev.key) return;
+  if (ev.key !== K_ATS && ev.key !== K_MOCK && ev.key !== K_SAVED && ev.key !== K_OPT
+    && ev.key !== K_OFF && ev.key !== K_RES && ev.key !== K_RES_CUR) return;
+  syncAndPaint();
+});
+window.addEventListener('focus', syncAndPaint);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncAndPaint(); });
+
+let dockTimer = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(dockTimer);
+  dockTimer = setTimeout(() => { syncFilterMode(); renderJobs(); }, 160);
+});
+
+window.addEventListener('hashchange', () => {
+  const h = location.hash.replace('#', '');
+  syncStore();
+  if (/^#jobs\?/.test(location.hash)) {
+    const jobLink = parseJobsHash();
+    if (jobLink) {
+      applyHashFilters(jobLink);
+      if (state.view !== 'jobs') go('jobs');
+      resetList();
+      applyServerFilters();
+      return;
+    }
+  }
+  if (h && $('#v-' + h) && h !== state.view) go(h);
+  paintBadges();
+  renderJobs();
+  renderQueue('ats');
+  renderQueue('mock');
+});
+
+if (window.LXR && window.LXR.markAppReady) window.LXR.markAppReady();

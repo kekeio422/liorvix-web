@@ -112,7 +112,6 @@ const PUBLIC_FILES = new Set([
   'index.html',
   'home.html',
   'about.html',
-  'app.js',
   'bridge.js',
   'config.js',
   'style.css',
@@ -120,7 +119,7 @@ const PUBLIC_FILES = new Set([
 const PUBLIC_DIRS = ['assets', 'js'];
 
 // Human-facing clean routes. `index.html` stays the workspace SPA because its
-// absolute asset URLs (/app.js, /style.css, /assets/*) must keep resolving from
+// absolute asset URLs (/js/main.js, /style.css, /assets/*) must keep resolving from
 // the site root; only the document URL changes to /app.
 const PAGE_ROUTES = new Map([
   ['/', '/home.html'],

@@ -1128,6 +1128,7 @@
     if (appLoaded) return;
     if (window.LXR && window.LXR._moduleEntry) {
       appLoaded = true;
+      if (!window.LXR.jobsError) hideOverlay();
       return;
     }
     appLoaded = true;
