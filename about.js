@@ -318,12 +318,10 @@
     s.addEventListener('click', function(){
       locked=true;   /* 只要用户点过，就不再自动轮转 */
       if(j===idx) return;
-      /* 前面章节收起会改变文档流：切换后把被点章节拉回原位（滚动补偿），避免视觉跳动 */
-      var before=s.getBoundingClientRect().top;
+      /* 折叠板的总高度是恒定的（展开的那一章 + 另外三章的标题行），换章不会改变文档高度，
+         所以这里不需要任何滚动补偿。以前那条「把被点章节拉回原位」的补偿，在
+         html{scroll-behavior:smooth} 下变成一次平滑滚动，看起来就是点一下页面往下溜一格。 */
       go(j);
-      function settle(){ var d=s.getBoundingClientRect().top-before; if(Math.abs(d)>0.5) document.documentElement.scrollTop += d; }
-      settle();
-      requestAnimationFrame(function(){ settle(); requestAnimationFrame(settle); });
     });
   });
   paint(0);
