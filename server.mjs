@@ -6,7 +6,7 @@
  * /workspace/ through a rewrite. It is now its own app:
  *
  *   - everything in this directory is served from the site root
- *     (/ -> index.html, /assets/*, /app.js, ...)
+ *     (/ -> home.html, /app -> index.html, /assets/*, /js/*, ...)
  *   - /api/* and /login* are proxied to the Next app (default :5200), which
  *     keeps serving the old site's pages and all of its API routes
  *   - /_next/* (the old site's build output) is proxied too, so the login page
@@ -117,7 +117,7 @@ const PUBLIC_FILES = new Set([
   'config.js',
   'style.css',
 ]);
-const PUBLIC_DIRS = ['assets'];
+const PUBLIC_DIRS = ['assets', 'js'];
 
 // Human-facing clean routes. `index.html` stays the workspace SPA because its
 // absolute asset URLs (/app.js, /style.css, /assets/*) must keep resolving from
@@ -140,7 +140,7 @@ function resolveStaticPath(urlPath) {
   if (PAGE_ROUTES.has(pathname)) pathname = PAGE_ROUTES.get(pathname);
   else if (pathname === '') pathname = '/home.html';
   else if (pathname.endsWith('/')) pathname += 'index.html';
-  if (pathname.includes('\0')) return null;
+  if (pathname.includes('\0') || pathname.includes('\\')) return null;
 
   const full = path.resolve(ROOT, '.' + pathname);
   if (full !== ROOT && !full.startsWith(ROOT + path.sep)) return null; // traversal

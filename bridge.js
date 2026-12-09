@@ -1115,21 +1115,28 @@
     return queryJobs(filters);
   }
 
+  function markAppReady() {
+    appLoaded = true;
+    window.LXR.appReady = true;
+    // A fast jobs failure may already have painted the error overlay; never
+    // let app initialization erase that error.
+    if (!window.LXR.jobsError) hideOverlay();
+    emit('lxr:app', { ready: true });
+  }
+
   function loadApp() {
     if (appLoaded) return;
+    if (window.LXR && window.LXR._moduleEntry) {
+      appLoaded = true;
+      return;
+    }
     appLoaded = true;
     // Never block the shell on data: the static HTML already contains the
     // navigation + view chrome, and app.js paints its skeleton immediately.
     hideOverlay();
     var script = document.createElement('script');
     script.src = '/app.js';
-    script.onload = function () {
-      window.LXR.appReady = true;
-      // A fast jobs failure may already have painted the error overlay; never
-      // let app.js finishing its own load erase that error.
-      if (!window.LXR.jobsError) hideOverlay();
-      emit('lxr:app', { ready: true });
-    };
+    script.onload = markAppReady;
     script.onerror = function () {
       fail(new Error('app.js 加载失败'));
     };
@@ -1205,9 +1212,9 @@
     startData();
   }
 
-  function boot() {
-    /* 先试缓存：命中时 app.js 解析到的是「已有数据」，首屏直接出内容、不闪骨架。 */
-    var warm = tryWarmJobs();
+  function boot(warm) {
+    /* 先试缓存：命中时入口脚本读到的是「已有数据」，首屏直接出内容、不闪骨架。 */
+    if (warm === undefined) warm = tryWarmJobs();
     loadApp();
     startData(warm);
   }
@@ -1270,12 +1277,16 @@
     jobsError: null,
     cacheHit: false,
     appReady: false,
+    markAppReady: markAppReady,
     bootstrap: null,
   };
 
+  var initialWarm = tryWarmJobs();
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot);
+    document.addEventListener('DOMContentLoaded', function () {
+      boot(initialWarm);
+    });
   } else {
-    boot();
+    boot(initialWarm);
   }
 })();
