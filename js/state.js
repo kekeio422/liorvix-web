@@ -1,0 +1,413 @@
+/* ==================================================== 共享状态、词表与持久化 */
+
+export const K_ATS = 'lrx_app_ats';
+export const K_MOCK = 'lrx_app_mock';
+export const K_SAVED = 'lrx_app_saved';
+export const K_OPT = 'lrx_app_opt';
+export const K_SET = 'lrx_app_set';
+export const K_MATCH_CARDS = 'lrx_app_matchcards';
+export const K_REAL_ATS = 'lrx_app_atsreal';
+export const K_OFF = 'lrx_app_off';
+export const K_FILTER = 'lrx_app_filters';
+export const K_ME = 'lrx_app_me';
+export const K_RES = 'lrx_app_res';
+export const K_RES_CUR = 'lrx_app_rescur';
+export const K_MINI = 'lrx_side_mini';
+
+export const PER = 10;
+export const QPER = 10;
+export const PPL = 10;
+export const PAY_MAX = 400;
+export const PAY_STEP = 5;
+export const ME_VER = 2;
+
+export function lsGet(k, d) {
+  try {
+    const v = localStorage.getItem(k);
+    return v ? JSON.parse(v) : d;
+  } catch (e) {
+    return d;
+  }
+}
+
+export function lsSet(k, v) {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
+  } catch (e) {}
+}
+
+/* 维度只有这一个来源：DIMS。它同时驱动状态键（st）、URL hash（hash）、接口参数（param）、
+   抽屉分段（chip / title）、标签文案与「是否多选 / 是否走服务端」。
+   值一律是服务端词表里的原值；中文只出现在 LABEL / COUNTRY_ZH / 词表返回的 name 里。 */
+export const DIMS = [
+  { st: 'continent', hash: 'continent', param: 'continents', voc: 'continent', chip: '地区', title: '地区 · 洲', en: 'REGION', multi: true, server: true },
+  { st: 'country', hash: 'country', param: 'countries', voc: 'country', chip: '地区', title: '地区 · 国家', en: 'LOCATION', multi: true, server: true,
+    hint: '选了具体国家就不再按洲筛' },
+  { st: 'kind', hash: 'kind', param: 'kinds', voc: 'kind', chip: '类型', title: '岗位类型', en: 'JOB TYPE', multi: true, server: true },
+  { st: 'func', hash: 'function', param: 'functions', voc: 'func', chip: '职能', title: '职能', en: 'FUNCTION', multi: true, server: true },
+  { st: 'dir', hash: 'direction', param: 'directions', voc: 'dir', chip: '方向', title: '方向', en: 'TRACK', multi: true, server: true,
+    hint: '方向由服务端按 JD 关键词归类，约一半岗位落入兜底值，分类尚在校准' },
+  { st: 'sponsor', hash: 'sponsor', param: 'sponsorship', voc: 'sponsor', chip: 'Sponsor', title: 'Sponsor', en: 'SPONSORSHIP', multi: false, server: true,
+    hint: '单选：Sponsor 明确 / 无 / 未知；未知表示接口没给' },
+  { st: 'mode', hash: 'mode', param: 'modes', voc: 'mode', chip: '方式', title: '工作方式', en: 'WORK MODEL', multi: true, server: true,
+    hint: '服务端把「未标注」当作没有该字段，不列为筛选项' },
+  { st: 'band', hash: 'band', param: 'bands', voc: 'band', chip: '经验', title: '经验要求', en: 'EXPERIENCE', multi: true, server: true,
+    hint: '服务端把「未标注」当作没有该字段，不列为筛选项' },
+  { st: 'posted', hash: 'posted', param: 'posted', voc: 'posted', chip: '时间', title: '发布时间', en: 'POSTED', multi: false, server: true,
+    hint: '单选：只看最近发布的岗位' },
+  { st: 'skills', hash: 'skill', param: '', voc: '', chip: '技能', title: '技能', en: 'SKILLS', multi: true, server: false,
+    hint: '服务端暂不支持按技能筛选：只在已加载的岗位里过滤' },
+];
+
+export const DIM_BY_ST = {};
+DIMS.forEach((d) => { DIM_BY_ST[d.st] = d; });
+
+export const ALLOWED = {
+  kind: ['实习', '校招', '社招', '兼职', '合同', 'unknown'],
+  mode: ['remote', 'hybrid', 'onsite'],
+  band: ['0-1', '2', '3-4', '5-7', '8+'],
+  func: ['engineering', 'data', 'product_design', 'marketing', 'sales', 'operations', 'finance', 'healthcare', 'education', 'legal', 'hr', 'trades', 'admin'],
+  sponsor: ['yes', 'no', 'unknown'],
+  posted: ['24h', '7d', '30d'],
+};
+
+export const LABEL = {
+  kind: { '实习': '实习', '校招': '校招', '社招': '社招', '兼职': '兼职', '合同': '合同', unknown: '未注明' },
+  mode: { remote: '远程', hybrid: '混合办公', onsite: '坐班', unknown: '未标注' },
+  band: { '0-1': '0–1 年', '2': '2 年', '3-4': '3–4 年', '5-7': '5–7 年', '8+': '8 年以上', unknown: '未标注' },
+  func: {
+    engineering: '工程', data: '数据', product_design: '产品与设计', marketing: '市场', sales: '销售', operations: '运营',
+    finance: '财务', healthcare: '医疗', education: '教育', legal: '法务', hr: '人力资源', trades: '蓝领技工', admin: '行政',
+  },
+  sponsor: { yes: 'Sponsor 明确', no: '无 Sponsor', unknown: 'Sponsor 未知' },
+  posted: { '24h': '24 小时内', '7d': '7 天内', '30d': '30 天内' },
+  continent: { north_america: '北美', europe: '欧洲', asia: '亚洲', oceania: '大洋洲', south_america: '南美', africa: '非洲' },
+  dir: {
+    'SDE': '软件开发', 'ML/AI': '机器学习 / AI', 'Data': '数据', 'PM': '产品', 'Quant': '量化', 'Finance': '金融',
+    'IBD/S&T': '投行 / 交易', 'Consulting': '咨询', 'Risk': '风控', 'MKT': '市场', 'Legal': '法务',
+  },
+};
+
+export const COUNTRY_ZH = {
+  US: '美国', CA: '加拿大', GB: '英国', AU: '澳大利亚', NZ: '新西兰', SG: '新加坡', JP: '日本', KR: '韩国',
+  CN: '中国', HK: '中国香港', MO: '中国澳门', TW: '中国台湾', IN: '印度', DE: '德国', FR: '法国', NL: '荷兰', IE: '爱尔兰',
+  CH: '瑞士', SE: '瑞典', NO: '挪威', DK: '丹麦', FI: '芬兰', ES: '西班牙', PT: '葡萄牙', IT: '意大利', PL: '波兰',
+  CZ: '捷克', AT: '奥地利', BE: '比利时', LU: '卢森堡', AE: '阿联酋', SA: '沙特阿拉伯', QA: '卡塔尔', IL: '以色列',
+  TR: '土耳其', BR: '巴西', MX: '墨西哥', AR: '阿根廷', CL: '智利', CO: '哥伦比亚', ZA: '南非', EG: '埃及', TH: '泰国',
+  VN: '越南', MY: '马来西亚', ID: '印尼', PH: '菲律宾', UA: '乌克兰', RO: '罗马尼亚', GR: '希腊', HU: '匈牙利',
+};
+
+export const SORTS = [
+  { k: 'match', t: '匹配度优先' },
+  { k: 'new', t: '最新发布' },
+  { k: 'fresh', t: '今日新增优先' },
+  { k: 'pay', t: '薪资从高到低' },
+];
+
+// Cross-module callbacks registered during app startup to keep imports cycle-free.
+export const hooks = {
+  toast: () => {},
+  go: () => {},
+  renderJobs: () => {},
+  renderFilterBody: () => {},
+  renderPoints: () => {},
+  renderQueue: () => {},
+  renderRes: () => {},
+  paintMe: () => {},
+  paintBadges: () => {},
+  renderMatch: () => {},
+  renderMatchBalance: () => {},
+  syncVisaUI: () => {},
+  syncFilterMode: () => {},
+  closeFilters: () => {},
+  applyServerFilters: () => {},
+  writeJobsHash: () => {},
+  startOpt: () => false,
+  openRunner: () => {},
+  openJob: () => {},
+  upShowDone: () => {},
+  syncMeCard: () => {},
+  onJobsChanged: () => {},
+};
+
+try {
+  localStorage.removeItem('lrx_app_pts');
+  localStorage.removeItem('lrx_app_plog');
+} catch (e) {}
+
+const initialResData = (() => {
+  const raw = lsGet(K_RES, null);
+  const data = (!raw || !Array.isArray(raw.items) || !Array.isArray(raw.folders))
+    ? { folders: [{ id: 'f0', name: '默认' }], items: [] }
+    : raw;
+  const cleaned = data.items.filter((it) => !!(it && it.realId));
+  if (cleaned.length !== data.items.length) {
+    data.items = cleaned;
+    lsSet(K_RES, data);
+  }
+  return data;
+})();
+
+export const state = {
+  jobs: Array.isArray(window.LRX_JOBS) ? window.LRX_JOBS.slice() : [],
+  vocab: null,
+  vocabLoading: false,
+  fl: { skills: {} },
+  que: { ats: lsGet(K_ATS, []), mock: lsGet(K_MOCK, []) },
+  saved: new Set(lsGet(K_SAVED, [])),
+  opt: new Set(lsGet(K_OPT, [])),
+  realAts: lsGet(K_REAL_ATS, null) || {},
+  offJobs: new Set((lsGet(K_OFF, []) || []).filter((k) => typeof k === 'string' && k)),
+  matchCards: lsGet(K_MATCH_CARDS, {}) || {},
+  bridgeApplied: { favorites: false, credits: false, resumes: false, profile: false },
+  pts: null,
+  plog: [],
+  pLogPage: 1,
+  S: {
+    q: '', tab: 'all', sort: 'new', continent: [], country: [], kind: [], func: [], dir: [], sponsor: '',
+    mode: [], band: [], posted: '', skills: [], payMin: 0, payMax: 0, auto: false, loose: true,
+    moreCountry: false, countryLoose: false, page: 1,
+  },
+  searchSeq: 0,
+  serverFilterPending: 0,
+  lastSig: '',
+  view: 'jobs',
+  booted: false,
+  askCtx: null,
+  runCtx: { ats: null, mock: null },
+  resData: initialResData,
+  resCur: lsGet(K_RES_CUR, ''),
+  meState: null,
+  syncStamp: '',
+};
+
+export function setJobs(list) {
+  const next = Array.isArray(list) ? list : [];
+  state.jobs.length = 0;
+  for (let i = 0; i < next.length; i++) state.jobs.push(next[i]);
+}
+
+export function replaceSet(targetSet, iterable) {
+  targetSet.clear();
+  if (!iterable) return;
+  iterable.forEach((v) => targetSet.add(v));
+}
+
+export function loadVocab() {
+  if (state.vocab || state.vocabLoading || !window.LXR || !window.LXR.vocab) return;
+  state.vocabLoading = true;
+  window.LXR.vocab().then((v) => {
+    state.vocab = v || null;
+    state.vocabLoading = false;
+    const fd = document.getElementById('fdrawer');
+    if (fd && fd.classList.contains('on')) hooks.renderFilterBody();
+  }).catch(() => {
+    state.vocabLoading = false;
+  });
+}
+
+export function vocabList(st) {
+  if (!state.vocab) return [];
+  const list = state.vocab[st];
+  return Array.isArray(list) ? list : [];
+}
+
+export function countryLabel(code) {
+  if (!code) return '';
+  if (COUNTRY_ZH[code]) return COUNTRY_ZH[code];
+  const list = vocabList('country');
+  for (let i = 0; i < list.length; i++) {
+    if (list[i].v === code && list[i].name) return list[i].name;
+  }
+  return code;
+}
+
+export function dimText(d, v) {
+  if (!v) return '';
+  if (d.st === 'country') return countryLabel(v);
+  if (d.st === 'continent') return (LABEL.continent && LABEL.continent[v]) || v;
+  if (LABEL[d.st] && LABEL[d.st][v]) return LABEL[d.st][v];
+  return v;
+}
+
+export function selectedOf(d) {
+  return d.multi ? (Array.isArray(state.S[d.st]) ? state.S[d.st] : []) : (state.S[d.st] ? [state.S[d.st]] : []);
+}
+
+/* 技能是唯一「由已加载数据长出来」的维度（服务端没有技能筛选），数据可能晚到，
+   所以做成可重复调用的 buildDims()。 */
+export function buildDims() {
+  const sc = {};
+  state.fl.skills = {};
+  state.jobs.forEach((j) => {
+    (j.skills || []).forEach((s) => { if (s) sc[s] = (sc[s] || 0) + 1; });
+  });
+  Object.keys(sc).sort((a, b) => sc[b] - sc[a]).slice(0, 12).forEach((k) => {
+    state.fl.skills[k] = k;
+  });
+}
+buildDims();
+
+export function applyBridgeFavorites() {
+  if (!(window.LXR && window.LXR.favoritesReady)) return false;
+  if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+    (window.LXR.savedKeys || new Set()).forEach((k) => state.saved.add(k));
+  } else {
+    replaceSet(state.saved, window.LXR.savedKeys || []);
+  }
+  lsSet(K_SAVED, Array.from(state.saved));
+  return true;
+}
+if (applyBridgeFavorites()) state.bridgeApplied.favorites = true;
+
+export function applyCredits(credits) {
+  if (!credits) return;
+  const METRIC_LABEL = {
+    resume_parse: '简历解析', resume_optimize: '简历优化', resume_score: '简历评分',
+    ai_match: 'AI 选岗', interview_turn: 'AI 模拟面试', asr_minutes: '语音识别', tts_minutes: '语音合成',
+    application_profile: '求职档案', application_prefill: '网申预填', career_plan_refine: '求职规划',
+    networking_recommendation: 'Networking 建议',
+  };
+  state.pts = Number(credits.balance) || 0;
+  state.plog = (credits.ledger || []).map((entry) => {
+    const delta = Number(entry.delta) || 0;
+    const metric = String(entry.metric || '');
+    const label = METRIC_LABEL[metric] || (entry.entry_type === 'grant' ? '注册赠送' : '积分变动');
+    const kind = entry.entry_type === 'grant' ? 'gift' : /interview/.test(metric) ? 'mock' : /optimi|score/.test(metric) ? 'ats' : 'other';
+    return {
+      ts: entry.created_at ? new Date(entry.created_at).getTime() : Date.now(),
+      kind,
+      cost: -delta,
+      bal: Number(entry.balance_after) || 0,
+      job: entry.entry_type === 'grant' ? '注册赠送' : (entry.reason || label),
+      c: '',
+      label,
+    };
+  });
+  if (document.getElementById('ptsBal')) hooks.renderPoints();
+}
+if (window.LXR && window.LXR.creditsReady && window.LXR.credits) {
+  applyCredits(window.LXR.credits);
+  state.bridgeApplied.credits = true;
+}
+
+export function resetList() {
+  state.S.page = 1;
+}
+
+export function normalizeSelection() {
+  DIMS.forEach((d) => {
+    const allowed = ALLOWED[d.st];
+    if (!d.multi) {
+      if (state.S[d.st] == null) state.S[d.st] = '';
+      if (allowed && state.S[d.st] && allowed.indexOf(state.S[d.st]) < 0) state.S[d.st] = '';
+      return;
+    }
+    if (!Array.isArray(state.S[d.st])) state.S[d.st] = [];
+    const seen = {};
+    state.S[d.st] = state.S[d.st].filter((v) => {
+      if (typeof v !== 'string' || !v || seen[v]) return false;
+      seen[v] = true;
+      return !allowed || allowed.indexOf(v) > -1;
+    });
+  });
+  if (state.S.country.length) state.S.continent = [];
+}
+
+export function filterSig() {
+  const S = state.S;
+  const parts = [S.q, S.tab, S.sort, S.payMin, S.payMax, S.loose ? 1 : 0];
+  DIMS.forEach((d) => { parts.push(d.multi ? S[d.st].join(',') : S[d.st]); });
+  return parts.join('|');
+}
+
+export function saveFilters() {
+  const S = state.S;
+  const out = { q: S.q, tab: S.tab, sort: S.sort, payMin: S.payMin, payMax: S.payMax, auto: S.auto, loose: S.loose };
+  DIMS.forEach((d) => { out[d.st] = S[d.st]; });
+  lsSet(K_FILTER, out);
+}
+
+export function loadFilters() {
+  const f = lsGet(K_FILTER, null);
+  if (!f) return;
+  const S = state.S;
+  ['q', 'tab', 'sort', 'payMin', 'payMax', 'auto', 'loose'].forEach((k) => {
+    if (f[k] !== undefined && f[k] !== null) S[k] = f[k];
+  });
+  DIMS.forEach((d) => { if (f[d.st] !== undefined && f[d.st] !== null) S[d.st] = f[d.st]; });
+  normalizeSelection();
+  if (S.tab !== 'saved') S.tab = 'all';
+  ['payMin', 'payMax'].forEach((k) => { S[k] = Math.max(0, Number(S[k]) || 0); });
+  const qi = document.getElementById('q');
+  if (qi && S.q) qi.value = S.q;
+}
+
+const AUTO_RELAX = [
+  () => { if (!state.S.mode.length) return false; state.S.mode = []; return true; },
+  () => { if (!state.S.kind.length) return false; state.S.kind = []; return true; },
+  () => { if (!state.S.dir.length) return false; state.S.dir = []; return true; },
+  () => { if (!state.S.func.length) return false; state.S.func = []; return true; },
+  () => { if (!state.S.band.length) return false; state.S.band = []; return true; },
+  () => { if (!state.S.posted) return false; state.S.posted = ''; return true; },
+  () => {
+    if (!state.S.country.length) return false;
+    state.S.country = [];
+    state.S.countryLoose = true;
+    hooks.toast('这份简历的意向地区暂时没有对口岗位，已放宽地区');
+    return true;
+  },
+];
+
+export function relaxAutoFilters() {
+  for (let i = 0; i < AUTO_RELAX.length; i++) {
+    if (AUTO_RELAX[i]()) return true;
+  }
+  return false;
+}
+
+export function hasServerFilterSelection() {
+  if (state.S.q.trim()) return true;
+  let hit = false;
+  DIMS.forEach((d) => { if (d.server && selectedOf(d).length) hit = true; });
+  return hit;
+}
+
+export function visibleTotal(fallback) {
+  const lxr = window.LXR;
+  const S = state.S;
+  if (lxr && lxr.total && S.tab === 'all' && !S.skills.length && !S.payMin && !S.payMax) return lxr.total;
+  return fallback;
+}
+
+export function payRangeText() {
+  const lo = state.S.payMin, hi = state.S.payMax;
+  if (!lo && !hi) return '不限';
+  if (lo && hi) return '$' + lo + 'K – $' + hi + 'K';
+  if (lo) return '≥ $' + lo + 'K';
+  return '≤ $' + hi + 'K';
+}
+
+export function jobKey(j) {
+  return j.c + '|' + j.title;
+}
+
+export function findJob(k) {
+  for (let i = 0; i < state.jobs.length; i++) {
+    if (jobKey(state.jobs[i]) === k) return state.jobs[i];
+  }
+  return state.matchCards[k] || null;
+}
+
+export function jobIdOf(j) {
+  if (j && j.id) return String(j.id);
+  if (window.LXR && window.LXR.idByKey) return String(window.LXR.idByKey.get(jobKey(j)) || '');
+  return '';
+}
+
+export function jobByKeyOrId(id) {
+  for (let i = 0; i < state.jobs.length; i++) {
+    if (String(state.jobs[i].id) === String(id)) return state.jobs[i];
+  }
+  return null;
+}

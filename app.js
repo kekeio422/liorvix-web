@@ -2,285 +2,34 @@
 (function(){
   "use strict";
 
-  /* ==================================================== 数据 */
-  /* 岗位只有一条来源：bridge.js 从 GET /api/jobs 拿到的 window.LRX_JOBS。
-     接口失败或空结果时这里就是空数组，岗位视图会显示「暂时加载不到岗位」+
-     重试按钮，绝不回落到任何内联演示岗位。app.js 现在先于数据注入：解析时
-     可能还没有岗位，等 bridge 的 `lxr:jobs` / `lxr:bootstrap` 事件到达后再
-     用 refreshBridgeState() 把 JOBS 换掉并重绘，不重复绑定任何事件。 */
-  var JOBS = Array.isArray(window.LRX_JOBS) ? window.LRX_JOBS.slice() : [];
-
-  /* ==================================================== 维度表
-     维度只有这一个来源：DIMS。它同时驱动状态键（st）、URL hash（hash）、接口参数（param）、
-     抽屉分段（chip / title）、标签文案与「是否多选 / 是否走服务端」。
-     值一律是服务端词表里的原值；中文只出现在 LABEL / COUNTRY_ZH / 词表返回的 name 里。 */
-  var DIMS = [
-    { st:'continent', hash:'continent', param:'continents',  voc:'continent', chip:'地区',    title:'地区 · 洲',   en:'REGION',      multi:true,  server:true },
-    { st:'country',   hash:'country',   param:'countries',   voc:'country',   chip:'地区',    title:'地区 · 国家', en:'LOCATION',    multi:true,  server:true,
-      hint:'选了具体国家就不再按洲筛' },
-    { st:'kind',      hash:'kind',      param:'kinds',       voc:'kind',      chip:'类型',    title:'岗位类型',    en:'JOB TYPE',    multi:true,  server:true },
-    { st:'func',      hash:'function',  param:'functions',   voc:'func',      chip:'职能',    title:'职能',        en:'FUNCTION',    multi:true,  server:true },
-    { st:'dir',       hash:'direction', param:'directions',  voc:'dir',       chip:'方向',    title:'方向',        en:'TRACK',       multi:true,  server:true,
-      hint:'方向由服务端按 JD 关键词归类，约一半岗位落入兜底值，分类尚在校准' },
-    { st:'sponsor',   hash:'sponsor',   param:'sponsorship', voc:'sponsor',   chip:'Sponsor', title:'Sponsor',     en:'SPONSORSHIP', multi:false, server:true,
-      hint:'单选：Sponsor 明确 / 无 / 未知；未知表示接口没给' },
-    { st:'mode',      hash:'mode',      param:'modes',       voc:'mode',      chip:'方式',    title:'工作方式',    en:'WORK MODEL',  multi:true,  server:true,
-      hint:'服务端把「未标注」当作没有该字段，不列为筛选项' },
-    { st:'band',      hash:'band',      param:'bands',       voc:'band',      chip:'经验',    title:'经验要求',    en:'EXPERIENCE',  multi:true,  server:true,
-      hint:'服务端把「未标注」当作没有该字段，不列为筛选项' },
-    { st:'posted',    hash:'posted',    param:'posted',      voc:'posted',    chip:'时间',    title:'发布时间',    en:'POSTED',      multi:false, server:true,
-      hint:'单选：只看最近发布的岗位' },
-    { st:'skills',    hash:'skill',     param:'',            voc:'',          chip:'技能',    title:'技能',        en:'SKILLS',      multi:true,  server:false,
-      hint:'服务端暂不支持按技能筛选：只在已加载的岗位里过滤' }
-  ];
-  var DIM_BY_ST = {};
-  DIMS.forEach(function(d){ DIM_BY_ST[d.st] = d; });
-
-  /* 服务端固定枚举（接口契约常量）。只用来清洗本机保存 / 链接里残留的旧值；
-     词表接口拿不到时，这几项才用它兜底。国家 / 洲 / 职能 / 方向没有本地兜底——
-     拿不到词表就不画选项，不自己编。 */
-  var ALLOWED = {
-    kind: ['实习','校招','社招','兼职','合同','unknown'],
-    mode: ['remote','hybrid','onsite'],
-    band: ['0-1','2','3-4','5-7','8+'],
-    func: ['engineering','data','product_design','marketing','sales','operations','finance','healthcare','education','legal','hr','trades','admin'],
-    sponsor: ['yes','no','unknown'],
-    posted: ['24h','7d','30d'],
-  };
-  /* 展示文案：服务端值 → 中文。查不到就原样显示服务端值（国家另用词表里的 name）。 */
-  var LABEL = {
-    kind: { '实习':'实习', '校招':'校招', '社招':'社招', '兼职':'兼职', '合同':'合同', unknown:'未注明' },
-    mode: { remote:'远程', hybrid:'混合办公', onsite:'坐班', unknown:'未标注' },
-    band: { '0-1':'0–1 年', '2':'2 年', '3-4':'3–4 年', '5-7':'5–7 年', '8+':'8 年以上', unknown:'未标注' },
-    func: { engineering:'工程', data:'数据', product_design:'产品与设计', marketing:'市场', sales:'销售', operations:'运营',
-            finance:'财务', healthcare:'医疗', education:'教育', legal:'法务', hr:'人力资源', trades:'蓝领技工', admin:'行政' },
-    sponsor: { yes:'Sponsor 明确', no:'无 Sponsor', unknown:'Sponsor 未知' },
-    posted: { '24h':'24 小时内', '7d':'7 天内', '30d':'30 天内' },
-    continent: { north_america:'北美', europe:'欧洲', asia:'亚洲', oceania:'大洋洲', south_america:'南美', africa:'非洲' },
-    dir: { 'SDE':'软件开发', 'ML/AI':'机器学习 / AI', 'Data':'数据', 'PM':'产品', 'Quant':'量化', 'Finance':'金融',
-           'IBD/S&T':'投行 / 交易', 'Consulting':'咨询', 'Risk':'风控', 'MKT':'市场', 'Legal':'法务' },
-  };
-  var COUNTRY_ZH = { US:'美国', CA:'加拿大', GB:'英国', AU:'澳大利亚', NZ:'新西兰', SG:'新加坡', JP:'日本', KR:'韩国',
-    CN:'中国', HK:'中国香港', MO:'中国澳门', TW:'中国台湾', IN:'印度', DE:'德国', FR:'法国', NL:'荷兰', IE:'爱尔兰',
-    CH:'瑞士', SE:'瑞典', NO:'挪威', DK:'丹麦', FI:'芬兰', ES:'西班牙', PT:'葡萄牙', IT:'意大利', PL:'波兰',
-    CZ:'捷克', AT:'奥地利', BE:'比利时', LU:'卢森堡', AE:'阿联酋', SA:'沙特阿拉伯', QA:'卡塔尔', IL:'以色列',
-    TR:'土耳其', BR:'巴西', MX:'墨西哥', AR:'阿根廷', CL:'智利', CO:'哥伦比亚', ZA:'南非', EG:'埃及', TH:'泰国',
-    VN:'越南', MY:'马来西亚', ID:'印尼', PH:'菲律宾', UA:'乌克兰', RO:'罗马尼亚', GR:'希腊', HU:'匈牙利' };
-
-  /* 服务端词表：抽屉里的选项与数字只认它。3 个接口一次拿齐、内存缓存 5 分钟（bridge 负责），
-     这里只在拿到后重画抽屉。拿不到就是 null：只画维度骨架、不画数字。 */
-  var VOCAB = null;
-  var vocabLoading = false;
-  function loadVocab(){
-    if(VOCAB || vocabLoading || !window.LXR || !LXR.vocab) return;
-    vocabLoading = true;
-    LXR.vocab().then(function(v){
-      VOCAB = v || null;
-      vocabLoading = false;
-      if($('#fdrawer') && $('#fdrawer').classList.contains('on')) renderFilterBody();
-    }).catch(function(){ vocabLoading = false; });
-  }
-  function vocabList(st){
-    if(!VOCAB) return [];
-    var list = VOCAB[st];
-    return Array.isArray(list) ? list : [];
-  }
-  function countryLabel(code){
-    if(!code) return '';
-    if(COUNTRY_ZH[code]) return COUNTRY_ZH[code];
-    var list = vocabList('country');
-    for(var i=0;i<list.length;i++){ if(list[i].v === code && list[i].name) return list[i].name; }
-    return code;
-  }
-  function dimText(d, v){
-    if(!v) return '';
-    if(d.st === 'country') return countryLabel(v);
-    if(d.st === 'continent') return (LABEL.continent && LABEL.continent[v]) || v;
-    if(LABEL[d.st] && LABEL[d.st][v]) return LABEL[d.st][v];
-    return v;
-  }
-  function selectedOf(d){
-    return d.multi ? (Array.isArray(S[d.st]) ? S[d.st] : []) : (S[d.st] ? [S[d.st]] : []);
-  }
-
-  /* 技能是唯一「由已加载数据长出来」的维度（服务端没有技能筛选），数据可能晚到，
-     所以做成可重复调用的 buildDims()。 */
-  var FL = { skills:{} };
-  function buildDims(){
-    var sc = {};
-    FL.skills = {};
-    JOBS.forEach(function(j){
-      (j.skills||[]).forEach(function(s){ if(s) sc[s] = (sc[s]||0)+1; });
-    });
-    Object.keys(sc).sort(function(a,b){ return sc[b]-sc[a]; }).slice(0,12).forEach(function(k){
-      FL.skills[k] = k;
-    });
-  }
-  buildDims();
-  var SORTS = [{k:"match",t:"匹配度优先"},{k:"new",t:"最新发布"},{k:"fresh",t:"今日新增优先"},{k:"pay",t:"薪资从高到低"}];
-
-  /* ==================================================== 状态 */
-  var K_ATS='lrx_app_ats', K_MOCK='lrx_app_mock', K_SAVED='lrx_app_saved', K_OPT='lrx_app_opt';
-  var K_SET='lrx_app_set';
-  /* AI 选岗返回的岗位卡：只为「队列/详情/收藏」这几个既有入口服务，
-     不并进 JOBS，避免匹配结果污染岗位列表。 */
-  var K_MATCH_CARDS='lrx_app_matchcards';
-  function lsGet(k,d){ try{ var v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }
-  function lsSet(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
-
-  var QUE = {ats: lsGet(K_ATS,[]), mock: lsGet(K_MOCK,[])};
-  var saved = new Set(lsGet(K_SAVED,[]));
-  /* 服务端收藏是准绳；本地只读模式下保留本机收藏，避免刷新丢失。
-     收藏可能晚于 app.js 到达，所以做成可重复调用；bridgeApplied.favorites
-     保证服务端快照只合入一次，之后以本地乐观更新为准。 */
-  var bridgeApplied = { favorites:false, credits:false, resumes:false, profile:false };
-  function applyBridgeFavorites(){
-    if(!(window.LXR && LXR.favoritesReady)) return false;
-    if(location.hostname === 'localhost' || location.hostname === '127.0.0.1'){
-      (LXR.savedKeys || new Set()).forEach(function(k){ saved.add(k); });
-    } else {
-      saved = new Set(LXR.savedKeys || []);
-    }
-    lsSet(K_SAVED, Array.from(saved));
-    return true;
-  }
-  if(applyBridgeFavorites()){ bridgeApplied.favorites = true; }
-  var opt = new Set(lsGet(K_OPT,[]));
-  var K_REAL_ATS = 'lrx_app_atsreal';
-  var REAL_ATS = lsGet(K_REAL_ATS, null) || {};
-  /* 下线岗位：只读本机真实记录，不再写入任何演示岗位 key。 */
-  var K_OFF='lrx_app_off';
-  var offJobs = new Set((lsGet(K_OFF, []) || []).filter(function(k){ return typeof k === 'string' && k; }));
-  var MATCH_CARDS = lsGet(K_MATCH_CARDS, {}) || {};
-
-  /* 积分：唯一来源是 GET /api/credits（bridge 暴露为 LXR.credits）。
-     没拿到时余额显示「—」，不读也不写任何本地演示余额；旧版本留在本机的
-     1000 分与赠送流水在启动时一次性清掉。 */
-  var PTS = null;
-  var PLOG = [];
-  try{ localStorage.removeItem('lrx_app_pts'); localStorage.removeItem('lrx_app_plog'); }catch(e){}
-  if(window.LXR && LXR.creditsReady && LXR.credits){ applyCredits(LXR.credits); bridgeApplied.credits = true; }
-  function applyCredits(credits){
-    if(!credits) return;
-    var METRIC_LABEL = {resume_parse:'简历解析', resume_optimize:'简历优化', resume_score:'简历评分',
-      ai_match:'AI 选岗', interview_turn:'AI 模拟面试', asr_minutes:'语音识别', tts_minutes:'语音合成',
-      application_profile:'求职档案', application_prefill:'网申预填', career_plan_refine:'求职规划',
-      networking_recommendation:'Networking 建议'};
-    PTS = Number(credits.balance) || 0;
-    PLOG = (credits.ledger || []).map(function(entry){
-      var delta = Number(entry.delta) || 0;
-      var metric = String(entry.metric || '');
-      var label = METRIC_LABEL[metric] || (entry.entry_type==='grant' ? '注册赠送' : '积分变动');
-      var kind = entry.entry_type==='grant' ? 'gift' : /interview/.test(metric) ? 'mock' : /optimi|score/.test(metric) ? 'ats' : 'other';
-      return { ts: entry.created_at ? new Date(entry.created_at).getTime() : Date.now(),
-               kind: kind, cost: -delta, bal: Number(entry.balance_after) || 0,
-               job: entry.entry_type==='grant' ? '注册赠送' : (entry.reason || label),
-               c: '', label: label };
-    });
-    if(typeof $ === 'function' && $('#ptsBal')) renderPoints();
-  }
-  var S = {q:'', tab:'all', sort:'new', continent:[], country:[], kind:[], func:[], dir:[], sponsor:'',
-           mode:[], band:[], posted:'', skills:[], payMin:0, payMax:0, auto:false, loose:true,
-           moreCountry:false, countryLoose:false, page:1};
-  var PER = 10;
-  /* 换筛选 / 换排序：回到第一页 */
-  function resetList(){ S.page = 1; }
-
-  /* 旧版本存过 region / fn / level / postMin / postMax：这里只按 DIMS 认字段，认不出的键
-     直接忽略；固定枚举再按 ALLOWED 洗一遍，避免链接 / 本机缓存里的残留值发到服务端。 */
-  function normalizeSelection(){
-    DIMS.forEach(function(d){
-      var allowed = ALLOWED[d.st];
-      if(!d.multi){
-        if(S[d.st] == null) S[d.st] = '';
-        if(allowed && S[d.st] && allowed.indexOf(S[d.st]) < 0) S[d.st] = '';
-        return;
-      }
-      if(!Array.isArray(S[d.st])) S[d.st] = [];
-      var seen = {};
-      S[d.st] = S[d.st].filter(function(v){
-        if(typeof v !== 'string' || !v || seen[v]) return false;
-        seen[v] = true;
-        return !allowed || allowed.indexOf(v) > -1;
-      });
-    });
-    /* 洲与国家互斥：选了国家就不再按洲筛（两个条件同时发给服务端是交集，会筛空） */
-    if(S.country.length) S.continent = [];
-  }
-
+  /* ==================================================== 共享状态（来自 js/state.js） */
+  var _st = window.__LRX_MOD__.state;
+  var state = _st.state, hooks = _st.hooks;
+  hooks.toast = toast;
+  hooks.renderPoints = renderPoints;
+  hooks.renderFilterBody = renderFilterBody;
+  var JOBS = state.jobs;
+  var DIMS = _st.DIMS, DIM_BY_ST = _st.DIM_BY_ST, ALLOWED = _st.ALLOWED, LABEL = _st.LABEL, COUNTRY_ZH = _st.COUNTRY_ZH;
+  var loadVocab = _st.loadVocab, vocabList = _st.vocabList, countryLabel = _st.countryLabel, dimText = _st.dimText, selectedOf = _st.selectedOf;
+  var FL = state.fl, buildDims = _st.buildDims, SORTS = _st.SORTS;
+  var K_ATS = _st.K_ATS, K_MOCK = _st.K_MOCK, K_SAVED = _st.K_SAVED, K_OPT = _st.K_OPT, K_SET = _st.K_SET;
+  var K_MATCH_CARDS = _st.K_MATCH_CARDS, K_REAL_ATS = _st.K_REAL_ATS, K_OFF = _st.K_OFF, K_FILTER = _st.K_FILTER;
+  var lsGet = _st.lsGet, lsSet = _st.lsSet;
+  var QUE = state.que, saved = state.saved, bridgeApplied = state.bridgeApplied, applyBridgeFavorites = _st.applyBridgeFavorites;
+  var opt = state.opt, REAL_ATS = state.realAts, offJobs = state.offJobs, MATCH_CARDS = state.matchCards;
+  var applyCredits = _st.applyCredits, S = state.S, PER = _st.PER, resetList = _st.resetList;
+  var normalizeSelection = _st.normalizeSelection, filterSig = _st.filterSig, saveFilters = _st.saveFilters, loadFilters = _st.loadFilters;
+  var relaxAutoFilters = _st.relaxAutoFilters, hasServerFilterSelection = _st.hasServerFilterSelection, visibleTotal = _st.visibleTotal;
+  var PAY_MAX = _st.PAY_MAX, PAY_STEP = _st.PAY_STEP, payRangeText = _st.payRangeText;
+  var findJob = _st.findJob;
   var searchSeq = 0;
-  /* 服务端筛选请求在飞时，桥接层的增量事件不要用旧列表覆盖筛选结果 */
   var serverFilterPending = 0;
   var lastSig = '';
-  function filterSig(){
-    var parts = [S.q, S.tab, S.sort, S.payMin, S.payMax, S.loose ? 1 : 0];
-    DIMS.forEach(function(d){ parts.push(d.multi ? S[d.st].join(',') : S[d.st]); });
-    return parts.join('|');
-  }
-  /* 筛选条件落盘：刷新、切页回来都还是这套条件 */
-  var K_FILTER = 'lrx_app_filters';
-  function saveFilters(){
-    var out = {q:S.q, tab:S.tab, sort:S.sort, payMin:S.payMin, payMax:S.payMax, auto:S.auto, loose:S.loose};
-    DIMS.forEach(function(d){ out[d.st] = S[d.st]; });
-    lsSet(K_FILTER, out);
-  }
-  function loadFilters(){
-    var f = lsGet(K_FILTER, null); if(!f) return;
-    ['q','tab','sort','payMin','payMax','auto','loose'].forEach(function(k){
-      if(f[k] !== undefined && f[k] !== null) S[k] = f[k];
-    });
-    DIMS.forEach(function(d){ if(f[d.st] !== undefined && f[d.st] !== null) S[d.st] = f[d.st]; });
-    normalizeSelection();
-    if(S.tab !== 'saved') S.tab = 'all';
-    ['payMin','payMax'].forEach(function(k){ S[k] = Math.max(0, Number(S[k]) || 0); });
-    var qi = $('#q'); if(qi && S.q) qi.value = S.q;
-  }
-  /* 简历自动筛选筛空时逐层放宽（只放宽服务端维度），每层都等服务端返回；
-     手动筛选筛空则如实显示空状态。 */
-  var AUTO_RELAX = [
-    function(){ if(!S.mode.length) return false; S.mode = []; return true; },
-    function(){ if(!S.kind.length) return false; S.kind = []; return true; },
-    function(){ if(!S.dir.length) return false; S.dir = []; return true; },
-    function(){ if(!S.func.length) return false; S.func = []; return true; },
-    function(){ if(!S.band.length) return false; S.band = []; return true; },
-    function(){ if(!S.posted) return false; S.posted = ''; return true; },
-    function(){
-      if(!S.country.length) return false;
-      S.country = []; S.countryLoose = true;
-      toast('这份简历的意向地区暂时没有对口岗位，已放宽地区');
-      return true;
-    },
-  ];
-  function relaxAutoFilters(){
-    for(var i=0;i<AUTO_RELAX.length;i++){ if(AUTO_RELAX[i]()) return true; }
-    return false;
-  }
-  function hasServerFilterSelection(){
-    if(S.q.trim()) return true;
-    var hit = false;
-    DIMS.forEach(function(d){ if(d.server && selectedOf(d).length) hit = true; });
-    return hit;
-  }
-  /* 「共 N 个岗位」：结构维度全在服务端，N 就该用服务端 total（当前只加载了前 100 条）。
-     技能 / 薪资是本地条件，收藏是本地视图——这三种情况只能报已加载条数。 */
-  function visibleTotal(fallback){
-    var lxr = window.LXR;
-    if(lxr && lxr.total && S.tab === 'all' && !S.skills.length && !S.payMin && !S.payMax) return lxr.total;
-    return fallback;
-  }
-  var PAY_MAX = 400, PAY_STEP = 5;   /* 年薪区间：千美元/年，0 = 不限（本地过滤已加载岗位） */
-  function payRangeText(){
-    var lo = S.payMin, hi = S.payMax;
-    if(!lo && !hi) return '不限';
-    if(lo && hi)   return '$'+lo+'K – $'+hi+'K';
-    if(lo)         return '≥ $'+lo+'K';
-    return '≤ $'+hi+'K';
-  }
   var view = 'jobs';
   /* 初始化完成前先别把 hash 改写成 #jobs：深链 #resume / #ats 要先被读到再定视图 */
   var booted = false;
   var askCtx = null;
-  var runCtx = {ats:null, mock:null};
+  var runCtx = state.runCtx;
   /* 岗位详情抽屉：同一时刻只允许一个请求在飞；关闭时 abort 掉未完成的读取 */
   var jobCtx = null;
   var jobSeq = 0;
@@ -508,7 +257,7 @@
   function dimSectionHTML(d){
     var opts = dimOptions(d);
     if(!opts.length){
-      var wait = vocabLoading ? '服务端词表加载中…' : '服务端词表暂时拿不到，稍后重试';
+      var wait = state.vocabLoading ? '服务端词表加载中…' : '服务端词表暂时拿不到，稍后重试';
       return fSecHTML(d.title, d.en, '<div class="fhint">'+wait+'</div>', d.hint);
     }
     if(d.st === 'country'){
@@ -1249,6 +998,7 @@
 
   function renderPoints(){
     var balEl = $('#ptsBal'); if(!balEl) return;
+    var PTS = state.pts, PLOG = state.plog;
     balEl.textContent = PTS===null ? '—' : fmtN(PTS);
     var list = $('#ptsLog'), empty = $('#ptsEmpty'), foot = $('#ptsFoot');
     if(!PLOG.length){
@@ -4928,7 +4678,7 @@
 
     var ppg = e.target.closest('#ptsPager [data-ppg]');
     if(ppg && !ppg.disabled){
-      var tp = Math.max(1, Math.ceil(PLOG.length/PPL));
+      var tp = Math.max(1, Math.ceil(state.plog.length/PPL));
       var pv = ppg.dataset.ppg;
       if(pv==='prev') pLogPage = Math.max(1, pLogPage-1);
       else if(pv==='next') pLogPage = Math.min(tp, pLogPage+1);
@@ -5143,7 +4893,7 @@
         applyServerFilters();
         return;
       }
-      JOBS = result.jobs;
+      _st.setJobs(result.jobs);
       buildDims();
       resetList();
       if(rows) rows.style.opacity = '';
@@ -5369,8 +5119,8 @@
       if(mode === 'init') scheduleSkeleton();
       return;
     }
-    JOBS = Array.isArray(lxr.jobs) ? lxr.jobs.slice()
-      : (Array.isArray(window.LRX_JOBS) ? window.LRX_JOBS.slice() : []);
+    _st.setJobs(Array.isArray(lxr.jobs) ? lxr.jobs
+      : (Array.isArray(window.LRX_JOBS) ? window.LRX_JOBS : []));
     buildDims();
     if(lxr.favoritesReady && !bridgeApplied.favorites){
       bridgeApplied.favorites = true;
@@ -5465,6 +5215,9 @@
   if(hashLink){ go('jobs'); }
   else if(hv && $('#v-'+hv)) go(hv);
   booted = true;
+  hooks.toast = toast;
+  hooks.renderPoints = renderPoints;
+  hooks.renderFilterBody = renderFilterBody;
   /* 数据可能在上面的解析期间已经到齐：用当前 LXR 快照补一次渲染。
      还没到齐时这里只负责把 300ms 骨架定时器挂上。 */
   refreshBridgeState('init');
@@ -5473,8 +5226,8 @@
   /* 多开标签页时，别让某个旧标签把手里的旧队列写回去 */
   function syncStore(){
     QUE.ats = lsGet(K_ATS,[]); QUE.mock = lsGet(K_MOCK,[]);
-    saved = new Set(lsGet(K_SAVED,[])); opt = new Set(lsGet(K_OPT,[]));
-    offJobs = new Set(lsGet(K_OFF, []));
+    _st.replaceSet(saved, lsGet(K_SAVED,[])); _st.replaceSet(opt, lsGet(K_OPT,[]));
+    _st.replaceSet(offJobs, lsGet(K_OFF, []));
     resData = lsGet(K_RES, resData); resCur = lsGet(K_RES_CUR, resCur);
   }
   function syncAndPaint(){
