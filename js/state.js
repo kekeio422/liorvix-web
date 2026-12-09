@@ -412,3 +412,11 @@ export function jobByKeyOrId(id) {
   }
   return null;
 }
+
+export function confirmedResumeId() {
+  const items = (window.LXR && window.LXR.resumeItems) || [];
+  for (let i = 0; i < items.length; i++) {
+    if (items[i] && items[i].realId && items[i].confirmed) return items[i].realId;
+  }
+  return null;
+}

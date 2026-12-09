@@ -1,0 +1,509 @@
+// Job detail drawer: metadata, structured sections, match score, similar jobs, and async verify.
+import { jobByKeyOrId, confirmedResumeId } from './state.js';
+import { $, key, esc, IC, ago, fmtN, toast } from './ui.js';
+import { isSaved } from './queue.js';
+
+const JOB_SKELETON_DELAY = 600;
+const JD_SIMILAR_LIMIT = 6;
+const JD_VERIFY_DELAY = 1500;
+
+const JD_SECTION_LABELS = {
+  requirements: '任职要求', responsibilities: '工作职责', qualifications: '任职资格',
+  benefits: '福利待遇', skills: '技能要求', about: '团队介绍', description: '岗位描述',
+};
+const JD_RECOMMEND_LABELS = {
+  apply_now: '现在就能投', improve_then_apply: '先补一项再投', low_priority: '暂不建议投',
+};
+const JD_SIMILAR_REASON = { like_direction: '同方向', like_region: '同地区', same_company: '同公司' };
+
+let jobCtx = null;
+let jobSeq = 0;
+const jdVerifiedIds = {};
+
+export function getJobCtx() { return jobCtx; }
+
+function jdExternalUrl(url) {
+  const s = String(url || '').trim();
+  return /^https?:\/\//i.test(s) ? s : '';
+}
+
+function jdInitial(name) {
+  const s = String(name || '').trim();
+  return s ? s.charAt(0).toUpperCase() : '?';
+}
+
+function jdWords(value) {
+  const s = String(value || '').trim();
+  return s ? s.replace(/(^|\s)\S/g, (t) => t.toUpperCase()) : '';
+}
+
+function jdParagraphs(text) {
+  const blocks = String(text || '').replace(/\r\n/g, '\n').split(/\n{2,}/);
+  const out = [];
+  blocks.forEach((block) => {
+    const s = block.trim();
+    if (s) out.push('<p>' + esc(s).replace(/\n/g, '<br>') + '</p>');
+  });
+  return out.join('');
+}
+
+function jdSalaryText(salary) {
+  if (!salary || typeof salary.min !== 'number' || !Number.isFinite(salary.min)) return '';
+  const currency = String(salary.currency || '').toUpperCase();
+  const interval = salary.interval === 'hour' ? 'hour' : salary.interval === 'month' ? 'month' : 'year';
+  const part = (v) => (interval === 'year' ? Math.round(v / 1000) + 'K' : fmtN(Math.round(v)));
+  const max = typeof salary.max === 'number' && Number.isFinite(salary.max) ? part(salary.max) : '';
+  const unit = interval === 'year' ? ' / yr' : interval === 'month' ? ' / mo' : ' / hr';
+  return (currency ? currency + ' ' : '') + part(salary.min) + (max ? '–' + max : '') + unit;
+}
+
+function jdSimilarCardHTML(job) {
+  const id = job && job.id != null ? String(job.id) : '';
+  const title = job && job.title ? String(job.title).trim() : '';
+  if (!/^\d+$/.test(id) || !title) return '';
+  const company = job.company && job.company.name ? String(job.company.name).trim() : '';
+  const location = job.location && job.location.label ? String(job.location.label).trim() : '';
+  const salary = jdSalaryText(job.salary);
+  const reason = JD_SIMILAR_REASON[job.reason] || '';
+  const skills = Array.isArray(job.skills) ? job.skills.filter((s) => s && s.name).slice(0, 2) : [];
+  const hasSub = Boolean(company || location);
+  return '<button class="jdsim" type="button" data-jdsim="' + esc(id) + '" aria-label="切换到这个相似岗位：' + esc(title) + '">'
+    + '<span class="jdsimMain">'
+    + '<span class="jdsimTitle">' + esc(title) + '</span>'
+    + (hasSub ? '<span class="jdsimSub">' + (company ? esc(company) : '') + (company && location ? '<i>·</i>' : '') + (location ? esc(location) : '') + '</span>' : '')
+    + '</span>'
+    + '<span class="jdsimChips">'
+    + (reason ? '<span class="jdsimWhy">' + esc(reason) + '</span>' : '')
+    + (salary ? '<span class="jdsimPay">' + esc(salary) + '</span>' : '')
+    + skills.map((s) => '<span class="jdsimSk">' + esc(s.name) + '</span>').join('')
+    + '</span>'
+    + '</button>';
+}
+
+function jobSimilarHTML() {
+  return '<section class="jdsec jdsimilar" id="jdSimilar" hidden>'
+    + '<h3>相似岗位</h3><div class="jdsimlist" id="jdSimilarList"></div></section>';
+}
+
+function loadJobSimilar(id, seq) {
+  const box = $('#jdSimilar');
+  if (!box || !window.LXR || typeof window.LXR.api !== 'function') return;
+  const signal = (jobCtx && jobCtx.seq === seq && jobCtx.abort) ? jobCtx.abort.signal : undefined;
+  window.LXR.api('/api/jobs/' + encodeURIComponent(id) + '/similar?limit=' + JD_SIMILAR_LIMIT,
+    signal ? { signal } : {}).then((response) => response.json()).then((data) => {
+    if (!jobCtx || jobCtx.seq !== seq) return;
+    const boxNow = $('#jdSimilar');
+    if (!boxNow) return;
+    const list = $('#jdSimilarList');
+    const jobs = data && Array.isArray(data.jobs) ? data.jobs : [];
+    const html = jobs.map(jdSimilarCardHTML).filter(Boolean).join('');
+    if (!list || !html) { boxNow.hidden = true; if (list) list.innerHTML = ''; return; }
+    list.innerHTML = html;
+    boxNow.hidden = false;
+  }).catch((error) => {
+    if (error && error.name === 'AbortError') return;
+    const boxNow = $('#jdSimilar');
+    if (boxNow) {
+      boxNow.hidden = true;
+      const list = $('#jdSimilarList'); if (list) list.innerHTML = '';
+    }
+  });
+}
+
+function showJobLinkWarning() {
+  const body = $('#jobDlgBody');
+  if (!body || $('#jdLinkWarn')) return;
+  const warn = document.createElement('div');
+  warn.className = 'jdwarn';
+  warn.id = 'jdLinkWarn';
+  warn.setAttribute('role', 'status');
+  warn.innerHTML = '<b>链接可能失效</b><span>官网链接这次没打开；投递入口保留，去官网确认岗位是否还在。</span>';
+  body.insertBefore(warn, body.firstChild);
+}
+
+function scheduleJobVerify(id, ctx) {
+  if (jdVerifiedIds[id] || !window.LXR || typeof window.LXR.api !== 'function') return;
+  clearTimeout(ctx.verifyTimer);
+  ctx.verifyTimer = setTimeout(() => {
+    if (jdVerifiedIds[id] || !jobCtx || jobCtx !== ctx || jobCtx.id !== id) return;
+    jdVerifiedIds[id] = true;
+    // Always dryRun=1 when browsing detail so user opens never trigger job closure.
+    window.LXR.api('/api/jobs/' + encodeURIComponent(id) + '/verify?dryRun=1', {
+      method: 'POST',
+      signal: ctx.abort ? ctx.abort.signal : undefined,
+    }).then((response) => response.json()).then((data) => {
+      if (!jobCtx || jobCtx !== ctx || jobCtx.id !== id) return;
+      const verify = (data && data.verify) || {};
+      if (verify.closed || verify.wouldClose || verify.jobClosed || verify.availability === 'closed') {
+        showJobLinkWarning();
+      }
+    }).catch((error) => {
+      if (!error || error.name === 'AbortError') return;
+      if (!jobCtx || jobCtx !== ctx || jobCtx.id !== id) return;
+      if (error.status === 410 || error.status === 502) showJobLinkWarning();
+    });
+  }, JD_VERIFY_DELAY);
+}
+
+function jdBenchmark(b) {
+  if (!b || typeof b.p50 !== 'number') return '';
+  const currency = String(b.currency || '').toUpperCase();
+  const amount = (currency === 'USD' ? '$' : currency ? currency + ' ' : '$') + fmtN(Math.round(b.p50));
+  const sample = b.sampleSize ? '（样本 ' + fmtN(b.sampleSize) + '）' : '';
+  return '同职能参考 ' + amount + sample + ' · 仅供参考';
+}
+
+function jdDeadline(detail) {
+  const raw = detail.valid_through;
+  if (!raw) return { text: '未标注截止', note: '官网没有给出可核实的截止日期', cls: '' };
+  const ts = Date.parse(raw);
+  if (!Number.isFinite(ts)) return { text: '未标注截止', note: '', cls: '' };
+  const date = new Date(ts);
+  const label = (date.getMonth() + 1) + ' 月 ' + date.getDate() + ' 日截止';
+  const days = Math.ceil((ts - Date.now()) / 86400000);
+  if (days < 0) return { text: '已过截止日期', note: '', cls: 'bad' };
+  if (days <= 7) return { text: label, note: '仅剩 ' + Math.max(days, 0) + ' 天', cls: 'bad' };
+  return { text: label, note: '', cls: '' };
+}
+
+function jdExperience(detail, card) {
+  if (detail.experience_text) return detail.experience_text;
+  const lo = detail.experience_min_years, hi = detail.experience_max_years;
+  if (lo != null && hi != null) return lo + '–' + hi + ' 年';
+  if (lo != null) return lo + '+ 年';
+  if (hi != null) return '≤' + hi + ' 年';
+  if (card && card.exp && card.exp !== '未标注') return card.exp;
+  return '未标注经验';
+}
+
+function jdSponsorship(detail) {
+  const raw = String(detail.sponsorship || '').toLowerCase();
+  const fields = detail.field_evidence && detail.field_evidence.fields;
+  const entry = fields && fields.sponsorship;
+  const inferred = !!entry && (entry.status === 'pending_recheck' || entry.source === 'official_description_inferred');
+  if (raw === 'no') return { text: '明示不提供 Sponsor', note: '岗位明确写了不支持签证赞助', cls: '' };
+  if (raw === 'yes') {
+    return inferred
+      ? { text: '历史线索：可能 Sponsor', note: '岗位描述里是推断线索，投递前请向公司确认', cls: '' }
+      : { text: '明示支持 Sponsor', note: '岗位描述里写明提供签证赞助', cls: 'good' };
+  }
+  return { text: '未标注 Sponsor', note: '官网没有说明是否提供赞助', cls: '' };
+}
+
+function jdPosted(detail) {
+  if (!detail.posted_at) return '未标注';
+  const ts = Date.parse(detail.posted_at);
+  if (!Number.isFinite(ts)) return '未标注';
+  const mins = Math.max(1, Math.round((Date.now() - ts) / 60000));
+  if (mins >= 525600) return Math.max(1, Math.floor(mins / 525600)) + ' 年前';
+  return ago(mins);
+}
+
+function jdFactHTML(label, value, note, cls) {
+  return '<div class="jdfact' + (cls ? ' ' + cls : '') + '">'
+    + '<span class="k">' + esc(label) + '</span>'
+    + '<b>' + esc(value) + '</b>'
+    + (note ? '<span class="n">' + esc(note) + '</span>' : '')
+    + '</div>';
+}
+
+function jobHeadHTML(detail, card) {
+  const title = (detail && detail.title) || (card && card.title) || '岗位详情';
+  const company = (detail && detail.company) || (card && card.c) || '';
+  const region = (detail && detail.region) || (card && card.city) || '';
+  const bits = [];
+  if (company) bits.push(esc(company));
+  if (region) bits.push(esc(region));
+  if (detail) {
+    const workplace = jdWords(detail.workplace_type);
+    if (workplace) bits.push(esc(workplace));
+    if (detail.employment_type) bits.push(esc(detail.employment_type));
+  } else if (card) {
+    if (card.level && card.level !== '未标注') bits.push(esc(card.level));
+    if (card.mode && card.mode !== '未标注') bits.push(esc(card.mode));
+  }
+  const logo = detail ? jdExternalUrl(detail.logo_url || detail.logo_fallback_url) : '';
+  return '<header class="jdhead">'
+    + '<div class="jdtile"><span>' + esc(jdInitial(company || title)) + '</span>'
+    + (logo ? '<img src="' + esc(logo) + '" alt="" loading="lazy" referrerpolicy="no-referrer" style="visibility:hidden">' : '')
+    + '</div>'
+    + '<div class="jdheadmain">'
+    + '<h2 class="jdtitle" id="jobDlgTitle">' + esc(title) + '</h2>'
+    + '<div class="jdsub">' + bits.join('<i>·</i>') + '</div>'
+    + '</div>'
+    + '<button class="x jdclose" type="button" data-jdclose aria-label="关闭岗位详情">'
+    + '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+    + '</button>'
+    + '</header>';
+}
+
+function jobSkeletonHTML(card) {
+  const line = (w) => '<i class="jdsk-line" style="width:' + w + '%"></i>';
+  return jobHeadHTML(null, card)
+    + '<div class="jdscroll jdsk" aria-hidden="true">'
+    + '<div class="jdsk-facts"><i></i><i></i><i></i><i></i></div>'
+    + '<div class="jdsk-acts"><i></i><i></i><i></i></div>'
+    + '<div class="jdsk-body">' + line(92) + line(84) + line(96) + line(72) + line(88) + line(46) + '</div>'
+    + '<div class="jdsk-body">' + line(86) + line(94) + line(64) + '</div>'
+    + '</div>';
+}
+
+function jobFactsHTML(detail, card) {
+  const salary = detail.salary_range;
+  const benchmark = salary ? '' : jdBenchmark(detail.salary_benchmark);
+  const salaryNote = salary ? '' : (benchmark || '官网未公开薪资');
+  const deadline = jdDeadline(detail);
+  const sponsor = jdSponsorship(detail);
+  const facts = [
+    jdFactHTML('薪资', salary || '未公开', salaryNote, salary ? 'pay' : ''),
+    jdFactHTML('经验', jdExperience(detail, card), ''),
+    jdFactHTML('截止', deadline.text, deadline.note, deadline.cls),
+    jdFactHTML('赞助', sponsor.text, sponsor.note, sponsor.cls),
+    jdFactHTML('发布', jdPosted(detail), ''),
+  ];
+  return '<div class="jdfacts jdfacts-detail">' + facts.join('') + '</div>';
+}
+
+function jobActionsHTML(detail, k) {
+  const sv = k ? isSaved(k) : false;
+  return '<div class="jdactbar">'
+    + '<button class="jdbtn primary" type="button" data-jdapply>投递官网'
+    + '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg>'
+    + '</button>'
+    + '<button class="jdbtn' + (sv ? ' on' : '') + '" type="button" data-jdsave aria-pressed="' + (sv ? 'true' : 'false') + '">'
+    + '<span>' + (sv ? '已收藏' : '收藏') + '</span>'
+    + '</button>'
+    + '<button class="jdbtn" type="button" data-jdats>' + IC.spark + 'ATS 优化</button>'
+    + '<button class="jdbtn" type="button" data-jdmock>' + IC.chat + 'AI Mock</button>'
+    + '</div>'
+    + '<div class="jdmatch" id="jdMatch" aria-live="polite"></div>';
+}
+
+function jdSection(title, html) {
+  return html ? '<section class="jdsec"><h3>' + esc(title) + '</h3>' + html + '</section>' : '';
+}
+
+function jobSectionsHTML(detail) {
+  const out = [];
+  if (detail.description) out.push(jdSection('岗位描述', jdParagraphs(detail.description)));
+  const structured = detail.requirements_structured;
+  let hasStructured = false;
+  if (structured && structured.sections && typeof structured.sections === 'object') {
+    Object.keys(structured.sections).forEach((name) => {
+      const items = structured.sections[name];
+      if (!Array.isArray(items) || !items.length) return;
+      hasStructured = true;
+      const label = JD_SECTION_LABELS[name] || name;
+      out.push(jdSection(label, '<ul class="jdlist">' + items.map((item) => '<li>' + esc(item) + '</li>').join('') + '</ul>'));
+    });
+  }
+  if (!hasStructured) {
+    if (detail.requirements) out.push(jdSection('任职要求', jdParagraphs(detail.requirements)));
+    if (detail.responsibilities) out.push(jdSection('工作职责', jdParagraphs(detail.responsibilities)));
+    if (detail.nice_to_have) out.push(jdSection('加分项', jdParagraphs(detail.nice_to_have)));
+  } else if (detail.nice_to_have) {
+    out.push(jdSection('加分项', jdParagraphs(detail.nice_to_have)));
+  }
+  if (out.length) return out.join('');
+  return '<div class="jdempty"><p>官网未提供正文，点官网查看完整 JD。</p>'
+    + '<button class="jdlink" type="button" data-jdapply>打开官网</button></div>';
+}
+
+function jobCompanyHTML(detail) {
+  const profile = detail.company_profile;
+  if (!profile || typeof profile !== 'object') return '';
+  const facts = [];
+  if (profile.industry) facts.push(profile.industry);
+  if (profile.size_band) facts.push(profile.size_band + ' 人');
+  if (profile.hq_country) facts.push(profile.hq_country);
+  if (!profile.description && !facts.length) return '';
+  return '<section class="jdsec jdcompany"><h3>公司信息</h3>'
+    + (profile.description ? '<p>' + esc(profile.description) + '</p>' : '')
+    + (facts.length ? '<div class="jdchips">' + facts.map((f) => '<span>' + esc(f) + '</span>').join('') + '</div>' : '')
+    + '</section>';
+}
+
+function jobDetailHTML(detail, card) {
+  const k = jobCtx ? jobCtx.k : '';
+  return jobHeadHTML(detail, card)
+    + '<div class="jdscroll">'
+    + jobFactsHTML(detail, card)
+    + jobActionsHTML(detail, k)
+    + jobSectionsHTML(detail)
+    + jobCompanyHTML(detail)
+    + jobSimilarHTML()
+    + '</div>';
+}
+
+function jobErrorHTML(error, card) {
+  const status = error && error.status;
+  const closed = status === 410;
+  const missing = status === 404;
+  const title = closed ? '该岗位已下架' : missing ? '岗位不存在或已下线' : '岗位暂时打不开';
+  const note = closed
+    ? '官网链接已经失效，这个岗位不能再投递。列表和收藏不受影响。'
+    : missing
+      ? '这条岗位可能已经从源站撤下，换一个岗位看看。'
+      : '网络或服务端出了点问题，列表和筛选都还在，可以重试。';
+  const cardTitle = (card && card.title) || '';
+  return jobHeadHTML(cardTitle ? { title: cardTitle, company: card && card.c, region: card && card.city } : null, card)
+    + '<div class="jdscroll">'
+    + '<div class="jderr" role="alert">'
+    + '<div class="jderric">' + (closed ? '!' : '?') + '</div>'
+    + '<h3>' + esc(title) + '</h3>'
+    + '<p>' + esc(note) + '</p>'
+    + '<div class="jderrbtns">'
+    + ((!closed && !missing) ? '<button class="jdbtn primary" type="button" data-jdretry>重试</button>' : '')
+    + ((!closed) ? '<button class="jdbtn" type="button" data-jdapply>去官网</button>' : '')
+    + '</div>'
+    + '</div>'
+    + '</div>';
+}
+
+function jdMatchGuideHTML() {
+  return '<div class="jdmatch-line"><b>还没有匹配分</b>'
+    + '<span>上传并确认求职画像后，这里会显示服务端给出的匹配度。</span>'
+    + '<button class="jdlink" type="button" data-jdresume>去简历页</button></div>';
+}
+
+function jdMatchEmptyHTML() {
+  return '<div class="jdmatch-line"><b>暂无匹配分</b>'
+    + '<span>服务端还没有这个小岗位的评分记录；不会用本地公式代替。</span></div>';
+}
+
+function jdMatchScoreHTML(match, profileVersion) {
+  const score = Number(match && match.match_score);
+  if (!Number.isFinite(score)) return jdMatchEmptyHTML();
+  const label = JD_RECOMMEND_LABELS[match.recommendation_type] || '';
+  const version = match.resume_profile_version || profileVersion;
+  return '<div class="jdmscore"><b>' + Math.round(score) + '</b><span>服务端匹配分</span>'
+    + (label ? '<i>' + esc(label) + '</i>' : '') + '</div>'
+    + (match.match_reason ? '<p class="jdmreason">' + esc(match.match_reason) + '</p>' : '')
+    + '<span class="jdmsrc">基于简历 v' + esc(String(version || '?')) + ' · 同简历版本内可比</span>';
+}
+
+function loadJobMatch(detail, seq) {
+  const box = $('#jdMatch');
+  if (!box) return;
+  const resumeId = confirmedResumeId();
+  if (!resumeId) { box.innerHTML = jdMatchGuideHTML(); return; }
+  if (!window.LXR || typeof window.LXR.api !== 'function') { box.innerHTML = jdMatchEmptyHTML(); return; }
+  box.innerHTML = '<div class="jdmatch-line dim"><i class="jdspinner"></i>正在读取匹配分…</div>';
+  const url = '/api/ai/match?jobId=' + encodeURIComponent(detail.id) + '&resumeId=' + encodeURIComponent(resumeId);
+  const signal = jobCtx && jobCtx.abort ? jobCtx.abort.signal : undefined;
+  window.LXR.api(url, signal ? { signal } : {}).then((response) => response.json()).then((data) => {
+    if (!jobCtx || jobCtx.seq !== seq) return;
+    const boxNow = $('#jdMatch'); if (!boxNow) return;
+    boxNow.innerHTML = data && data.match ? jdMatchScoreHTML(data.match, data.resume_profile_version) : jdMatchEmptyHTML();
+  }).catch((error) => {
+    if (!jobCtx || jobCtx.seq !== seq || (error && error.name === 'AbortError')) return;
+    const boxNow = $('#jdMatch');
+    if (boxNow) boxNow.innerHTML = '<div class="jdmatch-line dim">匹配分暂时读不到</div>';
+  });
+}
+
+function focusJobDialog() {
+  const close = $('#jobDlg [data-jdclose]');
+  if (close) { try { close.focus({ preventScroll: true }); return; } catch (e) {} }
+  const dlg = $('#jobDlg'); if (dlg) dlg.focus();
+}
+
+export function jdFocusables() {
+  const dlg = $('#jobDlg');
+  if (!dlg) return [];
+  return Array.prototype.slice.call(dlg.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])'))
+    .filter((el) => el.offsetParent !== null);
+}
+
+function wireJobLogo() {
+  const img = $('#jobDlg .jdtile img');
+  if (!img) return;
+  const show = () => { img.style.visibility = ''; };
+  const drop = () => { if (img.parentNode) img.parentNode.removeChild(img); };
+  if (img.complete) {
+    if (img.naturalWidth) show(); else drop();
+    return;
+  }
+  img.addEventListener('load', show);
+  img.addEventListener('error', drop);
+}
+
+export function closeJob(silent) {
+  const ctx = jobCtx;
+  if (!ctx) return;
+  jobCtx = null;
+  clearTimeout(ctx.skeletonTimer);
+  clearTimeout(ctx.verifyTimer);
+  if (ctx.abort) { try { ctx.abort.abort(); } catch (e) {} }
+  const mask = $('#jobMask'), dlg = $('#jobDlg');
+  if (mask) { mask.classList.remove('on'); mask.setAttribute('aria-hidden', 'true'); }
+  if (dlg) dlg.setAttribute('aria-busy', 'false');
+  document.body.style.overflow = '';
+  if (!silent && ctx.trigger && document.documentElement.contains(ctx.trigger)) {
+    try { ctx.trigger.focus({ preventScroll: true }); } catch (e) { try { ctx.trigger.focus(); } catch (e2) {} }
+  }
+}
+
+export function openJob(id, trigger) {
+  id = String(id || '');
+  if (!id) { toast('这条岗位缺少详情 ID，暂时打不开'); return; }
+  if (jobCtx && jobCtx.id === id) return;
+  if (jobCtx) closeJob(true);
+  const card = jobByKeyOrId(id);
+  const mask = $('#jobMask'), dlg = $('#jobDlg'), body = $('#jobDlgBody');
+  if (!mask || !dlg || !body) return;
+  const ctx = {
+    id,
+    k: card ? key(card) : '',
+    trigger: trigger || document.activeElement,
+    seq: ++jobSeq,
+    abort: (typeof AbortController === 'function') ? new AbortController() : null,
+    loading: true,
+    skeletonTimer: 0,
+    verifyTimer: 0,
+  };
+  jobCtx = ctx;
+  mask.classList.add('on');
+  mask.setAttribute('aria-hidden', 'false');
+  dlg.setAttribute('aria-busy', 'true');
+  document.body.style.overflow = 'hidden';
+  body.innerHTML = jobHeadHTML(null, card);
+  focusJobDialog();
+  ctx.skeletonTimer = setTimeout(() => {
+    if (!jobCtx || jobCtx.seq !== ctx.seq || !ctx.loading) return;
+    body.innerHTML = jobSkeletonHTML(card);
+    dlg.setAttribute('aria-busy', 'true');
+  }, JOB_SKELETON_DELAY);
+  if (!window.LXR || typeof window.LXR.jobDetail !== 'function') {
+    clearTimeout(ctx.skeletonTimer);
+    ctx.loading = false;
+    body.innerHTML = jobErrorHTML({ status: 500 }, card);
+    return;
+  }
+  window.LXR.jobDetail(id, ctx.abort ? { signal: ctx.abort.signal } : {}).then((detail) => {
+    if (!jobCtx || jobCtx.seq !== ctx.seq) return;
+    clearTimeout(ctx.skeletonTimer);
+    ctx.loading = false;
+    if (!ctx.k) ctx.k = (detail.company || '') + '|' + (detail.title || '');
+    body.innerHTML = jobDetailHTML(detail, card);
+    dlg.setAttribute('aria-busy', 'false');
+    wireJobLogo();
+    loadJobMatch(detail, ctx.seq);
+    loadJobSimilar(detail.id, ctx.seq);
+    scheduleJobVerify(detail.id, ctx);
+  }).catch((error) => {
+    if (!jobCtx || jobCtx.seq !== ctx.seq || (error && error.name === 'AbortError')) return;
+    clearTimeout(ctx.skeletonTimer);
+    ctx.loading = false;
+    body.innerHTML = jobErrorHTML(error, card);
+    dlg.setAttribute('aria-busy', 'false');
+    focusJobDialog();
+  });
+}
+
+export function reloadJobDetail() {
+  if (!jobCtx) return;
+  const id = jobCtx.id, trigger = jobCtx.trigger;
+  closeJob(true);
+  openJob(id, trigger);
+}
