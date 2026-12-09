@@ -121,6 +121,7 @@ export const hooks = {
   syncFilterMode: () => {},
   closeFilters: () => {},
   applyServerFilters: () => {},
+  jobsHash: () => '#jobs',
   writeJobsHash: () => {},
   startOpt: () => false,
   openRunner: () => {},
