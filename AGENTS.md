@@ -1,7 +1,11 @@
 # liorvix-web — Liorvix 新前端（独立仓库）
 
-这是 Liorvix 求职工作台的**新前端独立仓库**。仓库根目录就是站点根目录：
-`/` → `index.html`，`/app.js`、`/bridge.js`、`/config.js`、`/style.css`、`/assets/**`。
+这是 Liorvix 求职工作台的**新前端独立仓库**（路径：`D:\UserFiles\Desktop\rising path项目\liorvix-web`，嵌套在后端工作区内的独立 git 仓库）。仓库根目录就是站点根目录：
+`/` → `home.html`（首页），`/app` → `index.html`（工作台），
+`/about` → `about.html`（关于页）；`/app.js`、`/bridge.js`、`/config.js`、
+`/style.css`、`/assets/**` 仍按绝对路径从站点根加载。
+
+> **跨仓唯一开发总纲**：[`../docs/MASTER-PLAN.md`](../docs/MASTER-PLAN.md)。本仓库的所有排期、优先级与范围冻结以该总纲为准；与之冲突时，一律以 `MASTER-PLAN.md` 为准。
 
 ## 边界（先看这段）
 
@@ -34,9 +38,10 @@ node server.mjs          # 默认 http://127.0.0.1:5300/
 
 ## 硬规则（都来自现有代码，不是建议）
 
-1. **静态层是白名单**：只有 `index.html`、`app.js`、`bridge.js`、`config.js`、
-   `style.css` 和 `assets/**` 会被服务；`server.mjs`、`package.json`、`.env`、
-   `docs/**` 一律 404。新增入口文件必须同时改 `server.mjs` 的 `PUBLIC_FILES`。
+1. **静态层是白名单**：只有 `index.html`、`home.html`、`about.html`、`app.js`、
+   `bridge.js`、`config.js`、`style.css` 和 `assets/**` 会被服务；`server.mjs`、
+   `package.json`、`.env`、`docs/**` 一律 404。新增入口文件必须同时改
+   `server.mjs` 的 `PUBLIC_FILES`；干净 URL 在 `PAGE_ROUTES` 里登记。
 2. **不造假数据**：岗位、积分、简历、面试一律只显示接口返回的内容。接口挂了就显示
    错误/引导态，不用演示数据兜底（历史提交 `cea2173` 已清过一轮假数据）。
 3. **匹配分只有一个来源**：`POST /api/ai/match`（或 `GET /api/ai/match?jobId=...`）。
@@ -52,8 +57,10 @@ node server.mjs          # 默认 http://127.0.0.1:5300/
 ## 目录
 
 ```text
-index.html          站点骨架与 9 个视图（v-jobs / v-match / v-ats / v-mock / v-pts
-                    / v-me / v-resume / v-msg / v-set）
+home.html           `/` 首页（fructus 设计稿，CSS/JS 内联）
+about.html          `/about` 关于页（CSS/JS 内联）
+index.html          `/app` 工作台骨架与 9 个视图（v-jobs / v-match / v-ats / v-mock
+                    / v-pts / v-me / v-resume / v-msg / v-set）
 app.js              视图渲染与交互（~5.3k 行，按段落注释分块）
 bridge.js           唯一数据层：鉴权、/api/* 调用、SSE 解析、window.LXR 状态
 config.js           部署期注入的 window.WORKSPACE_CONFIG（apiBase / loginBase）

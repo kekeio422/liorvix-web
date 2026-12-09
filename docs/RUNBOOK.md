@@ -5,7 +5,7 @@
 
 | 角色 | 路径 | 端口 | 技术栈 |
 | --- | --- | --- | --- |
-| 新前端（本仓库） | `D:\UserFiles\Desktop\liorvix-web` | **5300** | 原生 HTML/CSS/JS + `server.mjs` |
+| 新前端（本仓库） | `D:\UserFiles\Desktop\rising path项目\liorvix-web` | **5300** | 原生 HTML/CSS/JS + `server.mjs` |
 | 旧站 / 后端 API | `D:\UserFiles\Desktop\rising path项目` | **5200**（本地约定）；`src/server.ts` 默认 5000；生产以 systemd 为准 | Next.js 16 + Supabase |
 
 浏览器**只访问 5300**。5300 上 `/api/*`、`/login*`、`/_next/*` 由 `server.mjs` 反代到
@@ -35,15 +35,17 @@ curl.exe -s -o NUL -w "%{http_code}`n" http://127.0.0.1:5200/api/auth/config
 ### 1.2 再起本仓库
 
 ```powershell
-cd 'D:\UserFiles\Desktop\liorvix-web'
+cd 'D:\UserFiles\Desktop\rising path项目\liorvix-web'
 $env:PORT = '5300'
 $env:HOST = '127.0.0.1'
 $env:API_ORIGIN = 'http://127.0.0.1:5200'
 node server.mjs
 ```
 
-打开 <http://127.0.0.1:5300/>。零依赖，**不需要 `pnpm install`**，Node >= 20。
-没有构建步骤：改完 `app.js` / `style.css` 刷新页面即可（静态层 `no-store`）。
+打开 <http://127.0.0.1:5300/>（首页），工作台在
+<http://127.0.0.1:5300/app>，关于页在 <http://127.0.0.1:5300/about>。
+零依赖，**不需要 `pnpm install`**，Node >= 20。没有构建步骤：改完首页/关于页的
+HTML，或工作台的 `app.js` / `style.css`，刷新页面即可（静态层 `no-store`）。
 
 ### 1.3 环境变量
 
@@ -72,7 +74,7 @@ Get-Process -Id <OwningProcess>
 ## 2. 上线前预检（preflight）
 
 ```powershell
-cd 'D:\UserFiles\Desktop\liorvix-web'
+cd 'D:\UserFiles\Desktop\rising path项目\liorvix-web'
 node scripts/preflight.mjs            # 人读
 node scripts/preflight.mjs --json     # 给 CI / 部署脚本；有 FAIL 同样 exit 1
 ```
@@ -149,7 +151,7 @@ node scripts/preflight.mjs
   [`deploy/README.md`](../deploy/README.md)。
 - 推荐**同域**部署：nginx 把 `/` 给 5300，`/api/`、`/login`、`/_next/` 给旧站；
   `/api/` 段必须 `proxy_buffering off` + 足够长的 `proxy_read_timeout`（面试 SSE）。
-- 旧仓库那边与新仓库的关系说明：旧仓库 `docs/NEW-FRONTEND-REPO.md`。
+- 旧仓库与新仓库的边界及总纲说明：旧仓库 `docs/MASTER-PLAN.md` §0.1。
 
 ## 6. 常见故障
 

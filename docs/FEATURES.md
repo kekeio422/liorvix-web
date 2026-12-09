@@ -7,8 +7,9 @@
 > - **部分接** = 界面在，但只走通主干，或只读了数据没有写回。
 > - **未接** = 新前端没有入口，或只是空态占位。
 >
-> 新前端文件位置：`index.html`（视图骨架）、`app.js`（渲染与交互，按段落注释分块）、
-> `bridge.js`（数据层，`window.LXR`）。旧站路径相对旧仓库 `src/app/`、`src/lib/`。
+> 新前端文件位置：`index.html`（视图骨架，访问 `/app`）、`app.js`（渲染与交互，
+> 按段落注释分块）、`bridge.js`（数据层，`window.LXR`）。旧站路径相对旧仓库
+> `src/app/`、`src/lib/`。
 >
 > 逐功能的改造方向与验收口径见 [`FEATURE-UPGRADE-PLAN.md`](./FEATURE-UPGRADE-PLAN.md)，
 > 竞品 UX 依据见 [`COMPETITOR-UX-REVIEW.md`](./COMPETITOR-UX-REVIEW.md)。
@@ -17,7 +18,7 @@
 
 | 视图 | `index.html` | 渲染代码 | 说明 |
 | --- | --- | --- | --- |
-| 岗位搜索 | `#v-jobs` | `app.js` §岗位搜索（约 201 行起）、§筛选浮层（约 4488） | 默认视图 |
+| 岗位搜索 | `#v-jobs` | `app.js` 的 `renderFilterBody()` / `dimSectionHTML()` / `serverParams()` / `parseJobsHash()` | 默认视图；维度定义集中在文件顶部 `DIMS` 一张表 |
 | AI 选岗 | `#v-match` | §AI 选岗（约 2948） | 服务端评分 + SSE |
 | ATS 优化 | `#v-ats` | §ATS（约 1750 / 1751） | 生成 → 左右对比 |
 | 模拟面试 | `#v-mock` | §真实 AI 面试（约 2206） | SSE 流式、文字作答 |
@@ -31,7 +32,7 @@
 
 | 旧站页面 / 模块 | 旧站文件 | 新前端对应 | 状态 |
 | --- | --- | --- | --- |
-| 岗位列表 + 筛选 + 排序 + 分页 | `jobs/page.tsx`、`components/job-card*`、`api/jobs/route.ts` | `#v-jobs` + `bridge.js` `queryJobs/loadMore` + `app.js` §岗位搜索、§筛选浮层 | **已接**：搜索、地区/方向/赞助筛选、匹配度排序、加载更多；分页以「加载更多」代替页码 |
+| 岗位列表 + 筛选 + 排序 + 分页 | `jobs/page.tsx`、`components/job-card*`、`api/jobs/route.ts`、`api/jobs/filters`、`api/jobs/facets`、`api/configs` | `#v-jobs` + `bridge.js` `queryJobs/loadMore/jobVocab` + `app.js` `renderFilterBody()` / `serverParams()` | **已接**：搜索、地区（洲 6 / 国家 165）、用工类型 6、职能 13、方向 11、工作方式、经验、Sponsor、发布时间、技能（仅已加载范围）、排序、加载更多；选项与计数**只来自服务端词表**（`LXR.vocab()`，见 API-CONTRACT §2.1a–2.1c），前端不再自行推断国家/方向/类型。已知：非用工类型维度的计数是后端预计算值，会有几个百分点偏差（契约文档 §2.1b 有实测表） |
 | 岗位详情 | `jobs/[id]/page.tsx` | 详情抽屉（`#jobDlg`，`app.js` §岗位详情抽屉）+ `bridge.js` `jobDetail()` | **已接**：六段正文、截止日期、经验、薪资基准、公司档案、链接复检、相似岗位、收藏、投递跳转 |
 | 岗位详情里的「AI 匹配分」 | `jobs/[id]/page.tsx`、`api/ai/match/route.ts` (GET) | 抽屉内评分 + `app.js:955` | **已接**：只读已存分数；未确认画像时不请求 |
 | AI 选岗 | `ai-match/page.tsx`、`api/ai/match/route.ts` (POST/SSE) | `#v-match` + `bridge.js` `matchJobs()` | **已接**：筛选默认值由画像推导、stage/ranked/explanation/done/error 全接、402/429/409/504 分支、取消不残留加载态 |

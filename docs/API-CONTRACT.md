@@ -57,7 +57,8 @@
 
 ### 2.1 `GET /api/jobs` — 岗位列表
 
-- 调用点：`bridge.js:872`（首次加载/筛选）、`bridge.js:906`（加载更多）。
+- 调用点：`bridge.js` 的 `queryJobs()`（首次加载/筛选，对外 `LXR.filterJobs`）、`loadMore()`（翻页）。
+  行号会随改动漂移，按函数名找。
 - Query：
 
 | 参数 | 本仓库取值 | 说明 |
@@ -67,10 +68,21 @@
 | `limit` | `100` | 服务端夹到 1..200，缺省 100 |
 | `summary` | `1` | 只要卡片字段（轻投影）；本仓库始终带 |
 | `search` | 关键词 | 自由文本 |
-| `region` | 可重复 | 地区 |
-| `direction` | 可重复 | 方向 |
-| `sponsorship` | `yes` / `no` / `unknown` | 赞助筛选 |
+| `continent` | 可重复 | 洲（`north_america` / `europe` / `asia` / `oceania` / `south_america` / `africa`） |
+| `country` | 可重复 | ISO-3166 alpha-2 国家码（`US` / `GB` …） |
+| `kind` | 可重复 | 用工类型：`实习` / `校招` / `社招` / `兼职` / `合同` / `unknown`（中文原值） |
+| `mode` | 可重复 | 工作方式：`remote` / `hybrid` / `onsite` / `unknown` |
+| `band` | 可重复 | 经验段：`0-1` / `2` / `3-4` / `5-7` / `8+` |
+| `function` | 可重复 | 职能：`engineering` / `data` / `product_design` / `marketing` / `sales` / `operations` / `finance` / `healthcare` / `education` / `legal` / `hr` / `trades` / `admin` |
+| `direction` | 可重复 | 方向：以 `/api/configs` 的 `direction` 词表为准（`SDE` / `ML/AI` / `Data` / `PM` / `Quant` / `Finance` …） |
+| `sponsorship` | `yes` / `no` / `unknown` | 赞助筛选（单选） |
+| `posted` | `24h` / `7d` / `30d` | 发布时间（单选） |
+| `job_type` | 可重复 | **旧参数**，`kind` 的别名；两者 total 已逐值相等（T1 单源化后） |
 | `sort` | 可选 | `relevance`（默认）/ `new` / `latest` / `posted` / `salary`；非法值 400 |
+
+多值维度用**同名重复参数**（`&kind=实习&kind=校招`），服务端是 OR；不同维度之间是 AND。
+参数取值必须来自词表接口，前端不做任何翻译或猜测（见 2.1a–2.1c）。
+早期版本用的 `region=` 已不再使用：它是自由文本，与 `country` 的受控码不是一回事。
 
 - 200：
 
@@ -89,11 +101,101 @@
   `location{label,workModel}`、`level`、`sponsorship.kind`（`explicit` / `likely`）、
   `skills[].name`、`detailHref`。
 
+  结构字段（T1 起）：`employment_kind`（canonical 用工类型，可能为 `unknown`）、
+  `direction`（方向原值）。**注意两个已知缺口**：
+
+  - `country_code` 在**默认列表路径**上是空的（实测 100 行填充率 0/100；默认查
+    `jobs_listing_v3`，该视图没有这一列）。只有带 `kind=` / `function=` 等筛选、路由到
+    `jobs_search_v1` 时才有值。因此卡片上的地区**不能**用国家码，用
+    `card_v2.location.label`（实测 99/100 有值）。
+  - `select=` 不是本接口的参数，传了会被忽略（别用它探测列是否存在）。
+
 - 响应头：`X-Jobs-Cache: hit|miss|stale`、`Cache-Control: private, max-age=5`；
   stale 时还有 `X-Jobs-Cache-Age`。本仓库不消费这些头（只用于线上排障）。
 - 错误：`400 INVALID_PAGE` / `400 INVALID_SORT`、`401 AUTH_REQUIRED`、
   `500 {"error":"获取岗位列表失败"}`。
 - 前端兜底：有筛选但 0 条是正常结果；**无筛选**却 0 条会抛「接口未返回岗位」进错误态。
+
+### 2.1a `GET /api/jobs/filters` — 地区词表与在招数
+
+- 调用点：`bridge.js` 的 `jobVocab()`（对外是 `LXR.vocab()`），与 2.1b、2.1c 一起每次刷新
+  只发 3 个请求（内存缓存 5 分钟），替代早期「每个筛选项一个计数请求」的并发风暴。
+- Query：无。
+- 200：
+
+```json
+{
+  "continents": [ { "value": "north_america", "label": "北美", "jobs": 308752, "countries": 17 } ],
+  "countries":  [ { "code": "US", "name": "United States", "continent": "north_america", "jobs": 287759 } ],
+  "unplaced": 0,
+  "total": 524201,
+  "generated_at": "2026-12-08T08:31:44.000Z"
+}
+```
+
+  实测规模：6 个洲、165 个国家。`jobs` / `countries` 是全库在招数，**不随当前筛选变化**。
+- 失败降级：结构未就绪时返回 `{ "unavailable": true }`。此时前端不画地区维度，也不自己编
+  国家清单（`country_code` 是受控 ISO 码，猜不出来）。
+- 前端兜底：只保留「能查到词表才显示」的语义；本地只留 `COUNTRY_ZH` 做中文名美化。
+- 注意：`continent` 行里已经有中文 `label`，前端优先用它；缺了才查本地表。
+
+### 2.1b `GET /api/jobs/facets` — 各维度计数
+
+- 调用点：同上（`LXR.vocab()`）。
+- Query：无。
+- 200：
+
+```json
+{
+  "dimensions": {
+    "employment_kind":  [ { "value": "实习", "jobs": 13674 } ],
+    "workplace_mode":   [ { "value": "remote", "jobs": 80865 } ],
+    "experience_band":  [ { "value": "0-1", "jobs": 18965 } ],
+    "job_function":     [ { "value": "engineering", "jobs": 122352 } ],
+    "sponsorship":      [ { "value": "yes", "jobs": 4870 } ],
+    "country":          [ { "value": "US", "jobs": 285735 } ],
+    "has_salary":       [ { "value": "true", "jobs": 73315 } ]
+  },
+  "total": 524201,
+  "generated_at": "2026-12-08T08:31:46.000Z"
+}
+```
+
+- **新鲜度（重要）**：除 `employment_kind` 是 T1 起实时计算外，其余维度读
+  `job_facet_counts` 预计算表，而刷新钩子 **2026-12-04 之后已停更**。2026-12-08 实测偏差：
+
+  | 维度 | 面板计数 | 同条件列表 total | 偏差 |
+  | --- | --- | --- | --- |
+  | `employment_kind=实习` | 13,675 | 13,675 | 0%（实时） |
+  | `workplace_mode=remote` | 80,865 | 77,430 | +4.44% |
+  | `experience_band=0-1` | 18,965 | 21,201 | −10.55% |
+  | `job_function=engineering` | 122,352 | 118,234 | +3.48% |
+  | `sponsorship=yes` | 4,870 | 4,828 | +0.87% |
+
+  前端可以展示这些数字（是唯一现成口径），但**不得标注「实时」或「全库精确」**；
+  也不要在前端重算来「对齐」——修刷新钩子属后端 P1（诊断文档 §5.1 已挂账）。
+- 失败降级：`{ "unavailable": true }` → 前端只画维度、不画数字。
+
+### 2.1c `GET /api/configs` — 方向词表
+
+- 调用点：同上（`LXR.vocab()` 的 `dir`）。
+- Query：无。
+- 200：
+
+```json
+{
+  "configs": {
+    "region": [],
+    "direction": [ { "id": -101, "config_type": "direction", "config_value": "SDE", "sort_order": 1, "is_active": true } ]
+  },
+  "list": []
+}
+```
+
+- 实测 11 个 `direction` 值（`SDE` / `ML/AI` / `Data` / `PM` / `Quant` / `Finance` /
+  `IBD/S&T` / `Consulting` / `Risk` / `MKT` / `Legal`）。这些就是 `direction=` 参数与
+  `job.direction` 的合法取值，前端只做中文文案映射，不做归类。
+- 失败降级：拿不到就 `dir` 为空，方向维度不画。
 
 ### 2.2 `GET /api/jobs/{id}` — 岗位详情
 

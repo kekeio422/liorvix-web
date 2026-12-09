@@ -1,7 +1,9 @@
 # Liorvix 工作台（独立前端）
 
-> **这是独立仓库 `liorvix-web`**，仓库根就是站点根。后端 API 仍在旧仓库
+> **这是独立仓库 `liorvix-web`**（位于 `D:\UserFiles\Desktop\rising path项目\liorvix-web`），仓库根就是站点根。后端 API 仍在旧仓库
 > `D:\UserFiles\Desktop\rising path项目`（本地 5200），本仓库不实现任何业务接口。
+>
+> - **跨仓唯一开发总纲**：[`../docs/MASTER-PLAN.md`](../docs/MASTER-PLAN.md)
 >
 > - 仓库边界与硬规则：[`AGENTS.md`](./AGENTS.md)
 > - 后端接口契约（method / 参数 / 响应 / 错误码）：[`docs/API-CONTRACT.md`](./docs/API-CONTRACT.md)
@@ -15,9 +17,18 @@
 这个仓库是 Liorvix 的「新前端」工作台，已经从旧 Next 站的 `public/workspace/`
 抽出来，作为**独立可运行项目**存在。它自己的根路径就是站点根：
 
-- `/` → `index.html`
-- `/app.js`、`/bridge.js`、`/config.js`、`/style.css`
-- `/assets/**` → 图片与字体
+| URL | 文件 | 说明 |
+| --- | --- | --- |
+| `/` | `home.html` | 首页（fructus 设计稿，含静态示例岗位板） |
+| `/app` | `index.html` | 工作台 SPA（真实接口与交互） |
+| `/about` | `about.html` | 关于页 |
+| `/app.js`、`/bridge.js`、`/config.js`、`/style.css` | 同名文件 | 工作台资源，保持绝对路径 |
+| `/assets/**` | `assets/` | 首页/关于页/工作台共用的图片与字体 |
+
+三页互链：首页的「进入工作台」与岗位/ATS/Mock 入口指向 `/app`（含 `#jobs` /
+`#ats` / `#mock` 锚点），「关于我们」指向 `/about`；关于页可回 `/` 与 `/app`；
+工作台左上角品牌标返回 `/`。`home.html` / `about.html` 的 CSS 与脚本仍内联，
+字体统一使用 `/assets/fonts/fonts.css`，不依赖源目录 `new_front/`。
 
 数据接口不在这里实现：`/api/*` 和 `/login*` 由 `server.mjs` 反向代理到旧 Next 站
 （默认 `http://127.0.0.1:5200`）；登录页引用的 `/_next/*` 构建产物也一并代理，
@@ -34,7 +45,8 @@ pnpm dev            # 或 pnpm start，默认 5200
 node server.mjs     # 等价于 pnpm start
 ```
 
-浏览器打开 <http://127.0.0.1:5300/>。
+浏览器打开 <http://127.0.0.1:5300/>（首页）、
+<http://127.0.0.1:5300/app>（工作台）或 <http://127.0.0.1:5300/about>（关于页）。
 
 本项目零依赖：不需要 `pnpm install`，`node server.mjs` 就能跑（Node >= 20）。
 `package.json` 里的 `dev` 和 `start` 是同一个命令 —— 这里没有构建步骤，
@@ -68,8 +80,9 @@ $env:PORT=5300; $env:API_ORIGIN='https://app.example.com'; node server.mjs
 
 ## 行为约定
 
-- `index.html` / `*.js` / `*.css` 一律 `Cache-Control: no-store`；图片字体 `max-age=3600`。
-- 支持 `HEAD`；未知路径返回 `text/plain` 的 404，不做 SPA fallback。
+- `*.html` / `*.js` / `*.css` 一律 `Cache-Control: no-store`；图片字体 `max-age=3600`。
+- 支持 `HEAD`；只有 `/`、`/app`、`/about` 三个干净路由（`/app/`、`/about/`
+  等价）和静态白名单，未知路径返回 `text/plain` 的 404，不做 SPA fallback。
 - 代理保留 method / headers / body，双向流式转发，`/api/interview/chat`、
   `/api/interview/summary` 的 SSE 不会被缓冲（流式请求强制 `accept-encoding: identity`）。
 - `/_next/*`（旧站构建产物）只允许 `GET`/`HEAD`：其它方法返回 `405` + JSON；
@@ -79,9 +92,10 @@ $env:PORT=5300; $env:API_ORIGIN='https://app.example.com'; node server.mjs
 - 上游连不上时返回 `502` + JSON：`{ "error": "api_unavailable", ... }`。
 - 统一带安全头：`X-Content-Type-Options`、`X-Frame-Options: SAMEORIGIN`、
   `Referrer-Policy`、`Permissions-Policy`、`Cross-Origin-Opener-Policy`。
-- 不提供目录列表；**静态层是白名单**，只有 `index.html`、`app.js`、`bridge.js`、
-  `config.js`、`style.css` 和 `assets/**` 会被服务。`server.mjs`、`package.json`、
-  `README.md`、`.env`、`.gitignore` 一律 404（`assets/../server.mjs` 这类路径同样被挡）。
+- 不提供目录列表；**静态层是白名单**，只有 `index.html`、`home.html`、`about.html`、
+  `app.js`、`bridge.js`、`config.js`、`style.css` 和 `assets/**` 会被服务。
+  `server.mjs`、`package.json`、`README.md`、`.env`、`.gitignore` 一律 404
+  （`assets/../server.mjs` 这类路径同样被挡）。
 
 ## AI 选岗（`#match`）
 
@@ -153,7 +167,7 @@ server {
 不用再手抄一堆 `curl`：
 
 ```bash
-cd 'D:\UserFiles\Desktop\liorvix-web'
+cd 'D:\UserFiles\Desktop\rising path项目\liorvix-web'
 node scripts/preflight.mjs            # 人读输出
 node scripts/preflight.mjs --json     # 给 CI / 部署脚本（有 FAIL 时同样 exit 1）
 ```
