@@ -17,6 +17,11 @@ build/
 npm-debug.log*
 pnpm-debug.log*
 
+# local verification artifacts (screenshots, curl captures, browser reports)
+tmp/
+tmp2/
+--after
+
 # editor / OS noise
 .DS_Store
 Thumbs.db

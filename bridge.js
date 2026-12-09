@@ -10,6 +10,8 @@
   'use strict';
 
   var SESSION_KEY = 'liorvix.auth.session.v1';
+  /* 首包取 100 条：20 条/批的展示 + 去重 + 同公司交错在这个窗口里已经够用；
+     200 条会让首包多等一倍以上（实测 42–68s vs 26–38s）。要回退只改这一行。 */
   var PAGE_SIZE = 100;
 
   // One-time guard: a failed boot must be retryable without injecting app.js
@@ -82,49 +84,6 @@
     if (base && !belongsToThisOrigin(base)) back = location.origin + back;
     return base + '/login?next=' + encodeURIComponent(back);
   }
-
-  var REGION_RULES = [
-    ['HK', /\b(hong kong|hongkong)\b|香港/i],
-    ['TW', /\b(taiwan|taipei|taichung|tainan|hsinchu)\b|台湾|台灣/i],
-    ['SG', /\bsingapore\b|新加坡/i],
-    ['JP', /\b(japan|tokyo|osaka|kyoto)\b|日本/i],
-    ['KR', /\b(korea|seoul|pangyo|busan)\b|韩国|韓國/i],
-    ['CN', /\b(china|shanghai|beijing|shenzhen|guangzhou|hangzhou|suzhou|nanjing|wuhan|chengdu|xi'?an)\b|中国|中國/i],
-    ['CA', /\b(canada|toronto|vancouver|montreal|ottawa|calgary|ontario|quebec)\b|加拿大/i],
-    ['UK', /\b(united kingdom|uk|england|scotland|wales|london|manchester|edinburgh|bristol)\b|英国|英國/i],
-    ['IE', /\b(ireland|dublin)\b|爱尔兰/i],
-    ['DE', /\b(germany|berlin|munich|frankfurt|hamburg|cologne)\b|德国|德國/i],
-    ['FR', /\b(france|paris|toulouse|lyon)\b|法国|法國/i],
-    ['NL', /\b(netherlands|amsterdam|rotterdam|eindhoven)\b|荷兰|荷蘭/i],
-    ['ES', /\b(spain|madrid|barcelona|valencia)\b|西班牙/i],
-    ['IT', /\b(italy|milan|rome|turin)\b|意大利/i],
-    ['SE', /\b(sweden|stockholm|gothenburg)\b|瑞典/i],
-    ['CH', /\b(switzerland|zurich|geneva|basel)\b|瑞士/i],
-    ['PL', /\b(poland|warsaw|krakow|wroclaw)\b|波兰/i],
-    ['TR', /\b(turkey|istanbul|ankara)\b|土耳其/i],
-    ['IL', /\b(israel|tel aviv|haifa|herzliya)\b|以色列/i],
-    ['AE', /\b(uae|united arab emirates|dubai|abu dhabi)\b|阿联酋/i],
-    ['IN', /\b(india|mumbai|bangalore|bengaluru|pune|delhi|hyderabad|chennai|gurgaon|noida)\b|印度/i],
-    ['AU', /\b(australia|sydney|melbourne|brisbane|perth|canberra)\b|澳大利亚|澳洲/i],
-    ['NZ', /\b(new zealand|auckland|wellington)\b|新西兰/i],
-    ['BR', /\b(brazil|sao paulo|são paulo|rio de janeiro)\b|巴西/i],
-    ['MX', /\b(mexico|mexico city|guadalajara|monterrey)\b|墨西哥/i],
-    ['ZA', /\b(south africa|cape town|johannesburg)\b|南非/i],
-    ['ID', /\b(indonesia|jakarta)\b|印尼/i],
-    ['MY', /\b(malaysia|kuala lumpur|penang|pulau pinang)\b|马来西亚/i],
-    ['TH', /\b(thailand|bangkok)\b|泰国/i],
-    ['VN', /\b(vietnam|hanoi|ho chi minh)\b|越南/i],
-    ['PH', /\b(philippines|manila|cebu)\b|菲律宾/i],
-    ['US', /\b(united states|u\.s\.|usa)\b|,\s*(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY)\b/i],
-  ];
-
-  var DIRECTION = {
-    SDE: 'Software',
-    'ML/AI': 'AI',
-    Data: 'Data',
-    PM: 'Product',
-    Infra: 'Infra',
-  };
 
   var overlay = null;
 
@@ -217,29 +176,28 @@
     );
   }
 
-  function regionCode(raw, workModel) {
-    var text = String(raw || '');
-    for (var i = 0; i < REGION_RULES.length; i += 1) {
-      if (REGION_RULES[i][1].test(text)) return REGION_RULES[i][0];
-    }
-    if (workModel === 'remote') return 'Remote';
-    return 'Other';
+  /* ---------- 岗位的结构字段：只认服务端受控词表 ----------
+     country_code / employment_kind / workplace_mode / direction 都是服务端落库或在
+     视图里算好的 canonical 值（迁移 0161 / 0173 / 0181）。这里不再用正则从地点、标题里
+     二次推断：推断结果和筛选谓词永远是两套，列表与筛选器会对不上。
+     缺值一律留空串，展示层写「未标注」。 */
+
+  /* ISO-3166 alpha-2 大写；unknown / 空 / 非两位码都按「未知」处理 */
+  function countryCode(raw) {
+    var code = String(raw == null ? '' : raw).trim().toUpperCase();
+    return /^[A-Z]{2}$/.test(code) ? code : '';
   }
 
-  function mapLevel(level, title) {
-    if (/\b(intern|internship|new grad|graduate|2027)\b/i.test(title)) return 'New Grad';
-    if (level === 'intern') return 'New Grad';
-    if (level === 'entry') return 'Entry';
-    if (level === 'mid') return 'Mid';
-    if (level === 'senior' || level === 'lead') return 'Senior';
-    return '未标注';
+  var LEVEL_LABEL = { intern: 'Intern', entry: 'Entry', mid: 'Mid', senior: 'Senior', lead: 'Lead' };
+
+  /* 级别 = 服务端 card_v2.level 的原值换成展示文案；没有就留空 */
+  function mapLevel(level) {
+    return LEVEL_LABEL[level] || '';
   }
 
+  /* 工作方式 = 服务端 card_v2.location.workModel，取值就是接口参数 mode 的拼写 */
   function mapMode(workModel) {
-    if (workModel === 'remote') return 'Remote';
-    if (workModel === 'hybrid') return 'Hybrid';
-    if (workModel === 'onsite') return 'Onsite';
-    return '未标注';
+    return workModel === 'remote' || workModel === 'hybrid' || workModel === 'onsite' ? workModel : '';
   }
 
   function mapSalary(salary) {
@@ -281,6 +239,17 @@
     var skills = (card.skills || []).map(function (skill) {
       return skill && skill.name ? skill.name : String(skill || '');
     });
+    /* 列表卡上的三个「决定性事实」：薪资 / 截止 / Sponsor。
+       缺就是缺，不在这里编默认值——展示层统一写「未公开 / 未标注 / 未知」。 */
+    var sponsorKind =
+      (card.sponsorship && card.sponsorship.kind) ||
+      (typeof job.sponsorship === 'string' ? job.sponsorship : '') ||
+      'unknown';
+
+    /* 用工类型：优先列表行的 employment_kind（服务端 canonical 列），没有时退回卡片已归一的
+       card_v2.employment。'unknown' 表示服务端也没归出来，不当成一个类型带下去。 */
+    var kind = String(job.employment_kind || card.employment || '');
+    if (kind === 'unknown') kind = '';
 
     return {
       id: String(card.id || job.id || ''),
@@ -289,10 +258,13 @@
       title: card.title || job.title || '未命名岗位',
       ind: industryText,
       city: (card.location && card.location.label) || job.region || '—',
-      region: regionCode(job.region || (card.location && card.location.label), mode),
-      fn: DIRECTION[direction] || 'Other',
+      /* 结构字段，值 = 服务端词表原值（见文件上方「岗位的结构字段」）：
+         cc 国家码 / dir 方向 / kind 用工类型 / mode 工作方式 / level 级别 */
+      cc: countryCode(job.country_code),
+      dir: direction,
+      kind: kind,
       mode: mapMode(mode),
-      level: mapLevel(card.level, card.title || ''),
+      level: mapLevel(card.level),
       exp: job.experience_min_years
         ? job.experience_min_years + '+ 年'
         : job.experience_max_years
@@ -303,6 +275,8 @@
       ago: ago,
       fresh: ago < 1440,
       visa: card.sponsorship && (card.sponsorship.kind === 'explicit' || card.sponsorship.kind === 'likely'),
+      sponsor: sponsorKind,
+      deadline: job.valid_through || card.validThrough || card.valid_through || '',
       tags: [],
       skills: skills,
       url: card.detailHref || (job.id ? '/jobs/' + job.id : ''),
@@ -851,44 +825,151 @@
       });
   }
 
-  function jobParams(opts, offset) {
+  /* ---------- 筛选条件对象 → 接口参数 ----------
+     条件对象是一个普通对象，键与接口参数一一对应（docs/API-CONTRACT.md §2.1）：
+       search / continents / countries / kinds / modes / bands / functions / directions
+       / sponsorship / posted
+     多值维度写成同名重复参数；值永远是服务端词表里的原值，这里不做任何翻译。 */
+  var DIM_PARAM = {
+    continents: 'continent',
+    countries: 'country',
+    kinds: 'kind',
+    modes: 'mode',
+    bands: 'band',
+    functions: 'function',
+    directions: 'direction',
+  };
+  var DIM_KEYS = Object.keys(DIM_PARAM);
+
+  function cleanFilters(opts) {
     opts = opts || {};
+    var filters = {
+      search: String(opts.search || '').trim(),
+      sponsorship: opts.sponsorship || '',
+      posted: opts.posted || '',
+    };
+    DIM_KEYS.forEach(function (key) {
+      filters[key] = (opts[key] || []).filter(function (value) {
+        return typeof value === 'string' && value;
+      });
+    });
+    return filters;
+  }
+
+  function hasServerFilters(filters) {
+    return Boolean(
+      filters.search ||
+        filters.sponsorship ||
+        filters.posted ||
+        DIM_KEYS.some(function (key) { return filters[key].length; })
+    );
+  }
+
+  function jobParams(filters, offset) {
     var params = new URLSearchParams();
-    params.set('page', '1');
     params.set('limit', String(PAGE_SIZE));
     params.set('summary', '1');
     if (offset) params.set('offset', String(offset));
-    if (opts.search) params.set('search', String(opts.search));
-    (opts.regions || []).forEach(function (region) {
-      if (region) params.append('region', region);
+    if (filters.search) params.set('search', filters.search);
+    DIM_KEYS.forEach(function (key) {
+      filters[key].forEach(function (value) { params.append(DIM_PARAM[key], value); });
     });
-    (opts.directions || []).forEach(function (direction) {
-      if (direction) params.append('direction', direction);
-    });
-    if (opts.sponsorship) params.set('sponsorship', opts.sponsorship);
+    if (filters.sponsorship) params.set('sponsorship', filters.sponsorship);
+    if (filters.posted) params.set('posted', filters.posted);
     return params;
   }
 
+  /* 当前生效的筛选条件：LXR.filters 是服务端返回时回写的快照，再补上关键词 */
+  function currentFilters() {
+    var filters = Object.assign({}, window.LXR.filters || {});
+    filters.search = String(window.LXR.query || '').trim();
+    return cleanFilters(filters);
+  }
+
+  /* ---------- 首包 SWR：命中缓存立即出内容，后台再取最新一页 ----------
+     首包慢的根因是这一页数据本身大（100 条约 26–38s）。这里只缓存「无服务端筛选」
+     的首页结果：带筛选的数据换个条件就不成立，不能复用。
+     缓存 10 分钟过期即整条丢弃——过期后照常请求，不拿旧数据冒充新数据。
+     缓存里同时留一份 logo 行，刷新后用缓存首屏时公司 logo 不丢。 */
+  /* v2：岗位行换成服务端词表字段（cc / dir / kind / mode）后，v1 缓存的行是旧结构，直接作废 */
+  var JOB_CACHE_KEY = 'lxr.jobs.cache.v2';
+  var JOB_CACHE_TTL = 10 * 60 * 1000;
+
+  function readJobsCache() {
+    try {
+      var raw = localStorage.getItem(JOB_CACHE_KEY);
+      if (!raw) return null;
+      var cached = JSON.parse(raw);
+      if (!cached || cached.v !== 2 || !Array.isArray(cached.jobs) || !cached.jobs.length) return null;
+      if (!cached.at || Date.now() - cached.at > JOB_CACHE_TTL) return null;
+      return cached;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function logoRowsOf(payloadJobs) {
+    return (payloadJobs || []).map(function (row) {
+      var company = (row && row.card_v2 && row.card_v2.company) || {};
+      return {
+        id: row.id,
+        logo_url: row.logo_url || '',
+        logo_fallback_url: row.logo_fallback_url || '',
+        card_v2: {
+          company: { logoUrl: company.logoUrl || '', logoFallbackUrl: company.logoFallbackUrl || '' },
+        },
+      };
+    });
+  }
+
+  function writeJobsCache(jobs, total, pagination, payloadJobs) {
+    if (!Array.isArray(jobs) || !jobs.length) return;
+    try {
+      localStorage.setItem(
+        JOB_CACHE_KEY,
+        JSON.stringify({
+          v: 2,
+          at: Date.now(),
+          jobs: jobs,
+          total: total,
+          pagination: pagination || null,
+          logos: logoRowsOf(payloadJobs),
+        })
+      );
+    } catch (e) {
+      /* 配额满 / 隐私模式：缓存不是功能依赖，静默放弃 */
+    }
+  }
+
+  /* 在 app.js 解析前把缓存写进 LXR：app.js 读到的是「已有数据」，首屏直接出内容、
+     不会先闪骨架；`cacheHit` 也留给测试与排障辨认这条路径。 */
+  function tryWarmJobs() {
+    var cached = readJobsCache();
+    if (!cached) return false;
+    window.LXR_JOBS = cached.jobs;
+    window.LXR.jobs = cached.jobs;
+    window.LXR.total = cached.total;
+    window.LXR.pagination = cached.pagination || null;
+    window.LXR.raw = { jobs: cached.logos || [] };
+    window.LXR.jobsReady = true;
+    window.LXR.jobsError = null;
+    window.LXR.cacheHit = true;
+    refreshIndex();
+    return true;
+  }
+
   function queryJobs(opts) {
-    opts = opts || {};
-    var params = jobParams(opts, 0);
+    /* 先清洗再发请求：调用方只传自己关心的维度（LXR.filterJobs({kinds:['实习']})），
+       少传的键在这里补成空数组，jobParams 才能安全遍历。 */
+    var params = jobParams(cleanFilters(opts), 0);
     return api('/api/jobs?' + params.toString())
       .then(function (response) {
         return response.json();
       })
       .then(function (data) {
         var jobs = (data.jobs || []).map(mapJob).filter(Boolean);
-        var filters = {
-          search: String(opts.search || '').trim(),
-          regions: (opts.regions || []).filter(Boolean),
-          directions: (opts.directions || []).filter(Boolean),
-          sponsorship: opts.sponsorship || '',
-        };
-        var filtered =
-          filters.search ||
-          filters.regions.length ||
-          filters.directions.length ||
-          filters.sponsorship;
+        var filters = cleanFilters(opts);
+        var filtered = hasServerFilters(filters);
         if (!jobs.length && !filtered) throw new Error('接口未返回岗位');
         window.LRX_JOBS = jobs;
         window.LXR.jobs = jobs;
@@ -899,27 +980,25 @@
         window.LXR.filters = filters;
         window.LXR.serverActive = Boolean(filtered);
         refreshIndex();
+        /* 只有「无筛选首页」进缓存：带条件的列表换个条件就不成立 */
+        if (!filtered) writeJobsCache(jobs, window.LXR.total, window.LXR.pagination, data.jobs);
         return { jobs: jobs, total: window.LXR.total };
       });
   }
 
+  /* 同一个页面只允许一个「加载更多」在飞：首屏后的静默预取和用户点按钮
+     可能同一时刻发生，重复请求会白白多等一轮。 */
+  var loadMorePending = null;
+
   function loadMore() {
+    if (loadMorePending) return loadMorePending;
     var current = window.LXR.jobs || [];
     var total = window.LXR.total || 0;
     if (current.length > 0 && current.length >= total) {
       return Promise.resolve({ added: 0, total: total });
     }
-    var filters = window.LXR.filters || {};
-    var params = jobParams(
-      {
-        search: window.LXR.query,
-        regions: filters.regions || [],
-        directions: filters.directions || [],
-        sponsorship: filters.sponsorship || '',
-      },
-      current.length
-    );
-    return api('/api/jobs?' + params.toString())
+    var params = jobParams(currentFilters(), current.length);
+    var pending = api('/api/jobs?' + params.toString())
       .then(function (response) {
         return response.json();
       })
@@ -940,6 +1019,90 @@
         refreshIndex();
         return { added: added.length, total: window.LXR.total };
       });
+    loadMorePending = pending;
+    var clear = function () {
+      if (loadMorePending === pending) loadMorePending = null;
+    };
+    pending.then(clear, clear);
+    return pending;
+  }
+
+  /* 强制刷新：重试按钮 /「筛选失败重试」用。忽略缓存，按当前筛选条件重新请求。 */
+  function refreshJobs() {
+    return queryJobs(currentFilters());
+  }
+
+  /* ---------- 筛选词表与计数：服务端三份来源，各一次请求 ----------
+     GET /api/jobs/filters  → 洲 + 国家（ISO 码、英文名、所属洲、在招数）
+     GET /api/jobs/facets   → 用工类型 / 工作方式 / 经验 / 职能 / Sponsor 的在招数
+     GET /api/configs       → 方向词表（direction 的全部取值，没有计数）
+     都是全库口径、不随当前筛选变化；内存缓存 5 分钟。哪一份失败只让对应维度
+     没有选项或计数（geo / counts 为 false、dir 为空），不影响岗位列表本身。 */
+  var VOCAB_TTL = 5 * 60 * 1000;
+  var vocabCache = null;
+  var vocabPending = null;
+
+  function getJson(path) {
+    return api(path).then(function (response) {
+      return response.json();
+    });
+  }
+
+  function vocabOption(value, jobs) {
+    return { v: String(value), jobs: typeof jobs === 'number' ? jobs : null };
+  }
+
+  function jobVocab() {
+    if (vocabCache && Date.now() - vocabCache.at < VOCAB_TTL) return Promise.resolve(vocabCache.data);
+    if (vocabPending) return vocabPending;
+    vocabPending = Promise.all([
+      getJson('/api/jobs/filters').catch(function () { return null; }),
+      getJson('/api/jobs/facets').catch(function () { return null; }),
+      getJson('/api/configs').catch(function () { return null; }),
+    ])
+      .then(function (results) {
+        var geo = results[0];
+        var facets = results[1];
+        var configs = results[2];
+        var dims = (facets && facets.dimensions) || {};
+        function facetList(name) {
+          return (Array.isArray(dims[name]) ? dims[name] : []).map(function (row) {
+            return vocabOption(row && row.value, row && row.jobs);
+          });
+        }
+        var data = {
+          geo: Boolean(geo && !geo.unavailable),
+          counts: Boolean(facets && facets.dimensions && !facets.unavailable),
+          total: geo && typeof geo.total === 'number' ? geo.total : 0,
+          continent: (geo && Array.isArray(geo.continents) ? geo.continents : []).map(function (row) {
+            return { v: String(row.value), jobs: Number(row.jobs) || 0, countries: Number(row.countries) || 0 };
+          }),
+          country: (geo && Array.isArray(geo.countries) ? geo.countries : []).map(function (row) {
+            return {
+              v: countryCode(row.code),
+              name: String(row.name || ''),
+              continent: String(row.continent || ''),
+              jobs: Number(row.jobs) || 0,
+            };
+          }).filter(function (row) { return row.v; }),
+          kind: facetList('employment_kind'),
+          mode: facetList('workplace_mode'),
+          band: facetList('experience_band'),
+          func: facetList('job_function'),
+          sponsor: facetList('sponsorship'),
+          dir: configs && configs.configs && Array.isArray(configs.configs.direction)
+            ? configs.configs.direction.map(function (row) { return vocabOption(row.config_value, null); })
+            : [],
+        };
+        vocabCache = { at: Date.now(), data: data };
+        vocabPending = null;
+        return data;
+      })
+      .catch(function (error) {
+        vocabPending = null;
+        throw error;
+      });
+    return vocabPending;
   }
 
   function loadJobs(query) {
@@ -947,13 +1110,9 @@
   }
 
   function searchJobs(query) {
-    var filters = window.LXR.filters || {};
-    return queryJobs({
-      search: String(query || '').trim(),
-      regions: filters.regions || [],
-      directions: filters.directions || [],
-      sponsorship: filters.sponsorship || '',
-    });
+    var filters = currentFilters();
+    filters.search = String(query || '').trim();
+    return queryJobs(filters);
   }
 
   function loadApp() {
@@ -999,11 +1158,12 @@
 
   // Jobs gate the list. Favorites / profile / credits / resumes load in
   // parallel and only refresh their own slice when they land.
-  function startData() {
+  function startData(hadWarm) {
     var jobs = loadJobs('')
       .then(function (result) {
         window.LXR.jobsReady = true;
         window.LXR.jobsError = null;
+        window.LXR.cacheHit = false;
         hideOverlay();
         emit('lxr:jobs', { jobs: window.LXR.jobs, total: window.LXR.total });
         return result;
@@ -1011,6 +1171,16 @@
       .catch(function (error) {
         window.LXR.jobsReady = false;
         window.LXR.jobsError = error;
+        if (hadWarm) {
+          /* 有缓存内容时后台刷新失败不弹错误、不清空列表：
+             继续展示上一次真实结果，把失败留给下一次重试。 */
+          emit('lxr:jobs', {
+            error: true,
+            stale: true,
+            message: error && error.message ? error.message : '岗位刷新失败',
+          });
+          return null;
+        }
         emit('lxr:jobs', { error: true, message: error && error.message ? error.message : '岗位加载失败' });
         throw error;
       });
@@ -1036,8 +1206,10 @@
   }
 
   function boot() {
+    /* 先试缓存：命中时 app.js 解析到的是「已有数据」，首屏直接出内容、不闪骨架。 */
+    var warm = tryWarmJobs();
     loadApp();
-    startData();
+    startData(warm);
   }
 
   window.LXR = {
@@ -1049,6 +1221,8 @@
     searchJobs: searchJobs,
     filterJobs: queryJobs,
     loadMore: loadMore,
+    refreshJobs: refreshJobs,
+    vocab: jobVocab,
     toggleFavorite: toggleFavorite,
     favorites: loadFavorites,
     resumes: loadResumes,
@@ -1079,10 +1253,22 @@
     pagination: null,
     total: null,
     query: '',
-    filters: { regions: [], directions: [], sponsorship: '' },
+    filters: {
+      search: '',
+      continents: [],
+      countries: [],
+      kinds: [],
+      modes: [],
+      bands: [],
+      functions: [],
+      directions: [],
+      sponsorship: '',
+      posted: '',
+    },
     serverActive: false,
     jobsReady: false,
     jobsError: null,
+    cacheHit: false,
     appReady: false,
     bootstrap: null,
   };

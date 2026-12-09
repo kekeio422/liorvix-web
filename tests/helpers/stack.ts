@@ -41,11 +41,30 @@ export async function waitForHttp(url: string, timeoutMs = 15000): Promise<void>
   throw new Error(`等待 ${url} 超时：${reason}`);
 }
 
-export function startMockApi(port: number): ChildProcess {
+export function startMockApi(port: number, extraEnv: Record<string, string> = {}): ChildProcess {
   const script = path.join(process.cwd(), 'tests', 'mock', 'server.mjs');
   return spawn(process.execPath, [script], {
     cwd: process.cwd(),
-    env: { ...process.env, HOST: '127.0.0.1', PORT: String(port) },
+    env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), ...extraEnv },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+}
+
+/**
+ * 起一个「静态服务器 + 反代」进程（node server.mjs），和线上同一条路径。
+ * 给需要独立数据集（MOCK_DATASET=bulk）的用例用，不依赖 playwright.config 的 webServer。
+ */
+export function startWorkspace(port: number, apiOrigin: string, extraEnv: Record<string, string> = {}): ChildProcess {
+  const script = path.join(process.cwd(), 'server.mjs');
+  return spawn(process.execPath, [script], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      HOST: '127.0.0.1',
+      PORT: String(port),
+      API_ORIGIN: apiOrigin,
+      ...extraEnv,
+    },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 }

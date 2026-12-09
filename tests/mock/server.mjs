@@ -21,17 +21,24 @@
  */
 import http from 'node:http';
 
-import {
-  credits,
-  favorites as seedFavorites,
+import { credits, profile, resume } from './fixtures.mjs';
+import * as baseDataset from './fixtures.mjs';
+import * as bulkDataset from './jobs-bulk.mjs';
+
+/*
+ * 数据集：默认 fixtures.mjs（10 条，冒烟/视觉基线用）；MOCK_DATASET=bulk 时换成
+ * jobs-bulk.mjs（62 条 / 15 家公司 / 含重复行），给 jobs-list.spec.ts 用。
+ */
+const DATASET_NAME = process.env.MOCK_DATASET === 'bulk' ? 'bulk' : 'base';
+const DATASET = DATASET_NAME === 'bulk' ? bulkDataset : baseDataset;
+const {
+  jobs,
+  favorites: seedFavorites,
   findJob,
   jobDetail,
-  jobs,
-  profile,
-  regionCodeOf,
-  resume,
   similarJobs,
-} from './fixtures.mjs';
+  regionCodeOf,
+} = DATASET;
 
 const PORT = Number.parseInt(process.env.PORT || argValue('--port') || '5410', 10) || 5410;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -167,13 +174,15 @@ async function handle(req, res) {
   }
 
   if (pathname === '/__mock/health') {
-    sendJson(req, res, 200, { ok: true, jobs: jobs.length, favorites: [...favoriteIds] });
+    sendJson(req, res, 200, { ok: true, dataset: DATASET_NAME, jobs: jobs.length, favorites: [...favoriteIds] });
     return;
   }
 
   if (pathname === '/api/jobs' && method === 'GET') {
     const filtered = filterJobs(url.searchParams);
-    const limit = Math.max(1, Math.min(Number(url.searchParams.get('limit')) || 100, 100));
+    /* bridge.js 每批预取 200 条（去重 + 交错需要宽窗口）；这里与服务端口径一致，
+       夹到 1..200，旧的 limit=100 调用方行为不变。 */
+    const limit = Math.max(1, Math.min(Number(url.searchParams.get('limit')) || 100, 200));
     const rawOffset = url.searchParams.get('offset');
     const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
     const offset =

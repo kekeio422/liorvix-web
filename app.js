@@ -10,39 +10,113 @@
      用 refreshBridgeState() 把 JOBS 换掉并重绘，不重复绑定任何事件。 */
   var JOBS = Array.isArray(window.LRX_JOBS) ? window.LRX_JOBS.slice() : [];
 
-  /* 地区 / 技能这两个维度直接由数据长出来：数据集里有什么，筛选里就有什么。
-     数据可能晚到，所以这里做成可重复调用的 buildDims()。 */
-  var REGION_LABEL = {"US":"美国","CA":"加拿大","GB":"英国","UK":"英国","SG":"新加坡","JP":"日本",
-    "CN":"中国","DE":"德国","FR":"法国","AU":"澳大利亚","IN":"印度","TW":"中国台湾","HK":"中国香港",
-    "IE":"爱尔兰","NL":"荷兰","Remote":"远程","KR":"韩国","IL":"以色列","AE":"阿联酋","BR":"巴西",
-    "MX":"墨西哥","ZA":"南非","ES":"西班牙","IT":"意大利","SE":"瑞典","CH":"瑞士","PL":"波兰",
-    "TR":"土耳其","ID":"印尼","MY":"马来西亚","TH":"泰国","VN":"越南","PH":"菲律宾","NZ":"新西兰",
-    "Other":"其他"};
-  var FL = {
-    region:{},
-    fn:{"Software":"软件工程","AI":"AI / ML","Data":"数据","Infra":"基础设施","Product":"产品 / 设计","Other":"其他"},
-    level:{"New Grad":"New Grad","Entry":"初级","Mid":"中级","Senior":"高级","未标注":"未标注"},
-    mode:{"Remote":"Remote","Hybrid":"Hybrid","Onsite":"Onsite","未标注":"未标注"},
-    skills:{}
+  /* ==================================================== 维度表
+     维度只有这一个来源：DIMS。它同时驱动状态键（st）、URL hash（hash）、接口参数（param）、
+     抽屉分段（chip / title）、标签文案与「是否多选 / 是否走服务端」。
+     值一律是服务端词表里的原值；中文只出现在 LABEL / COUNTRY_ZH / 词表返回的 name 里。 */
+  var DIMS = [
+    { st:'continent', hash:'continent', param:'continents',  voc:'continent', chip:'地区',    title:'地区 · 洲',   en:'REGION',      multi:true,  server:true },
+    { st:'country',   hash:'country',   param:'countries',   voc:'country',   chip:'地区',    title:'地区 · 国家', en:'LOCATION',    multi:true,  server:true,
+      hint:'选了具体国家就不再按洲筛' },
+    { st:'kind',      hash:'kind',      param:'kinds',       voc:'kind',      chip:'类型',    title:'岗位类型',    en:'JOB TYPE',    multi:true,  server:true },
+    { st:'func',      hash:'function',  param:'functions',   voc:'func',      chip:'职能',    title:'职能',        en:'FUNCTION',    multi:true,  server:true },
+    { st:'dir',       hash:'direction', param:'directions',  voc:'dir',       chip:'方向',    title:'方向',        en:'TRACK',       multi:true,  server:true,
+      hint:'方向由服务端按 JD 关键词归类，约一半岗位落入兜底值，分类尚在校准' },
+    { st:'sponsor',   hash:'sponsor',   param:'sponsorship', voc:'sponsor',   chip:'Sponsor', title:'Sponsor',     en:'SPONSORSHIP', multi:false, server:true,
+      hint:'单选：Sponsor 明确 / 无 / 未知；未知表示接口没给' },
+    { st:'mode',      hash:'mode',      param:'modes',       voc:'mode',      chip:'方式',    title:'工作方式',    en:'WORK MODEL',  multi:true,  server:true,
+      hint:'服务端把「未标注」当作没有该字段，不列为筛选项' },
+    { st:'band',      hash:'band',      param:'bands',       voc:'band',      chip:'经验',    title:'经验要求',    en:'EXPERIENCE',  multi:true,  server:true,
+      hint:'服务端把「未标注」当作没有该字段，不列为筛选项' },
+    { st:'posted',    hash:'posted',    param:'posted',      voc:'posted',    chip:'时间',    title:'发布时间',    en:'POSTED',      multi:false, server:true,
+      hint:'单选：只看最近发布的岗位' },
+    { st:'skills',    hash:'skill',     param:'',            voc:'',          chip:'技能',    title:'技能',        en:'SKILLS',      multi:true,  server:false,
+      hint:'服务端暂不支持按技能筛选：只在已加载的岗位里过滤' }
+  ];
+  var DIM_BY_ST = {};
+  DIMS.forEach(function(d){ DIM_BY_ST[d.st] = d; });
+
+  /* 服务端固定枚举（接口契约常量）。只用来清洗本机保存 / 链接里残留的旧值；
+     词表接口拿不到时，这几项才用它兜底。国家 / 洲 / 职能 / 方向没有本地兜底——
+     拿不到词表就不画选项，不自己编。 */
+  var ALLOWED = {
+    kind: ['实习','校招','社招','兼职','合同','unknown'],
+    mode: ['remote','hybrid','onsite'],
+    band: ['0-1','2','3-4','5-7','8+'],
+    func: ['engineering','data','product_design','marketing','sales','operations','finance','healthcare','education','legal','hr','trades','admin'],
+    sponsor: ['yes','no','unknown'],
+    posted: ['24h','7d','30d'],
   };
+  /* 展示文案：服务端值 → 中文。查不到就原样显示服务端值（国家另用词表里的 name）。 */
+  var LABEL = {
+    kind: { '实习':'实习', '校招':'校招', '社招':'社招', '兼职':'兼职', '合同':'合同', unknown:'未注明' },
+    mode: { remote:'远程', hybrid:'混合办公', onsite:'坐班', unknown:'未标注' },
+    band: { '0-1':'0–1 年', '2':'2 年', '3-4':'3–4 年', '5-7':'5–7 年', '8+':'8 年以上', unknown:'未标注' },
+    func: { engineering:'工程', data:'数据', product_design:'产品与设计', marketing:'市场', sales:'销售', operations:'运营',
+            finance:'财务', healthcare:'医疗', education:'教育', legal:'法务', hr:'人力资源', trades:'蓝领技工', admin:'行政' },
+    sponsor: { yes:'Sponsor 明确', no:'无 Sponsor', unknown:'Sponsor 未知' },
+    posted: { '24h':'24 小时内', '7d':'7 天内', '30d':'30 天内' },
+    continent: { north_america:'北美', europe:'欧洲', asia:'亚洲', oceania:'大洋洲', south_america:'南美', africa:'非洲' },
+    dir: { 'SDE':'软件开发', 'ML/AI':'机器学习 / AI', 'Data':'数据', 'PM':'产品', 'Quant':'量化', 'Finance':'金融',
+           'IBD/S&T':'投行 / 交易', 'Consulting':'咨询', 'Risk':'风控', 'MKT':'市场', 'Legal':'法务' },
+  };
+  var COUNTRY_ZH = { US:'美国', CA:'加拿大', GB:'英国', AU:'澳大利亚', NZ:'新西兰', SG:'新加坡', JP:'日本', KR:'韩国',
+    CN:'中国', HK:'中国香港', MO:'中国澳门', TW:'中国台湾', IN:'印度', DE:'德国', FR:'法国', NL:'荷兰', IE:'爱尔兰',
+    CH:'瑞士', SE:'瑞典', NO:'挪威', DK:'丹麦', FI:'芬兰', ES:'西班牙', PT:'葡萄牙', IT:'意大利', PL:'波兰',
+    CZ:'捷克', AT:'奥地利', BE:'比利时', LU:'卢森堡', AE:'阿联酋', SA:'沙特阿拉伯', QA:'卡塔尔', IL:'以色列',
+    TR:'土耳其', BR:'巴西', MX:'墨西哥', AR:'阿根廷', CL:'智利', CO:'哥伦比亚', ZA:'南非', EG:'埃及', TH:'泰国',
+    VN:'越南', MY:'马来西亚', ID:'印尼', PH:'菲律宾', UA:'乌克兰', RO:'罗马尼亚', GR:'希腊', HU:'匈牙利' };
+
+  /* 服务端词表：抽屉里的选项与数字只认它。3 个接口一次拿齐、内存缓存 5 分钟（bridge 负责），
+     这里只在拿到后重画抽屉。拿不到就是 null：只画维度骨架、不画数字。 */
+  var VOCAB = null;
+  var vocabLoading = false;
+  function loadVocab(){
+    if(VOCAB || vocabLoading || !window.LXR || !LXR.vocab) return;
+    vocabLoading = true;
+    LXR.vocab().then(function(v){
+      VOCAB = v || null;
+      vocabLoading = false;
+      if($('#fdrawer') && $('#fdrawer').classList.contains('on')) renderFilterBody();
+    }).catch(function(){ vocabLoading = false; });
+  }
+  function vocabList(st){
+    if(!VOCAB) return [];
+    var list = VOCAB[st];
+    return Array.isArray(list) ? list : [];
+  }
+  function countryLabel(code){
+    if(!code) return '';
+    if(COUNTRY_ZH[code]) return COUNTRY_ZH[code];
+    var list = vocabList('country');
+    for(var i=0;i<list.length;i++){ if(list[i].v === code && list[i].name) return list[i].name; }
+    return code;
+  }
+  function dimText(d, v){
+    if(!v) return '';
+    if(d.st === 'country') return countryLabel(v);
+    if(d.st === 'continent') return (LABEL.continent && LABEL.continent[v]) || v;
+    if(LABEL[d.st] && LABEL[d.st][v]) return LABEL[d.st][v];
+    return v;
+  }
+  function selectedOf(d){
+    return d.multi ? (Array.isArray(S[d.st]) ? S[d.st] : []) : (S[d.st] ? [S[d.st]] : []);
+  }
+
+  /* 技能是唯一「由已加载数据长出来」的维度（服务端没有技能筛选），数据可能晚到，
+     所以做成可重复调用的 buildDims()。 */
+  var FL = { skills:{} };
   function buildDims(){
-    var rc = {}, sc = {};
-    FL.region = {};
+    var sc = {};
     FL.skills = {};
     JOBS.forEach(function(j){
-      if(j.region) rc[j.region] = (rc[j.region]||0)+1;
-      (j.skills||[]).forEach(function(s){ sc[s] = (sc[s]||0)+1; });
-    });
-    Object.keys(rc).sort(function(a,b){ return rc[b]-rc[a]; }).forEach(function(k){
-      FL.region[k] = REGION_LABEL[k] || k;
+      (j.skills||[]).forEach(function(s){ if(s) sc[s] = (sc[s]||0)+1; });
     });
     Object.keys(sc).sort(function(a,b){ return sc[b]-sc[a]; }).slice(0,12).forEach(function(k){
       FL.skills[k] = k;
     });
   }
   buildDims();
-  var FLABEL = {region:"地区",fn:"职能",level:"届别",mode:"工作方式",skills:"技能"};
-  var FN_DIRECTION = {"Software":"SDE","AI":"ML/AI","Data":"Data","Product":"PM","Infra":"Infra"};
   var SORTS = [{k:"match",t:"匹配度优先"},{k:"new",t:"最新发布"},{k:"fresh",t:"今日新增优先"},{k:"pay",t:"薪资从高到低"}];
 
   /* ==================================================== 状态 */
@@ -105,35 +179,96 @@
     });
     if(typeof $ === 'function' && $('#ptsBal')) renderPoints();
   }
-  var S = {q:'', tab:'all', sort:'new', region:[], fn:[], level:[], mode:[], skills:[], payMin:0, payMax:0, postMin:0, postMax:0, auto:false, loose:true, visa:false, page:1};
+  var S = {q:'', tab:'all', sort:'new', continent:[], country:[], kind:[], func:[], dir:[], sponsor:'',
+           mode:[], band:[], posted:'', skills:[], payMin:0, payMax:0, auto:false, loose:true,
+           moreCountry:false, countryLoose:false, page:1};
   var PER = 10;
+  /* 换筛选 / 换排序：回到第一页 */
+  function resetList(){ S.page = 1; }
+
+  /* 旧版本存过 region / fn / level / postMin / postMax：这里只按 DIMS 认字段，认不出的键
+     直接忽略；固定枚举再按 ALLOWED 洗一遍，避免链接 / 本机缓存里的残留值发到服务端。 */
+  function normalizeSelection(){
+    DIMS.forEach(function(d){
+      var allowed = ALLOWED[d.st];
+      if(!d.multi){
+        if(S[d.st] == null) S[d.st] = '';
+        if(allowed && S[d.st] && allowed.indexOf(S[d.st]) < 0) S[d.st] = '';
+        return;
+      }
+      if(!Array.isArray(S[d.st])) S[d.st] = [];
+      var seen = {};
+      S[d.st] = S[d.st].filter(function(v){
+        if(typeof v !== 'string' || !v || seen[v]) return false;
+        seen[v] = true;
+        return !allowed || allowed.indexOf(v) > -1;
+      });
+    });
+    /* 洲与国家互斥：选了国家就不再按洲筛（两个条件同时发给服务端是交集，会筛空） */
+    if(S.country.length) S.continent = [];
+  }
+
   var searchSeq = 0;
   /* 服务端筛选请求在飞时，桥接层的增量事件不要用旧列表覆盖筛选结果 */
   var serverFilterPending = 0;
   var lastSig = '';
   function filterSig(){
-    return [S.q,S.tab,S.sort,S.region.join(','),S.fn.join(','),S.level.join(','),S.mode.join(','),
-            S.skills.join(','),S.payMin,S.payMax,S.postMin,S.postMax,S.loose?1:0,S.visa?1:0].join('|');
+    var parts = [S.q, S.tab, S.sort, S.payMin, S.payMax, S.loose ? 1 : 0];
+    DIMS.forEach(function(d){ parts.push(d.multi ? S[d.st].join(',') : S[d.st]); });
+    return parts.join('|');
   }
   /* 筛选条件落盘：刷新、切页回来都还是这套条件 */
   var K_FILTER = 'lrx_app_filters';
   function saveFilters(){
-    lsSet(K_FILTER, {q:S.q, tab:S.tab, sort:S.sort, region:S.region, fn:S.fn, level:S.level,
-      mode:S.mode, skills:S.skills, payMin:S.payMin, payMax:S.payMax, postMin:S.postMin, postMax:S.postMax, auto:S.auto, loose:S.loose, visa:S.visa});
+    var out = {q:S.q, tab:S.tab, sort:S.sort, payMin:S.payMin, payMax:S.payMax, auto:S.auto, loose:S.loose};
+    DIMS.forEach(function(d){ out[d.st] = S[d.st]; });
+    lsSet(K_FILTER, out);
   }
   function loadFilters(){
     var f = lsGet(K_FILTER, null); if(!f) return;
-    ['q','tab','sort','region','fn','level','mode','skills','payMin','payMax','postMin','postMax','auto','loose','visa'].forEach(function(k){
+    ['q','tab','sort','payMin','payMax','auto','loose'].forEach(function(k){
       if(f[k] !== undefined && f[k] !== null) S[k] = f[k];
     });
-    if(!Array.isArray(S.skills)) S.skills = [];
+    DIMS.forEach(function(d){ if(f[d.st] !== undefined && f[d.st] !== null) S[d.st] = f[d.st]; });
+    normalizeSelection();
     if(S.tab !== 'saved') S.tab = 'all';
-    S.visa = !!S.visa;
-    ['payMin','payMax','postMin','postMax'].forEach(function(k){ S[k] = Math.max(0, Number(S[k]) || 0); });
+    ['payMin','payMax'].forEach(function(k){ S[k] = Math.max(0, Number(S[k]) || 0); });
     var qi = $('#q'); if(qi && S.q) qi.value = S.q;
   }
-  var PAY_MAX = 400, PAY_STEP = 5;   /* 年薪区间：千美元/年，0 = 不限 */
-  var POST_MAX = 30;                 /* 发布时间区间：天，0 = 不限 */
+  /* 简历自动筛选筛空时逐层放宽（只放宽服务端维度），每层都等服务端返回；
+     手动筛选筛空则如实显示空状态。 */
+  var AUTO_RELAX = [
+    function(){ if(!S.mode.length) return false; S.mode = []; return true; },
+    function(){ if(!S.kind.length) return false; S.kind = []; return true; },
+    function(){ if(!S.dir.length) return false; S.dir = []; return true; },
+    function(){ if(!S.func.length) return false; S.func = []; return true; },
+    function(){ if(!S.band.length) return false; S.band = []; return true; },
+    function(){ if(!S.posted) return false; S.posted = ''; return true; },
+    function(){
+      if(!S.country.length) return false;
+      S.country = []; S.countryLoose = true;
+      toast('这份简历的意向地区暂时没有对口岗位，已放宽地区');
+      return true;
+    },
+  ];
+  function relaxAutoFilters(){
+    for(var i=0;i<AUTO_RELAX.length;i++){ if(AUTO_RELAX[i]()) return true; }
+    return false;
+  }
+  function hasServerFilterSelection(){
+    if(S.q.trim()) return true;
+    var hit = false;
+    DIMS.forEach(function(d){ if(d.server && selectedOf(d).length) hit = true; });
+    return hit;
+  }
+  /* 「共 N 个岗位」：结构维度全在服务端，N 就该用服务端 total（当前只加载了前 100 条）。
+     技能 / 薪资是本地条件，收藏是本地视图——这三种情况只能报已加载条数。 */
+  function visibleTotal(fallback){
+    var lxr = window.LXR;
+    if(lxr && lxr.total && S.tab === 'all' && !S.skills.length && !S.payMin && !S.payMax) return lxr.total;
+    return fallback;
+  }
+  var PAY_MAX = 400, PAY_STEP = 5;   /* 年薪区间：千美元/年，0 = 不限（本地过滤已加载岗位） */
   function payRangeText(){
     var lo = S.payMin, hi = S.payMax;
     if(!lo && !hi) return '不限';
@@ -141,14 +276,9 @@
     if(lo)         return '≥ $'+lo+'K';
     return '≤ $'+hi+'K';
   }
-  function postRangeText(){
-    var lo = S.postMin, hi = S.postMax;
-    if(!lo && !hi) return '不限';
-    if(!lo)        return '最近 '+hi+' 天内';
-    if(!hi)        return lo+' 天前及更早';
-    return lo+'–'+hi+' 天前';
-  }
   var view = 'jobs';
+  /* 初始化完成前先别把 hash 改写成 #jobs：深链 #resume / #ats 要先被读到再定视图 */
+  var booted = false;
   var askCtx = null;
   var runCtx = {ats:null, mock:null};
   /* 岗位详情抽屉：同一时刻只允许一个请求在飞；关闭时 abort 掉未完成的读取 */
@@ -163,6 +293,10 @@
   var $ = function(s){ return document.querySelector(s); };
   var $$ = function(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); };
   var key = function(j){ return j.c+'|'+j.title; };
+  /* 队列 / 详情里那行「公司 · 城市 · 级别」：缺的字段直接不写，不留空分隔符 */
+  function jobMetaLine(j){
+    return [j.c, j.city, j.level].filter(function(x){ return x && x !== '—'; }).map(function(x){ return esc(x); }).join(' · ');
+  }
   function esc(s){ return String(s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 
   /* 图标 */
@@ -185,7 +319,6 @@
     chk:   SV + '<path d="m4.8 12.6 4.6 4.6L19.4 6.6"/></svg>'
   };
 
-  var MFN = {Software:"软件工程", AI:"人工智能", Product:"产品", Infra:"基础设施", Data:"数据", Other:"其他"};
   function ago(m){
     if(m<60) return m+' 分钟前';
     var h=Math.round(m/60); if(h<24) return h+' 小时前';
@@ -205,18 +338,11 @@
     if(S.tab==='saved') l = l.filter(function(j){ return isSaved(key(j)); });
     return l;
   }
-  /* 单条岗位是否命中筛选；skip 用来在统计某个维度的选项数量时先忽略该维度
-     工作方式 / 薪资这两项数据常年缺失：开着「宽松」时，缺值的岗位不淘汰，
-     只是沉到列表底部、在卡片上标「待确认」 */
-  function matchJob(j, skip, skipServer){
-    if(!skipServer && S.visa && !j.visa) return false;
-    if(!skipServer && skip!=='region' && S.region.length && S.region.indexOf(j.region)<0) return false;
-    if(!skipServer && skip!=='fn'     && S.fn.length     && S.fn.indexOf(j.fn)<0)           return false;
-    if(skip!=='level'  && S.level.length  && S.level.indexOf(j.level)<0)     return false;
-    if(skip!=='mode'   && S.mode.length   && S.mode.indexOf(j.mode)<0 && !looseOk(j,'mode')) return false;
-    if(skip!=='skills' && S.skills.length && !hasSkill(j, S.skills))          return false;
-    if(skip!=='payMin' && (S.payMin || S.payMax) && !payHit(j) && !looseOk(j,'pay')) return false;
-    if(skip!=='posted' && (S.postMin || S.postMax) && !postHit(j))            return false;
+  /* 结构维度全部由服务端裁决：服务端返回的就是命中结果，本机不再二次裁剪，
+     也不再从标题 / 地点里推断维度。这里只剩两项接口没有的条件：技能、薪资区间。 */
+  function matchJob(j){
+    if(S.skills.length && !hasSkill(j, S.skills)) return false;
+    if((S.payMin || S.payMax) && !payHit(j) && !looseOk(j,'pay')) return false;
     return true;
   }
   /* 年薪区间命中：没写薪资的岗位只有开了「缺字段也展示」才放行 */
@@ -227,42 +353,16 @@
     if(S.payMax && j.pay > S.payMax) return false;
     return true;
   }
-  /* 发布时间区间命中：按天计算，0 = 不限 */
-  function postHit(j){
-    if(!S.postMin && !S.postMax) return true;
-    var day = (j.ago || 0) / 1440;
-    if(S.postMin && day < S.postMin) return false;
-    if(S.postMax && day > S.postMax) return false;
-    return true;
-  }
   /* 缺值且宽松开启 → 当作「待确认」放行 */
   function looseOk(j, dim){
     if(!S.loose) return false;
-    if(dim === 'mode') return j.mode === '未标注';
     if(dim === 'pay')  return !j.pay;
     return false;
-  }
-  /* 只靠宽松条件进来的岗位排到后面，标 0 的是严格命中 */
-  function softRank(j){
-    var n = 0;
-    if(S.mode.length && S.mode.indexOf(j.mode)<0) n++;
-    if((S.payMin || S.payMax) && !payHit(j)) n++;
-    return n;
   }
   function hasSkill(j, list){
     var sk = j.skills || [];
     for(var i=0;i<sk.length;i++){ if(list.indexOf(sk[i])>-1) return true; }
     return false;
-  }
-  function matchOpt(j, field, v){
-    if(field==='region') return j.region===v;
-    if(field==='fn')     return j.fn===v;
-    if(field==='level')  return j.level===v;
-    if(field==='mode')   return j.mode===v;
-    if(field==='skills') return hasSkill(j, [v]);
-    if(field==='payMin') return payHit(j);
-    if(field==='posted') return postHit(j);
-    return true;
   }
   function matchQuery(j){
     var q = S.q.trim().toLowerCase();
@@ -272,15 +372,8 @@
     var hay = j.title+' '+j.c+' '+j.city+' '+j.ind+' '+(j.skills||[]).join(' ');
     return hay.toLowerCase().indexOf(q)>-1;
   }
-  function countFor(field, v){
-    if(window.LXR && LXR.serverActive) return null;
-    return baseList().filter(function(j){ return matchQuery(j) && matchJob(j, field) && matchOpt(j, field, v); }).length;
-  }
   function jobFiltered(){
-    var l = baseList();
-    l = l.filter(matchQuery);
-    var skipServer = !!(window.LXR && LXR.serverActive);
-    l = l.filter(function(j){ return matchJob(j, null, skipServer); });
+    var l = baseList().filter(matchQuery).filter(matchJob);
     /* 下线岗位：只有收藏 / ATS / Mock 里还留着的才展示，其余从推荐里拿掉 */
     l = l.filter(function(j){
       var k = key(j);
@@ -291,7 +384,6 @@
     if(S.sort==='new')        l.sort(function(a,b){ return a.ago-b.ago; });
     if(S.sort==='fresh')      l.sort(function(a,b){ return (b.fresh?1:0)-(a.fresh?1:0) || a.ago-b.ago; });
     if(S.sort==='pay')        l.sort(function(a,b){ return (b.pay||-1)-(a.pay||-1); });
-    l.sort(function(a,b){ return softRank(a)-softRank(b); });
     l.sort(function(a,b){ return (offJobs.has(key(a))?1:0) - (offJobs.has(key(b))?1:0); });
     return l;
   }
@@ -299,14 +391,12 @@
   /* ---------- 筛选：条件摘要条 + 抽屉 ---------- */
   function activeFilters(){
     var out = [];
-    S.region.forEach(function(v){ if(FL.region[v]) out.push({f:'region', v:v, g:'地区', t:FL.region[v]}); });
-    S.fn.forEach(function(v){ if(FL.fn[v]) out.push({f:'fn', v:v, g:'方向', t:FL.fn[v]}); });
-    S.level.forEach(function(v){ if(FL.level[v]) out.push({f:'level', v:v, g:'届别', t:FL.level[v]}); });
-    S.mode.forEach(function(v){ if(FL.mode[v]) out.push({f:'mode', v:v, g:'方式', t:FL.mode[v]}); });
-    S.skills.forEach(function(v){ if(FL.skills[v]) out.push({f:'skills', v:v, g:'技能', t:v}); });
+    DIMS.forEach(function(d){
+      selectedOf(d).forEach(function(v){
+        out.push({f:d.st, v:v, g:d.chip, t:dimText(d, v)});
+      });
+    });
     if(S.payMin || S.payMax) out.push({f:'payRange', v:'1', g:'薪资', t:payRangeText()});
-    if(S.postMin || S.postMax) out.push({f:'postRange', v:'1', g:'时间', t:postRangeText()});
-    if(S.visa) out.push({f:'visa', v:'1', g:'偏好', t:'签证友好'});
     return out;
   }
   /* 简历驱动的筛选条：只在「自动筛选」还生效时显示 */
@@ -315,13 +405,12 @@
     var l = jobFiltered();
     bar.hidden = !S.auto;
     if(!S.auto) return;
-    $('#autoTxt').textContent = '已按简历自动筛选 · 命中 ' + l.length + ' 个岗位';
+    var n = visibleTotal(l.length);
+    $('#autoTxt').textContent = '已按简历自动筛选 · 命中 ' + n + ' 个岗位';
     var parts = [];
-    S.region.forEach(function(v){ parts.push(FL.region[v] || v); });
-    S.fn.forEach(function(v){ parts.push(FL.fn[v] || v); });
-    S.level.forEach(function(v){ parts.push(FL.level[v] || v); });
-    S.mode.forEach(function(v){ parts.push(FL.mode[v] || v); });
-    if(S.skills.length) parts.push(S.skills.join(' / '));
+    DIMS.forEach(function(d){
+      selectedOf(d).forEach(function(v){ parts.push(dimText(d, v)); });
+    });
     if(S.payMin || S.payMax) parts.push(payRangeText());
     $('#autoSub').innerHTML = parts.map(function(p){ return '<i>'+esc(p)+'</i>'; }).join('');
   }
@@ -342,35 +431,31 @@
     var r = $('#resetAll'); if(r) r.hidden = !list.length;
     var c = $('#fCnt'); if(c){ c.hidden = !list.length; c.textContent = list.length; }
   }
-  /* 工具条开关和设置项共用同一个状态，避免两个入口各说各话 */
+  /* 工具条开关和设置项共用同一个状态，避免两个入口各说各话。
+     「签证友好」就是 Sponsor = yes —— 两者是同一个服务端参数，不另存一份状态。 */
   function syncVisaUI(){
+    var on = S.sponsor === 'yes';
     var b = $('#visaFriendly');
-    if(b){ b.classList.toggle('on', !!S.visa); b.setAttribute('aria-pressed', S.visa ? 'true' : 'false'); }
+    if(b){ b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     var s = $('#swVisaOnly');
-    if(s){ s.classList.toggle('on', !!S.visa); s.setAttribute('aria-pressed', S.visa ? 'true' : 'false'); }
+    if(s){ s.classList.toggle('on', on); s.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   }
   function setVisa(on){
-    S.visa = !!on;
+    S.sponsor = on ? 'yes' : '';
+    S.auto = false;
     S.page = 1;
     syncVisaUI();
     if(window.LXR && LXR.filterJobs) applyServerFilters();
     else renderJobs();
     if($('#fdrawer') && $('#fdrawer').classList.contains('on')) renderFilterBody();
   }
+  /* 选项按钮：值 / 文案 / 计数。count === null 表示词表没给数字 —— 不画数字，不编 0。 */
   function fOptHTML(field, val, txt, count, on, extra){
     var noCount = count === null;
     var disabled = !noCount && !count && !on;
     return '<button type="button" class="fopt'+(on?' on':'')+'" data-fs="'+field+'" data-fv="'+esc(String(val))+'"'
          + (disabled ? ' disabled' : '') + ' aria-pressed="'+(on?'true':'false')+'">'+esc(txt)
          + (noCount ? '' : '<b>'+count+(extra?'<i>+'+extra+'</i>':'')+'</b>')+'</button>';
-  }
-  /* 宽松开启时，缺值的岗位还会多带出多少条（同一个池子，不随选项变化） */
-  function looseExtra(field){
-    if(!S.loose) return 0;
-    if(field!=='mode' && field!=='payMin') return 0;
-    return baseList().filter(function(j){
-      return matchQuery(j) && matchJob(j, field) && (field==='mode' ? j.mode==='未标注' : !j.pay);
-    }).length;
   }
   function fSecHTML(title, en, inner, hint){
     return '<div class="fsec"><div class="fsec-h"><h4>'+title+'</h4><span>'+en+'</span></div><div class="fgrid">'+inner+'</div>'
@@ -397,70 +482,115 @@
       else { lo = Math.max(0, hi - step); a.value = lo; }
     }
     if(kind === 'pay'){ S.payMin = lo; S.payMax = (hi >= max) ? 0 : hi; }
-    else { S.postMin = lo; S.postMax = (hi >= max) ? 0 : hi; }
     var f = box.querySelector('.frfill');
     if(f){ f.style.left = (lo/max*100)+'%'; f.style.right = (100-hi/max*100)+'%'; }
-    var out = document.getElementById(kind === 'pay' ? 'payOut' : 'postOut');
-    if(out) out.textContent = kind === 'pay' ? payRangeText() : postRangeText();
-    var c = $('#fCount'); if(c) c.textContent = (window.LXR && LXR.serverActive && LXR.total) ? LXR.total : jobFiltered().length;
+    var out = document.getElementById('payOut');
+    if(out) out.textContent = payRangeText();
+    var c = $('#fCount'); if(c) c.textContent = visibleTotal(jobFiltered().length);
     renderJobs();
+  }
+  /* 一个维度的选项：服务端词表有就用词表的 {v, jobs}；没有时只有接口契约里的固定枚举
+     才给选项（不画数字）。国家 / 洲 / 职能 / 方向没有本地兜底，拿不到词表就只留标题。 */
+  function dimOptions(d){
+    var list = vocabList(d.voc);
+    if(list.length){
+      /* mode / band 的 unknown 表示「没值」：服务端收到它不加谓词、直接返回全库，
+         列出来等于「选了不筛」，所以不当选项。 */
+      if(d.st === 'mode' || d.st === 'band'){
+        list = list.filter(function(o){ return o.v !== 'unknown'; });
+      }
+      if(list.length) return list;
+    }
+    if(d.st === 'posted') return ALLOWED.posted.map(function(v){ return { v:v, jobs:null }; });
+    if(ALLOWED[d.st]) return ALLOWED[d.st].map(function(v){ return { v:v, jobs:null }; });
+    return [];
+  }
+  function dimSectionHTML(d){
+    var opts = dimOptions(d);
+    if(!opts.length){
+      var wait = vocabLoading ? '服务端词表加载中…' : '服务端词表暂时拿不到，稍后重试';
+      return fSecHTML(d.title, d.en, '<div class="fhint">'+wait+'</div>', d.hint);
+    }
+    if(d.st === 'country'){
+      var all = opts.slice().sort(function(a,b){ return (b.jobs||0)-(a.jobs||0); });
+      var sel = S.country;
+      var list = S.moreCountry ? all : all.filter(function(o, i){ return i < 12 || sel.indexOf(o.v) > -1; });
+      var inner = list.map(function(o){
+        return fOptHTML('country', o.v, countryLabel(o.v), o.jobs, sel.indexOf(o.v) > -1);
+      }).join('');
+      if(all.length > list.length){
+        inner += '<button type="button" class="fmore" data-morecountry>显示全部 ' + all.length + ' 个国家</button>';
+      } else if(S.moreCountry && all.length > 12){
+        inner += '<button type="button" class="fmore" data-morecountry>收起国家</button>';
+      }
+      return fSecHTML(d.title, d.en, inner, d.hint);
+    }
+    return fSecHTML(d.title, d.en, opts.map(function(o){
+      return fOptHTML(d.st, o.v, dimText(d, o.v), o.jobs, selectedOf(d).indexOf(o.v) > -1);
+    }).join(''), d.hint);
   }
   function renderFilterBody(){
     var body = $('#fBody'); if(!body) return;
+    loadVocab();
     var html = '';
     html += '<div class="floose">'
-         +  '<div class="tx"><b>缺字段的岗位也展示</b><span>工作方式 / 薪资没写的岗位先留着，排到列表底部并标「待确认」</span></div>'
+         +  '<div class="tx"><b>未公开薪资的岗位也展示</b><span>没写薪资的岗位先留着、排到列表底部；结构维度以服务端返回为准，前端不改写</span></div>'
          +  '<button type="button" class="flsw'+(S.loose?' on':'')+'" data-loose aria-pressed="'+(S.loose?'true':'false')+'" aria-label="缺字段的岗位也展示"><i></i></button>'
          + '</div>';
-    html += fSecHTML('地区','LOCATION', Object.keys(FL.region).map(function(v){
-      return fOptHTML('region', v, FL.region[v], countFor('region', v), S.region.indexOf(v)>-1);
-    }).join(''));
-    html += fSecHTML('岗位方向','FUNCTION', Object.keys(FL.fn).map(function(v){
-      return fOptHTML('fn', v, FL.fn[v], countFor('fn', v), S.fn.indexOf(v)>-1);
-    }).join(''));
+    html += dimSectionHTML(DIM_BY_ST.continent);
+    html += dimSectionHTML(DIM_BY_ST.country);
+    html += dimSectionHTML(DIM_BY_ST.kind);
+    html += dimSectionHTML(DIM_BY_ST.func);
+    html += dimSectionHTML(DIM_BY_ST.dir);
+    html += dimSectionHTML(DIM_BY_ST.sponsor);
+    html += dimSectionHTML(DIM_BY_ST.mode);
+    html += dimSectionHTML(DIM_BY_ST.band);
+    html += dimSectionHTML(DIM_BY_ST.posted);
     if(Object.keys(FL.skills).length){
       html += fSecHTML('技能','SKILLS', Object.keys(FL.skills).map(function(v){
-        return fOptHTML('skills', v, FL.skills[v], countFor('skills', v), S.skills.indexOf(v)>-1);
-      }).join(''), '按岗位要求里的技术栈命中，可多选');
+        var n = baseList().filter(function(j){ return hasSkill(j, [v]); }).length;
+        return fOptHTML('skills', v, FL.skills[v], n, S.skills.indexOf(v)>-1);
+      }).join(''), '只在已加载的岗位里过滤 · 可多选');
     }
-    html += fSecHTML('届别 · 级别','LEVEL', Object.keys(FL.level).map(function(v){
-      return fOptHTML('level', v, FL.level[v], countFor('level', v), S.level.indexOf(v)>-1);
-    }).join(''));
-    html += fSecHTML('工作方式','WORK MODEL', Object.keys(FL.mode).map(function(v){
-      var ex = (v==='未标注' || !S.loose) ? 0 : looseExtra('mode');
-      return fOptHTML('mode', v, FL.mode[v], countFor('mode', v), S.mode.indexOf(v)>-1, ex);
-    }).join(''), '部分岗位未标注；选 Remote / Hybrid 会标「待确认」');
     html += '<div class="fsec">'
          +  '<div class="frhead"><h4>年薪区间</h4><span>SALARY</span><b id="payOut">'+payRangeText()+'</b></div>'
          +  rangeHTML('pay', PAY_MAX, PAY_STEP, S.payMin, S.payMax, '年薪下限', '年薪上限')
          +  '<div class="frscale"><span>$0</span><span>$200K</span><span>不限上限</span></div>'
-         +  '<div class="fhint">两端可拖 · 最右＝不限上限；未公开薪资标「待确认」</div>'
-         +  '</div>';
-    html += '<div class="fsec">'
-         +  '<div class="frhead"><h4>发布时间</h4><span>POSTED</span><b id="postOut">'+postRangeText()+'</b></div>'
-         +  rangeHTML('post', POST_MAX, 1, S.postMin, S.postMax, '最早发布时间', '最近发布时间')
-         +  '<div class="frscale"><span>今天</span><span>15 天前</span><span>不限</span></div>'
+         +  '<div class="fhint">两端可拖 · 最右＝不限上限；只在已加载的岗位里过滤</div>'
          +  '</div>';
     body.innerHTML = html;
-    var c = $('#fCount'); if(c) c.textContent = (window.LXR && LXR.serverActive && LXR.total) ? LXR.total : jobFiltered().length;
+    var c = $('#fCount');
+    if(c) c.textContent = visibleTotal(jobFiltered().length);
   }
   function toggleFilter(field, raw){
     S.auto = false;
-    if(field==='loose'){
+    if(field === 'loose'){
       S.loose = !S.loose;
-    } else if(field==='payRange'){
+      renderJobs();
+    } else if(field === 'payRange'){
       S.payMin = 0; S.payMax = 0;
-    } else if(field==='postRange'){
-      S.postMin = 0; S.postMax = 0;
-    } else if(field==='visa'){
-      S.visa = false; syncVisaUI();
-    } else if(S[field]){
-      var arr = S[field], i = arr.indexOf(raw);
-      if(i>-1) arr.splice(i,1); else arr.push(raw);
+      renderJobs();
+    } else if(field === 'visa'){
+      setVisa(false); return;
+    } else if(DIM_BY_ST[field]){
+      var d = DIM_BY_ST[field];
+      if(d.multi){
+        var arr = S[field];
+        var i = arr.indexOf(raw);
+        if(i > -1) arr.splice(i, 1); else arr.push(raw);
+      } else {
+        S[field] = (S[field] === raw) ? '' : raw;
+      }
+      /* 洲与国家互斥：先动哪个，另一个就清空，避免两个条件同时命中成空集 */
+      if(field === 'continent' && S.continent.length) S.country = [];
+      if(field === 'country'   && S.country.length)   S.continent = [];
+      if(field === 'sponsor') syncVisaUI();
+      S.page = 1;
+      if(d.server) applyServerFilters(); else renderJobs();
+    } else {
+      renderJobs();
     }
-    if(field==='region' || field==='fn' || field==='visa') applyServerFilters();
-    else renderJobs();
-    if($('#fdrawer').classList.contains('on')) renderFilterBody();
+    if($('#fdrawer') && $('#fdrawer').classList.contains('on')) renderFilterBody();
   }
   function syncFilterMode(){
     var d = $('#fdrawer'); if(!d) return;
@@ -483,9 +613,9 @@
     document.body.style.overflow = '';
   }
   function clearFilters(keepQuery){
-    S.region = []; S.fn = []; S.level = []; S.mode = []; S.skills = [];
-    S.payMin = 0; S.payMax = 0; S.postMin = 0; S.postMax = 0; S.auto = false;
-    S.visa = false; syncVisaUI();
+    DIMS.forEach(function(d){ S[d.st] = d.multi ? [] : ''; });
+    S.payMin = 0; S.payMax = 0; S.auto = false; S.countryLoose = false;
+    syncVisaUI();
     if(!keepQuery){ S.q=''; var qi=$('#q'); if(qi) qi.value=''; }
     S.page = 1;
     applyServerFilters();
@@ -509,16 +639,16 @@
     /* 来源：「ATS · 官网直采」只留平台名 */
     var plat = String(j.ind || '').replace(/\s*·\s*官网直采\s*$/, '');
 
-    /* 元信息：只放已经确认的字段，待确认的一律不显示；当前筛选命中的维度排前面 */
+    /* 元信息：只放服务端给出的结构字段；值为空就不写，不拿标题 / 地点反推维度。 */
     var facts = [];
-    var cityTxt = j.city || '';
-    if(j.city === '多地' && j.region && REGION_LABEL[j.region]) cityTxt = REGION_LABEL[j.region] + ' · 多地';
-    if(cityTxt)                         facts.push({ ic:IC.pin,   t:cityTxt });
-    if(j.level && j.level !== '未标注') facts.push({ ic:IC.cap,   t:j.level });
-    if(j.exp   && j.exp   !== '未标注') facts.push({ ic:IC.clock, t:j.exp });
-    if(j.fn    && MFN[j.fn])            facts.push({ ic:IC.grid,  t:MFN[j.fn] });
-    if(j.mode  && j.mode  !== '未标注') facts.push({ ic:IC.brief, t:j.mode });
-    if(j.pay)                           facts.push({ ic:IC.pay,   t:j.payText, cls:'pay' });
+    var cityTxt = (j.city && j.city !== '—') ? j.city : '';
+    if(cityTxt)      facts.push({ ic:IC.pin,   t:cityTxt });
+    if(j.kind)       facts.push({ ic:IC.brief, t:dimText(DIM_BY_ST.kind, j.kind) });
+    var levelTxt = [j.level, j.exp].filter(Boolean).join(' · ');
+    if(levelTxt)     facts.push({ ic:IC.cap,   t:levelTxt });
+    if(j.dir)        facts.push({ ic:IC.grid,  t:dimText(DIM_BY_ST.dir, j.dir) });
+    if(j.mode)       facts.push({ ic:IC.clock, t:dimText(DIM_BY_ST.mode, j.mode) });
+    if(j.pay)        facts.push({ ic:IC.pay,   t:j.payText, cls:'pay' });
     var factsHTML = facts.length
       ? '<div class="jfacts">' + facts.map(function(c){
           return '<div class="jf ' + (c.cls || '') + '">' + c.ic + '<b>' + esc(c.t) + '</b></div>';
@@ -533,8 +663,8 @@
           + (skRest > 0 ? '<span class="more">+' + skRest + '</span>' : '') + '</div>'
       : '';
 
-    /* 公司行：公司 / 平台 · 国家 */
-    var regTxt = (j.region && REGION_LABEL[j.region]) ? REGION_LABEL[j.region] : '';
+    /* 公司行：公司 / 平台 · 国家（国家码 → 词表 / 本地中文名，查不到就显示码） */
+    var regTxt = countryLabel(j.cc);
     var compLine = esc(j.c) + (plat ? '<span class="jsl">/</span>' + esc(plat) : '') + (regTxt ? '<span class="jdot">·</span>' + esc(regTxt) : '');
 
     var side = '';
@@ -1270,27 +1400,30 @@
       else if(activeFilters().length){ eb.hidden=false; eb.textContent='清空筛选'; eb.dataset.act='f'; }
       else { eb.hidden = true; }
     }
-    var localOnly = S.level.length || S.mode.length || S.skills.length || S.payMin || S.payMax || S.postMin || S.postMax;
-    var serverTotal = (window.LXR && LXR.serverActive && LXR.total && !localOnly) ? LXR.total : 0;
-    $('#cTot').textContent = serverTotal || l.length;
-    $('#cTot').title = serverTotal ? '服务端匹配总数；当前展示前 ' + JOBS.length + ' 条' : '';
+    /* 技能 / 薪资是仅有的两项本地条件：开着它们时「共 N 个」只能算已加载的那一页 */
+    var localOnly = S.skills.length || S.payMin || S.payMax;
+    var shownTotal = visibleTotal(l.length);
+    $('#cTot').textContent = shownTotal;
+    $('#cTot').title = (!localOnly && S.tab === 'all' && shownTotal > l.length)
+      ? '服务端匹配总数；当前展示前 ' + JOBS.length + ' 条' : '';
     /* 分段计数跟着当前筛选/搜索走：其它分段临时切过去算一次再切回来 */
     $$('#seg button').forEach(function(b){
       var t = b.dataset.tab, n;
-      if(t === S.tab){ n = l.length; }
+      if(t === S.tab){ n = (t === 'all') ? shownTotal : l.length; }
+      else if(t === 'all' && window.LXR && LXR.total && !S.skills.length && !S.payMin && !S.payMax){ n = LXR.total; }
       else {
         var keep = S.tab; S.tab = t; n = jobFiltered().length; S.tab = keep;
       }
       b.classList.toggle('on', t===S.tab);
       b.innerHTML = (t==='all'?'推荐':t==='saved'?'收藏':'已优化')+' <b>'+n+'</b>';
     });
-    renderFilterBar(l.length);
+    renderFilterBar(shownTotal);
     renderAutoBar();
     saveFilters();
     renderMore();
     if(noSource && jerr) jerr.hidden = false;
     if($('#fdrawer') && $('#fdrawer').classList.contains('on') && $('#fBody')) renderFilterBody();
-    var fc = $('#fCount'); if(fc) fc.textContent = (window.LXR && LXR.serverActive && LXR.total) ? LXR.total : l.length;
+    var fc = $('#fCount'); if(fc) fc.textContent = visibleTotal(l.length);
     /* 列表不再有本地匹配分：「匹配度优先」保留位置但停用，
        并说明去哪里看真实分数（不静默失效）。 */
     if(S.sort === 'match') S.sort = 'new';
@@ -1306,6 +1439,7 @@
     $('#freshCount') && ($('#freshCount').textContent = fr);
     $$('#sortPop button').forEach(function(b){ b.classList.toggle('on', b.dataset.sort===S.sort); });
     paintBadges();
+    writeJobsHash();
   }
 
   function paintBadges(){
@@ -1466,7 +1600,7 @@
       +   '<div class="tile">'+esc(j.i)+'</div>'
       +   '<div>'
       +     '<div class="jt">'+esc(j.title)+'</div>'
-      +     '<div class="jc">'+esc(j.c)+' · '+esc(j.city)+' · '+esc(j.level)+'</div>'
+      +     '<div class="jc">'+jobMetaLine(j)+'</div>'
       +     '<div class="jmeta"><span class="m">加入于 '+(d.getMonth()+1)+' 月 '+d.getDate()+' 日</span>'
       +       '<span class="m pay">'+esc(j.payText)+'</span></div>'
       +   '</div>'
@@ -1491,7 +1625,7 @@
       +   '<div class="tile">'+esc(j.i)+'</div>'
       +   '<div>'
       +     '<div class="jt">'+esc(j.title)+'</div>'
-      +     '<div class="jc">'+esc(j.c)+' · '+esc(j.city)+' · '+esc(j.level)+'</div>'
+      +     '<div class="jc">'+jobMetaLine(j)+'</div>'
       +     '<div class="dmeta">'+esc(label)+' · '+dateStr+' · '+esc(summary)+'</div>'
       +   '</div>'
       +   '<div class="dside">'
@@ -1937,7 +2071,7 @@
       jobId: Number(j.id),
       targetCompany: j.c,
       targetPosition: j.title,
-      targetRegion: j.region
+      targetRegion: countryLabel(j.cc) || ((j.city && j.city !== '—') ? j.city : '')
     }).then(function(data){
       if(!atsOpt) return;
       clearTimeout(optTimer);
@@ -2174,7 +2308,7 @@
           : '<span class="pil run"><i></i>待开始</span>') + '</div>'
       + '<div class="rtop"><div class="tile">'+esc(j.i)+'</div><div>'
       + '<h2>'+esc(j.title)+'</h2>'
-      + '<p>'+esc(j.c)+' · '+esc(j.city)+' · '+esc(j.level)+' · '+esc(j.payText)+'</p></div></div>';
+      + '<p>'+jobMetaLine(j)+' · '+esc(j.payText)+'</p></div></div>';
 
     if(type==='ats'){
       renderAts(j,k,head);
@@ -3008,8 +3142,8 @@
     (stageTypes[m.careerStage] || []).forEach(function(t){
       if(f.jobTypes.indexOf(t) < 0) f.jobTypes.push(t);
     });
-    var dirMap = fnFromRoles(m.roles || []).map(function(c){ return FN_DIRECTION[c]; });
-    dirMap.forEach(function(d){ if(d && f.directions.indexOf(d) < 0) f.directions.push(d); });
+    /* 方向直接从简历意向映射到服务端 direction 词表值，不再经过本地 5 项映射 */
+    dirFromRoles(m.roles || []).forEach(function(d){ if(f.directions.indexOf(d) < 0) f.directions.push(d); });
     /* 签证状态需要 sponsor 时，默认排除明确不支持的岗位；其余交给服务端画像判断 */
     if(/^us_(h1b|opt|stem_opt|cpt)$/.test(String(m.visaStatus || '').toLowerCase())
        && f.regions.indexOf('美国') > -1) f.sponsorship = 'exclude_no';
@@ -3638,7 +3772,7 @@
       paintBadges();
       $$('.dotu[data-read]').forEach(function(d){ d.classList.add('off'); });
     }
-    try{ history.replaceState(null,'','#'+v); }catch(e){}
+    try{ history.replaceState(null,'', v==='jobs' ? jobsHash() : '#'+v); }catch(e){}
     window.scrollTo(0,0);
   }
 
@@ -4129,8 +4263,8 @@
       var d = meData();
       if(k === 'salary')   S.payMin = salaryK(d.salary);
       if(k === 'modePref') S.mode = (d.modePref && d.modePref !== '不限' && normMode(d.modePref)) ? [normMode(d.modePref)] : [];
-      if(k === 'loc')      S.region = FL.region[d.cc] ? [d.cc] : [];
-      renderJobs();
+      if(k === 'loc'){ S.country = d.cc ? [d.cc] : []; S.continent = []; }
+      applyServerFilters();
     }
   }
   function startFieldEdit(el){
@@ -4165,24 +4299,45 @@
   }
 
   /* ---------- 简历字段 → 岗位筛选 ---------- */
+  /* 简历里的岗位名是自由文本，这里映射到服务端 function 词表值（engineering / data / …）。
+     映射结果只用来设置筛选条件，不参与卡片展示；服务端仍是唯一裁决方。 */
   function fnFromRoles(roles){
     var out = [];
     (roles||[]).forEach(function(r){
       var t = String(r).toLowerCase(), f;
-      if(/data|analytic|\bbi\b|warehouse/.test(t)) f = 'Data';
-      else if(/machine learning|\bml\b|\bai\b|research|nlp|vision/.test(t)) f = 'AI';
-      else if(/platform|infra|devops|\bsre\b|cloud|reliability|security/.test(t)) f = 'Infra';
-      else if(/product|design|\bux\b|\bui\b/.test(t)) f = 'Product';
-      else f = 'Software';
+      if(/data|analytic|\bbi\b|warehouse/.test(t)) f = 'data';
+      else if(/machine learning|\bml\b|\bai\b|research|nlp|vision/.test(t)) f = 'engineering';
+      else if(/product|design|\bux\b|\bui\b/.test(t)) f = 'product_design';
+      else if(/market|growth|brand|seo/.test(t)) f = 'marketing';
+      else if(/sales|account executive|business development/.test(t)) f = 'sales';
+      else if(/operation|supply chain|logistic/.test(t)) f = 'operations';
+      else if(/financ|account|audit|tax/.test(t)) f = 'finance';
+      else if(/legal|law|compliance/.test(t)) f = 'legal';
+      else if(/human resource|\bhr\b|recruit|talent/.test(t)) f = 'hr';
+      else f = 'engineering';
       if(out.indexOf(f) < 0) out.push(f);
     });
-    return out.filter(function(f){ return FL.fn[f]; });
+    return out;
   }
-  function levelsFromCohort(c){
-    var m = String(c||'').match(/(20\d\d)/), y = m ? +m[1] : 0;
-    var now = new Date().getFullYear();
-    if(!y || y <= now + 1) return ['New Grad','Entry'];
-    return ['Entry','Mid'];
+  /* 方向同理：映射到服务端 direction 词表值（SDE / ML/AI / Data / PM / …） */
+  function dirFromRoles(roles){
+    var out = [];
+    (roles||[]).forEach(function(r){
+      var t = String(r).toLowerCase(), d;
+      if(/machine learning|\bml\b|\bai\b|research|nlp|vision/.test(t)) d = 'ML/AI';
+      else if(/data|analytic|\bbi\b|warehouse/.test(t)) d = 'Data';
+      else if(/product manager|\bpm\b|product/.test(t)) d = 'PM';
+      else if(/quant/.test(t)) d = 'Quant';
+      else if(/finance|account|audit|tax/.test(t)) d = 'Finance';
+      else if(/\bibd\b|trading|s&t/.test(t)) d = 'IBD/S&T';
+      else if(/consult/.test(t)) d = 'Consulting';
+      else if(/risk/.test(t)) d = 'Risk';
+      else if(/market|growth|brand|seo/.test(t)) d = 'MKT';
+      else if(/legal|law|compliance/.test(t)) d = 'Legal';
+      else d = 'SDE';
+      if(out.indexOf(d) < 0) out.push(d);
+    });
+    return out;
   }
   function salaryK(s){
     if(!s) return 0;
@@ -4194,41 +4349,35 @@
   }
   function shortFilterText(){
     var p = [];
-    if(S.region.length) p.push(FL.region[S.region[0]] || S.region[0]);
-    if(S.fn.length)     p.push(FL.fn[S.fn[0]] + (S.fn.length > 1 ? ' 等' : ''));
-    if(S.level.length)  p.push(FL.level[S.level[0]]);
+    if(S.country.length) p.push(dimText(DIM_BY_ST.country, S.country[0]) + (S.country.length > 1 ? ' 等' : ''));
+    if(S.func.length)    p.push(dimText(DIM_BY_ST.func, S.func[0]) + (S.func.length > 1 ? ' 等' : ''));
     if(S.payMin || S.payMax) p.push(payRangeText());
     return p.join(' · ');
   }
   function applyResumeFilters(d, silent){
     S.q = ''; var qi = $('#q'); if(qi) qi.value = '';
-    S.tab = 'all'; S.sort = 'new'; S.page = 1; S.postMin = 0; S.postMax = 0;
-    S.region = (d.loc && d.cc && FL.region[d.cc]) ? [d.cc] : [];
-    S.fn     = fnFromRoles(d.roles);
-    S.level  = levelsFromCohort(d.cohort);
-    S.mode   = d.modePref && d.modePref !== '不限' && normMode(d.modePref) ? [normMode(d.modePref)] : [];
+    S.tab = 'all'; S.sort = 'new'; S.page = 1;
+    DIMS.forEach(function(x){ S[x.st] = x.multi ? [] : ''; });
+    S.country = d.cc ? [d.cc] : [];
+    S.func = fnFromRoles(d.roles);
+    S.dir  = dirFromRoles(d.roles);
+    S.mode = (d.modePref && d.modePref !== '不限' && normMode(d.modePref)) ? [normMode(d.modePref)] : [];
     S.skills = (d.stack||[]).filter(function(s){ return FL.skills[s]; }).slice(0, 3);
     S.payMin = salaryK(d.salary); S.payMax = 0;
-    /* 条件太窄会直接筛空：按影响从小到大逐层放宽，保证简历一上传就有岗位可看 */
-    S.regionLoose = false;
-    if(jobFiltered().length < 3 && S.skills.length) S.skills = [];
-    if(jobFiltered().length < 3 && S.level.length > 1) S.level = [S.level[0]];
-    if(jobFiltered().length === 0 && S.level.length) S.level = [];
-    if(jobFiltered().length === 0 && S.fn.length) S.fn = [];
-    if(jobFiltered().length === 0 && S.region.length){ S.region = []; S.regionLoose = true; }
+    S.countryLoose = false;
     S.auto = true;
-    renderJobs();
+    syncVisaUI();
+    /* 条件太窄会直接筛空：逐层放宽交给 applyServerFilters，每层都等服务端返回 */
+    applyServerFilters();
     if(!silent){
-      toast(S.regionLoose
-        ? '这份简历的意向地区暂时没有对口岗位，已放宽地区、只按方向匹配'
-        : '已按简历设定筛选：' + shortFilterText());
+      toast('已按简历设定筛选：' + shortFilterText());
     }
   }
   function normMode(s){
     var t = String(s||'').toLowerCase();
-    if(/remote|远程/.test(t)) return 'Remote';
-    if(/hybrid|混合/.test(t)) return 'Hybrid';
-    if(/onsite|on-site|office|坐班|现场/.test(t)) return 'Onsite';
+    if(/remote|远程/.test(t)) return 'remote';
+    if(/hybrid|混合/.test(t)) return 'hybrid';
+    if(/onsite|on-site|office|坐班|现场/.test(t)) return 'onsite';
     return '';
   }
 
@@ -4559,9 +4708,10 @@
       if(sc) sc.scrollTop = 0;
       return;
     }
-    if(e.target.closest('#visaFriendly')){ setVisa(!S.visa); return; }
+    if(e.target.closest('#visaFriendly')){ setVisa(S.sponsor !== 'yes'); return; }
     /* ---- 筛选 ---- */
     if(e.target.closest('#fEdit') || e.target.closest('#fMore')){ openFilters(); return; }
+    if(e.target.closest('[data-morecountry]')){ S.moreCountry = !S.moreCountry; renderFilterBody(); return; }
     if(e.target.closest('#autoEdit')){ openFilters(); return; }
     if(e.target.closest('#autoClear')){ clearFilters(); toast('已清空筛选，回到全部岗位'); return; }
     var frmChip = e.target.closest('[data-frm]');
@@ -4813,7 +4963,7 @@
 
     var swl = e.target.closest('[data-sw]');
     if(swl){
-      if(swl.id === 'swVisaOnly'){ setVisa(!S.visa); return; }
+      if(swl.id === 'swVisaOnly'){ setVisa(S.sponsor !== 'yes'); return; }
       if(swl.disabled || swl.hasAttribute('data-soon')) return;
       swl.classList.toggle('on');
       if(swl.hasAttribute('aria-pressed')) swl.setAttribute('aria-pressed', swl.classList.contains('on') ? 'true' : 'false');
@@ -4918,15 +5068,71 @@
     }
   });
 
+  /* ---------- 筛选条件 ⇄ 服务端参数 / URL hash ----------
+     服务端参数一次发齐：键名就是 bridge.js cleanFilters 认的键，值原样透传（不做翻译）。 */
   function serverParams(){
-    var regions = S.region.map(function(code){ return REGION_LABEL[code] || code; });
-    var directions = S.fn.map(function(code){ return FN_DIRECTION[code]; }).filter(Boolean);
-    return {
-      search: S.q.trim(),
-      regions: regions,
-      directions: directions,
-      sponsorship: S.visa ? 'yes' : ''
-    };
+    var out = { search: S.q.trim(), sponsorship: '', posted: '' };
+    DIMS.forEach(function(d){
+      if(!d.server || !d.param) return;
+      if(d.st === 'continent' && S.country.length) return;   /* 国家优先，洲让位 */
+      if(d.multi) out[d.param] = selectedOf(d).slice();
+      else out[d.param] = S[d.st] || '';
+    });
+    out.sponsorship = S.sponsor || '';
+    out.posted = S.posted || '';
+    return out;
+  }
+  /* 深链：#jobs?q=…&continent=…&country=…&kind=…&function=…&direction=…&sponsor=…&mode=…&band=…&posted=…&skill=…
+     多值维度重复同名参数（与接口一致）；值是服务端词表原值，URL 编码后写进 hash。 */
+  function jobsHash(){
+    var parts = [];
+    var q = S.q.trim();
+    if(q) parts.push('q=' + encodeURIComponent(q));
+    DIMS.forEach(function(d){
+      selectedOf(d).forEach(function(v){ parts.push(d.hash + '=' + encodeURIComponent(v)); });
+    });
+    if(S.payMin) parts.push('payMin=' + S.payMin);
+    if(S.payMax) parts.push('payMax=' + S.payMax);
+    return '#jobs' + (parts.length ? '?' + parts.join('&') : '');
+  }
+  /* 当前视图是岗位时把条件回写进 URL：刷新 / 复制链接 / 前进后退都能回到同一套条件。
+     用 replaceState，不制造历史垃圾；hashchange 只处理「从外部改 hash」。 */
+  function writeJobsHash(){
+    if(!booted || view !== 'jobs') return;
+    var h = jobsHash();
+    if(location.hash === h) return;
+    try{ history.replaceState(null, '', h); }catch(e){}
+  }
+  function parseJobsHash(){
+    var raw = location.hash.replace(/^#/, '');
+    if(raw.indexOf('jobs?') !== 0) return null;
+    var input = {};
+    raw.slice(5).split('&').forEach(function(kv){
+      if(!kv) return;
+      var at = kv.indexOf('=');
+      var k = decodeURIComponent(at < 0 ? kv : kv.slice(0, at));
+      var v = at < 0 ? '' : decodeURIComponent(kv.slice(at + 1));
+      if(!k) return;
+      (input[k] = input[k] || []).push(v);
+    });
+    return input;
+  }
+  /* 链接里的条件以链接为准：先清空，再按 DIMS 的 hash 键回填，最后洗一遍枚举值。 */
+  function applyHashFilters(input){
+    DIMS.forEach(function(d){ S[d.st] = d.multi ? [] : ''; });
+    DIMS.forEach(function(d){
+      var vals = input[d.hash];
+      if(!vals || !vals.length) return;
+      if(d.multi) S[d.st] = vals.slice();
+      else S[d.st] = vals[0];
+    });
+    S.q = (input.q && input.q[0]) || '';
+    S.payMin = Math.max(0, Number(input.payMin && input.payMin[0]) || 0);
+    S.payMax = Math.max(0, Number(input.payMax && input.payMax[0]) || 0);
+    normalizeSelection();
+    S.auto = false;
+    var qi = $('#q'); if(qi) qi.value = S.q;
+    syncVisaUI();
   }
   function applyServerFilters(){
     if(!window.LXR || !LXR.filterJobs){ renderJobs(); return; }
@@ -4937,8 +5143,14 @@
     LXR.filterJobs(serverParams()).then(function(result){
       serverFilterPending = Math.max(0, serverFilterPending - 1);
       if(seq !== searchSeq) return;
+      /* 自动筛选筛空时按 AUTO_RELAX 逐层放宽，再向服务端要一次；手动筛选不替用户改条件 */
+      if(S.auto && result.jobs && !result.jobs.length && relaxAutoFilters()){
+        applyServerFilters();
+        return;
+      }
       JOBS = result.jobs;
-      S.page = 1;
+      buildDims();
+      resetList();
       if(rows) rows.style.opacity = '';
       renderJobs();
       if($('#fdrawer').classList.contains('on')) renderFilterBody();
@@ -5141,8 +5353,9 @@
       refreshBridgeState(next);
     }, 0);
   }
+  /* 有服务端条件时才在首包到达后自动重筛一次；纯本地条件（技能 / 薪资）不用重打接口 */
   function hasSavedServerFilters(){
-    return !!(S.q.trim() || S.region.length || S.fn.length || S.visa);
+    return hasServerFilterSelection();
   }
   function syncMeCard(){
     if(!bridgeApplied.profile || !meState.parsed) return;
@@ -5226,9 +5439,14 @@
     });
     lsSet(ty==='ats'?K_ATS:K_MOCK, QUE[ty]);
   });
-  loadFilters();
+  /* 深链优先：#jobs?… 里的条件覆盖本机缓存；没有深链才回填上次落盘的条件 */
+  var hashLink = parseJobsHash();
+  if(hashLink) applyHashFilters(hashLink);
+  else loadFilters();
   syncVisaUI();
   syncFilterMode();
+  /* 筛选入口的稳定钩子：外部探针 / 深链脚本按 data-fopen 找入口，不依赖按钮文案 */
+  var fEntry = $('#fEdit'); if(fEntry) fEntry.setAttribute('data-fopen','');
   // 列表排序只用服务端能解释的口径（最新发布），匹配度在「AI 选岗」里看
   if(S.sort === 'match') S.sort = 'new';
   // 岗位可能还没到：先渲染（未到时是 300ms 后出现的骨架），服务端筛选交给
@@ -5249,10 +5467,14 @@
   }
   initSet();
   var hv = location.hash.replace('#','');
-  if(hv && $('#v-'+hv)) go(hv);
+  if(hashLink){ go('jobs'); }
+  else if(hv && $('#v-'+hv)) go(hv);
+  booted = true;
   /* 数据可能在上面的解析期间已经到齐：用当前 LXR 快照补一次渲染。
      还没到齐时这里只负责把 300ms 骨架定时器挂上。 */
   refreshBridgeState('init');
+  /* 词表（3 个接口，bridge 内存缓存 5 分钟）提前拉一次：抽屉打开时选项与计数已经就绪 */
+  loadVocab();
   /* 多开标签页时，别让某个旧标签把手里的旧队列写回去 */
   function syncStore(){
     QUE.ats = lsGet(K_ATS,[]); QUE.mock = lsGet(K_MOCK,[]);
@@ -5291,6 +5513,17 @@
   window.addEventListener('hashchange', function(){
     var h = location.hash.replace('#','');
     syncStore();
+    /* 岗位深链（#jobs?…）：条件以链接为准，重新走一次服务端筛选 */
+    if(/^#jobs\?/.test(location.hash)){
+      var jobLink = parseJobsHash();
+      if(jobLink){
+        applyHashFilters(jobLink);
+        if(view !== 'jobs') go('jobs');
+        resetList();
+        applyServerFilters();
+        return;
+      }
+    }
     if(h && $('#v-'+h) && h!==view) go(h);
     paintBadges(); renderJobs(); renderQueue('ats'); renderQueue('mock');
   });

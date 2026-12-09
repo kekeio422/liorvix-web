@@ -1,0 +1,214 @@
+import type { ChildProcess } from 'node:child_process';
+
+import { test, expect, expectCleanConsole, settle } from '../helpers/diagnostics';
+import { getFreePort, startMockApi, startWorkspace, stopProcess, waitForHttp } from '../helpers/stack';
+
+/**
+ * 岗位列表 v2（P1-01/02/04）验收：20 条/批、去重、同公司 cap=2 + 折叠、交替多样性、
+ * 缺字段诚实标注、390 无横向溢出。
+ *
+ * 数据：`tests/mock/jobs-bulk.mjs`（62 条 / 15 家公司 / 4 条完全重复），
+ * 用 `MOCK_DATASET=bulk` 单独起一套「mock + 静态反代」，和默认 10 条 fixture 的
+ * 冒烟/视觉基线互不影响。前端仍然走同源 /api/*（和线上同一条静态服务器 + 反代路径）。
+ */
+
+let apiPort: number;
+let webPort: number;
+let apiProc: ChildProcess;
+let webProc: ChildProcess;
+
+const BULK_JOBS = 62; // 去重后的岗位数（fixture 共 66 条，含 4 条完全重复）
+const FIRST_SCREEN = 20;
+
+test.beforeAll(async () => {
+  apiPort = await getFreePort();
+  webPort = await getFreePort();
+  apiProc = startMockApi(apiPort, { MOCK_DATASET: 'bulk' });
+  await waitForHttp(`http://127.0.0.1:${apiPort}/__mock/health`, 20000);
+  webProc = startWorkspace(webPort, `http://127.0.0.1:${apiPort}`);
+  await waitForHttp(`http://127.0.0.1:${webPort}/`, 20000);
+});
+
+test.afterAll(async () => {
+  await stopProcess(webProc);
+  await stopProcess(apiProc);
+});
+
+async function openJobs(page: import('@playwright/test').Page) {
+  await page.goto(`http://127.0.0.1:${webPort}/app#jobs`);
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await page.waitForFunction(() => Boolean((window as any).LXR?.jobsReady));
+  await expect(page.locator('#rows .job').first()).toBeVisible();
+}
+
+/** 当前渲染出的公司序列（按 DOM 顺序）。 */
+async function companiesInDom(page: import('@playwright/test').Page): Promise<string[]> {
+  return page.locator('#rows .job').evaluateAll((els) =>
+    els.map((el) => String(el.getAttribute('data-co') || ''))
+  );
+}
+
+/** 卡片身份（公司 + 标题 + 地点）：用来判断有没有重复行。 */
+async function cardKeys(page: import('@playwright/test').Page): Promise<string[]> {
+  return page.locator('#rows .job').evaluateAll((els) =>
+    els.map((el) => {
+      const title = el.querySelector('.jt')?.textContent?.trim() || '';
+      const line = el.querySelector('.jline')?.textContent?.trim() || '';
+      return `${el.getAttribute('data-co')}|${title}|${line}`;
+    })
+  );
+}
+
+function longestRun(values: string[]): number {
+  let best = 0;
+  let run = 0;
+  let prev = '';
+  for (const value of values) {
+    run = value === prev ? run + 1 : 1;
+    prev = value;
+    if (run > best) best = run;
+  }
+  return best;
+}
+
+function maxPerCompany(values: string[]): number {
+  const counts = new Map<string, number>();
+  for (const value of values) counts.set(value, (counts.get(value) || 0) + 1);
+  return Math.max(0, ...counts.values());
+}
+
+test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', () => {
+  test('首屏 20 条：唯一公司 ≥12、单公司 ≤2、连续同公司 ≤3', async ({ page, diagnostics }) => {
+    await openJobs(page);
+
+    const cards = page.locator('#rows .job');
+    await expect(cards, '首屏岗位卡数量').toHaveCount(FIRST_SCREEN);
+    await expect(page.locator('#cTot'), '总数（去重后）').toHaveText(String(BULK_JOBS));
+    await expect(page.locator('#cShown'), '已展示 / 总数标注').toHaveText(
+      new RegExp(`已展示 ${FIRST_SCREEN} / 共 ${BULK_JOBS} 条`)
+    );
+
+    const companies = await companiesInDom(page);
+    expect(new Set(companies).size, '首屏唯一公司数').toBeGreaterThanOrEqual(12);
+    expect(maxPerCompany(companies), '首屏同公司最多条数').toBeLessThanOrEqual(2);
+    expect(longestRun(companies), '首屏最长连续同公司段').toBeLessThanOrEqual(3);
+
+    // 默认排序是「推荐」（原始顺序 + 交叉），匹配度仍置灰
+    await expect(page.locator('#sortLabel'), '默认排序').toHaveText('推荐');
+    await expect(page.locator('#sortPop [data-sort="rec"]'), '推荐菜单项').toHaveCount(1);
+    await expect(page.locator('#sortMatch'), '匹配度优先仍置灰').toBeDisabled();
+
+    await settle(page);
+    expectCleanConsole(diagnostics);
+  });
+
+  test('加载更多：追加 20 条、不重复、计数同步', async ({ page, diagnostics }) => {
+    await openJobs(page);
+    await expect(page.locator('#rows .job')).toHaveCount(FIRST_SCREEN);
+
+    const more = page.locator('#lxrMore [data-more]');
+    await expect(more, '加载更多按钮').toBeVisible();
+    await more.click();
+
+    const cards = page.locator('#rows .job');
+    await expect(cards, '加载更多后卡片数').toHaveCount(FIRST_SCREEN * 2);
+    await expect(page.locator('#cShown')).toHaveText(
+      new RegExp(`已展示 ${FIRST_SCREEN * 2} / 共 ${BULK_JOBS} 条`)
+    );
+
+    const keys = await cardKeys(page);
+    expect(keys.length, '卡片数').toBe(FIRST_SCREEN * 2);
+    expect(new Set(keys).size, '重复行（公司+标题+地点）').toBe(keys.length);
+
+    await settle(page);
+    expectCleanConsole(diagnostics);
+  });
+
+  test('同公司 cap=2 折叠「更多来自 X」：展开后其余岗位就地出现，可收起', async ({ page, diagnostics }) => {
+    await openJobs(page);
+
+    // 收窄到一家有 6 条岗位的公司：Vertex Robotics
+    await page.locator('#q').fill('Vertex');
+    await expect(page.locator('#rows .job'), '折叠状态下该公司的可见条数').toHaveCount(2);
+
+    const fold = page.locator('#rows .jfold-b');
+    await expect(fold, '折叠行数量').toHaveCount(1);
+    await expect(fold, '折叠行文案').toContainText('更多来自 Vertex Robotics（4 个岗位）');
+    await expect(fold).toHaveAttribute('aria-expanded', 'false');
+
+    await fold.click();
+    await expect(page.locator('#rows .job'), '展开后该公司的岗位数').toHaveCount(6);
+    await expect(page.locator('#rows .jfold-b')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#rows .jfold-b')).toContainText('Vertex Robotics 的其他 4 个岗位');
+
+    // 键盘可用：按钮可聚焦，Enter 收起
+    await page.locator('#rows .jfold-b').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#rows .job'), '收起后回到 2 条').toHaveCount(2);
+
+    await settle(page);
+    expectCleanConsole(diagnostics);
+  });
+
+  test('卡片信息层级：缺薪资 / 缺截止 / Sponsor 未知都明说，不编造', async ({ page, diagnostics }) => {
+    await openJobs(page);
+
+    // job 2002：fixture 里故意三家都缺（薪资 null、valid_through null、sponsorship unknown）
+    const missing = page.locator('#rows .job[data-open="2002"]');
+    await expect(missing, '缺字段岗位仍在列表').toBeVisible();
+    await expect(missing, '缺薪资文案').toContainText('薪资未公开');
+    await expect(missing, '缺截止文案').toContainText('截止日期未标注');
+    await expect(missing, 'Sponsor 缺失文案').toContainText('Sponsor 未知');
+    await expect(missing.locator('.jpay'), '缺薪资不渲染金额').toHaveCount(0);
+
+    // 同一家公司里字段齐全的 2004：先展开折叠，薪资 / 截止 / Sponsor 都要有真值
+    await page.locator('#q').fill('Vertex');
+    await expect(page.locator('#rows .jfold-b')).toHaveCount(1);
+    await page.locator('#rows .jfold-b').click();
+    const full = page.locator('#rows .job[data-open="2004"]');
+    await expect(full, '字段齐全的岗位').toBeVisible();
+    await expect(full.locator('.jpay'), '薪资片段').toHaveCount(1);
+    await expect(full, '截止日期').toContainText(/截止 (?:2027-)?01-15/);
+    await expect(full, 'Sponsor 明确').toContainText('Sponsor 明确');
+
+    // 标题/公司/地点顺序：标题在第一行、地点在第三行
+    const order = await full.evaluate((el) => {
+      const kids = Array.from(el.querySelectorAll('.jt, .jsub, .jline, .jmeta, .jsk'));
+      return kids.map((node) => node.className.split(' ')[0]);
+    });
+    expect(order.slice(0, 4), '卡片行序').toEqual(['jt', 'jsub', 'jline', 'jmeta']);
+
+    await settle(page);
+    expectCleanConsole(diagnostics);
+  });
+
+  test('390 宽：无横向溢出，卡片可读', async ({ page, diagnostics }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openJobs(page);
+    await expect(page.locator('#rows .job').first()).toBeVisible();
+
+    const overflow = await page.evaluate(() => {
+      const root = document.documentElement;
+      const rows = document.getElementById('rows');
+      const cards = Array.from(document.querySelectorAll('#rows .job'));
+      return {
+        document: root.scrollWidth - window.innerWidth,
+        rows: rows ? rows.scrollWidth - rows.clientWidth : 0,
+        cards: cards.map((card) => card.scrollWidth - card.clientWidth),
+      };
+    });
+    expect(overflow.document, '页面横向溢出像素').toBeLessThanOrEqual(1);
+    expect(overflow.rows, '#rows 横向溢出像素').toBeLessThanOrEqual(1);
+    expect(Math.max(0, ...overflow.cards), '单卡横向溢出像素').toBeLessThanOrEqual(1);
+
+    // 折叠行在窄屏也要在视口内
+    await page.locator('#q').fill('Orchid');
+    await expect(page.locator('#rows .jfold-b')).toHaveCount(1);
+    const foldBox = await page.locator('#rows .jfold-b').boundingBox();
+    expect(foldBox?.x ?? 0).toBeGreaterThanOrEqual(0);
+    expect((foldBox?.x ?? 0) + (foldBox?.width ?? 0)).toBeLessThanOrEqual(391);
+
+    await settle(page);
+    expectCleanConsole(diagnostics);
+  });
+});

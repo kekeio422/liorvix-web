@@ -108,8 +108,27 @@ function isNextAssetPath(pathname) {
 // package.json, README.md, .env, .gitignore, ...) stays unreachable — a static
 // root that serves "whatever is in the folder" leaks source and secrets the
 // moment someone drops a file next to it.
-const PUBLIC_FILES = new Set(['index.html', 'app.js', 'bridge.js', 'config.js', 'style.css']);
+const PUBLIC_FILES = new Set([
+  'index.html',
+  'home.html',
+  'about.html',
+  'app.js',
+  'bridge.js',
+  'config.js',
+  'style.css',
+]);
 const PUBLIC_DIRS = ['assets'];
+
+// Human-facing clean routes. `index.html` stays the workspace SPA because its
+// absolute asset URLs (/app.js, /style.css, /assets/*) must keep resolving from
+// the site root; only the document URL changes to /app.
+const PAGE_ROUTES = new Map([
+  ['/', '/home.html'],
+  ['/app', '/index.html'],
+  ['/app/', '/index.html'],
+  ['/about', '/about.html'],
+  ['/about/', '/about.html'],
+]);
 
 function resolveStaticPath(urlPath) {
   let pathname;
@@ -118,7 +137,8 @@ function resolveStaticPath(urlPath) {
   } catch {
     return null; // malformed percent-encoding
   }
-  if (pathname === '/' || pathname === '') pathname = '/index.html';
+  if (PAGE_ROUTES.has(pathname)) pathname = PAGE_ROUTES.get(pathname);
+  else if (pathname === '') pathname = '/home.html';
   else if (pathname.endsWith('/')) pathname += 'index.html';
   if (pathname.includes('\0')) return null;
 
