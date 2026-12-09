@@ -624,6 +624,22 @@
   .bempty .s{font-size:12px;color:var(--muted-2);margin-top:8px}
   .bempty .a{margin-top:20px}
 
+  /* 取数中 / 取数失败：占住列表区，不拿示例数据顶 */
+  .bstate{
+    min-height:430px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+    font-size:13px;color:var(--muted-2);padding:40px 24px;text-align:center;
+  }
+  .bstate.is-err b{font-size:15px;font-weight:500;color:var(--ink)}
+  .bstate.is-err span{font-family:var(--mono);font-size:12px;color:var(--muted-2);word-break:break-all;max-width:44ch}
+  .bstate.is-err .btn{margin-top:4px;padding:12px 20px}
+  .bstate .bs-spin{
+    width:16px;height:16px;border-radius:50%;border:2px solid var(--line-mid);
+    border-top-color:var(--ink);animation:bsSpin .8s linear infinite;
+  }
+  @keyframes bsSpin{to{transform:rotate(360deg)}}
+  a.rtitle{color:inherit;text-decoration:none}
+  a.rtitle:hover{text-decoration:underline;text-underline-offset:3px}
+
   /* 卡片脚 */
   .bfoot{
     display:flex;align-items:center;gap:16px;padding:12px 24px;background:var(--sur-foot);
@@ -1227,40 +1243,24 @@
 
     <a class="scg" href="#board" aria-label="查看在招岗位">
       <div class="sc sc-lg">
-        <div class="sc-label"><span class="ring"></span>Open roles · 示意数据</div>
+        <div class="sc-label"><span class="ring"></span>Open roles · 在招</div>
         <div class="sc-row">
-          <span class="sc-value"><span class="num" id="nTotal">1,284</span><span class="u">个在招</span></span>
+          <span class="sc-value"><span class="num" id="nTotal">—</span><span class="u">个在招</span></span>
         </div>
         <div class="sc-delta">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h7.5A2.5 2.5 0 0 1 17 9.5V17" /><path d="m7 17 6.46-6.46" /></svg>
-          <b id="nToday" class="num">+24</b><span>今日新增</span>
+          <b id="nToday" class="num">—</b><span>近 24 小时新增</span>
         </div>
-        <div class="tags"><span>15min 轮询</span><em>·</em><span>过期即下线</span><em>·</em><span>无薪资已折叠</span></div>
-        <div class="demo-note">以下数字为示意数据 · 非实时接口</div>
-
-        <div class="growth">
-          <div class="growth-meta"><span>近 24 小时</span><b class="num" id="gDelta">+102</b></div>
-          <svg class="growth-chart" viewBox="0 0 320 46" aria-hidden="true">
-            <g class="g-grid">
-              <line x1="6" y1="45" x2="314" y2="45"/>
-              <line x1="83" y1="12" x2="83" y2="45"/>
-              <line x1="160" y1="12" x2="160" y2="45"/>
-              <line x1="237" y1="12" x2="237" y2="45"/>
-            </g>
-            <path class="g-line" id="gLine" d=""/>
-            <circle class="g-halo" id="gHalo" r="5.5" fill="none" stroke="rgba(228,242,34,.38)" cx="0" cy="0"/>
-            <circle class="g-dot" id="gDot" r="2.6" fill="var(--h-dot)" cx="0" cy="0"/>
-          </svg>
-        </div>
+        <div class="tags"><span>15 分钟轮询</span><em>·</em><span>过期即下线</span></div>
       </div>
       <div class="scrow">
         <div class="sc">
-          <div class="sc-label">今日下线</div>
-          <div class="sc-valrow"><span class="sc-val"><span class="num" id="nOff">32</span><span class="u">个</span></span></div>
+          <div class="sc-label">覆盖地区</div>
+          <div class="sc-valrow"><span class="sc-val"><span class="num" id="nGeo">—</span><span class="u">个国家 / 地区</span></span></div>
         </div>
         <div class="sc">
-          <div class="sc-label">最近核对</div>
-          <div class="sc-valrow"><span class="sc-val time" id="liveAgo">4 分钟前</span></div>
+          <div class="sc-label">最近入库</div>
+          <div class="sc-valrow"><span class="sc-val time" id="liveAgo">—</span></div>
         </div>
       </div>
     </a>
@@ -1271,8 +1271,8 @@
     <div class="board">
 
       <div class="bhead">
-        <span class="lbl"><span class="dot"></span>Demo board · 岗位示意 <span class="demo-flag">示例数据</span></span>
-        <span class="upd"><i class="live"></i>今日新增 <b class="num" id="nTodayBoard" style="color:var(--ink);font-weight:500">24</b> 个</span>
+        <span class="lbl"><span class="dot"></span>岗位看板 · 最新入库</span>
+        <span class="upd"><i class="live"></i>近 24 小时新增 <b class="num" id="nTodayBoard" style="color:var(--ink);font-weight:500">—</b> 个</span>
       </div>
 
       <div class="bbar">
@@ -1308,7 +1308,6 @@
         <button class="chip" data-f="fn">职能 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
         <button class="chip" data-f="level">届别 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
         <button class="chip" data-f="mode">工作方式 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
-        <button class="chip" data-t="visa">签证友好</button>
         <button class="chip" data-t="newtoday">仅今日新增</button>
         <button class="chip reset fs" id="resetAll">重置</button>
       </div>
@@ -1322,7 +1321,7 @@
       </div>
 
       <div class="bfoot">
-        共 <b id="cTotal">0</b> 个岗位 · 示例数据，非实时；接入后与来源同步
+        共 <b id="cTotal">—</b> 条在招 · 这里显示最新入库的 <b id="cShown">—</b> 条
         <a class="go" href="/app#jobs">浏览全部岗位
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
         </a>
@@ -1387,9 +1386,9 @@
     <h1>把校招的<em>细枝末节</em>，<br>先替你看完。</h1>
     <p class="lede">Liorvix 是一个面向国际学生的全球校招岗位库。我们不写攻略、不灌焦虑，只做一件事：让薪资、届别、签证态度都写在明面上，再借 ATS 优化和 AI Mock 把「能不能投、值不值得投」算清楚。</p>
     <div class="hero-stats">
-      <div class="st"><b>1,284</b><span>当前在招岗位</span><small>覆盖 38 个国家和地区，只收录 New Grad / Entry</small></div>
       <div class="st"><b>15 min</b><span>数据核对间隔</span><small>过期即下线，下线写进日志，不悄悄消失</small></div>
-      <div class="st"><b>94%</b><span>岗位写明薪资</span><small>剩下 6% 标「未公开」，不猜区间</small></div>
+      <div class="st"><b>6 大洲</b><span>覆盖范围</span><small>北美到亚洲，只收国际生能投的实习与校招</small></div>
+      <div class="st"><b>48 h</b><span>反馈处理</span><small>岗位下线、信息有误，48 小时内改完</small></div>
       <div class="st"><b>0 条</b><span>留存你的简历</span><small>解析在当前会话内完成，关页面即结束</small></div>
     </div>
   </div>
@@ -1403,6 +1402,11 @@
       <p>2024 年秋天，我们分别从上海和多伦多投同一批岗位。收到第 40 封拒信之后才发现：一半时间花在核对这家到底 sponsor 不 sponsor，另一半花在把简历改成 JD 的样子。</p>
       <p>于是先做了一张表：岗位、薪资、届别、签证，全部对着官网核一遍。表越做越大，后来就成了今天的 Liorvix。</p>
       <p class="gray">我们不做求职辅导，也不卖内推。这个站的用处只有一个：把决定「要不要投」的那点信息，一次给全。</p>
+      <div class="ledger">
+        <div class="ld"><span class="n" id="ldTotal">—</span><span class="l">个岗位在招</span></div>
+        <div class="ld"><span class="n" id="ldToday">—</span><span class="l">近 24 小时新增</span></div>
+        <div class="ld"><span class="n" id="ldGeo">—</span><span class="l">个国家与地区</span></div>
+      </div>
       <div class="sig">
         <span class="av">李</span>
         <div class="who">
@@ -1496,22 +1500,22 @@
 
 <!-- ============================ 03 边界 ============================ -->
 <section class="bounds shell" id="bounds">
-  <h2>边界写在前面，比承诺有用。</h2>
+  <h2>有三件事我们不做。</h2>
   <div class="bd-list">
     <div class="bd">
       <span class="num">01</span>
-      <h3>不代投、不卖内推</h3>
-      <p>我们不会替你把简历发给任何公司，也没有「保过」渠道。每一个投递按钮，都通向公司自己的页面。</p>
+      <h3>不代投，也不卖内推</h3>
+      <p>每个投递按钮都打开公司自己的招聘页，中间没有我们。所谓「内部渠道」我们也没有：和那些公司的 HR 没有关系，替不了你递简历。</p>
     </div>
     <div class="bd">
       <span class="num">02</span>
-      <h3>不隐藏薪资</h3>
-      <p>没写薪资的岗位照样进库，但会明确标「未公开」。不用一个估算的数字，让你误判值不值得投。</p>
+      <h3>薪资没写，就标未公开</h3>
+      <p>招聘页没写就是没写，不按行业均值补一个数字。你看到的每条薪资都能点回原文，自己核一遍。</p>
     </div>
     <div class="bd">
       <span class="num">03</span>
-      <h3>不留你的简历</h3>
-      <p>解析在会话内完成，关掉页面就结束。我们的服务器上没有你的简历副本，也没有可导出的「人才库」。</p>
+      <h3>简历不落在我们服务器上</h3>
+      <p>解析在你点开分析的那一刻发生，结果只留在你这台设备上。关掉标签页，我们这边什么都不剩：没有副本可留，也没有人才库可卖。</p>
     </div>
   </div>
 </section>
@@ -1558,7 +1562,7 @@
 <!-- ============================ 05 使用演示 ============================ -->
 <section class="demo shell" id="demo">
   <h2>从筛岗位到 Mock，四步走完。</h2>
-  <p class="sec-sub">四步逐章展开：筛选 → 收藏入队 → ATS 优化 → AI Mock。约 9 秒轮转一章，点任意章节可跳转。</p>
+  <p class="sec-sub">四步逐章展开：筛选 → 收藏入队 → ATS 优化 → AI Mock。11 秒走完一遍，点任意一章就停在那一章。</p>
 
   <div class="p-board" id="demoPlayer">
         <!-- 01 筛选 -->
@@ -1590,7 +1594,7 @@
               <span class="p-fit warn">需赞助</span>
             </div>
           </div>
-          <div class="p-listfoot"><span>共 22 条 · 已筛 3 条</span><span>第 1 / 1 页</span></div>
+          <div class="p-listfoot"><span>共 22 条 · 已筛 3 条</span></div>
           <svg class="p-cursor c1" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M3 2l16 9.6-6.9 1 3.9 7.9-2.9 1.4-3.9-8L3 17z" fill="rgba(12,22,24,.9)" stroke="#C9D84A" stroke-width="1.35" stroke-linejoin="round"/></svg>
           <span class="p-ripple r1"></span>
         </div>
@@ -1874,7 +1878,7 @@
 
   <div class="foot-bar">
     <div class="in">
-      <p>© 2026 Liorvix · 面向国际学生的全球招聘岗位库 · 页面岗位为示例数据，非实时</p>
+      <p>© 2026 Liorvix · 面向国际学生的全球招聘岗位库 · 页面岗位取自岗位库最新入库记录</p>
       <nav>
         <a aria-disabled="true" title="链接即将上线">使用条款</a>
         <a aria-disabled="true" title="链接即将上线">隐私政策</a>
@@ -1887,65 +1891,78 @@
 <div class="toast" id="toast"><span id="toastMsg"></span></div>
 
 <script>
-/* ================= 数据（示例） ================= */
-const JOBS = [
-  {c:"Volt Robotics",i:"V",title:"Software Engineer, Robotics Simulation",ind:"AI · Public",
-   city:"Palo Alto, CA",region:"US",fn:"Software",mode:"Onsite",level:"Entry",exp:"1+ 年",pay:140,payText:"$140K–$180K / yr",
-   ago:60,fresh:true,visa:true,tags:["early","alum"]},
-  {c:"Aurora Bank",i:"A",title:"Quant Analyst, 2027 Summer Intern",ind:"Banking · Public",
-   city:"Toronto, ON",region:"CA",fn:"Data",mode:"Hybrid",level:"New Grad",exp:"0 年",pay:0,payText:"CAD 45 / hr",
-   ago:130,fresh:true,visa:true,tags:["early"]},
-  {c:"Meridian Health",i:"M",title:"Data Engineer, Clinical Pipeline",ind:"Healthcare · Series C",
-   city:"Boston, MA",region:"US",fn:"Data",mode:"Onsite",level:"Entry",exp:"1+ 年",pay:135,payText:"$135K–$165K / yr",
-   ago:190,fresh:true,visa:true,tags:["alum"]},
-  {c:"Maple Digital",i:"M",title:"Product Designer, New Grad 2027",ind:"E-commerce · Series B",
-   city:"Vancouver, BC",region:"CA",fn:"Product",mode:"Hybrid",level:"New Grad",exp:"0 年",pay:0,payText:"CAD 85K / yr",
-   ago:250,fresh:true,visa:false,tags:["early"]},
-  {c:"Paper & Press",i:"P",title:"Brand Designer（中文团队）",ind:"Media · Startup",
-   city:"Remote, Global",region:"Remote",fn:"Product",mode:"Remote",level:"Mid",exp:"2+ 年",pay:0,payText:"面议",
-   ago:420,fresh:false,visa:true,tags:[]},
-  {c:"Helio Labs",i:"H",title:"Software Development Engineer I, Annapurna",ind:"Advertising · AI · Public",
-   city:"Austin, TX",region:"US",fn:"Software",mode:"Onsite",level:"New Grad",exp:"0+ 年",pay:129,payText:"$129K / yr",
-   ago:660,fresh:false,visa:true,tags:["alum","early"]},
-  {c:"Nacorp",i:"N",title:"应用人工智能工程师",ind:"Enterprise Software · Series C",
-   city:"Arlington, VA",region:"US",fn:"AI",mode:"Hybrid",level:"Senior",exp:"5+ 年",pay:0,payText:"面议",
-   ago:900,fresh:false,visa:false,tags:[]},
-  {c:"Wordware",i:"W",title:"高级应用人工智能工程师",ind:"AI Tooling · Series B",
-   city:"San Francisco, CA",region:"US",fn:"AI",mode:"Onsite",level:"Senior",exp:"4+ 年",pay:180,payText:"$180K–$240K / yr",
-   ago:1080,fresh:false,visa:true,tags:[]},
-  {c:"interface.ai",i:"I",title:"应用人工智能工程师，业务自动化",ind:"Conversational AI · Startup",
-   city:"San Francisco, CA",region:"US",fn:"AI",mode:"Hybrid",level:"Mid",exp:"4+ 年",pay:150,payText:"$150K–$190K / yr",
-   ago:1560,fresh:false,visa:false,tags:[]},
-  {c:"Radian",i:"R",title:"人工智能工程师",ind:"Fintech · Series D",
-   city:"Los Angeles, CA",region:"US",fn:"AI",mode:"Hybrid",level:"Mid",exp:"4+ 年",pay:160,payText:"$160K–$210K / yr",
-   ago:2280,fresh:false,visa:false,tags:[]},
-  {c:"Cedar Analytics",i:"C",title:"Data Scientist, Pricing & Optimization",ind:"SaaS · Series B",
-   city:"Seattle, WA",region:"US",fn:"Data",mode:"Hybrid",level:"Mid",exp:"3+ 年",pay:155,payText:"$155K–$185K / yr",
-   ago:3120,fresh:false,visa:true,tags:["early"]},
-  {c:"Northwind",i:"N",title:"Frontend Engineer, Design System",ind:"Developer Tools · Startup",
-   city:"Remote, US",region:"Remote",fn:"Software",mode:"Remote",level:"Mid",exp:"2+ 年",pay:145,payText:"$145K–$175K / yr",
-   ago:4320,fresh:false,visa:false,tags:[]},
-  {c:"Quanta Search",i:"Q",title:"ML Engineer, Search Ranking",ind:"Search · Series C",
-   city:"Mountain View, CA",region:"US",fn:"AI",mode:"Onsite",level:"Senior",exp:"4+ 年",pay:170,payText:"$170K–$220K / yr",
-   ago:4800,fresh:false,visa:true,tags:[]},
-  {c:"Ledgerly",i:"L",title:"Backend Engineer, Payments Platform",ind:"Fintech · Series D",
-   city:"New York, NY",region:"US",fn:"Software",mode:"Onsite",level:"Mid",exp:"3+ 年",pay:160,payText:"$160K–$200K / yr",
-   ago:5640,fresh:false,visa:true,tags:["alum"]},
-  {c:"Skyline",i:"S",title:"DevOps Engineer, Cloud Infrastructure",ind:"Cloud Infra · Public",
-   city:"Denver, CO",region:"US",fn:"Infra",mode:"Hybrid",level:"Mid",exp:"3+ 年",pay:150,payText:"$150K–$180K / yr",
-   ago:7080,fresh:false,visa:false,tags:["early"]},
-  {c:"Bloomstack",i:"B",title:"Product Engineer, Growth Experiments",ind:"Consumer SaaS · Startup",
-   city:"Remote, US",region:"Remote",fn:"Product",mode:"Remote",level:"New Grad",exp:"0 年",pay:130,payText:"$130K–$165K / yr",
-   ago:8400,fresh:false,visa:false,tags:["early"]}
-];
+/* ================= 数据：/api/jobs 实时接口 =================
+   首页只展示「最新入库」的一批：按 posted 倒序取实习与校招，去重后取前 12 条。
+   接口挂了就显示错误态与重试，不拿示例数据兜底。 */
+const JOBS_LIMIT = 12;
+const JOBS_QUERY = 'kind=' + encodeURIComponent('实习') + '&kind=' + encodeURIComponent('校招');
+let JOBS = [], JOBS_TOTAL = 0, JOBS_STATE = 'loading', JOBS_ERR = '';
 
-const FL = {
-  region:{"US":"美国","CA":"加拿大","Remote":"远程"},
-  fn:{"Software":"软件工程","AI":"AI / ML","Data":"数据","Product":"产品 / 设计","Infra":"基础设施"},
-  level:{"New Grad":"New Grad","Entry":"初级","Mid":"中级","Senior":"高级"},
-  mode:{"Onsite":"Onsite","Hybrid":"Hybrid","Remote":"Remote"}
-};
-const FLABEL={region:"地区",fn:"职能",level:"届别",mode:"工作方式"};
+const GEO_ZH = {north_america:'北美', europe:'欧洲', asia:'亚洲', oceania:'大洋洲', south_america:'南美', africa:'非洲'};
+const MODE_ZH = {onsite:'Onsite', hybrid:'Hybrid', remote:'Remote'};
+const LEVEL_ZH = {intern:'实习', entry:'初级', junior:'初级', mid:'中级', senior:'高级', lead:'负责人'};
+const CUR_ZH = {USD:'$', CAD:'CAD ', GBP:'£', EUR:'€', AUD:'A$', SGD:'S$', INR:'₹', JPY:'¥', CNY:'¥', HKD:'HK$'};
+
+/* card_v2.salary → "$140K–180K / yr"；没有就 null，调用处显示「未公开」 */
+function payText(s){
+  if(!s || (s.min==null && s.max==null)) return null;
+  const cur = CUR_ZH[s.currency] || (s.currency ? s.currency+' ' : '');
+  const unit = s.interval==='hour' ? ' / hr' : s.interval==='month' ? ' / mo' : ' / yr';
+  const k = v => v>=1000 ? Math.round(v/1000)+'K' : String(v);
+  if(s.min!=null && s.max!=null && s.min!==s.max) return cur+k(s.min)+'–'+k(s.max)+unit;
+  return cur+k(s.max!=null?s.max:s.min)+unit;
+}
+function minsAgo(iso){
+  const t = iso ? Date.parse(iso) : NaN;
+  return isFinite(t) ? Math.max(0, Math.round((Date.now()-t)/60000)) : null;
+}
+function mapJob(j){
+  const cv=j.card_v2||{}, comp=cv.company||{}, loc=cv.location||{};
+  const name=j.company||comp.name||'未署名公司';
+  const mode=String(j.workplace_type||loc.workModel||'').toLowerCase();
+  const lvl=String(cv.level||'').toLowerCase();
+  const spon=(cv.sponsorship&&cv.sponsorship.kind)||j.sponsorship||'unknown';
+  const mins=minsAgo(j.posted_at||j.first_seen_at);
+  return {
+    id:String(j.id),
+    c:name, i:name.trim().charAt(0).toUpperCase(),
+    title:j.title||'',
+    dir:j.direction||'',
+    kind:j.employment_kind||j.job_type||'',
+    city:loc.label||j.region||'',
+    region:j.continent||'',
+    mode:mode, level:lvl,
+    exp:j.experience_min_years!=null ? j.experience_min_years+' 年+' : '',
+    payAmt:cv.salary&&cv.salary.max!=null ? cv.salary.max : 0,
+    payText:payText(cv.salary)||(j.salary_range&&String(j.salary_range).trim())||'未公开',
+    ago:mins, fresh:mins!=null&&mins<24*60,
+    visa:spon==='explicit'||spon==='yes',
+    url:j.apply_url||j.job_url||(cv.detailHref||'')
+  };
+}
+
+/* 筛选词表只从这一批岗位里长出来，不编选项；没有的维度就是空菜单 */
+const FL = {region:{}, fn:{}, level:{}, mode:{}};
+const FLABEL = {region:'地区', fn:'职能', level:'届别', mode:'工作方式'};
+function buildFilters(){
+  const cnt={region:{}, fn:{}, level:{}, mode:{}};
+  JOBS.forEach(j=>{
+    if(j.region) cnt.region[j.region]=(cnt.region[j.region]||0)+1;
+    if(j.dir) cnt.fn[j.dir]=(cnt.fn[j.dir]||0)+1;
+    if(j.level) cnt.level[j.level]=(cnt.level[j.level]||0)+1;
+    if(j.mode) cnt.mode[j.mode]=(cnt.mode[j.mode]||0)+1;
+  });
+  const top=o=>Object.keys(o).sort((a,b)=>o[b]-o[a]).slice(0,6);
+  const pack=(o,zh)=>{const out={};top(o).forEach(k=>{out[k]=zh[k]||k;});return out;};
+  FL.region=pack(cnt.region,GEO_ZH);
+  FL.fn=pack(cnt.fn,{});
+  FL.level=pack(cnt.level,LEVEL_ZH);
+  FL.mode=pack(cnt.mode,MODE_ZH);
+  if(st.region&&!FL.region[st.region]) st.region=null;
+  if(st.fn&&!FL.fn[st.fn]) st.fn=null;
+  if(st.level&&!FL.level[st.level]) st.level=null;
+  if(st.mode&&!FL.mode[st.mode]) st.mode=null;
+}
 
 /* ================= 状态 ================= */
 const KS='lrx_f_saved', KO='lrx_f_opts', KM='lrx_f_mocks';
@@ -1953,7 +1970,7 @@ const rd=k=>{try{return new Set(JSON.parse(localStorage.getItem(k)||'[]'))}catch
 const wr=(k,s)=>{try{localStorage.setItem(k,JSON.stringify([...s]))}catch(e){}};
 let saved=rd(KS), opts=rd(KO), mocks=rd(KM);
 let st={q:'',tab:'all',sort:'new',region:null,fn:null,level:null,mode:null,visa:false,newtoday:false};
-const key=j=>j.c+j.title;
+const key=j=>j.id;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -1969,6 +1986,7 @@ const IC={
 };
 
 function ago(m){
+  if(m==null) return '';
   if(m<60)return m+' 分钟前';
   const h=Math.round(m/60); if(h<24)return h+' 小时前';
   const d=Math.round(h/24); if(d===1)return '昨天'; if(d<7)return d+' 天前';
@@ -1978,61 +1996,81 @@ function ago(m){
 function filtered(){
   let l=JOBS.filter(j=>{
     if(st.region && j.region!==st.region) return false;
-    if(st.fn && j.fn!==st.fn) return false;
+    if(st.fn && j.dir!==st.fn) return false;
     if(st.level && j.level!==st.level) return false;
     if(st.mode && j.mode!==st.mode) return false;
     if(st.visa && !j.visa) return false;
     if(st.newtoday && !j.fresh) return false;
-    if(st.q){const q=st.q.toLowerCase(); if(!(j.title+j.c+j.ind+j.city).toLowerCase().includes(q)) return false;}
+    if(st.q){const q=st.q.toLowerCase(); if(!((j.title+' '+j.c+' '+j.dir+' '+j.city).toLowerCase().includes(q))) return false;}
     return true;
   });
   if(st.tab==='saved') l=l.filter(j=>saved.has(key(j)));
   if(st.tab==='opt') l=l.filter(j=>opts.has(key(j)));
-  if(st.sort==='pay') l=[...l].sort((a,b)=>b.pay-a.pay);
-  else if(st.sort==='level'){const r={'New Grad':0,'Entry':1,'Mid':2,'Senior':3}; l=[...l].sort((a,b)=>r[a.level]-r[b.level]||a.ago-b.ago);}
-  else l=[...l].sort((a,b)=>a.ago-b.ago);
+  const byAge=(a,b)=>(a.ago==null?1e9:a.ago)-(b.ago==null?1e9:b.ago);
+  const rank={intern:0,entry:1,junior:1,mid:2,senior:3,lead:4};
+  if(st.sort==='pay') l=[...l].sort((a,b)=>b.payAmt-a.payAmt);
+  else if(st.sort==='level') l=[...l].sort((a,b)=>(rank[a.level]===undefined?9:rank[a.level])-(rank[b.level]===undefined?9:rank[b.level])||byAge(a,b));
+  else l=[...l].sort(byAge);
   return l;
 }
 
 function render(){
-  const list=filtered(), total=list.length;
-  $('#cTotal').textContent=total;
-  $('#bempty').style.display=total?'none':'flex';
-  document.querySelector('.board').classList.toggle('is-empty', !total);
+  const list=filtered();
+  const fmtN=n=>n==null?'—':Number(n).toLocaleString('en-US');
+  const cT=$('#cTotal'); if(cT) cT.textContent=fmtN(JOBS_TOTAL);
+  const cS=$('#cShown'); if(cS) cS.textContent=JOBS.length||'—';
   $('#nAll').textContent=JOBS.length;
   $('#nSaved').textContent=saved.size;
   $('#nOpt').textContent=opts.size;
 
+  if(JOBS_STATE==='loading'){
+    $('#rows').innerHTML='<div class="bstate"><i class="bs-spin"></i>正在取最新入库的岗位…</div>';
+    $('#bempty').style.display='none';
+    document.querySelector('.board').classList.remove('is-empty');
+    return;
+  }
+  if(JOBS_STATE==='error'){
+    $('#rows').innerHTML='<div class="bstate is-err"><b>岗位接口没有响应</b><span>'+esc(JOBS_ERR||'')+'</span><button class="btn btn-dark" data-retry>重试</button></div>';
+    $('#bempty').style.display='none';
+    document.querySelector('.board').classList.remove('is-empty');
+    const rb=$('#rows [data-retry]'); if(rb) rb.addEventListener('click',loadAll);
+    return;
+  }
+
+  $('#bempty').style.display=list.length?'none':'flex';
+  document.querySelector('.board').classList.toggle('is-empty', !list.length);
+
   $('#rows').innerHTML=list.map(j=>{
-    const k=key(j), sv=saved.has(k), op=opts.has(k), mk=mocks.has(k), e=esc(j.c+j.title);
+    const k=key(j), sv=saved.has(k), op=opts.has(k), mk=mocks.has(k);
     const tg=[
       j.fresh?'<span class="tg tg-n"><i></i>今日新增</span>':'',
-      j.visa?'<span class="tg tg-v">签证友好</span>':'',
-      j.tags.includes('early')?'<span class="tg tg-e">早投优先</span>':'',
-      j.tags.includes('alum')?'<span class="tg tg-a">有同校校友</span>':''
+      j.kind?'<span class="tg tg-e">'+esc(j.kind)+'</span>':'',
+      j.visa?'<span class="tg tg-v">明确 sponsor</span>':''
     ].join('');
-    return `<article class="row" data-key="${e}">
-      <div class="tile">${esc(j.i)}</div>
-      <div class="rmain">
-        <div class="rtitle">${esc(j.title)}</div>
-        <div class="rco"><b>${esc(j.c)}</b> · ${esc(j.ind)}</div>
-        <div class="rmeta">
-          <span>${IC.pin}${esc(j.city)}</span>
-          <span>${IC.brief}${esc(j.mode)}</span>
-          <span class="pay">${IC.pay}${esc(j.payText)}</span>
-          <span>${IC.cap}${esc(j.level)} · ${esc(j.exp)}</span>
-        </div>
-        <div class="rtags">${tg}</div>
-      </div>
-      <div class="rside">
-        <span class="ago num">${ago(j.ago)}</span>
-        <button class="ico ${sv?'on':''}" data-save aria-label="收藏">${IC.heart}</button>
-        <div class="rfns">
-          <button class="fbtn fbtn-ats ${op?'done':''}" data-ats>${IC.doc}${op?'已优化':'ATS 优化'}</button>
-          <button class="fbtn fbtn-mock ${mk?'done':''}" data-mock>${IC.mic}${mk?'已生成':'AI Mock'}</button>
-        </div>
-      </div>
-    </article>`;
+    const head=j.url
+      ? '<a class="rtitle" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+esc(j.title)+'</a>'
+      : '<div class="rtitle">'+esc(j.title)+'</div>';
+    return '<article class="row" data-key="'+esc(k)+'">'
+      + '<div class="tile">'+esc(j.i)+'</div>'
+      + '<div class="rmain">'+head
+      +   '<div class="rco"><b>'+esc(j.c)+'</b>'+(j.dir?' · '+esc(j.dir):'')+'</div>'
+      +   '<div class="rmeta">'
+      +     (j.city?'<span>'+IC.pin+esc(j.city)+'</span>':'')
+      +     (j.mode?'<span>'+IC.brief+esc(MODE_ZH[j.mode]||j.mode)+'</span>':'')
+      +     '<span class="pay">'+IC.pay+esc(j.payText)+'</span>'
+      +     (j.level?'<span>'+IC.cap+esc(LEVEL_ZH[j.level]||j.level)+(j.exp?' · '+esc(j.exp):'')+'</span>':'')
+      +   '</div>'
+      +   '<div class="rtags">'+tg+'</div>'
+      + '</div>'
+      + '<div class="rside">'
+      +   '<span class="ago num">'+ago(j.ago)+'</span>'
+      +   '<button class="ico '+(sv?'on':'')+'" data-save aria-label="收藏">'+IC.heart+'</button>'
+      +   '<div class="rfns">'
+      +     '<button class="fbtn fbtn-ats '+(op?'done':'')+'" data-ats>'+IC.doc+(op?'已优化':'ATS 优化')+'</button>'
+      +     '<button class="fbtn fbtn-mock '+(mk?'done':'')+'" data-mock>'+IC.mic+(mk?'已生成':'AI Mock')+'</button>'
+      +   '</div>'
+      + '</div>'
+      + '</article>';
   }).join('');
 
   const wrap=document.querySelector('.rows-wrap'), rr=$('#rows');
@@ -2040,6 +2078,62 @@ function render(){
     const over=rr.scrollHeight-rr.clientHeight>6;
     wrap.classList.toggle('nofade',!over);
   });
+}
+
+/* ================= 取数 ================= */
+async function loadAll(){
+  const fmtN=n=>n==null?'—':Number(n).toLocaleString('en-US');
+  JOBS_STATE='loading'; JOBS_ERR=''; render();
+  try{
+    const res=await fetch('/api/jobs?limit='+(JOBS_LIMIT*8)+'&summary=1&sort=posted&'+JOBS_QUERY,{headers:{accept:'application/json'}});
+    if(!res.ok) throw new Error('岗位接口 HTTP '+res.status);
+    const data=await res.json();
+    const raw=Array.isArray(data.jobs)?data.jobs:[];
+    if(!raw.length) throw new Error('接口没有返回岗位');
+    /* 同一批抓取常常是一整家公司的岗位：先去重（公司+标题），再把单家公司的条数压住，
+       压完不够就先放宽到 3 条、再放宽到不限，免得整块看板只剩一家公司。 */
+    const seen=new Set(), uniq=[];
+    raw.forEach(r=>{ const kk=(r.company||'')+'|'+(r.title||''); if(seen.has(kk)) return; seen.add(kk); uniq.push(r); });
+    const pick=(cap)=>{
+      const n={}, out=[];
+      uniq.forEach(r=>{
+        if(out.length>=JOBS_LIMIT) return;
+        if(out.indexOf(r)>-1) return;
+        const co=(r.company||'').toLowerCase();
+        if(cap && (n[co]||0)>=cap) return;
+        n[co]=(n[co]||0)+1; out.push(r);
+      });
+      return out;
+    };
+    let chosen=pick(2);
+    if(chosen.length<JOBS_LIMIT) chosen=pick(3);
+    if(chosen.length<JOBS_LIMIT) chosen=pick(0);
+    JOBS=chosen.slice(0,JOBS_LIMIT).map(mapJob);
+    JOBS_TOTAL=(data.pagination&&data.pagination.total)||0;
+    JOBS_STATE='ready'; buildFilters();
+
+    const newest=JOBS.reduce((m,j)=>(j.ago!=null&&(m==null||j.ago<m))?j.ago:m,null);
+    const $a=$('#liveAgo'); if($a) $a.textContent=newest==null?'—':ago(newest);
+    const $t=$('#nTotal'); if($t) $t.textContent=fmtN(JOBS_TOTAL);
+    const $lt=$('#ldTotal'); if($lt) $lt.textContent=fmtN(JOBS_TOTAL);
+    render();
+  }catch(err){
+    JOBS_STATE='error'; JOBS_ERR=String(err&&err.message||err);
+    render();
+  }
+
+  /* 两个辅助数字：近 24 小时新增、覆盖国家/地区。拿不到就留「—」，不填估算值 */
+  fetch('/api/jobs?limit=1&summary=1&posted=24h').then(r=>r.ok?r.json():null).then(d=>{
+    const n=d&&d.pagination&&d.pagination.total; if(n==null) return;
+    const a=$('#nToday'); if(a) a.textContent='+'+fmtN(n);
+    const b=$('#nTodayBoard'); if(b) b.textContent=fmtN(n);
+    const c=$('#ldToday'); if(c) c.textContent=fmtN(n);
+  }).catch(()=>{});
+  fetch('/api/jobs/filters').then(r=>r.ok?r.json():null).then(d=>{
+    const n=d&&Array.isArray(d.countries)?d.countries.length:null; if(n==null) return;
+    const g=$('#nGeo'); if(g) g.textContent=fmtN(n);
+    const l=$('#ldGeo'); if(l) l.textContent=fmtN(n);
+  }).catch(()=>{});
 }
 
 /* ================= 交互 ================= */
@@ -2156,120 +2250,9 @@ document.addEventListener('keydown',e=>{
   if(e.key==='/' && document.activeElement.tagName!=='INPUT'){e.preventDefault(); $('#q').focus(); $('#board').scrollIntoView({behavior:'smooth',block:'center'})}
 });
 
-/* ============ 首屏数据块：实时跑数 ============
-   模拟「15 分钟一轮抓取」的看板：新岗位落了 → 总数与今日新增一起跳；过期岗位 → 今日下线跳；
-   每轮抓取结束 → 最近核对归零，再按分钟往上走。 */
-(()=>{
-  const $t=$('#nTotal'), $d=$('#nToday'), $o=$('#nOff'), $b=$('#nTodayBoard'), $a=$('#liveAgo');
-  if(!$t) return;
-  const fmt=n=>n.toLocaleString('en-US');
-  let total=1284, today=24, off=32, mins=3;
-
-  /* 数字滚动：ease-out，600ms 到位（用定时器步进，后台标签页也能走到终点） */
-  function roll(el,from,to,ms=620,pre=''){
-    if(!el) return;
-    const t0=Date.now();
-    const step=()=>{
-      const k=Math.min(1,(Date.now()-t0)/ms), e=1-Math.pow(1-k,3);
-      el.textContent=pre+fmt(Math.round(from+(to-from)*e));
-      if(k<1) setTimeout(step,28);
-    };
-    step();
-  }
-  /* 冒一下：刷新一次 CSS 动画 */
-  function ping(el){
-    if(!el) return;
-    el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick');
-    setTimeout(()=>el.classList.remove('tick'),760);
-  }
-
-  /* 新岗位落地 */
-  function incoming(n){
-    n=n||1;
-    roll($t,total,total+n); roll($d,today,today+n,620,'+'); roll($b,today,today+n);
-    ping($t.parentElement); ping($d);
-    total+=n; today+=n;
-    GB[23]+=n; drawGrowth();
-    /* 有一成概率同时有条过期 */
-    if(Math.random()<.28) expired();
-  }
-  /* 岗位过期下线 */
-  function expired(){
-    roll($o,off,off+1); ping($o.parentElement);
-    off++;
-    GB[23]=Math.max(0,GB[23]-1); drawGrowth();
-  }
-  /* 一轮抓取：核对时间归零，回来时带几条新的 */
-  function sweep(){
-    mins=0; paintAgo();
-    ping($a);
-    setTimeout(()=>incoming(1+Math.floor(Math.random()*2.6)),1400);
-  }
-  function paintAgo(){
-    if(!$a) return;
-    $a.textContent = mins<=0 ? '刚刚' : mins+' 分钟前';
-  }
-  paintAgo();
-
-  /* —— 近 24 小时走势：24 个窄桶，末端始终对齐当前总数 —— */
-  const $gl=$('#gLine'), $gd=$('#gDot'), $gh=$('#gHalo'), $gdl=$('#gDelta');
-  const GB=[];
-  for(let i=0;i<24;i++) GB.push(Math.random()<.28 ? -(1+Math.floor(Math.random()*3)) : 2+Math.floor(Math.random()*4));
-  GB[0]+=12; GB[1]+=7; GB[2]+=4;
-  const GW=320, GH=46, GX=6, GY=8;
-  function drawGrowth(){
-    if(!$gl) return;
-    const sum=GB.reduce((a,b)=>a+b,0);
-    const vals=[total-sum];
-    let acc=0;
-    for(let i=0;i<GB.length;i++){ acc+=GB[i]; vals.push(total-sum+acc); }
-    const mn=Math.min.apply(null,vals), mx=Math.max.apply(null,vals), span=Math.max(1,mx-mn);
-    /* 留出上下留白，让曲线稳定落在画布中段，不做满高 */
-    const lo=mn-span*.62, hi=mx+span*.12, use=Math.max(1,hi-lo);
-    const stepX=(GW-GX*2-4)/(vals.length-1);
-    const pts=vals.map((v,i)=>[GX+i*stepX, GH-GY-((v-lo)/use)*(GH-GY*2)]);
-    const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
-    $gl.setAttribute('d',d);
-    const e=pts[pts.length-1];
-    if($gd){ $gd.setAttribute('cx',e[0]); $gd.setAttribute('cy',e[1]); }
-    if($gh){ $gh.setAttribute('cx',e[0]); $gh.setAttribute('cy',e[1]); }
-    if($gdl) $gdl.textContent=(sum>=0?'+':'')+fmt(sum);
-  }
-  drawGrowth();
-
-  /* 节奏：新岗位 9–17s 一条；过期 28–46s 一条；每 25s 走一分钟，到 6 分钟触发一轮抓取 */
-  const later=(fn,lo,hi)=>setTimeout(fn,lo+Math.random()*(hi-lo));
-  function loopJob(){ incoming(1); later(loopJob,9000,17000); }
-  function loopExp(){ if(Math.random()<.55) expired(); later(loopExp,28000,46000); }
-  function loopClock(){
-    mins++; paintAgo();
-    if(mins>=6) sweep();
-    later(loopClock,22000,27000);
-  }
-  /* 关掉这圈「假实时」轮转：数字每 9–17 秒自己跳一次、最近核对时间也跟着变，
-     整块看板一直在动，读起来像页面在反复刷新。岗位本来就是示例数据，
-     这里停在首屏的静态数字上，要恢复自动跳动把下面四行注释去掉即可。 */
-  // later(loopJob,5000,9000);
-  // later(loopExp,14000,22000);
-  // later(loopClock,16000,22000);
-  window.__lrxFeedPaused = { loopJob, loopExp, loopClock, incoming, expired, sweep };
-})();
-
-/* 首屏数据组件：sparkline 由序列画出来 */
-(()=>{
-  const P=[1180,1195,1176,1204,1213,1198,1230,1242,1251,1263,1270,1284];
-  const sp=document.querySelector('.sc-spark'); if(!sp||P.length<2) return;
-  const mn=Math.min.apply(null,P), mx=Math.max.apply(null,P), rg=(mx-mn)||1;
-  const xy=P.map((v,i)=>[i/(P.length-1)*94+3, 29-((v-mn)/rg)*26]);
-  const d=xy.map((p,i)=>(i?'L':'M')+p[0].toFixed(2)+','+p[1].toFixed(2)).join('');
-  const lx=xy[xy.length-1][0], ly=xy[xy.length-1][1];
-  sp.querySelector('.line').setAttribute('d',d);
-  sp.querySelector('.area').setAttribute('d',d+'L'+lx.toFixed(2)+',32L'+xy[0][0].toFixed(2)+',32Z');
-  const dots=sp.querySelectorAll('.halo,.dot');
-  for(const el of dots) el.setAttribute('d','M'+lx.toFixed(2)+','+ly.toFixed(2)+'h0');
-})();
-
 render(); paintChips();
+loadAll();
+
 </script>
 
 <script>
