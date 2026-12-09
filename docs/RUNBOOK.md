@@ -43,9 +43,11 @@ node server.mjs
 ```
 
 打开 <http://127.0.0.1:5300/>（首页），工作台在
-<http://127.0.0.1:5300/app>，关于页在 <http://127.0.0.1:5300/about>。
-零依赖，**不需要 `pnpm install`**，Node >= 20。没有构建步骤：改完首页/关于页的
-HTML，或工作台的 `app.js` / `style.css`，刷新页面即可（静态层 `no-store`）。
+<http://127.0.0.1:5300/app>；关于我们已经并进首页滚动，直接打开
+<http://127.0.0.1:5300/#about-us> 或点导航「关于我们」平滑滑过去
+（旧地址 `/about` 会 302 到 `/#about-us`）。
+零依赖，**不需要 `pnpm install`**，Node >= 20。没有构建步骤：改完首页（含关于区块）、
+`about.css` / `about.js`、或工作台的 `app.js` / `style.css`，刷新页面即可（静态层 `no-store`）。
 
 ### 1.3 环境变量
 

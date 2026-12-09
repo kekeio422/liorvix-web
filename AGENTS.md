@@ -1,8 +1,9 @@
 # liorvix-web — Liorvix 新前端（独立仓库）
 
 这是 Liorvix 求职工作台的**新前端独立仓库**（路径：`D:\UserFiles\Desktop\rising path项目\liorvix-web`，嵌套在后端工作区内的独立 git 仓库）。仓库根目录就是站点根目录：
-`/` → `home.html`（首页），`/app` → `index.html`（工作台），
-`/about` → `about.html`（关于页）；`/app.js`、`/bridge.js`、`/config.js`、
+`/` → `home.html`（首页 + 「关于我们」整段内容），`/app` → `index.html`（工作台），
+`/about` → **302 到** `/#about-us`（关于页已并入首页滚动，`about.html` 只留跳转壳）；
+`/about.css`、`/about.js`、`/app.js`、`/bridge.js`、`/config.js`、
 `/style.css`、`/assets/**` 仍按绝对路径从站点根加载。
 
 > **跨仓唯一开发总纲**：[`../docs/MASTER-PLAN.md`](../docs/MASTER-PLAN.md)。本仓库的所有排期、优先级与范围冻结以该总纲为准；与之冲突时，一律以 `MASTER-PLAN.md` 为准。
@@ -38,10 +39,11 @@ node server.mjs          # 默认 http://127.0.0.1:5300/
 
 ## 硬规则（都来自现有代码，不是建议）
 
-1. **静态层是白名单**：只有 `index.html`、`home.html`、`about.html`、`app.js`、
-   `bridge.js`、`config.js`、`style.css` 和 `assets/**` 会被服务；`server.mjs`、
-   `package.json`、`.env`、`docs/**` 一律 404。新增入口文件必须同时改
-   `server.mjs` 的 `PUBLIC_FILES`；干净 URL 在 `PAGE_ROUTES` 里登记。
+1. **静态层是白名单**：只有 `index.html`、`home.html`、`about.html`（跳转壳）、
+   `about.css`、`about.js`、`app.js`、`bridge.js`、`config.js`、`style.css` 和
+   `assets/**` 会被服务；`server.mjs`、`package.json`、`.env`、`docs/**` 一律 404。
+   新增入口文件必须同时改 `server.mjs` 的 `PUBLIC_FILES`；干净 URL 在 `PAGE_ROUTES`
+   里登记，纯跳转的旧地址写进 `REDIRECTS`。
 2. **不造假数据**：岗位、积分、简历、面试一律只显示接口返回的内容。接口挂了就显示
    错误/引导态，不用演示数据兜底（历史提交 `cea2173` 已清过一轮假数据）。
 3. **匹配分只有一个来源**：`POST /api/ai/match`（或 `GET /api/ai/match?jobId=...`）。
@@ -57,8 +59,11 @@ node server.mjs          # 默认 http://127.0.0.1:5300/
 ## 目录
 
 ```text
-home.html           `/` 首页（fructus 设计稿，CSS/JS 内联）
-about.html          `/about` 关于页（CSS/JS 内联）
+home.html           `/` 首页（fructus 设计稿，CSS/JS 内联）；岗位板之后就是「关于我们」
+                    整段：章节舞台 .seam + 纸张 .about-sheet（关于正文全部在这个文件里）
+about.css           关于我们区块的样式，选择器统一带 #about 前缀（不影响首页其余部分）
+about.js            关于我们区块的交互：FAQ 手风琴、数字累计、滚动入场、使用演示播放器
+about.html          `/about` 跳转壳：302 在 server.mjs 里，这个文件只给不认跳转的托管兜底
 index.html          `/app` 工作台骨架与 9 个视图（v-jobs / v-match / v-ats / v-mock
                     / v-pts / v-me / v-resume / v-msg / v-set）
 app.js              视图渲染与交互（~5.3k 行，按段落注释分块）

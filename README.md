@@ -19,16 +19,19 @@
 
 | URL | 文件 | 说明 |
 | --- | --- | --- |
-| `/` | `home.html` | 首页（fructus 设计稿，含静态示例岗位板） |
+| `/` | `home.html` | 首页（fructus 设计稿，含静态示例岗位板 + 「关于我们」整段内容） |
 | `/app` | `index.html` | 工作台 SPA（真实接口与交互） |
-| `/about` | `about.html` | 关于页 |
+| `/about` | — | 302 跳到 `/#about-us`（关于页已并入首页滚动） |
+| `/about.css`、`/about.js` | 同名文件 | 首页 `#about` 区块的样式与交互（选择器都带 `#about` 前缀） |
 | `/app.js`、`/bridge.js`、`/config.js`、`/style.css` | 同名文件 | 工作台资源，保持绝对路径 |
-| `/assets/**` | `assets/` | 首页/关于页/工作台共用的图片与字体 |
+| `/assets/**` | `assets/` | 首页/关于区块/工作台共用的图片与字体 |
 
-三页互链：首页的「进入工作台」与岗位/ATS/Mock 入口指向 `/app`（含 `#jobs` /
-`#ats` / `#mock` 锚点），「关于我们」指向 `/about`；关于页可回 `/` 与 `/app`；
-工作台左上角品牌标返回 `/`。`home.html` / `about.html` 的 CSS 与脚本仍内联，
-字体统一使用 `/assets/fonts/fonts.css`，不依赖源目录 `new_front/`。
+首页与工作台互链：首页的「进入工作台」与岗位/ATS/Mock 入口指向 `/app`（含 `#jobs`
+/ `#ats` / `#mock` 锚点），「关于我们」指向 `/#about-us`；工作台左上角品牌标返回 `/`。
+关于我们不再是独立页面：它接在首页岗位看板之后，滚过去会先过一个深色的章节舞台，
+纸张（`.about-sheet`）再从下往上把舞台盖住、进入关于内容；点导航或舞台上的
+「进入关于我们」按钮会平滑滑到这一屏。`home.html` 的 CSS 与脚本仍内联
+（`about.css` / `about.js` 是唯一拆出去的两份），字体统一使用 `/assets/fonts/fonts.css`。
 
 数据接口不在这里实现：`/api/*` 和 `/login*` 由 `server.mjs` 反向代理到旧 Next 站
 （默认 `http://127.0.0.1:5200`）；登录页引用的 `/_next/*` 构建产物也一并代理，
@@ -81,8 +84,8 @@ $env:PORT=5300; $env:API_ORIGIN='https://app.example.com'; node server.mjs
 ## 行为约定
 
 - `*.html` / `*.js` / `*.css` 一律 `Cache-Control: no-store`；图片字体 `max-age=3600`。
-- 支持 `HEAD`；只有 `/`、`/app`、`/about` 三个干净路由（`/app/`、`/about/`
-  等价）和静态白名单，未知路径返回 `text/plain` 的 404，不做 SPA fallback。
+- 支持 `HEAD`；干净路由只有 `/`、`/app`（`/app/` 等价）和 `/about`（302 到
+  `/#about-us`），其余走静态白名单，未知路径返回 `text/plain` 的 404，不做 SPA fallback。
 - 代理保留 method / headers / body，双向流式转发，`/api/interview/chat`、
   `/api/interview/summary` 的 SSE 不会被缓冲（流式请求强制 `accept-encoding: identity`）。
 - `/_next/*`（旧站构建产物）只允许 `GET`/`HEAD`：其它方法返回 `405` + JSON；
@@ -92,8 +95,9 @@ $env:PORT=5300; $env:API_ORIGIN='https://app.example.com'; node server.mjs
 - 上游连不上时返回 `502` + JSON：`{ "error": "api_unavailable", ... }`。
 - 统一带安全头：`X-Content-Type-Options`、`X-Frame-Options: SAMEORIGIN`、
   `Referrer-Policy`、`Permissions-Policy`、`Cross-Origin-Opener-Policy`。
-- 不提供目录列表；**静态层是白名单**，只有 `index.html`、`home.html`、`about.html`、
-  `app.js`、`bridge.js`、`config.js`、`style.css` 和 `assets/**` 会被服务。
+- 不提供目录列表；**静态层是白名单**，只有 `index.html`、`home.html`、`about.html`
+  （跳转壳）、`about.css`、`about.js`、`app.js`、`bridge.js`、`config.js`、`style.css`
+  和 `assets/**` 会被服务。
   `server.mjs`、`package.json`、`README.md`、`.env`、`.gitignore` 一律 404
   （`assets/../server.mjs` 这类路径同样被挡）。
 
