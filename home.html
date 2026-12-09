@@ -556,6 +556,20 @@
     background:var(--lime);color:var(--ink);
     box-shadow:none;
   }
+  /* 企业 logo 方块：白底细边，图没到位时先露出首字母，不留白框 */
+  .tile.has-logo{
+    position:relative;background:#fff;border:1px solid var(--line-2);padding:0;overflow:hidden;
+  }
+  .tile.has-logo .tl{
+    position:absolute;inset:0;display:grid;place-items:center;
+    font-size:14px;font-weight:500;color:var(--muted-2);letter-spacing:-.02em;
+  }
+  .tile.has-logo img.logo{
+    position:absolute;inset:5px;width:calc(100% - 10px);height:calc(100% - 10px);
+    object-fit:contain;display:block;opacity:0;transition:opacity .18s var(--ease);
+  }
+  .tile.has-logo img.logo.ok{opacity:1}
+  .row:hover .tile.has-logo{background:#fff;border-color:var(--line-mid);box-shadow:none}
   .row:hover .rtitle,.row:hover .rco{color:var(--ink)}
   .row:hover .rco b{color:var(--ink)}
   .rmain{min-width:0}
@@ -1926,6 +1940,8 @@ function mapJob(j){
   return {
     id:String(j.id),
     c:name, i:name.trim().charAt(0).toUpperCase(),
+    logo:j.logo_url||comp.logoUrl||'',
+    logo2:j.logo_fallback_url||comp.logoFallbackUrl||'',
     title:j.title||'',
     dir:j.direction||'',
     kind:j.employment_kind||j.job_type||'',
@@ -2050,8 +2066,12 @@ function render(){
     const head=j.url
       ? '<a class="rtitle" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+esc(j.title)+'</a>'
       : '<div class="rtitle">'+esc(j.title)+'</div>';
+    /* 企业 logo 用接口给的地址；加载失败先退到备用地址，再退到首字母方块 */
+    const tile=j.logo
+      ? '<div class="tile has-logo" data-letter="'+esc(j.i)+'"><span class="tl" aria-hidden="true">'+esc(j.i)+'</span><img class="logo" src="'+esc(j.logo)+'" data-fb="'+esc(j.logo2)+'" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></div>'
+      : '<div class="tile">'+esc(j.i)+'</div>';
     return '<article class="row" data-key="'+esc(k)+'">'
-      + '<div class="tile">'+esc(j.i)+'</div>'
+      + tile
       + '<div class="rmain">'+head
       +   '<div class="rco"><b>'+esc(j.c)+'</b>'+(j.dir?' · '+esc(j.dir):'')+'</div>'
       +   '<div class="rmeta">'
@@ -2073,10 +2093,35 @@ function render(){
       + '</article>';
   }).join('');
 
+  wireLogos();
+
   const wrap=document.querySelector('.rows-wrap'), rr=$('#rows');
   requestAnimationFrame(()=>{
     const over=rr.scrollHeight-rr.clientHeight>6;
     wrap.classList.toggle('nofade',!over);
+  });
+}
+
+/* logo 加载失败：先试备用地址，再退回首字母（首字母一直在图下面兜着，不会出现白框） */
+function wireLogos(){
+  $$('#rows .tile img.logo').forEach(img=>{
+    const drop=()=>{
+      const tile=img.parentElement; if(!tile) return;
+      img.remove();
+      tile.classList.remove('has-logo');   /* 退回深色首字母方块，和没有 logo 的岗位一致 */
+    };
+    const ok=()=>img.classList.add('ok');
+    img.addEventListener('load',()=>{ if(img.naturalWidth>0) ok(); });
+    img.addEventListener('error',()=>{
+      const fb=img.getAttribute('data-fb');
+      const cur=img.getAttribute('src')||'';
+      if(fb && fb!==cur){ img.setAttribute('src',fb); return; }
+      drop();
+    });
+    /* 缓存里已经失败过的图不会再派发 error */
+    if(img.complete){
+      if(img.naturalWidth>0) ok(); else img.dispatchEvent(new Event('error'));
+    }
   });
 }
 
