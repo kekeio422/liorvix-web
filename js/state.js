@@ -420,3 +420,63 @@ export function confirmedResumeId() {
   }
   return null;
 }
+
+export function normalizeResCur() {
+  let curHit = false;
+  state.resData.items.forEach((it) => { if (it.id === state.resCur) curHit = true; });
+  if (!curHit) {
+    state.resCur = state.resData.items.length ? state.resData.items[0].id : '';
+    lsSet(K_RES_CUR, state.resCur);
+  }
+}
+
+export function applyBridgeResumes() {
+  if (!(window.LXR && window.LXR.resumesReady)) return false;
+  state.resData = {
+    folders: state.resData.folders.length ? state.resData.folders : [{ id: 'f0', name: '默认' }],
+    items: (window.LXR.resumeItems || []).slice(),
+  };
+  lsSet(K_RES, state.resData);
+  normalizeResCur();
+  return true;
+}
+
+if (applyBridgeResumes()) {
+  state.bridgeApplied.resumes = true;
+} else {
+  normalizeResCur();
+}
+
+export function saveRes() {
+  lsSet(K_RES, state.resData);
+}
+
+export function resFolderName(id) {
+  for (let i = 0; i < state.resData.folders.length; i++) {
+    if (state.resData.folders[i].id === id) return state.resData.folders[i].name;
+  }
+  return '未分类';
+}
+
+export function realResumeId() {
+  let hit = null;
+  state.resData.items.forEach((it) => {
+    if (!it.realId) return;
+    if (!hit || it.ver === '主简历') hit = it;
+  });
+  return hit ? hit.realId : null;
+}
+
+export function resById(id) {
+  for (let i = 0; i < state.resData.items.length; i++) {
+    if (state.resData.items[i].id === id) return state.resData.items[i];
+  }
+  return null;
+}
+
+export function folderById(id) {
+  for (let i = 0; i < state.resData.folders.length; i++) {
+    if (state.resData.folders[i].id === id) return state.resData.folders[i];
+  }
+  return null;
+}
