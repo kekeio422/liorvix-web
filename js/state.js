@@ -125,6 +125,7 @@ export const hooks = {
   writeJobsHash: () => {},
   startOpt: () => false,
   openRunner: () => {},
+  renderMockEntry: () => {},
   openJob: () => {},
   upShowDone: () => {},
   syncMeCard: () => {},

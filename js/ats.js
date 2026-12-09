@@ -2,7 +2,7 @@
 import {
   state, hooks, K_OPT, K_REAL_ATS, lsSet, countryLabel, realResumeId, findJob, applyCredits,
 } from './state.js';
-import { $, key, esc, jobMetaLine, toast } from './ui.js';
+import { $, esc, jobMetaLine, toast } from './ui.js';
 import { isDone, qItemOf, markJobDone, persist, renderQueue } from './queue.js';
 
 const OPT_STEPS = ['解析 JD 里的关键词', '对齐你的经历与项目条目', '把要点改写成结果导向', '按 ATS 规则校验排版', '生成左右对比版本'];
@@ -425,18 +425,7 @@ export function openRunner(type, k) {
   if (type === 'ats') {
     renderAts(j, k, head);
   } else {
-    const hasResume = !!(realResumeId() && window.LXR && window.LXR.interviewChat);
-    box.innerHTML = head
-      + '<div class="meter"><div class="mrow"><span>真实 AI 面试</span>'
-      + '<b class="num" style="font-size:17px">文字作答 · 结束后出报告</b></div></div>'
-      + (hasResume
-        ? '<p class="useres-note" style="margin-top:14px">面试官会按岗位 JD 和你已解析的简历逐题提问，回答用文字提交；结束后生成报告，报告只在本页展示，不写回本机。</p>'
-          + '<div class="ractions"><button class="btn-dark" data-ristart="' + esc(key(j)) + '">开始真实 AI 面试</button>'
-          + '<button class="btn-ghost" data-go="resume">查看简历</button></div>'
-        : '<div class="rsec"><h4>先上传一份简历，再开始 AI 面试</h4>'
-          + '<p class="dnanote">AI 面试需要一份已解析的真实简历：面试官会按简历里的项目和技能追问，没有简历时不会用本地题库凑一场。</p>'
-          + '<div class="ractions"><button class="btn-lime" data-go="resume">去上传简历</button>'
-          + '<button class="btn-ghost" data-back="mock">返回列表</button></div></div>');
+    hooks.renderMockEntry(j, head);
   }
   box.hidden = false;
   listBox.hidden = true;
