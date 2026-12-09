@@ -129,6 +129,7 @@ export const hooks = {
   openJob: () => {},
   upShowDone: () => {},
   syncMeCard: () => {},
+  meData: () => ({}),
   onJobsChanged: () => {},
 };
 
