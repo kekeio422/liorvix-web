@@ -205,6 +205,37 @@ async function handle(req, res) {
     return;
   }
 
+  if (pathname === '/api/jobs/filters' && method === 'GET') {
+    sendJson(req, res, 200, {
+      total: jobs.length,
+      continents: [{ value: 'north_america', jobs: jobs.length, countries: 1 }],
+      countries: [{ code: 'US', name: 'United States', continent: 'north_america', jobs: jobs.length }],
+    });
+    return;
+  }
+
+  if (pathname === '/api/jobs/facets' && method === 'GET') {
+    sendJson(req, res, 200, {
+      dimensions: {
+        employment_kind: [{ value: '社招', jobs: jobs.length }],
+        workplace_mode: [{ value: 'remote', jobs: jobs.length }],
+        experience_band: [{ value: '0-1', jobs: jobs.length }],
+        job_function: [{ value: 'engineering', jobs: jobs.length }],
+        sponsorship: [{ value: 'unknown', jobs: jobs.length }],
+      },
+    });
+    return;
+  }
+
+  if (pathname === '/api/configs' && method === 'GET') {
+    sendJson(req, res, 200, {
+      configs: {
+        direction: [{ config_value: 'SDE' }, { config_value: 'Data' }],
+      },
+    });
+    return;
+  }
+
   const jobMatch = pathname.match(/^\/api\/jobs\/(\d+)(?:\/(similar|verify|open))?$/);
   if (jobMatch) {
     const [, id, action] = jobMatch;

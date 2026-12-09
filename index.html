@@ -83,11 +83,6 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>
       <span>简历管理</span>
     </a>
-    <a class="nv" href="#msg" data-go="msg" aria-label="消息" title="消息">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.5 21a1.8 1.8 0 0 0 3 0"/></svg>
-      <span>消息</span>
-      <b class="nb on" id="nbMsg">2</b>
-    </a>
     <a class="nv" href="#set" data-go="set" aria-label="设置" title="设置">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 14.5a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1A2 2 0 1 1 3.3 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H2a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1A2 2 0 1 1 6.1 3.3l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.6V2a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.6 1H22a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
       <span>设置</span>
@@ -511,43 +506,15 @@
       </div>
     </section>
 
-    <!-- 消息 -->
-    <section class="view" id="v-msg">
-      <div class="vhead">
-        <div>
-          <h1>消息</h1>
-          <div class="sub">岗位变动、优化结果与面试提醒</div>
-        </div>
-      </div>
-      <div class="card">
-        <div class="msgempty">
-          <div class="t">还没有消息</div>
-          <div class="d">岗位变动、ATS 优化结果与面试提醒会出现在这里。</div>
-        </div>
-      </div>
-    </section>
-
     <!-- 设置 -->
     <section class="view" id="v-set">
       <div class="vhead">
         <div>
           <h1>设置</h1>
-          <div class="sub">提醒频率与同步方式</div>
+          <div class="sub">列表偏好与账号信息</div>
         </div>
       </div>
       <div class="card">
-        <div class="setrow">
-          <div><div class="t">每日岗位摘要</div><div class="d">每天 09:00 汇总新增岗位，邮件送达（即将开放）</div></div>
-          <button class="swl" data-sw data-set="digest" data-soon disabled aria-disabled="true" aria-label="每日岗位摘要（即将开放）" aria-pressed="false"></button>
-        </div>
-        <div class="setrow">
-          <div><div class="t">ATS 结果通知</div><div class="d">优化完成时推送到消息中心（即将开放）</div></div>
-          <button class="swl" data-sw data-set="ats" data-soon disabled aria-disabled="true" aria-label="ATS 结果通知（即将开放）" aria-pressed="false"></button>
-        </div>
-        <div class="setrow">
-          <div><div class="t">收藏与进度跨设备同步</div><div class="d">登录状态下的默认行为（即将开放）</div></div>
-          <button class="swl" data-sw data-set="sync" data-soon disabled aria-disabled="true" aria-label="跨设备同步（即将开放）" aria-pressed="false"></button>
-        </div>
         <div class="setrow">
           <div><div class="t">仅收录签证友好岗位</div><div class="d">开启后列表默认只看 sponsor 明确的岗位</div></div>
           <button class="swl" id="swVisaOnly" data-sw aria-label="仅收录签证友好岗位" aria-pressed="false"></button>

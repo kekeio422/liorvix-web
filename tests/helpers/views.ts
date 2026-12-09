@@ -8,12 +8,11 @@ export type ViewId =
   | 'pts'
   | 'me'
   | 'resume'
-  | 'msg'
   | 'set';
 
 /**
- * 工作台 9 个视图，与 index.html 的 #v-* / #snav data-go 一一对应。
- * 「8+1」= 8 个业务视图 + 设置。
+ * 工作台 8 个视图，与 index.html 的 #v-* / #snav data-go 一一对应。
+ * 「7+1」= 7 个业务视图 + 设置（消息入口已因无后端接口而移除）。
  */
 export const VIEWS: ReadonlyArray<{ id: ViewId; label: string }> = [
   { id: 'jobs', label: '岗位搜索' },
@@ -23,7 +22,6 @@ export const VIEWS: ReadonlyArray<{ id: ViewId; label: string }> = [
   { id: 'pts', label: '积分流水' },
   { id: 'me', label: '个人信息' },
   { id: 'resume', label: '简历管理' },
-  { id: 'msg', label: '消息' },
   { id: 'set', label: '设置' },
 ];
 

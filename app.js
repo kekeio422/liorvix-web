@@ -1446,9 +1446,8 @@
     var aTot = QUE.ats.length, mTot = QUE.mock.length;
     var a = QUE.ats.filter(function(x){ return x.s!=='done' && !offJobs.has(x.k); }).length;
     var m = QUE.mock.filter(function(x){ return x.s!=='done' && !offJobs.has(x.k); }).length;
-    var u = 0;   /* 消息接口未接：未读徽标固定为 0 */
-    function set(id,n){ var el=$('#'+id); el.textContent=n; el.classList.toggle('on', n>0); }
-    set('nbAts', a); set('nbMock', m); set('nbMsg', Math.max(u,0));
+    function set(id,n){ var el=$('#'+id); if(!el) return; el.textContent=n; el.classList.toggle('on', n>0); }
+    set('nbAts', a); set('nbMock', m);
     $('#atsCnt').textContent = aTot; $('#mockCnt').textContent = mTot;
   }
 
@@ -3768,10 +3767,6 @@
     if(v==='match'){ renderMatch(); }
     if(v==='pts'){ renderPoints(); }
     if(v==='resume'){ renderRes(); }
-    if(v==='msg'){
-      paintBadges();
-      $$('.dotu[data-read]').forEach(function(d){ d.classList.add('off'); });
-    }
     try{ history.replaceState(null,'', v==='jobs' ? jobsHash() : '#'+v); }catch(e){}
     window.scrollTo(0,0);
   }
