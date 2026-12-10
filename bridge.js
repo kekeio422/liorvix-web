@@ -334,10 +334,25 @@
       invalid.status = 502;
       throw invalid;
     }
-    var profile =
-      job.company_profile && typeof job.company_profile === 'object' && job.company_profile.profile_status !== 'missing'
+    var rawProfile =
+      job.company_profile && typeof job.company_profile === 'object'
         ? job.company_profile
         : null;
+    var hasProfile = Boolean(
+      rawProfile
+      && (
+        rawProfile.description
+        || rawProfile.industry
+        || rawProfile.size_band
+        || rawProfile.hq_country
+        || rawProfile.website
+        || (typeof rawProfile.employees === 'number' && rawProfile.employees > 0)
+        || (typeof rawProfile.active_jobs === 'number' && rawProfile.active_jobs > 0)
+        || rawProfile.listed_status === 'public'
+        || rawProfile.listed_status === 'private'
+      )
+    );
+    var profile = hasProfile ? rawProfile : null;
     return {
       id: String(job.id),
       title: detailText(job.title),

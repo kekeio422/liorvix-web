@@ -193,6 +193,37 @@ function handleMainClick(e) {
     return;
   }
   if (e.target.closest('[data-jdresume]')) { closeJob(); go('resume'); return; }
+  const jdCoToggle = e.target.closest('[data-jdco-toggle]');
+  if (jdCoToggle) {
+    const prose = jdCoToggle.closest('.jdco-prose');
+    if (prose) {
+      const next = !prose.classList.contains('is-expanded');
+      prose.classList.toggle('is-expanded', next);
+      jdCoToggle.setAttribute('aria-expanded', next ? 'true' : 'false');
+      jdCoToggle.textContent = next ? '收起介绍' : '展开完整介绍';
+    }
+    return;
+  }
+  const jdCompanyJobs = e.target.closest('[data-jdcompany-jobs]');
+  if (jdCompanyJobs) {
+    const company = String(jdCompanyJobs.getAttribute('data-jdcompany-jobs') || '').trim();
+    if (!company) return;
+    closeJob(true);
+    state.S.tab = 'all';
+    state.S.q = company;
+    state.S.page = 1;
+    const qi = $('#q');
+    if (qi) {
+      qi.value = company;
+      try { qi.focus({ preventScroll: true }); } catch (err) {}
+    }
+    if (window.LXR && window.LXR.filterJobs) applyServerFilters();
+    else renderJobs();
+    const vj = $('#v-jobs');
+    if (vj) window.scrollTo({ top: Math.max(0, vj.offsetTop - 24), behavior: 'smooth' });
+    toast('已筛选「' + company + '」在招岗位');
+    return;
+  }
   const jdSim = e.target.closest('[data-jdsim]');
   if (jdSim) {
     const ctxSim = getJobCtx();

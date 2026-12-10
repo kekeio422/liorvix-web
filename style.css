@@ -2688,11 +2688,87 @@
   .job .jlst{flex:none;display:inline-flex;align-items:center;height:17px;padding:0 6px;margin:0 8px 0 7px;border:1px solid var(--line);border-radius:999px;background:var(--sur-gh);color:var(--muted);font-size:10px;font-weight:600;letter-spacing:.02em;line-height:1;white-space:nowrap;cursor:help}
   /* 一句话简介：固定一行，省略号收尾；移动端同样不换行，避免卡片被撑高。 */
   .job .jone{margin-top:3px;min-width:0;font-size:12px;line-height:18px;color:var(--muted-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  /* 详情抽屉里的官网链接 */
-  .jdcompany .jdweb{display:inline-flex;align-items:baseline;gap:6px;margin-top:12px;font-size:12.5px;color:var(--ink);text-decoration:none;border-bottom:1px solid var(--line-mid);padding-bottom:1px}
-  .jdcompany .jdweb span{color:var(--muted-2);font-size:11.5px}
-  .jdcompany .jdweb:hover{border-bottom-color:var(--ink)}
-  .jdcompany .jdweb:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:3px}
+  /* 详情抽屉里的公司展示卡（Company Showcase Card） */
+  .jdco{padding-top:20px;border-top:1px solid var(--line-soft)}
+  .jdco-card{
+    border:1px solid var(--line-soft);border-radius:14px;background:var(--paper-2);
+    overflow:hidden;
+  }
+  .jdco-head{
+    display:flex;align-items:center;justify-content:space-between;gap:12px 16px;
+    padding:16px 18px;border-bottom:1px solid var(--line-soft);background:var(--sur);
+  }
+  .jdco-brand{display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 auto}
+  .jdco-logo{width:42px;height:42px;flex:0 0 42px;border-radius:10px;font-size:16px}
+  .jdco-logo span{border-radius:10px}
+  .jdco-ident{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
+  .jdco-name{font-size:15px;font-weight:600;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
+  .jdco-status{
+    display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:9999px;
+    font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.03em;line-height:1;
+    white-space:nowrap;border:1px solid var(--line);background:var(--sur-gh);color:var(--muted);
+  }
+  .jdco-status.is-public{background:var(--tag-a-bg);border-color:transparent;color:var(--tag-a-fg)}
+  .jdco-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:0 0 auto}
+  .jdco-btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:4px;height:30px;padding:0 11px;
+    border-radius:8px;border:1px solid var(--line-mid);background:var(--sur);color:var(--ink);
+    font-size:12px;font-weight:500;line-height:1;text-decoration:none;white-space:nowrap;cursor:pointer;
+    transition:background var(--t-hover),border-color var(--t-hover),transform var(--t-hover);
+  }
+  .jdco-btn:hover{background:var(--sur-gh);border-color:var(--line-strong)}
+  .jdco-btn.is-primary{background:var(--solid);border-color:var(--solid);color:var(--off)}
+  .jdco-btn.is-primary:hover{opacity:.92}
+  .jdco-btn:focus-visible,.jdco-more:focus-visible,.jdco-verify a:focus-visible{
+    outline:2px solid var(--focus);outline-offset:2px;border-radius:6px;
+  }
+
+  .jdco-facts{
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+    border-bottom:1px solid var(--line-soft);background:var(--paper-2);
+  }
+  .jdco-facts[data-cols="1"]{grid-template-columns:minmax(0,1fr)}
+  .jdco-facts[data-cols="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .jdco-facts[data-cols="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .jdco-fact{
+    display:flex;flex-direction:column;gap:3px;min-width:0;padding:12px 16px;
+    border-right:1px solid var(--line-soft);
+  }
+  .jdco-fact:last-child{border-right:0}
+  .jdco-fk{font-size:11px;line-height:1.4;color:var(--muted-2)}
+  .jdco-fv{
+    font-size:13px;font-weight:600;line-height:1.45;color:var(--ink);
+    font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+  }
+
+  .jdco-body{padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+  .jdco-prose{display:flex;flex-direction:column;gap:8px}
+  .jdco-lead{margin:0;font-size:13.5px;font-weight:600;line-height:1.65;color:var(--ink);overflow-wrap:anywhere}
+  .jdco-desc{margin:0;font-size:12.5px;line-height:1.75;color:var(--muted);overflow-wrap:anywhere}
+  .jdco-prose.is-clamped:not(.is-expanded) .jdco-desc{
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;
+  }
+  .jdco-more{
+    align-self:flex-start;padding:0;border:0;background:transparent;color:var(--ink);
+    font-size:12px;font-weight:600;cursor:pointer;border-bottom:1px solid var(--line-mid);padding-bottom:1px;
+  }
+  .jdco-more:hover{border-bottom-color:var(--ink)}
+  .jdco-tags{display:flex;flex-wrap:wrap;gap:6px}
+  .jdco-tags span{
+    font-size:11px;line-height:1.5;padding:2px 9px;border-radius:9999px;
+    background:var(--sur);border:1px solid var(--line-soft);color:var(--muted);
+  }
+
+  .jdco-foot{
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;
+    padding:10px 18px;border-top:1px solid var(--line-soft);background:var(--sur-2);
+    font-size:11.5px;line-height:1.5;color:var(--muted-2);
+  }
+  .jdco-verify{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px}
+  .jdco-verify i{font-style:normal;color:var(--line-mid);padding:0 2px}
+  .jdco-verify a{color:var(--muted);text-decoration:none;border-bottom:1px solid var(--line-mid)}
+  .jdco-verify a:hover{color:var(--ink);border-bottom-color:var(--ink)}
+  .jdco-date{font-variant-numeric:tabular-nums;white-space:nowrap}
 
   @media (max-width:760px){
     /* 窄屏：公司名单独一行，行业/规模/国家允许换行（与改动前的 jsub 行为一致），仍然不横向溢出。 */
@@ -2700,4 +2776,15 @@
     .job .jsub .jco{max-width:100%}
     .job .jsub .jsub-rest{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.45}
     .job .jsub .jco-size{margin-left:5px}
+
+    .jdco-head{flex-direction:column;align-items:stretch;padding:14px 15px}
+    .jdco-actions{justify-content:flex-start}
+    .jdco-facts,.jdco-facts[data-cols="3"],.jdco-facts[data-cols="4"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .jdco-fact{padding:10px 14px;border-bottom:1px solid var(--line-soft)}
+    .jdco-facts .jdco-fact:nth-child(2n){border-right:0}
+    .jdco-facts[data-cols="1"] .jdco-fact,.jdco-facts[data-cols="2"] .jdco-fact,
+    .jdco-facts[data-cols="4"] .jdco-fact:nth-last-child(-n+2),
+    .jdco-facts[data-cols="3"] .jdco-fact:last-child{border-bottom:0}
+    .jdco-body{padding:14px 15px}
+    .jdco-foot{padding:10px 15px}
   }

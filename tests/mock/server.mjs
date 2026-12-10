@@ -71,7 +71,7 @@ const COMPANY_PROFILES = {
     industryDetail: 'robotics, industrial automation',
     hqCountry: 'Canada',
     description:
-      'Vertex Robotics designs autonomous picking and palletising cells. Founded in 2014 and listed on NASDAQ, it ships hardware to 240 warehouses.',
+      'Vertex Robotics designs autonomous picking and palletising cells for logistics operators across North America and Europe. Founded in 2014 and listed on NASDAQ, the company combines computer vision, motion control, and fleet orchestration software, shipping turnkey robotic cells to more than 240 warehouses worldwide.',
     domain: 'vertexrobotics.example.com',
   },
   'Northwind Labs': {
@@ -233,6 +233,15 @@ function withCompanyProfile(payload) {
   if (!payload || !payload.job) return payload;
   const name = payload.job.company;
   const seed = profileSeedOf(name);
+  const activeJobs = jobs.filter((item) => item && item.company === name).length;
+  const sources = seed && !seed.profileMissing
+    ? [
+        ...(seed.listedStatus === 'public'
+          ? [{ kind: 'sec_edgar', label: 'SEC EDGAR', url: 'https://www.sec.gov/edgar/searchedgar/companysearch' }]
+          : []),
+        { kind: 'wikipedia', label: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(String(name).replace(/\s+/g, '_')) },
+      ]
+    : [];
   const profile = (!seed || seed.profileMissing)
     ? { profile_status: 'missing' }
     : {
@@ -249,6 +258,9 @@ function withCompanyProfile(payload) {
         exchange: seed.exchange ?? null,
         website: seed.website ?? null,
         profile_status: 'ok',
+        active_jobs: activeJobs > 0 ? activeJobs : null,
+        enriched_at: '2026-12-10T00:00:00Z',
+        sources,
       };
   return { ...payload, job: { ...payload.job, company_profile: profile } };
 }

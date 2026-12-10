@@ -260,10 +260,11 @@ function jdFactHTML(label, value, note, cls) {
     + '</div>';
 }
 
-function jdTileHTML(src, fallback, initial) {
+function jdTileHTML(src, fallback, initial, extraCls) {
   const s = jdExternalUrl(src), f = jdExternalUrl(fallback);
   const first = s || f;
-  return '<div class="jdtile' + (first ? ' has-img' : '') + '" aria-hidden="true">'
+  const cls = 'jdtile' + (extraCls ? ' ' + extraCls : '') + (first ? ' has-img' : '');
+  return '<div class="' + cls + '" aria-hidden="true">'
     + '<span>' + esc(initial) + '</span>'
     + (first
       ? '<img src="' + esc(first) + '" alt="" referrerpolicy="no-referrer"'
@@ -458,31 +459,194 @@ function jdListedText(profile) {
   return '';
 }
 
-function jobCompanyHTML(detail) {
+function jdListedBadge(profile) {
+  const status = String(profile.listed_status || '').trim().toLowerCase();
+  if (status === 'public') {
+    const exchange = String(profile.exchange || '').trim();
+    const ticker = String(profile.ticker || '').trim();
+    if (exchange && ticker) return { text: 'PUBLIC · ' + exchange + ': ' + ticker, cls: 'is-public' };
+    if (ticker) return { text: 'PUBLIC · ' + ticker, cls: 'is-public' };
+    if (exchange) return { text: 'PUBLIC · ' + exchange, cls: 'is-public' };
+    return { text: 'PUBLIC · 上市公司', cls: 'is-public' };
+  }
+  if (status === 'private') return { text: 'PRIVATE · 未上市', cls: 'is-private' };
+  return null;
+}
+
+function jdIndustryParts(raw) {
+  if (!raw) return [];
+  const seen = new Set();
+  return String(raw)
+    .split(/[,;/、]+/)
+    .map((item) => item.trim())
+    .filter((item) => {
+      if (!item) return false;
+      const lower = item.toLowerCase();
+      if (seen.has(lower)) return false;
+      seen.add(lower);
+      return true;
+    });
+}
+
+function splitCompanyOverview(text) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return { lead: '', rest: '' };
+  const match = clean.match(/^(.{18,}?[.!?。！？])(?:\s+|$)(.+)$/);
+  if (match && match[1] && match[2] && match[2].trim().length >= 16) {
+    return { lead: match[1].trim(), rest: match[2].trim() };
+  }
+  return { lead: clean, rest: '' };
+}
+
+function jdCompanySources(profile) {
+  const labelMap = {
+    sec_edgar: 'SEC EDGAR',
+    wikidata: 'Wikidata',
+    wikipedia: 'Wikipedia',
+    official_site: '企业官网',
+    curated: '人工核验',
+  };
+  if (Array.isArray(profile.sources) && profile.sources.length) {
+    return profile.sources
+      .filter((s) => s && (s.label || s.kind))
+      .map((s) => ({
+        label: String(s.label || labelMap[s.kind] || s.kind),
+        url: jdSafeUrl(s.url),
+      }));
+  }
+  const url = jdSafeUrl(profile.profile_source_url);
+  const kind = String(profile.enrichment_source || '').trim().toLowerCase();
+  if (kind && labelMap[kind]) return [{ label: labelMap[kind], url }];
+  if (url) {
+    const host = jdHostOf(url).toLowerCase();
+    const label = host.includes('sec.gov')
+      ? 'SEC EDGAR'
+      : host.includes('wikidata.org')
+        ? 'Wikidata'
+        : host.includes('wikipedia.org')
+          ? 'Wikipedia'
+          : '企业官网';
+    return [{ label, url }];
+  }
+  return [];
+}
+
+function jdFormatMonth(iso) {
+  const raw = String(iso || '').trim();
+  if (!raw) return '';
+  const m = raw.match(/^(\d{4})-(\d{2})/);
+  return m ? m[1] + '-' + m[2] : '';
+}
+
+function jobCompanyHTML(detail, card) {
   const profile = detail.company_profile;
   if (!profile || typeof profile !== 'object') return '';
-  const facts = [];
-  if (profile.industry) facts.push({ text: String(profile.industry) });
-  const sizeFact = jdCompanySizeFact(profile);
-  if (sizeFact) facts.push(sizeFact);
-  if (profile.hq_country) facts.push({ text: String(profile.hq_country) });
-  const listed = jdListedText(profile);
-  if (listed) facts.push({ text: listed });
+
+  const companyName = String(detail.company || profile.name || (card && card.c) || '').trim();
   const site = jdSafeUrl(profile.website);
-  const host = site ? jdHostOf(site) : '';
-  const siteHTML = site
-    ? '<a class="jdweb" href="' + esc(site) + '" target="_blank" rel="noopener noreferrer"'
-      + ' aria-label="官网 ' + esc(host || site) + '">官网'
-      + (host ? '<span>' + esc(host) + '</span>' : '') + '</a>'
+  const activeJobs = Number(profile.active_jobs);
+  const hasActiveJobs = Number.isFinite(activeJobs) && activeJobs > 0;
+  const industryParts = jdIndustryParts(profile.industry);
+  const sizeFact = jdCompanySizeFact(profile);
+  const listedBadge = jdListedBadge(profile);
+  const overview = splitCompanyOverview(profile.description);
+
+  const facts = [];
+  if (industryParts.length) {
+    facts.push({
+      label: '所属行业',
+      text: industryParts[0],
+      title: industryParts.length > 1 ? String(profile.industry) : '',
+    });
+  }
+  if (sizeFact) {
+    facts.push({ label: '公司规模', text: sizeFact.text, title: sizeFact.title });
+  }
+  if (profile.hq_country) {
+    facts.push({ label: '总部地点', text: String(profile.hq_country), title: '' });
+  }
+  if (hasActiveJobs) {
+    facts.push({ label: '当前在招', text: fmtN(Math.trunc(activeJobs)) + ' 个岗位', title: '' });
+  }
+
+  if (!overview.lead && !facts.length && !site && !listedBadge) return '';
+
+  const logo = detail.logo_url || detail.logo_fallback_url || profile.logo_url || (card && (card.logo || card.logoFallback)) || '';
+  const logoFb = detail.logo_fallback_url || (card && card.logoFallback) || '';
+
+  const actionsHTML = (site || (hasActiveJobs && Math.trunc(activeJobs) > 1 && companyName))
+    ? '<div class="jdco-actions">'
+      + (site
+        ? '<a class="jdco-btn" href="' + esc(site) + '" target="_blank" rel="noopener noreferrer"'
+          + ' aria-label="访问公司官网 ' + esc(jdHostOf(site) || site) + '">访问官网 ↗</a>'
+        : '')
+      + (hasActiveJobs && Math.trunc(activeJobs) > 1 && companyName
+        ? '<button class="jdco-btn is-primary" type="button" data-jdcompany-jobs="' + esc(companyName) + '">'
+          + '全部 ' + esc(fmtN(Math.trunc(activeJobs))) + ' 个在招岗 →</button>'
+        : '')
+      + '</div>'
     : '';
-  if (!profile.description && !facts.length && !siteHTML) return '';
-  return '<section class="jdsec jdcompany"><h3>公司信息</h3>'
-    + (profile.description ? '<p>' + esc(profile.description) + '</p>' : '')
-    + (facts.length
-      ? '<div class="jdchips">' + facts.map((f) => '<span' + (f.title ? ' title="' + esc(f.title) + '"' : '')
-        + '>' + esc(f.text) + '</span>').join('') + '</div>'
+
+  const headHTML = '<header class="jdco-head">'
+    + '<div class="jdco-brand">'
+    + jdTileHTML(logo, logoFb, jdInitial(companyName || detail.title), 'jdco-logo')
+    + '<div class="jdco-ident">'
+    + (companyName ? '<strong class="jdco-name">' + esc(companyName) + '</strong>' : '')
+    + (listedBadge
+      ? '<span class="jdco-status ' + esc(listedBadge.cls) + '">' + esc(listedBadge.text) + '</span>'
       : '')
-    + siteHTML
+    + '</div>'
+    + '</div>'
+    + actionsHTML
+    + '</header>';
+
+  const factsHTML = facts.length
+    ? '<div class="jdco-facts" data-cols="' + facts.length + '">'
+      + facts.map((f) => '<div class="jdco-fact"' + (f.title ? ' title="' + esc(f.title) + '"' : '') + '>'
+        + '<span class="jdco-fk">' + esc(f.label) + '</span>'
+        + '<b class="jdco-fv">' + esc(f.text) + '</b>'
+        + '</div>').join('')
+      + '</div>'
+    : '';
+
+  const clampOverview = Boolean(overview.rest && String(profile.description || '').length > 260);
+  const proseHTML = overview.lead
+    ? '<div class="jdco-prose' + (clampOverview ? ' is-clamped' : '') + '">'
+      + '<p class="jdco-lead">' + esc(overview.lead) + '</p>'
+      + (overview.rest ? '<p class="jdco-desc">' + esc(overview.rest) + '</p>' : '')
+      + (clampOverview
+        ? '<button class="jdco-more" type="button" data-jdco-toggle aria-expanded="false">展开完整介绍</button>'
+        : '')
+      + '</div>'
+    : '';
+
+  const tagsHTML = industryParts.length >= 2
+    ? '<div class="jdco-tags">' + industryParts.slice(0, 5).map((tag) => '<span>' + esc(tag) + '</span>').join('') + '</div>'
+    : '';
+
+  const bodyHTML = (proseHTML || tagsHTML)
+    ? '<div class="jdco-body">' + proseHTML + tagsHTML + '</div>'
+    : '';
+
+  const sources = jdCompanySources(profile);
+  const monthText = jdFormatMonth(profile.enriched_at);
+  const sourcesHTML = sources.map((s) => (
+    s.url
+      ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">' + esc(s.label) + '</a>'
+      : '<span>' + esc(s.label) + '</span>'
+  )).join('<i aria-hidden="true">·</i>');
+  const footHTML = (sources.length || monthText)
+    ? '<footer class="jdco-foot">'
+      + (sources.length
+        ? '<span class="jdco-verify">✓ 信息核验自 ' + sourcesHTML + '</span>'
+        : '<span class="jdco-verify">✓ 档案信息已核验</span>')
+      + (monthText ? '<span class="jdco-date">核验于 ' + esc(monthText) + '</span>' : '')
+      + '</footer>'
+    : '';
+
+  return '<section class="jdsec jdcompany jdco" aria-label="公司介绍">'
+    + '<h3>公司介绍</h3>'
+    + '<div class="jdco-card">' + headHTML + factsHTML + bodyHTML + footHTML + '</div>'
     + '</section>';
 }
 
@@ -493,7 +657,7 @@ function jobDetailHTML(detail, card) {
     + jobFactsHTML(detail, card)
     + jobActionsHTML(detail, k)
     + jobSectionsHTML(detail)
-    + jobCompanyHTML(detail)
+    + jobCompanyHTML(detail, card)
     + jobSimilarHTML()
     + '</div>';
 }
@@ -578,8 +742,7 @@ export function jdFocusables() {
     .filter((el) => el.offsetParent !== null);
 }
 
-function wireJobLogo() {
-  const tile = $('#jobDlg .jdtile');
+function wireLogoTile(tile) {
   if (!tile) return;
   const img = tile.querySelector('img');
   if (!img) return;
@@ -596,6 +759,12 @@ function wireJobLogo() {
   }
   img.addEventListener('load', show);
   img.addEventListener('error', drop);
+}
+
+function wireJobLogo() {
+  const dlg = $('#jobDlg');
+  if (!dlg) return;
+  dlg.querySelectorAll('.jdtile, .jdco-logo').forEach(wireLogoTile);
 }
 
 export function closeJob(silent) {
