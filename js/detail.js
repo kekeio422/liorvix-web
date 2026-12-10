@@ -2,6 +2,7 @@
 import { jobByKeyOrId, confirmedResumeId, JD_RECOMMEND_LABELS } from './state.js';
 import { $, key, esc, IC, ago, fmtN, toast } from './ui.js';
 import { isSaved } from './queue.js';
+import { formatJdBlocksHTML } from './jd-format.js';
 
 const JOB_SKELETON_DELAY = 600;
 const JD_SIMILAR_LIMIT = 6;
@@ -97,16 +98,6 @@ function jdInitial(name) {
 function jdWords(value) {
   const s = String(value || '').trim();
   return s ? s.replace(/(^|\s)\S/g, (t) => t.toUpperCase()) : '';
-}
-
-function jdParagraphs(text) {
-  const blocks = String(text || '').replace(/\r\n/g, '\n').split(/\n{2,}/);
-  const out = [];
-  blocks.forEach((block) => {
-    const s = block.trim();
-    if (s) out.push('<p>' + esc(s).replace(/\n/g, '<br>') + '</p>');
-  });
-  return out.join('');
 }
 
 function jdSalaryText(salary) {
@@ -378,7 +369,7 @@ function jobSectionsHTML(detail) {
   }
 
   let hasStructured = false;
-  if (structured && structured.sections && typeof structured.sections === 'object') {
+  if (llm && structured && structured.sections && typeof structured.sections === 'object') {
     const keys = Object.keys(structured.sections);
     const orderedKeys = JD_SECTION_ORDER.filter((k) => keys.includes(k))
       .concat(keys.filter((k) => !JD_SECTION_ORDER.includes(k)));
@@ -391,15 +382,17 @@ function jobSectionsHTML(detail) {
     });
   }
   if (!hasStructured) {
-    if (detail.description) out.push(jdSection('岗位描述', jdParagraphs(detail.description)));
-    if (detail.requirements) out.push(jdSection('任职要求', jdParagraphs(detail.requirements)));
-    if (detail.responsibilities) out.push(jdSection('工作职责', jdParagraphs(detail.responsibilities)));
-    if (detail.nice_to_have) out.push(jdSection('加分项', jdParagraphs(detail.nice_to_have)));
+    if (detail.description) out.push(jdSection('岗位详情', formatJdBlocksHTML(detail.description, esc)));
+    else {
+      if (detail.requirements) out.push(jdSection('任职要求', formatJdBlocksHTML(detail.requirements, esc)));
+      if (detail.responsibilities) out.push(jdSection('工作职责', formatJdBlocksHTML(detail.responsibilities, esc)));
+      if (detail.nice_to_have) out.push(jdSection('加分项', formatJdBlocksHTML(detail.nice_to_have, esc)));
+    }
   } else {
-    if (detail.nice_to_have) out.push(jdSection('加分项', jdParagraphs(detail.nice_to_have)));
+    if (detail.nice_to_have) out.push(jdSection('加分项', formatJdBlocksHTML(detail.nice_to_have, esc)));
     if (detail.description) {
       out.push('<details class="jdsec jdorig"><summary>查看官网完整原文</summary>'
-        + '<div class="jdorig-body">' + jdParagraphs(detail.description) + '</div></details>');
+        + '<div class="jdorig-body">' + formatJdBlocksHTML(detail.description, esc) + '</div></details>');
     }
   }
   if (out.length) return out.join('');
