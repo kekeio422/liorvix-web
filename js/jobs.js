@@ -180,13 +180,18 @@ function totalInfo(deduped) {
 }
 
 function foldHTML(co, extras, expanded) {
+  const chevron = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+  const listHTML = expanded
+    ? '<div class="jfold-list">' + extras.map((extra) => jobHTML(extra)).join('') + '</div>'
+    : '';
   return '<div class="jfold' + (expanded ? ' is-open' : '') + '">'
     + '<button type="button" class="jfold-b" data-fold-co="' + esc(co) + '" aria-expanded="' + (expanded ? 'true' : 'false') + '">'
-    + '<i class="jfold-i">' + (expanded ? '−' : '+') + '</i>'
+    + '<span class="jfold-i" aria-hidden="true">' + chevron + '</span>'
     + '<span class="jfold-t">' + (expanded
-      ? esc(co) + ' 的其他 ' + extras.length + ' 个岗位'
-      : '更多来自 ' + esc(co) + '（' + extras.length + ' 个岗位）')
-    + '</span><span class="jfold-x">' + (expanded ? '收起' : '展开') + '</span></button></div>';
+      ? '<b>' + esc(co) + '</b> 的其他 ' + extras.length + ' 个岗位'
+      : '更多来自 <b>' + esc(co) + '</b>（' + extras.length + ' 个岗位）')
+    + '</span><span class="jfold-x">' + (expanded ? '收起' : '展开') + '</span></button>'
+    + listHTML + '</div>';
 }
 
 function batchRows(ordered, shown) {
@@ -212,7 +217,6 @@ function batchRows(ordered, shown) {
       if (n === 1 && extras.length) {
         const expanded = !!S.foldOpen[co];
         html += foldHTML(co, extras, expanded);
-        if (expanded) extras.forEach((extra) => { html += jobHTML(extra); });
       }
     });
   }
