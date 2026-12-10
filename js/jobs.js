@@ -61,6 +61,19 @@ function metaHTML(j) {
   return '<div class="jmeta">' + bits.join('<span class="jsep">·</span>') + '</div>';
 }
 
+/* 上市徽标：只在 listedStatus === 'public' 时出现。
+   unknown / private 一律不渲染（没有官方证据就不能写「未上市」）。
+   title 里只放已知信息：交易所 + 代码 → 交易所或代码其中之一 → 「上市公司」。 */
+function listedBadgeHTML(j) {
+  if (j.lst !== 'public') return '';
+  const ticker = String(j.tick || '').trim();
+  const exchange = String(j.exch || '').trim();
+  const known = ticker && exchange ? exchange + ': ' + ticker : (ticker || exchange);
+  const title = known || '上市公司';
+  const label = known ? '上市 · ' + known : '上市公司';
+  return '<span class="jlst" title="' + esc(title) + '" aria-label="' + esc(label) + '">上市</span>';
+}
+
 export function jobHTML(j) {
   const k = key(j), sv = isSaved(k), od = isOpt(k), off = state.offJobs.has(k);
   const QUE = state.que;
@@ -75,8 +88,21 @@ export function jobHTML(j) {
 
   const plat = String(j.ind || '').replace(/\s*·\s*官网直采\s*$/, '');
   const regTxt = countryLabel(j.cc);
-  const companyLine = '<b class="jco">' + esc(j.c) + '</b>' + (plat ? '<span class="jsl">/</span>' + esc(plat) : '')
-    + (regTxt ? '<span class="jdot">·</span>' + esc(regTxt) : '');
+  // 规模跟在行业后面（「software industry 10000+ 人」）；没有行业但有规模时也照样显示。
+  const sizeTxt = String(j.sz || '').trim();
+  const sizeHTML = sizeTxt ? '<span class="jco-size">' + esc(sizeTxt) + ' 人</span>' : '';
+  // 行业和规模之间留一个真实空格（不只是 CSS margin），复制/朗读出来不会粘成「Energy201-500 人」。
+  const coBits = plat ? esc(plat) + (sizeHTML ? ' ' + sizeHTML : '') : sizeHTML;
+  const companyLine = '<b class="jco">' + esc(j.c) + '</b>'
+    + listedBadgeHTML(j)
+    + (coBits ? '<span class="jsub-rest"><span class="jsl">/</span>' + coBits
+      + (regTxt ? '<span class="jdot">·</span>' + esc(regTxt) : '') + '</span>'
+      : regTxt ? '<span class="jsub-rest"><span class="jdot">·</span>' + esc(regTxt) + '</span>' : '');
+  // 一句话简介：后端给多少就显示多少（已由后端截断），单行 CSS 省略，没有就整行不渲染。
+  const oneLiner = String(j.onel || '').trim();
+  const oneLineHTML = oneLiner
+    ? '<div class="jone" title="' + esc(oneLiner) + '">' + esc(oneLiner) + '</div>'
+    : '';
 
   const lineBits = [];
   if (j.city && j.city !== '—') lineBits.push('<span class="jloc">' + esc(j.city) + '</span>');
@@ -106,6 +132,7 @@ export function jobHTML(j) {
     + (off ? '<span class="jofftag">已下线</span>' : '')
     + '</div>'
     + '<div class="jsub">' + companyLine + '</div>'
+    + oneLineHTML
     + jline
     + metaHTML(j)
     + skillsHTML

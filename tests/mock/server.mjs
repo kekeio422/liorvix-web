@@ -46,6 +46,213 @@ const VERBOSE = process.env.MOCK_LOG === '1' || process.argv.includes('--verbose
 
 const favoriteIds = new Set(seedFavorites.map((item) => Number(item.job_id)));
 
+/*
+ * 公司基础画像 fixture。
+ *
+ * 与真实后端契约一致（列表 `card_v2.company` / 详情 `company_profile`）：
+ *   oneLiner / employeeRange / employees / listedStatus / ticker / exchange / website
+ * 覆盖任务要求的三类边界：
+ *   1) 上市公司且 ticker + exchange + website 齐全（Northwind Labs / Vertex Robotics）；
+ *   2) listedStatus = 'unknown'（Helio Systems / Kite & Co）—— 前端不能写成「未上市」；
+ *   3) 公司字段完全缺失（Harbor Studio）—— 列表不渲染规模/简介/徽标，详情不渲染公司块。
+ * 另外补充「只有 exchange 没有 ticker」（Meridian AI）、「只有 ticker」（Quartz Financial）、
+ * 「private」（Juniper Health）三种中间态。
+ */
+const COMPANY_PROFILES = {
+  'Vertex Robotics': {
+    oneLiner:
+      'Vertex Robotics builds warehouse automation cells for mid-size logistics operators across North America and Europe.',
+    employees: 1260,
+    employeeRange: '1001-5000',
+    listedStatus: 'public',
+    ticker: 'VRTX',
+    exchange: 'NASDAQ',
+    website: 'https://vertexrobotics.example.com/',
+    industryDetail: 'robotics, industrial automation',
+    hqCountry: 'Canada',
+    description:
+      'Vertex Robotics designs autonomous picking and palletising cells. Founded in 2014 and listed on NASDAQ, it ships hardware to 240 warehouses.',
+    domain: 'vertexrobotics.example.com',
+  },
+  'Northwind Labs': {
+    oneLiner:
+      'Hiring tools for early-career teams — structured interview kits, pipeline analytics and candidate feedback in one place.',
+    employees: 148,
+    employeeRange: '51-200',
+    listedStatus: 'public',
+    ticker: 'NWND',
+    exchange: 'NASDAQ',
+    website: 'https://northwindlabs.example.com/',
+    industryDetail: 'developer tools, hiring software',
+    hqCountry: 'Canada',
+    description:
+      'Northwind Labs sells early-career hiring software to universities and mid-size employers. Listed on NASDAQ under NWND.',
+    domain: 'northwindlabs.example.com',
+  },
+  'Meridian AI': {
+    oneLiner: 'Multilingual retrieval for product search teams',
+    employees: 42,
+    employeeRange: '11-50',
+    // 只有交易所、没有股票代码：徽标 title 只能写交易所。
+    listedStatus: 'public',
+    ticker: null,
+    exchange: 'Singapore Exchange',
+    website: 'https://meridian.example.com/',
+    industryDetail: 'AI, search infrastructure',
+    hqCountry: 'Singapore',
+    description: 'Meridian AI builds multilingual retrieval models for e-commerce search.',
+    domain: 'meridian.example.com',
+  },
+  'Helio Systems': {
+    oneLiner: null,
+    employees: 340,
+    employeeRange: '201-500',
+    // unknown：没有官方证据，前端不许写「未上市」。
+    listedStatus: 'unknown',
+    ticker: null,
+    exchange: null,
+    website: 'https://helio.example.com/',
+    industryDetail: 'energy, industrial analytics',
+    hqCountry: 'Germany',
+    description: 'Helio Systems turns plant telemetry into operational decisions for energy utilities.',
+    domain: 'helio.example.com',
+  },
+  'Atlas Grid': {
+    oneLiner: 'Keep a multi-region data platform boring and observable.',
+    employees: 1560,
+    employeeRange: '1001-5000',
+    // 上市公司但交易所与代码都缺：徽标 title 只写「上市公司」。
+    listedStatus: 'public',
+    ticker: null,
+    exchange: null,
+    website: 'https://atlasgrid.example.com/',
+    industryDetail: 'cloud infrastructure',
+    hqCountry: 'United States',
+    description: 'Atlas Grid runs a managed data platform for regulated industries.',
+    domain: 'atlasgrid.example.com',
+  },
+  'Juniper Health': {
+    oneLiner: 'Scheduling and billing services for outpatient clinics',
+    employees: 820,
+    employeeRange: '501-1000',
+    listedStatus: 'private',
+    ticker: null,
+    exchange: null,
+    website: 'https://juniperhealth.example.com/',
+    industryDetail: 'healthcare, practice management',
+    hqCountry: 'United States',
+    description: 'Juniper Health provides scheduling software to independent clinics in the US northeast.',
+    domain: 'juniperhealth.example.com',
+  },
+  'Kite & Co': {
+    oneLiner: null,
+    employees: 260,
+    employeeRange: '201-500',
+    listedStatus: 'unknown',
+    ticker: null,
+    exchange: null,
+    website: null,
+    industryDetail: 'retail, analytics',
+    hqCountry: 'United Kingdom',
+    description: 'Kite & Co models revenue data for retail planning teams.',
+    domain: null,
+  },
+  'Pixel Forge': {
+    oneLiner: null,
+    employees: 38,
+    employeeRange: '11-50',
+    listedStatus: 'unknown',
+    ticker: null,
+    exchange: null,
+    website: 'javascript:alert(1)',
+    industryDetail: 'creative tools',
+    hqCountry: 'Australia',
+    description: 'Pixel Forge ships browser-based 3D tooling for creative teams.',
+    domain: 'pixelforge.example.com',
+  },
+  'Lumen Works': {
+    oneLiner: 'Evaluation harnesses for Japanese-language language models',
+    employees: 96,
+    employeeRange: '51-200',
+    listedStatus: 'public',
+    ticker: null,
+    exchange: null,
+    website: 'https://lumen.example.com/',
+    industryDetail: 'AI research',
+    hqCountry: 'Japan',
+    description: 'Lumen Works research lab focuses on Japanese-language model evaluation.',
+    domain: 'lumen.example.com',
+  },
+  'Quartz Financial': {
+    oneLiner: 'Payments infrastructure for cross-border payroll',
+    employees: 640,
+    employeeRange: '501-1000',
+    listedStatus: 'public',
+    // 只有代码、没有交易所。
+    ticker: 'QRTZ',
+    exchange: null,
+    website: 'https://quartz.example.com/',
+    industryDetail: 'fintech, payments',
+    hqCountry: 'United States',
+    description: 'Quartz Financial runs cross-border payroll rails for mid-market employers.',
+    domain: 'quartz.example.com',
+  },
+  // 完全缺字段：卡片上不出现简介/规模/徽标，详情也不渲染公司信息块。
+  'Harbor Studio': { profileMissing: true },
+};
+
+function profileSeedOf(name) {
+  return COMPANY_PROFILES[String(name || '').trim()] || null;
+}
+
+/* 列表行：把画像字段并进 card_v2.company，缺的保持 null / 'unknown'，不编造。 */
+function withCompanyCard(job) {
+  const card = job && job.card_v2;
+  const company = card && card.company;
+  if (!company) return job;
+  const seed = profileSeedOf(company.name || job.company);
+  if (!seed) return job;
+  // 完全缺字段那家：连 fixture 自带的规模也清掉，卡片上不出现任何画像内容。
+  const base = seed.profileMissing
+    ? { ...company, oneLiner: null, employeeRange: null, employees: null, listedStatus: 'unknown', ticker: null, exchange: null, website: null }
+    : {
+        ...company,
+        oneLiner: seed.oneLiner ?? null,
+        employeeRange: seed.employeeRange ?? null,
+        employees: seed.employees ?? null,
+        listedStatus: seed.listedStatus || 'unknown',
+        ticker: seed.ticker ?? null,
+        exchange: seed.exchange ?? null,
+        website: seed.website ?? null,
+      };
+  return { ...job, card_v2: { ...card, company: base } };
+}
+
+/* 详情：挂上 company_profile（profile_status='missing' 时前端整块不渲染）。 */
+function withCompanyProfile(payload) {
+  if (!payload || !payload.job) return payload;
+  const name = payload.job.company;
+  const seed = profileSeedOf(name);
+  const profile = (!seed || seed.profileMissing)
+    ? { profile_status: 'missing' }
+    : {
+        name: String(name),
+        domain: seed.domain ?? null,
+        logo_url: null,
+        description: seed.description ?? null,
+        industry: seed.industryDetail ?? null,
+        size_band: seed.employeeRange ?? null,
+        hq_country: seed.hqCountry ?? null,
+        employees: seed.employees ?? null,
+        listed_status: seed.listedStatus || 'unknown',
+        ticker: seed.ticker ?? null,
+        exchange: seed.exchange ?? null,
+        website: seed.website ?? null,
+        profile_status: 'ok',
+      };
+  return { ...payload, job: { ...payload.job, company_profile: profile } };
+}
+
 function argValue(name) {
   const index = process.argv.indexOf(name);
   return index >= 0 ? process.argv[index + 1] : '';
@@ -190,7 +397,7 @@ async function handle(req, res) {
         : (page - 1) * limit;
     const slice = filtered.slice(offset, offset + limit);
     sendJson(req, res, 200, {
-      jobs: slice,
+      jobs: slice.map(withCompanyCard),
       pagination: {
         offset,
         limit,
@@ -247,7 +454,7 @@ async function handle(req, res) {
   if (jobMatch) {
     const [, id, action] = jobMatch;
     if (!action && method === 'GET') {
-      const detail = jobDetail(id);
+      const detail = withCompanyProfile(jobDetail(id));
       if (!detail) sendJson(req, res, 404, { error: 'job_not_found' });
       else sendJson(req, res, 200, detail);
       return;

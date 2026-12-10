@@ -234,6 +234,21 @@
     var industry = Array.isArray(company.industry) ? company.industry[0] : company.industry;
     var industryText = industry || '';
     if (company.fundingStage) industryText += (industryText ? ' · ' : '') + company.fundingStage;
+
+    /* 公司基础画像（card_v2.company）：
+       一句话简介 / 规模 / 上市状态 / 交易所 / 代码 / 官网。
+       后端给什么就用什么，缺的保持空串或 null——不在这里编默认值，
+       尤其 listedStatus='unknown' 不能当成「未上市」，ticker/exchange/website 也常为 null。 */
+    var oneLiner = typeof company.oneLiner === 'string' ? company.oneLiner.trim() : '';
+    var employeeRange = typeof company.employeeRange === 'string' ? company.employeeRange.trim() : '';
+    var employees = typeof company.employees === 'number' && Number.isFinite(company.employees)
+      ? company.employees
+      : null;
+    var listedStatus =
+      company.listedStatus === 'public' || company.listedStatus === 'private' ? company.listedStatus : 'unknown';
+    var ticker = typeof company.ticker === 'string' && company.ticker.trim() ? company.ticker.trim() : null;
+    var exchange = typeof company.exchange === 'string' && company.exchange.trim() ? company.exchange.trim() : null;
+    var website = typeof company.website === 'string' && company.website.trim() ? company.website.trim() : null;
     var direction = job.direction || job.direction_category || '';
     var skills = (card.skills || []).map(function (skill) {
       return skill && skill.name ? skill.name : String(skill || '');
@@ -257,6 +272,14 @@
       title: card.title || job.title || '未命名岗位',
       ind: industryText,
       city: (card.location && card.location.label) || job.region || '—',
+      /* 公司画像：onel 简介 / sz 规模档 / emp 精确人数 / lst 上市状态 / tick 代码 / exch 交易所 / web 官网 */
+      onel: oneLiner,
+      sz: employeeRange,
+      emp: employees,
+      lst: listedStatus,
+      tick: ticker,
+      exch: exchange,
+      web: website,
       /* 公司 logo：优先列表行给的官方头像，其次卡片里的公司头像；缺失时前端退回首字母块 */
       logo: String(job.logo_url || company.logoUrl || ''),
       logoFallback: String(job.logo_fallback_url || company.logoFallbackUrl || ''),

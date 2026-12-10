@@ -2674,3 +2674,27 @@
     .bfoot-note{display:none}
     .bfoot .pager{margin-left:0}
   }
+
+  /* ---------- 公司基础画像（列表卡 / 详情公司信息块） ---------- */
+  /* 公司行：公司名（可省略）+「上市」徽标 + 「/ 行业 规模 · 国家」。整行 flex + 单行省略，不撑破卡片。 */
+  .job .jsub{display:flex;align-items:center;min-width:0;gap:0}
+  .job .jsub .jco{flex:0 1 auto;min-width:0;max-width:58%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .job .jsub .jsub-rest{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .job .jsub .jco-size{margin-left:2px;color:var(--muted-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+  /* 上市徽标：只有 listedStatus === 'public' 才渲染；中性描边，不用绿色（绿色在卡片里是 sponsor 语义）。 */
+  .job .jlst{flex:none;display:inline-flex;align-items:center;height:17px;padding:0 6px;margin:0 8px 0 7px;border:1px solid var(--line);border-radius:999px;background:var(--sur-gh);color:var(--muted);font-size:10px;font-weight:600;letter-spacing:.02em;line-height:1;white-space:nowrap;cursor:help}
+  /* 一句话简介：固定一行，省略号收尾；移动端同样不换行，避免卡片被撑高。 */
+  .job .jone{margin-top:3px;min-width:0;font-size:12px;line-height:18px;color:var(--muted-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* 详情抽屉里的官网链接 */
+  .jdcompany .jdweb{display:inline-flex;align-items:baseline;gap:6px;margin-top:12px;font-size:12.5px;color:var(--ink);text-decoration:none;border-bottom:1px solid var(--line-mid);padding-bottom:1px}
+  .jdcompany .jdweb span{color:var(--muted-2);font-size:11.5px}
+  .jdcompany .jdweb:hover{border-bottom-color:var(--ink)}
+  .jdcompany .jdweb:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:3px}
+
+  @media (max-width:760px){
+    /* 窄屏：公司名单独一行，行业/规模/国家允许换行（与改动前的 jsub 行为一致），仍然不横向溢出。 */
+    .job .jsub{flex-wrap:wrap;row-gap:1px}
+    .job .jsub .jco{max-width:100%}
+    .job .jsub .jsub-rest{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.45}
+    .job .jsub .jco-size{margin-left:5px}
+  }

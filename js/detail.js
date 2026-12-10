@@ -407,17 +407,89 @@ function jobSectionsHTML(detail) {
     + '<button class="jdlink" type="button" data-jdapply>打开官网</button></div>';
 }
 
+/* 官网链接只认 http(s)：javascript:、data:、相对地址一律不渲染。 */
+function jdSafeUrl(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
+  } catch (error) {
+    return '';
+  }
+}
+
+function jdHostOf(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./i, '');
+  } catch (error) {
+    return '';
+  }
+}
+
+/* 员工数：一万以上才用「万」读法（148 就是 148，不写「0 万」），精确值保留千分位。 */
+function jdWanText(employees) {
+  const n = Number(employees);
+  if (!Number.isFinite(n) || n < 10000) return '';
+  return String(Math.round((n / 10000) * 10) / 10) + ' 万';
+}
+
+function jdCountText(employees) {
+  const n = Number(employees);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+function jdCompanySizeFact(profile) {
+  const band = String(profile.size_band || '').trim();
+  const count = jdCountText(profile.employees);
+  const wan = jdWanText(profile.employees);
+  const title = count ? (wan ? '约 ' + wan + '员工 · ' + count + ' 人' : count + ' 人') : '';
+  if (band) return { text: band + ' 人', title };
+  if (count) return { text: (wan ? '约 ' + wan + '员工' : count + ' 人'), title };
+  return null;
+}
+
+/* 上市状态：只有 public / private 两个确定值可写；unknown 直接不显示（不写「未上市」）。 */
+function jdListedText(profile) {
+  const status = String(profile.listed_status || '').trim().toLowerCase();
+  if (status === 'public') {
+    const exchange = String(profile.exchange || '').trim();
+    const ticker = String(profile.ticker || '').trim();
+    if (exchange && ticker) return '上市 · ' + exchange + ': ' + ticker;
+    if (ticker) return '上市 · ' + ticker;
+    if (exchange) return '上市 · ' + exchange;
+    return '上市公司';
+  }
+  if (status === 'private') return '未上市';
+  return '';
+}
+
 function jobCompanyHTML(detail) {
   const profile = detail.company_profile;
   if (!profile || typeof profile !== 'object') return '';
   const facts = [];
-  if (profile.industry) facts.push(profile.industry);
-  if (profile.size_band) facts.push(profile.size_band + ' 人');
-  if (profile.hq_country) facts.push(profile.hq_country);
-  if (!profile.description && !facts.length) return '';
+  if (profile.industry) facts.push({ text: String(profile.industry) });
+  const sizeFact = jdCompanySizeFact(profile);
+  if (sizeFact) facts.push(sizeFact);
+  if (profile.hq_country) facts.push({ text: String(profile.hq_country) });
+  const listed = jdListedText(profile);
+  if (listed) facts.push({ text: listed });
+  const site = jdSafeUrl(profile.website);
+  const host = site ? jdHostOf(site) : '';
+  const siteHTML = site
+    ? '<a class="jdweb" href="' + esc(site) + '" target="_blank" rel="noopener noreferrer"'
+      + ' aria-label="官网 ' + esc(host || site) + '">官网'
+      + (host ? '<span>' + esc(host) + '</span>' : '') + '</a>'
+    : '';
+  if (!profile.description && !facts.length && !siteHTML) return '';
   return '<section class="jdsec jdcompany"><h3>公司信息</h3>'
     + (profile.description ? '<p>' + esc(profile.description) + '</p>' : '')
-    + (facts.length ? '<div class="jdchips">' + facts.map((f) => '<span>' + esc(f) + '</span>').join('') + '</div>' : '')
+    + (facts.length
+      ? '<div class="jdchips">' + facts.map((f) => '<span' + (f.title ? ' title="' + esc(f.title) + '"' : '')
+        + '>' + esc(f.text) + '</span>').join('') + '</div>'
+      : '')
+    + siteHTML
     + '</section>';
 }
 
