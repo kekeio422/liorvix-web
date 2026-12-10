@@ -189,8 +189,8 @@ function scheduleJobVerify(id, ctx) {
   ctx.verifyTimer = setTimeout(() => {
     if (jdVerifiedIds[id] || !jobCtx || jobCtx !== ctx || jobCtx.id !== id) return;
     jdVerifiedIds[id] = true;
-    // Always dryRun=1 when browsing detail so user opens never trigger job closure.
-    window.LXR.api('/api/jobs/' + encodeURIComponent(id) + '/verify?dryRun=1', {
+    // Queue-only check on browse: suspected 404/410 signals go to background review without immediately closing the job.
+    window.LXR.api('/api/jobs/' + encodeURIComponent(id) + '/verify?queue=1', {
       method: 'POST',
       signal: ctx.abort ? ctx.abort.signal : undefined,
     }).then((response) => response.json()).then((data) => {
