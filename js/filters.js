@@ -53,7 +53,7 @@ export function matchJob(j) {
 export function matchQuery(j) {
   const q = state.S.q.trim().toLowerCase();
   if (!q) return true;
-  if (window.LXR && window.LXR.query && window.LXR.query === q) return true;
+  if (window.LXR && window.LXR.query && String(window.LXR.query).trim().toLowerCase() === q) return true;
   const hay = j.title + ' ' + j.c + ' ' + j.city + ' ' + j.ind + ' ' + (j.skills || []).join(' ');
   return hay.toLowerCase().indexOf(q) > -1;
 }
@@ -436,10 +436,11 @@ export function applyServerFilters() {
     if (rows) rows.style.opacity = '';
     hooks.renderJobs();
     if ($('#fdrawer').classList.contains('on')) renderFilterBody();
-  }).catch(() => {
+  }).catch((err) => {
     state.serverFilterPending = Math.max(0, state.serverFilterPending - 1);
     if (seq !== state.searchSeq) return;
     if (rows) rows.style.opacity = '';
+    if (err && err.name === 'AbortError') return;
     toast('筛选失败，请稍后重试');
   });
 }

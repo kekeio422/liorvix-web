@@ -10,9 +10,9 @@
   'use strict';
 
   var SESSION_KEY = 'liorvix.auth.session.v1';
-  /* 首包取 100 条：20 条/批的展示 + 去重 + 同公司交错在这个窗口里已经够用；
-     200 条会让首包多等一倍以上（实测 42–68s vs 26–38s）。要回退只改这一行。 */
+  /* 无筛选首页取 100 条做交错展示，有搜索/筛选条件取 40 条（2×20）保证 1–2s 级响应，均走 lite=1。 */
   var PAGE_SIZE = 100;
+  var FILTER_PAGE_SIZE = 40;
 
   // One-time guard: a failed boot must be retryable without injecting app.js
   // twice (which would duplicate every listener bound inside its IIFE).
@@ -869,10 +869,15 @@
     );
   }
 
+  function pageSizeFor(filters) {
+    return hasServerFilters(filters) ? FILTER_PAGE_SIZE : PAGE_SIZE;
+  }
+
   function jobParams(filters, offset) {
     var params = new URLSearchParams();
-    params.set('limit', String(PAGE_SIZE));
+    params.set('limit', String(pageSizeFor(filters)));
     params.set('summary', '1');
+    params.set('lite', '1');
     if (offset) params.set('offset', String(offset));
     if (filters.search) params.set('search', filters.search);
     DIM_KEYS.forEach(function (key) {
@@ -962,15 +967,27 @@
     return true;
   }
 
+  var activeQueryController = null;
+
   function queryJobs(opts) {
     /* 先清洗再发请求：调用方只传自己关心的维度（LXR.filterJobs({kinds:['实习']})），
        少传的键在这里补成空数组，jobParams 才能安全遍历。 */
+    if (activeQueryController && typeof activeQueryController.abort === 'function') {
+      try { activeQueryController.abort(); } catch (e) {}
+    }
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    activeQueryController = controller;
+    var reqOpts = controller ? { signal: controller.signal } : {};
+    var done = function () {
+      if (activeQueryController === controller) activeQueryController = null;
+    };
     var params = jobParams(cleanFilters(opts), 0);
-    return api('/api/jobs?' + params.toString())
+    return api('/api/jobs?' + params.toString(), reqOpts)
       .then(function (response) {
         return response.json();
       })
       .then(function (data) {
+        done();
         var jobs = (data.jobs || []).map(mapJob).filter(Boolean);
         var filters = cleanFilters(opts);
         var filtered = hasServerFilters(filters);
@@ -988,6 +1005,9 @@
         /* 只有「无筛选首页」进缓存：带条件的列表换个条件就不成立 */
         if (!filtered) writeJobsCache(jobs, window.LXR.total, window.LXR.pagination, data.jobs);
         return { jobs: jobs, total: window.LXR.total };
+      }, function (err) {
+        done();
+        throw err;
       });
   }
 
@@ -1002,7 +1022,9 @@
     if (current.length > 0 && !window.LXR.totalUnknown && current.length >= total) {
       return Promise.resolve({ added: 0, total: total });
     }
-    var params = jobParams(currentFilters(), current.length);
+    var activeFilters = currentFilters();
+    var params = jobParams(activeFilters, current.length);
+    var activePageSize = pageSizeFor(activeFilters);
     var pending = api('/api/jobs?' + params.toString())
       .then(function (response) {
         return response.json();
@@ -1020,7 +1042,7 @@
           window.LXR.total = data.pagination.total;
           window.LXR.totalUnknown = Boolean(data.pagination.total_is_unknown);
         }
-        if (incoming.length < PAGE_SIZE && !window.LXR.totalUnknown) {
+        if (incoming.length < activePageSize && !window.LXR.totalUnknown) {
           window.LXR.total = current.length;
         }
         refreshIndex();

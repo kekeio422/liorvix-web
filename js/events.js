@@ -443,7 +443,15 @@ export function initEvents() {
     state.S.q = e.target.value;
     clearTimeout(qTimer);
     if (!window.LXR || !window.LXR.filterJobs) { renderJobs(); return; }
-    qTimer = setTimeout(applyServerFilters, 350);
+    qTimer = setTimeout(applyServerFilters, e.target.value.trim() ? 350 : 120);
+  });
+  $('#q').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    clearTimeout(qTimer);
+    state.S.q = e.target.value;
+    if (!window.LXR || !window.LXR.filterJobs) { renderJobs(); return; }
+    applyServerFilters();
   });
   document.addEventListener('input', (e) => {
     const el = e.target;
