@@ -5,7 +5,7 @@ import {
   applyCredits, applyBridgeResumes, resetList, loadFilters, hasServerFilterSelection,
   isGuestSession, guestShuffle,
 } from './state.js';
-import { $, go, toast, renderPoints, initTheme, initSidebar, initSet } from './ui.js';
+import { $, go, toast, renderPoints, initTheme, initSidebar, initSet, LAST_VIEW_KEY } from './ui.js';
 import { paintBadges, renderQueue } from './queue.js';
 import {
   renderFilterBody, syncVisaUI, syncFilterMode, closeFilters, jobsHash,
@@ -193,6 +193,11 @@ initSet();
 const hv = location.hash.replace('#', '');
 if (hashLink) go('jobs');
 else if (hv && $('#v-' + hv)) go(hv);
+else {
+  let savedView = '';
+  try { savedView = localStorage.getItem(LAST_VIEW_KEY) || ''; } catch (e) {}
+  if (savedView && savedView !== 'jobs' && $('#v-' + savedView)) go(savedView);
+}
 
 state.booted = true;
 refreshBridgeState('init');
@@ -227,6 +232,10 @@ syncStamp = stampOf();
 
 window.addEventListener('storage', (ev) => {
   if (!ev.key) return;
+  if (ev.key === 'liorvix.auth.session.v1') {
+    location.reload();
+    return;
+  }
   if (ev.key !== K_ATS && ev.key !== K_MOCK && ev.key !== K_SAVED && ev.key !== K_OPT
     && ev.key !== K_OFF && ev.key !== K_RES && ev.key !== K_RES_CUR) return;
   syncAndPaint(true);

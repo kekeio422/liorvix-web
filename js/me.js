@@ -1,6 +1,6 @@
 // Candidate profile state, inline editing, gap actions, and resume-to-filter mapping.
 import {
-  state, K_ME, ME_VER, DIMS, DIM_BY_ST, lsGet, lsSet, dimText, payRangeText,
+  state, K_ME, ME_VER, DIMS, DIM_BY_ST, lsGet, lsSet, dimText, payRangeText, isGuestSession,
 } from './state.js';
 import { $, $$, esc, toast, syncSearchUI } from './ui.js';
 import { syncVisaUI, clearFilters, applyServerFilters } from './filters.js';
@@ -131,10 +131,27 @@ function chipsHTML(list, kind) {
 
 export function paintMe() {
   const d = meData();
+  const signedIn = !isGuestSession();
+  const session = window.LXR && typeof window.LXR.readSession === 'function' ? window.LXR.readSession() : null;
+  const loginMail = (session && session.user && session.user.email)
+    || (window.LXR && window.LXR.profile && window.LXR.profile.email)
+    || '';
+  const mail = d.mail || loginMail;
   $('#meAv').textContent = d.av;
-  $('#meMail').textContent = d.mail;
-  const mailTag = $('#meMailTag'); if (mailTag) mailTag.hidden = !d.mail;
-  const setMail = $('#setMail'); if (setMail) setMail.textContent = d.mail || '未登录';
+  $('#meMail').textContent = mail;
+  const mailTag = $('#meMailTag'); if (mailTag) mailTag.hidden = !(signedIn && mail);
+  const setMail = $('#setMail');
+  if (setMail) setMail.textContent = signedIn ? (loginMail || d.mail || '已登录') : '当前为游客模式';
+  const setAuthTitle = $('#setAuthTitle');
+  const setAuthDesc = $('#setAuthDesc');
+  const btnLogout = $('#btnLogout');
+  if (setAuthTitle) setAuthTitle.textContent = signedIn ? '退出登录' : '登录 / 注册';
+  if (setAuthDesc) {
+    setAuthDesc.textContent = signedIn
+      ? '退出将清除本机登录态与个人缓存'
+      : '登录后可跨设备同步简历、收藏与优化记录';
+  }
+  if (btnLogout) btnLogout.textContent = signedIn ? '退出登录' : '去登录';
   const emptyHint = $('#meEmptyHint'); if (emptyHint) emptyHint.hidden = d.filled;
   Object.keys(ME_FIELDS).forEach((id) => {
     const el = document.getElementById(id); if (!el) return;
@@ -168,9 +185,15 @@ export function paintMe() {
   const su = $('.suser');
   if (su) {
     const av = su.querySelector('.av'), nm = su.querySelector('.nm'), em = su.querySelector('.em');
-    if (av) av.textContent = d.av;
-    if (nm) nm.textContent = d.name || '未填写';
-    if (em) em.textContent = d.mail || '还没有简历';
+    if (!signedIn && !d.name && !mail) {
+      if (av) av.textContent = '游';
+      if (nm) nm.textContent = '未登录';
+      if (em) em.textContent = '点击登录同步数据';
+    } else {
+      if (av) av.textContent = d.av;
+      if (nm) nm.textContent = d.name || (signedIn ? '已登录用户' : '未填写');
+      if (em) em.textContent = mail || '还没有简历';
+    }
   }
 }
 

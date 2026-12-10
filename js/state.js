@@ -439,6 +439,7 @@ export function visibleTotal(fallback) {
 
 export function isGuestSession() {
   if (!window.LXR) return false;
+  if (typeof window.LXR.isSignedIn === 'function') return !window.LXR.isSignedIn();
   if (window.LXR.profile) return false;
   try {
     return !localStorage.getItem('liorvix.auth.session.v1');

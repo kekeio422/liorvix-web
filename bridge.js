@@ -10,8 +10,26 @@
   'use strict';
 
   var SESSION_KEY = 'liorvix.auth.session.v1';
+  var OWNER_KEY = 'liorvix.auth.owner.v1';
+  var USER_STATE_KEYS = [
+    'lrx_app_ats',
+    'lrx_app_mock',
+    'lrx_app_saved',
+    'lrx_app_opt',
+    'lrx_app_matchcards',
+    'lrx_app_atsreal',
+    'lrx_app_off',
+    'lrx_app_filters',
+    'lrx_app_me',
+    'lrx_app_res',
+    'lrx_app_rescur',
+    'lrx_last_view_v1',
+    'lxr.jobs.cache.v2',
+  ];
   /* 每批取 40 条（2×20 条前端分页），兼顾去重/同公司 cap=2 交错与 1–2s 级首屏和筛选响应。 */
   var PAGE_SIZE = 40;
+  var authConfigPromise = null;
+  var refreshSessionPromise = null;
 
   // One-time guard: a failed boot must be retryable without injecting app.js
   // twice (which would duplicate every listener bound inside its IIFE).
@@ -140,30 +158,224 @@
     showOverlay('工作台数据加载失败：' + (error && error.message ? error.message : '未知错误'), true);
   }
 
-  function token() {
-    if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') return null;
+  function readSession() {
     try {
       var raw = localStorage.getItem(SESSION_KEY);
-      var session = raw ? JSON.parse(raw) : null;
-      return session && session.access_token ? session.access_token : null;
+      if (!raw) return null;
+      var session = JSON.parse(raw);
+      return session && typeof session === 'object' && session.access_token ? session : null;
     } catch (e) {
       return null;
     }
   }
 
+  function ownerOfSession(session) {
+    if (!session || typeof session !== 'object') return '';
+    var user = session.user && typeof session.user === 'object' ? session.user : null;
+    return String((user && (user.id || user.email)) || session.user_id || '').trim();
+  }
+
+  function clearUserState() {
+    try {
+      for (var i = 0; i < USER_STATE_KEYS.length; i++) {
+        localStorage.removeItem(USER_STATE_KEYS[i]);
+      }
+      localStorage.removeItem(OWNER_KEY);
+    } catch (e) {}
+  }
+
+  function writeSession(session) {
+    try {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      var owner = ownerOfSession(session);
+      if (owner) localStorage.setItem(OWNER_KEY, owner);
+    } catch (e) {}
+  }
+
+  function removeSession() {
+    try {
+      localStorage.removeItem(SESSION_KEY);
+    } catch (e) {}
+  }
+
+  function ensureSessionIsolation(session) {
+    var owner = ownerOfSession(session);
+    if (!owner) return false;
+    try {
+      var prev = localStorage.getItem(OWNER_KEY) || '';
+      if (prev && prev !== owner) {
+        clearUserState();
+        localStorage.setItem(OWNER_KEY, owner);
+        return true;
+      }
+      if (!prev) localStorage.setItem(OWNER_KEY, owner);
+    } catch (e) {}
+    return false;
+  }
+
+  function isSessionExpiring(session) {
+    if (!session || !session.expires_at) return false;
+    return Number(session.expires_at) * 1000 < Date.now() + 60000;
+  }
+
+  function token() {
+    var session = readSession();
+    return session && session.access_token ? session.access_token : null;
+  }
+
+  function loadAuthConfig() {
+    if (authConfigPromise) return authConfigPromise;
+    var p = fetch(apiUrl('/api/auth/config'), { credentials: 'same-origin' })
+      .then(function (r) {
+        return r.ok ? r.json() : null;
+      })
+      .then(function (c) {
+        if (!c || !c.url || !c.anonKey) {
+          authConfigPromise = null;
+          return null;
+        }
+        return c;
+      })
+      .catch(function () {
+        authConfigPromise = null;
+        return null;
+      });
+    authConfigPromise = p;
+    return p;
+  }
+
+  function refreshSession() {
+    if (refreshSessionPromise) return refreshSessionPromise;
+    var session = readSession();
+    if (!session || !session.refresh_token) {
+      if (session && isSessionExpiring(session)) {
+        removeSession();
+        emit('lxr:auth', { signedIn: false });
+      }
+      return Promise.resolve(null);
+    }
+    var p = loadAuthConfig()
+      .then(function (cfg) {
+        if (!cfg || !cfg.url || !cfg.anonKey) return null;
+        var base = String(cfg.url).replace(/\/+$/, '');
+        return fetch(base + '/auth/v1/token?grant_type=refresh_token', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: cfg.anonKey,
+          },
+          body: JSON.stringify({ refresh_token: session.refresh_token }),
+        })
+          .then(function (r) {
+            return r.json().catch(function () {
+              return null;
+            }).then(function (d) {
+              return { ok: r.ok, status: r.status, data: d };
+            });
+          })
+          .then(function (res) {
+            if (res.ok && res.data && res.data.access_token) {
+              var nextSession = Object.assign({}, session, res.data);
+              writeSession(nextSession);
+              emit('lxr:auth', { signedIn: true, refreshed: true });
+              return nextSession.access_token;
+            }
+            removeSession();
+            emit('lxr:auth', { signedIn: false });
+            return null;
+          });
+      })
+      .catch(function () {
+        removeSession();
+        emit('lxr:auth', { signedIn: false });
+        return null;
+      })
+      .then(
+        function (result) {
+          refreshSessionPromise = null;
+          return result;
+        },
+        function (err) {
+          refreshSessionPromise = null;
+          throw err;
+        }
+      );
+    refreshSessionPromise = p;
+    return p;
+  }
+
+  function prepareAccessToken() {
+    var session = readSession();
+    if (!session || !session.access_token) return Promise.resolve(null);
+    if (isSessionExpiring(session) && session.refresh_token) {
+      return refreshSession();
+    }
+    return Promise.resolve(session.access_token);
+  }
+
+  function signOut(redirectTo) {
+    var session = readSession();
+    var target = redirectTo || '/login';
+    var revoke = Promise.resolve();
+    if (session && session.access_token) {
+      revoke = loadAuthConfig()
+        .then(function (cfg) {
+          if (!cfg || !cfg.url || !cfg.anonKey) return;
+          var base = String(cfg.url).replace(/\/+$/, '');
+          return fetch(base + '/auth/v1/logout', {
+            method: 'POST',
+            headers: {
+              apikey: cfg.anonKey,
+              Authorization: 'Bearer ' + session.access_token,
+            },
+          });
+        })
+        .catch(function () {});
+    }
+    var timeout = new Promise(function (resolve) {
+      setTimeout(resolve, 1200);
+    });
+    return Promise.race([revoke, timeout]).then(function () {
+      removeSession();
+      clearUserState();
+      if (window.LXR) {
+        window.LXR.profile = null;
+        window.LXR.meProfile = null;
+        window.LXR.credits = null;
+        window.LXR.creditsReady = false;
+        window.LXR.resumeItems = [];
+        window.LXR.resumesReady = false;
+        window.LXR.favoriteIds = new Set();
+        window.LXR.favoritesReady = false;
+        window.LXR.savedKeys = new Set();
+      }
+      emit('lxr:auth', { signedIn: false });
+      location.href = target;
+    });
+  }
+
   function api(path, options) {
     var opts = options || {};
-    var headers = new Headers(opts.headers || {});
-    var accessToken = token();
-    if (accessToken) headers.set('Authorization', 'Bearer ' + accessToken);
-    if (opts.body && typeof opts.body === 'string' && !headers.has('Content-Type')) {
-      headers.set('Content-Type', 'application/json');
-    }
-    return fetch(apiUrl(path), Object.assign({}, opts, { headers: headers, credentials: 'same-origin' })).then(
-      function (response) {
+    var optionalAuth = Boolean(opts.optionalAuth);
+
+    function sendWithToken(accessToken, retried) {
+      var headers = new Headers(opts.headers || {});
+      if (accessToken) headers.set('Authorization', 'Bearer ' + accessToken);
+      if (opts.body && typeof opts.body === 'string' && !headers.has('Content-Type')) {
+        headers.set('Content-Type', 'application/json');
+      }
+      var fetchOpts = Object.assign({}, opts, { headers: headers, credentials: 'same-origin' });
+      delete fetchOpts.optionalAuth;
+      return fetch(apiUrl(path), fetchOpts).then(function (response) {
         if (response.status === 401) {
-          location.href = loginUrl();
-          throw new Error('登录已过期');
+          var current = readSession();
+          if (!retried && current && current.refresh_token) {
+            return refreshSession().then(function (nextToken) {
+              if (nextToken) return sendWithToken(nextToken, true);
+              return handle401();
+            });
+          }
+          return handle401();
         }
         if (!response.ok) {
           var error = new Error('HTTP ' + response.status + ' ' + path);
@@ -171,8 +383,28 @@
           throw error;
         }
         return response;
+      });
+    }
+
+    function handle401() {
+      var hadSession = Boolean(readSession());
+      if (hadSession) {
+        removeSession();
+        emit('lxr:auth', { signedIn: false });
       }
-    );
+      if (optionalAuth) {
+        var unauthError = new Error('未登录');
+        unauthError.status = 401;
+        unauthError.unauthenticated = true;
+        throw unauthError;
+      }
+      location.href = loginUrl();
+      throw new Error('登录已过期');
+    }
+
+    return prepareAccessToken().then(function (accessToken) {
+      return sendWithToken(accessToken, false);
+    });
   }
 
   /* ---------- 岗位的结构字段：只认服务端受控词表 ----------
@@ -661,54 +893,70 @@
   // prototype can tell "只读代理 500" apart from a revision conflict.
   function ssePost(path, payload, onEvent, options) {
     var opts = options || {};
-    var headers = new Headers({ 'Content-Type': 'application/json', Accept: 'text/event-stream' });
-    var accessToken = token();
-    if (accessToken) headers.set('Authorization', 'Bearer ' + accessToken);
-    return fetch(apiUrl(path), {
-      method: 'POST',
-      headers: headers,
-      body: JSON.stringify(payload || {}),
-      credentials: 'same-origin',
-      signal: opts.signal,
-    }).then(function (response) {
-      if (response.status === 401) {
-        location.href = loginUrl();
-        throw new Error('登录已过期');
-      }
-      if (!response.ok) {
-        return response.text().then(function (text) {
-          var data = null;
-          try {
-            data = JSON.parse(text);
-          } catch (e) {
-            data = null;
+
+    function sendSse(accessToken, retried) {
+      var headers = new Headers({ 'Content-Type': 'application/json', Accept: 'text/event-stream' });
+      if (accessToken) headers.set('Authorization', 'Bearer ' + accessToken);
+      return fetch(apiUrl(path), {
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify(payload || {}),
+        credentials: 'same-origin',
+        signal: opts.signal,
+      }).then(function (response) {
+        if (response.status === 401) {
+          var current = readSession();
+          if (!retried && current && current.refresh_token) {
+            return refreshSession().then(function (nextToken) {
+              if (nextToken) return sendSse(nextToken, true);
+              removeSession();
+              location.href = loginUrl();
+              throw new Error('登录已过期');
+            });
           }
-          var message = (data && (data.error || data.message)) || 'HTTP ' + response.status + ' ' + path;
-          var error = new Error(message);
-          error.status = response.status;
-          if (data && data.code) error.code = data.code;
-          // 429 的 Retry-After 交给调用方做倒计时，避免前端自己猜等待时间。
-          var retryAfter = Number(response.headers.get('Retry-After'));
-          if (Number.isFinite(retryAfter) && retryAfter > 0) error.retryAfter = retryAfter;
-          throw error;
-        });
-      }
-      var type = response.headers.get('content-type') || '';
-      if (type && type.indexOf('text/event-stream') < 0) {
-        return response.text().then(function (text) {
-          var data = null;
-          try {
-            data = JSON.parse(text);
-          } catch (e) {
-            data = null;
-          }
-          var error = new Error((data && data.error) || '面试接口没有返回流式数据');
-          error.status = response.status;
-          if (data && data.code) error.code = data.code;
-          throw error;
-        });
-      }
-      return readSse(response, onEvent);
+          removeSession();
+          location.href = loginUrl();
+          throw new Error('登录已过期');
+        }
+        if (!response.ok) {
+          return response.text().then(function (text) {
+            var data = null;
+            try {
+              data = JSON.parse(text);
+            } catch (e) {
+              data = null;
+            }
+            var message = (data && (data.error || data.message)) || 'HTTP ' + response.status + ' ' + path;
+            var error = new Error(message);
+            error.status = response.status;
+            if (data && data.code) error.code = data.code;
+            // 429 的 Retry-After 交给调用方做倒计时，避免前端自己猜等待时间。
+            var retryAfter = Number(response.headers.get('Retry-After'));
+            if (Number.isFinite(retryAfter) && retryAfter > 0) error.retryAfter = retryAfter;
+            throw error;
+          });
+        }
+        var type = response.headers.get('content-type') || '';
+        if (type && type.indexOf('text/event-stream') < 0) {
+          return response.text().then(function (text) {
+            var data = null;
+            try {
+              data = JSON.parse(text);
+            } catch (e) {
+              data = null;
+            }
+            var error = new Error((data && data.error) || '面试接口没有返回流式数据');
+            error.status = response.status;
+            if (data && data.code) error.code = data.code;
+            throw error;
+          });
+        }
+        return readSse(response, onEvent);
+      });
+    }
+
+    return prepareAccessToken().then(function (accessToken) {
+      return sendSse(accessToken, false);
     });
   }
 
@@ -761,7 +1009,7 @@
   }
 
   function loadCredits() {
-    return api('/api/credits')
+    return api('/api/credits', { optionalAuth: true })
       .then(function (response) {
         return response.json();
       })
@@ -773,7 +1021,7 @@
         return data;
       })
       .catch(function (error) {
-        console.warn('[LXR] credits unavailable', error);
+        if (!error || !error.unauthenticated) console.warn('[LXR] credits unavailable', error);
         window.LXR.credits = null;
         window.LXR.creditsReady = false;
         emit('lxr:credits', { error: true });
@@ -782,7 +1030,7 @@
   }
 
   function loadProfile() {
-    return api('/api/account/profile')
+    return api('/api/account/profile', { optionalAuth: true })
       .then(function (response) {
         return response.json();
       })
@@ -792,7 +1040,7 @@
         return window.LXR.profile;
       })
       .catch(function (error) {
-        console.warn('[LXR] profile unavailable', error);
+        if (!error || !error.unauthenticated) console.warn('[LXR] profile unavailable', error);
         window.LXR.profile = null;
         emit('lxr:profile', { error: true });
         return null;
@@ -800,7 +1048,7 @@
   }
 
   function loadResumes() {
-    return api('/api/resume')
+    return api('/api/resume', { optionalAuth: true })
       .then(function (response) {
         return response.json();
       })
@@ -815,7 +1063,7 @@
         return items;
       })
       .catch(function (error) {
-        console.warn('[LXR] resumes unavailable', error);
+        if (!error || !error.unauthenticated) console.warn('[LXR] resumes unavailable', error);
         window.LXR.resumeItems = [];
         window.LXR.resumesReady = false;
         emit('lxr:resumes', { error: true });
@@ -824,7 +1072,7 @@
   }
 
   function loadFavorites() {
-    return api('/api/favorites')
+    return api('/api/favorites', { optionalAuth: true })
       .then(function (response) {
         return response.json();
       })
@@ -841,7 +1089,7 @@
         return ids;
       })
       .catch(function (error) {
-        console.warn('[LXR] favorites unavailable', error);
+        if (!error || !error.unauthenticated) console.warn('[LXR] favorites unavailable', error);
         window.LXR.favoriteIds = window.LXR.favoriteIds || new Set();
         refreshSavedKeys();
         emit('lxr:favorites', { error: true });
@@ -1286,6 +1534,7 @@
   }
 
   function boot(warm) {
+    ensureSessionIsolation(readSession());
     /* 先试缓存：命中时入口脚本读到的是「已有数据」，首屏直接出内容、不闪骨架。 */
     if (warm === undefined) warm = tryWarmJobs();
     loadApp();
@@ -1295,6 +1544,14 @@
   window.LXR = {
     api: api,
     token: token,
+    readSession: readSession,
+    isSignedIn: function () {
+      return Boolean(readSession() || (window.LXR && window.LXR.profile));
+    },
+    refreshSession: refreshSession,
+    signOut: signOut,
+    loginUrl: loginUrl,
+    clearUserState: clearUserState,
     mapJob: mapJob,
     jobDetail: jobDetail,
     clearJobDetailCache: clearJobDetailCache,

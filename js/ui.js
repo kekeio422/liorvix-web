@@ -1,5 +1,7 @@
 import { K_MINI, K_SET, PPL, hooks, lsGet, lsSet, state } from './state.js';
 
+export const LAST_VIEW_KEY = 'lrx_last_view_v1';
+
 export function $(s) {
   return document.querySelector(s);
 }
@@ -170,6 +172,7 @@ export function go(v) {
   if (v === 'match') hooks.renderMatch();
   if (v === 'pts') renderPoints();
   if (v === 'resume') hooks.renderRes();
+  try { localStorage.setItem(LAST_VIEW_KEY, v); } catch (e) {}
   try { history.replaceState(null, '', v === 'jobs' ? hooks.jobsHash() : '#' + v); } catch (e) {}
   window.scrollTo(0, 0);
 }

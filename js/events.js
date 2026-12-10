@@ -1,6 +1,6 @@
 // Global click, input, keyboard, scroll, and modal event bindings for the workspace.
 import {
-  state, K_SET, K_REAL_ATS, K_RES_CUR, PER, PPL, lsGet, lsSet, resById,
+  state, K_SET, K_REAL_ATS, K_RES_CUR, PER, PPL, lsGet, lsSet, resById, isGuestSession,
 } from './state.js';
 import { $, $$, go, toast, renderPoints, applyMini, syncSearchUI } from './ui.js';
 import {
@@ -128,7 +128,17 @@ function handleMainClick(e) {
   if (foldClose) { toggleFold(foldClose.dataset.foldClose, foldClose, true); return; }
 
   const guestLogin = e.target.closest('#guestLogin');
-  if (guestLogin) { go('me'); return; }
+  if (guestLogin) {
+    if (isGuestSession()) {
+      const target = window.LXR && typeof window.LXR.loginUrl === 'function'
+        ? window.LXR.loginUrl()
+        : '/login?next=' + encodeURIComponent(location.pathname + location.search + location.hash);
+      location.href = target;
+    } else {
+      go('resume');
+    }
+    return;
+  }
 
   const save = e.target.closest('[data-save]');
   if (save) { toggleSaved(save.dataset.save); return; }
@@ -590,6 +600,17 @@ export function initEvents() {
   }
   $('#pvMask').addEventListener('click', function (e) { if (e.target === this) closePv(); });
   $('#btnLogout').addEventListener('click', () => {
+    if (isGuestSession()) {
+      const target = window.LXR && typeof window.LXR.loginUrl === 'function'
+        ? window.LXR.loginUrl()
+        : '/login?next=' + encodeURIComponent(location.pathname + location.search + location.hash);
+      location.href = target;
+      return;
+    }
+    if (window.LXR && typeof window.LXR.signOut === 'function') {
+      window.LXR.signOut('/login');
+      return;
+    }
     try { localStorage.removeItem('liorvix.auth.session.v1'); } catch (e) {}
     location.href = '/login';
   });

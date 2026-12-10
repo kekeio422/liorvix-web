@@ -1,0 +1,185 @@
+import { test, expect, expectCleanConsole, settle } from '../helpers/diagnostics';
+import { getFreePort, startMockApi, startWorkspace, stopProcess, waitForHttp } from '../helpers/stack';
+
+/**
+ * 登录注册与状态记录专项 E2E 验收：
+ *   1. /login：顶部「登录 / 注册」Tab 切换、实时 4 条密码规则清单、验证码 60s 重发冷却
+ *   2. 127.0.0.1 本地环境不再丢弃 Bearer Token，正确携带 Authorization 头
+ *   3. 过期/401 会话自动用 refresh_token 刷新并重试，不直接踢回 /login
+ *   4. 切换账号时自动清理上一位用户的收藏/个人资料缓存（保留主题偏好 lrx_theme）
+ *   5. 游客条 #guestLogin 跳转到 /login?next=...，设置页按游客/登录态动态切换「去登录 / 退出登录」并在退出后清理用户私有状态
+ */
+
+let apiPort: number;
+let webPort: number;
+let apiProc: ReturnType<typeof startMockApi>;
+let webProc: ReturnType<typeof startWorkspace>;
+
+test.beforeAll(async () => {
+  apiPort = await getFreePort();
+  webPort = await getFreePort();
+  apiProc = startMockApi(apiPort);
+  await waitForHttp(`http://127.0.0.1:${apiPort}/__mock/health`, 20000);
+  webProc = startWorkspace(webPort, `http://127.0.0.1:${apiPort}`);
+  await waitForHttp(`http://127.0.0.1:${webPort}/`, 20000);
+});
+
+test.afterAll(async () => {
+  await stopProcess(webProc);
+  await stopProcess(apiProc);
+});
+
+test('登录页：Tab 切换、实时密码规则清单、验证码 60s 冷却', async ({ page }) => {
+  await page.route('**/api/auth/config', (route) =>
+    route.fulfill({ json: { url: 'https://supabase.test', anonKey: 'anon-test', captchaEnabled: false, devAuth: true } })
+  );
+  await page.route('**/api/jobs**', (route) =>
+    route.fulfill({ json: { jobs: [], pagination: { total: 0, returned: 0, has_more: false } } })
+  );
+  await page.route('**/api/auth/register', (route) =>
+    route.fulfill({ json: { success: true, requiresEmailConfirmation: true } })
+  );
+
+  await page.goto(`http://127.0.0.1:${webPort}/login`);
+  await expect(page.locator('#authTabs [data-tab-mode="login"]')).toHaveAttribute('aria-selected', 'true');
+
+  // 点击顶部注册 Tab
+  await page.locator('#authTabs [data-tab-mode="signup"]').click();
+  await expect(page.locator('#authTitle')).toHaveText('注册');
+  await expect(page.locator('#pwdRules')).toBeVisible();
+
+  // 逐步输入密码：规则清单实时点亮
+  await page.fill('#pwd', 'Ab1');
+  await expect(page.locator('#pwdRules [data-rule="case"]')).toHaveClass(/\bok\b/);
+  await expect(page.locator('#pwdRules [data-rule="num"]')).toHaveClass(/\bok\b/);
+  await expect(page.locator('#pwdRules [data-rule="len"]')).not.toHaveClass(/\bok\b/);
+  await expect(page.locator('#pwdRules [data-rule="sym"]')).not.toHaveClass(/\bok\b/);
+
+  await page.fill('#pwd', 'GoodPassw0rd!!');
+  await expect(page.locator('#pwdRules [data-rule="len"]')).toHaveClass(/\bok\b/);
+  await expect(page.locator('#pwdRules [data-rule="sym"]')).toHaveClass(/\bok\b/);
+
+  // 注册提交进入验证码页，立即进入 60s 冷却
+  await page.fill('#username', '小李');
+  await page.fill('#email', 'li@university.edu');
+  await page.click('#submitBtn');
+  await expect(page.locator('#authTitle')).toHaveText('输入验证码');
+  await expect(page.locator('#resend')).toHaveClass(/\bis-cool\b/);
+  await expect(page.locator('#resend')).toContainText('s 后可重发');
+});
+
+test('127.0.0.1 发送 Bearer、401 自动 refresh_token 刷新与切号隔离', async ({ page, diagnostics }) => {
+  let seenAuthHeader = '';
+  let profileHits = 0;
+
+  await page.route('**/api/auth/config', (route) =>
+    route.fulfill({ json: { url: 'https://supabase.test', anonKey: 'anon-test', captchaEnabled: false } })
+  );
+  await page.route('https://supabase.test/auth/v1/token**', (route) =>
+    route.fulfill({
+      json: {
+        access_token: 'fresh-token-2',
+        refresh_token: 'refresh-2',
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
+        user: { id: 'user-b', email: 'userb@example.com' },
+      },
+    })
+  );
+  await page.route('**/api/account/profile', async (route) => {
+    profileHits += 1;
+    seenAuthHeader = route.request().headers()['authorization'] || '';
+    if (seenAuthHeader === 'Bearer old-token-1') {
+      await route.fulfill({ status: 401, json: { error: 'expired' } });
+      return;
+    }
+    await route.fulfill({ json: { data: { id: 'user-b', email: 'userb@example.com', credits: 120 } } });
+  });
+
+  // 模拟本地此前存有 user-a 的私有缓存与主题偏好，现在切为 user-b 的待刷新会话（只在首跳注入一次，退出跳 /login 时不重放）
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('__auth_seeded')) return;
+    sessionStorage.setItem('__auth_seeded', '1');
+    localStorage.setItem('lrx_theme', 'dark');
+    localStorage.setItem('liorvix.auth.owner.v1', 'user-a');
+    localStorage.setItem('lrx_app_saved', JSON.stringify(['OldCo|OldJob']));
+    localStorage.setItem('lrx_app_me', JSON.stringify({ name: '用户A', mail: 'usera@example.com' }));
+    localStorage.setItem('liorvix.auth.session.v1', JSON.stringify({
+      access_token: 'old-token-1',
+      refresh_token: 'refresh-1',
+      expires_at: Math.floor(Date.now() / 1000) + 600,
+      user: { id: 'user-b', email: 'userb@example.com' },
+    }));
+  });
+
+  await page.goto(`http://127.0.0.1:${webPort}/app#jobs`);
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await page.waitForFunction(() => Boolean((window as any).LXR?.profile));
+
+  // 1) 确认 401 刷新后重试并带上新 token，未跳走
+  expect(profileHits).toBeGreaterThanOrEqual(2);
+  expect(seenAuthHeader).toBe('Bearer fresh-token-2');
+  expect(page.url()).toContain('/app#jobs');
+
+  // 2) 确认切换账号后清掉了 user-a 的私有状态，但保留了主题 lrx_theme
+  const stored = await page.evaluate(() => ({
+    theme: localStorage.getItem('lrx_theme'),
+    owner: localStorage.getItem('liorvix.auth.owner.v1'),
+    saved: localStorage.getItem('lrx_app_saved'),
+    me: localStorage.getItem('lrx_app_me'),
+  }));
+  expect(stored.theme).toBe('dark');
+  expect(stored.owner).toBe('user-b');
+  expect(stored.saved).toBeNull();
+  expect(stored.me).toBeNull();
+
+  // 3) 已登录态下设置页显示「退出登录」和当前邮箱，点击退出清空私有状态并跳 /login
+  await page.locator('.nv[data-go="set"]').click();
+  await expect(page.locator('#btnLogout')).toHaveText('退出登录');
+  await expect(page.locator('#setMail')).toHaveText('userb@example.com');
+  await page.route('https://supabase.test/auth/v1/logout', (route) => route.fulfill({ status: 204, body: '' }));
+  await page.locator('#btnLogout').click();
+  await page.waitForURL('**/login');
+
+  const afterLogout = await page.evaluate(() => ({
+    session: localStorage.getItem('liorvix.auth.session.v1'),
+    owner: localStorage.getItem('liorvix.auth.owner.v1'),
+    theme: localStorage.getItem('lrx_theme'),
+  }));
+  expect(afterLogout.session).toBeNull();
+  expect(afterLogout.owner).toBeNull();
+  expect(afterLogout.theme).toBe('dark');
+
+  await settle(page);
+  expect(diagnostics.pageErrors).toEqual([]);
+  expect(diagnostics.failedRequests).toEqual([]);
+  const unexpectedConsole = diagnostics.consoleErrors.filter(
+    (msg) => !/responded with a status of 401/i.test(msg),
+  );
+  expect(unexpectedConsole).toEqual([]);
+});
+
+test('游客模式：设置页显示去登录，游客横幅按钮跳 /login?next=...', async ({ page }) => {
+  // 模拟真实无登录态后端返回 401（optionalAuth 不应踢走游客）
+  await page.route('**/api/favorites', (route) => route.fulfill({ status: 401, json: { error: 'unauth' } }));
+  await page.route('**/api/account/profile', (route) => route.fulfill({ status: 401, json: { error: 'unauth' } }));
+  await page.route('**/api/credits', (route) => route.fulfill({ status: 401, json: { error: 'unauth' } }));
+  await page.route('**/api/resume', (route) => route.fulfill({ status: 401, json: { error: 'unauth' } }));
+
+  await page.goto(`http://127.0.0.1:${webPort}/app#jobs`);
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await expect(page.locator('#rows .job').first()).toBeVisible();
+
+  // 停留在 /app#jobs 且显示游客提示栏
+  await expect(page.locator('#guestBar')).toBeVisible();
+  await expect(page.locator('.suser .nm')).toHaveText('未登录');
+
+  // 设置页显示「去登录」
+  await page.locator('.nv[data-go="set"]').click();
+  await expect(page.locator('#setMail')).toHaveText('当前为游客模式');
+  await expect(page.locator('#btnLogout')).toHaveText('去登录');
+
+  // 回到岗位页点击游客提示「登录 / 上传简历」应跳到 /login?next=...
+  await page.locator('.nv[data-go="jobs"]').click();
+  await page.locator('#guestLogin').click();
+  await page.waitForURL('**/login?next=*');
+});

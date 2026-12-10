@@ -331,6 +331,29 @@
   }
   .signed #signedWho{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .signed .link{font-size:12.5px}
+
+  .auth-tabs{
+    display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-bottom:20px;
+    border-radius:10px;background:#F1F0EA;border:1px solid var(--line);
+  }
+  .auth-tab{
+    height:34px;border-radius:7px;font-size:13px;font-weight:500;color:var(--muted);
+    transition:background .15s,color .15s,box-shadow .15s;
+  }
+  .auth-tab.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,29,33,.08)}
+  .pwd-rules{
+    list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;
+    margin-top:8px;padding:9px 11px;border-radius:9px;background:#FAFAF7;border:1px solid var(--line);
+    font-size:11.5px;color:var(--muted-2);
+  }
+  .pwd-rules li{display:flex;align-items:center;gap:6px;transition:color .14s}
+  .pwd-rules li::before{
+    content:"";width:7px;height:7px;border-radius:50%;flex:0 0 7px;
+    background:#D4D3CA;transition:background .14s,transform .14s;
+  }
+  .pwd-rules li.ok{color:#2E5918;font-weight:500}
+  .pwd-rules li.ok::before{background:#6E820A;transform:scale(1.1)}
+  .link.is-cool{color:var(--muted-2);border-bottom-color:transparent;cursor:default;pointer-events:none}
 </style>
 </head>
 <body>
@@ -359,6 +382,10 @@
       </header>
 
       <div class="form-wrap">
+        <div class="auth-tabs" id="authTabs" data-m="login signup" role="tablist" aria-label="登录或注册">
+          <button class="auth-tab on" type="button" role="tab" data-tab-mode="login" aria-selected="true">登录</button>
+          <button class="auth-tab" type="button" role="tab" data-tab-mode="signup" aria-selected="false">注册</button>
+        </div>
         <h1 id="authTitle">登录</h1>
         <p class="sub" id="authSub">欢迎回来。用邮箱继续你的北美校招。</p>
 
@@ -391,6 +418,12 @@
               </button>
             </div>
             <div class="hint" id="pwdHint" aria-live="polite">至少 12 位，含大小写字母、数字和符号</div>
+            <ul class="pwd-rules hidden" id="pwdRules" data-m="signup update" aria-live="polite">
+              <li data-rule="len">至少 12 位</li>
+              <li data-rule="case">含大小写字母</li>
+              <li data-rule="num">含数字</li>
+              <li data-rule="sym">含特殊字符</li>
+            </ul>
           </div>
 
           <div class="field" data-m="verify">
@@ -675,7 +708,13 @@
 
   /* ---------- 表单：登录 / 注册 / 验证码 / 重置 ---------- */
   var SESSION_KEY = 'liorvix.auth.session.v1';
+  var OWNER_KEY = 'liorvix.auth.owner.v1';
   var LAST_EMAIL = 'liorvix.auth.last-email.v1';
+  var USER_STATE_KEYS = [
+    'lrx_app_ats', 'lrx_app_mock', 'lrx_app_saved', 'lrx_app_opt',
+    'lrx_app_matchcards', 'lrx_app_atsreal', 'lrx_app_off', 'lrx_app_filters',
+    'lrx_app_me', 'lrx_app_res', 'lrx_app_rescur', 'lrx_last_view_v1', 'lxr.jobs.cache.v2'
+  ];
   var $ = function(id){ return document.getElementById(id); };
   var $$ = function(sel){ return Array.prototype.slice.call(document.querySelectorAll(sel)); };
   var toastEl = $('toast'), toastTimer = null;
@@ -730,6 +769,12 @@
     /* 底部链接：登录态给「注册」，其它模式给「返回登录」 */
     $('footLink').classList.toggle('hidden', next !== 'login');
     $('modeNote').textContent = '';
+    $$('#authTabs [data-tab-mode]').forEach(function(tab){
+      var on = tab.getAttribute('data-tab-mode') === next;
+      tab.classList.toggle('on', on);
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    updatePwdRules();
 
     /* 人机验证只在这三种模式需要 */
     if (next === 'signup' || next === 'otp' || next === 'reset') ensureCaptcha();
@@ -778,9 +823,20 @@
       return s;
     } catch (e) { return null; }
   }
+  function clearUserCache(){
+    try {
+      USER_STATE_KEYS.forEach(function(k){ localStorage.removeItem(k); });
+      localStorage.removeItem(OWNER_KEY);
+    } catch (e) {}
+  }
   function saveSession(session){
     try {
+      var user = session && session.user;
+      var owner = String((user && (user.id || user.email)) || (session && session.user_id) || '').trim();
+      var prev = localStorage.getItem(OWNER_KEY) || '';
+      if (owner && prev && prev !== owner) clearUserCache();
       localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      if (owner) localStorage.setItem(OWNER_KEY, owner);
       if (pendingEmail) localStorage.setItem(LAST_EMAIL, pendingEmail);
     } catch (e) {}
   }
@@ -840,6 +896,21 @@
    [code, 'codeWrap', 'codeHint'], [username, 'usernameWrap', 'usernameHint']].forEach(function(row){
     if (row[0]) row[0].addEventListener('input', function(){ markErr($(row[1]), $(row[2]), false); });
   });
+  function updatePwdRules(){
+    var box = $('pwdRules');
+    if (!box) return;
+    var v = (pwd && pwd.value) || '';
+    var pass = {
+      len: v.length >= 12 && v.length <= 128 && !/\s/.test(v),
+      case: /[a-z]/.test(v) && /[A-Z]/.test(v),
+      num: /[0-9]/.test(v),
+      sym: /[^A-Za-z0-9]/.test(v)
+    };
+    $$('#pwdRules [data-rule]').forEach(function(li){
+      li.classList.toggle('ok', !!pass[li.getAttribute('data-rule')]);
+    });
+  }
+  if (pwd) pwd.addEventListener('input', updatePwdRules);
   if (code) {
     code.addEventListener('input', function(){
       this.value = this.value.replace(/\D/g, '').slice(0, 6);
@@ -905,6 +976,27 @@
     if (mode === 'update')  return doUpdate();
   });
 
+  var resendTimer = 0;
+  function startResendCooldown(secs){
+    var el = $('resend');
+    if (!el) return;
+    clearInterval(resendTimer);
+    var left = Math.max(1, Number(secs) || 60);
+    var paint = function(){
+      if (left <= 0) {
+        clearInterval(resendTimer);
+        el.classList.remove('is-cool');
+        el.setAttribute('aria-disabled', 'false');
+        el.textContent = '重新发送';
+        return;
+      }
+      el.classList.add('is-cool');
+      el.setAttribute('aria-disabled', 'true');
+      el.textContent = left + 's 后可重发';
+    };
+    paint();
+    resendTimer = setInterval(function(){ left -= 1; paint(); }, 1000);
+  }
   function resetCaptcha(){
     captchaPayload = null;
     if (captchaOn && widget) { try { widget.reset(); widget.verify(); } catch (e) {} }
@@ -935,6 +1027,7 @@
       verifyKind = 'signup';
       $('codeSent').textContent = '验证码已发到 ' + mail;
       setMode('verify');
+      startResendCooldown(60);
       say('验证码已发送，去邮箱收一下');
     }).catch(function(){ busy(false); say('网络异常，请稍后重试'); });
   }
@@ -949,6 +1042,7 @@
         verifyKind = 'otp';
         $('codeSent').textContent = '验证码已发到 ' + mail;
         setMode('verify');
+        startResendCooldown(60);
         say('验证码已发送，去邮箱收一下');
       })
       .catch(function(){ busy(false); say('网络异常，请稍后重试'); });
@@ -1001,12 +1095,17 @@
 
   /* ---------- 模式切换入口 ---------- */
   function on(id, fn){ var el = $(id); if (el) el.addEventListener('click', function(e){ e.preventDefault(); fn(); }); }
+  $$('#authTabs [data-tab-mode]').forEach(function(tab){
+    tab.addEventListener('click', function(){ setMode(tab.getAttribute('data-tab-mode') || 'login'); });
+  });
   on('toSignup', function(){ setMode('signup'); });
   on('toLogin',  function(){ setMode('login'); });
   on('toLogin2', function(){ setMode('login'); });
   on('toOtp',    function(){ setMode('otp'); });
   on('forgot',   function(){ setMode('reset'); });
   on('resend',   function(){
+    var el = $('resend');
+    if (el && el.classList.contains('is-cool')) return;
     var mail = ($('email').value || '').trim() || pendingEmail;
     if (!validEmail(mail)) { setMode(verifyKind === 'otp' ? 'otp' : 'signup'); return; }
     if (captchaOn && !captchaToken()) {
@@ -1017,7 +1116,7 @@
     pendingEmail = mail;
     if (verifyKind === 'otp') doSendOtp(mail);
     else api('/api/auth/resend', { email: mail, captchaToken: captchaToken() })
-      .then(function(r){ if (r.ok) { say('验证码已重新发送'); resetCaptcha(); } else fail(r, '发送失败'); })
+      .then(function(r){ if (r.ok) { startResendCooldown(60); say('验证码已重新发送'); resetCaptcha(); } else fail(r, '发送失败'); })
       .catch(function(){ say('网络异常'); });
   });
 
@@ -1046,6 +1145,7 @@
     $('signedOut').addEventListener('click', function(e){
       e.preventDefault();
       try { localStorage.removeItem(SESSION_KEY); } catch (err) {}
+      clearUserCache();
       bar.classList.add('hidden');
       say('已退出登录');
     });
