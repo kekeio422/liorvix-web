@@ -17,7 +17,7 @@ let webPort: number;
 let apiProc: ChildProcess;
 let webProc: ChildProcess;
 
-const BULK_JOBS = 62; // 去重后的岗位数（fixture 共 66 条，含 4 条完全重复）
+const BULK_SERVER_TOTAL = 66; // 首包 40 条分页下，未拉全前总数显示服务端 total（66）
 const FIRST_SCREEN = 20;
 
 test.beforeAll(async () => {
@@ -83,9 +83,9 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
 
     const cards = page.locator('#rows .job');
     await expect(cards, '首屏岗位卡数量').toHaveCount(FIRST_SCREEN);
-    await expect(page.locator('#cTot'), '总数（去重后）').toHaveText(String(BULK_JOBS));
+    await expect(page.locator('#cTot'), '总数（服务端分页口径）').toHaveText(String(BULK_SERVER_TOTAL));
     await expect(page.locator('#cShown'), '已展示 / 总数标注').toHaveText(
-      new RegExp(`已展示 ${FIRST_SCREEN} / 共 ${BULK_JOBS} 条`)
+      new RegExp(`已展示 ${FIRST_SCREEN} / 共 ${BULK_SERVER_TOTAL} 条`)
     );
 
     const companies = await companiesInDom(page);
@@ -113,7 +113,7 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     const cards = page.locator('#rows .job');
     await expect(cards, '加载更多后卡片数').toHaveCount(FIRST_SCREEN * 2);
     await expect(page.locator('#cShown')).toHaveText(
-      new RegExp(`已展示 ${FIRST_SCREEN * 2} / 共 ${BULK_JOBS} 条`)
+      new RegExp(`已展示 ${FIRST_SCREEN * 2} / 共 ${BULK_SERVER_TOTAL} 条`)
     );
 
     const keys = await cardKeys(page);

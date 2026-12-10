@@ -10,9 +10,8 @@
   'use strict';
 
   var SESSION_KEY = 'liorvix.auth.session.v1';
-  /* 无筛选首页取 100 条做交错展示，有搜索/筛选条件取 40 条（2×20）保证 1–2s 级响应，均走 lite=1。 */
-  var PAGE_SIZE = 100;
-  var FILTER_PAGE_SIZE = 40;
+  /* 每批取 40 条（2×20 条前端分页），兼顾去重/同公司 cap=2 交错与 1–2s 级首屏和筛选响应。 */
+  var PAGE_SIZE = 40;
 
   // One-time guard: a failed boot must be retryable without injecting app.js
   // twice (which would duplicate every listener bound inside its IIFE).
@@ -869,13 +868,9 @@
     );
   }
 
-  function pageSizeFor(filters) {
-    return hasServerFilters(filters) ? FILTER_PAGE_SIZE : PAGE_SIZE;
-  }
-
   function jobParams(filters, offset) {
     var params = new URLSearchParams();
-    params.set('limit', String(pageSizeFor(filters)));
+    params.set('limit', String(PAGE_SIZE));
     params.set('summary', '1');
     params.set('lite', '1');
     if (offset) params.set('offset', String(offset));
@@ -896,8 +891,7 @@
   }
 
   /* ---------- 首包 SWR：命中缓存立即出内容，后台再取最新一页 ----------
-     首包慢的根因是这一页数据本身大（100 条约 26–38s）。这里只缓存「无服务端筛选」
-     的首页结果：带筛选的数据换个条件就不成立，不能复用。
+     首包只缓存「无服务端筛选」的首页结果：带筛选的数据换个条件就不成立，不能复用。
      缓存 10 分钟过期即整条丢弃——过期后照常请求，不拿旧数据冒充新数据。
      缓存里同时留一份 logo 行，刷新后用缓存首屏时公司 logo 不丢。 */
   /* v2：岗位行换成服务端词表字段（cc / dir / kind / mode）后，v1 缓存的行是旧结构，直接作废 */
@@ -1024,7 +1018,6 @@
     }
     var activeFilters = currentFilters();
     var params = jobParams(activeFilters, current.length);
-    var activePageSize = pageSizeFor(activeFilters);
     var pending = api('/api/jobs?' + params.toString())
       .then(function (response) {
         return response.json();
@@ -1042,7 +1035,7 @@
           window.LXR.total = data.pagination.total;
           window.LXR.totalUnknown = Boolean(data.pagination.total_is_unknown);
         }
-        if (incoming.length < activePageSize && !window.LXR.totalUnknown) {
+        if (incoming.length < PAGE_SIZE && !window.LXR.totalUnknown) {
           window.LXR.total = current.length;
         }
         refreshIndex();

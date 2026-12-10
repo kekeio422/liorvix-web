@@ -665,25 +665,38 @@
     color:var(--muted);font-size:11px;font-weight:550;font-variant-numeric:tabular-nums;
   }
   .jfold-b:hover .jfold-x{border-color:var(--line-mid);color:var(--ink)}
+  @keyframes foldReveal{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
   .jfold.is-open{
     padding:10px 12px 12px;border:1px solid var(--line-mid);border-radius:16px;
     background:var(--sur-2);
   }
   .jfold.is-open>.jfold-b{
-    border-color:transparent;background:transparent;padding:4px 4px 10px;border-radius:8px;
+    position:sticky;top:8px;z-index:4;
+    border-color:transparent;background:var(--sur-2);padding:6px 6px 10px;border-radius:10px;
   }
   .jfold.is-open>.jfold-b:hover{background:var(--sur-gh)}
   .jfold.is-open .jfold-x{background:var(--sur-gh);border-color:var(--line)}
   .jfold-list{
     display:flex;flex-direction:column;gap:10px;min-width:0;
     margin-top:2px;padding-left:14px;border-left:2px solid var(--line-mid);
+    animation:foldReveal 180ms var(--ease-out) both;
   }
   .jfold-list .job{
-    box-shadow:none;border-color:var(--line-soft);background:var(--sur);
+    box-shadow:none;border-color:var(--line-soft);background:var(--sur);animation:none;
   }
   .jfold-list .job:hover{
     box-shadow:var(--shadow-card);border-color:var(--line);
   }
+  .jfold-foot{margin-top:2px}
+  .jfold-foot-b{
+    width:100%;padding:9px 12px;border-radius:10px;
+    border:1px solid var(--line-soft);background:var(--sur);
+    color:var(--muted);font-size:12px;font-weight:550;text-align:center;cursor:pointer;
+    transition:background var(--t-hover),border-color var(--t-hover),color var(--t-hover);
+  }
+  .jfold-foot-b b{color:var(--ink);font-weight:600}
+  .jfold-foot-b:hover{background:var(--sur-gh);border-color:var(--line);color:var(--ink)}
+  .jfold-foot-b:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
   .cshown{color:var(--muted)}
   .cshown::before{content:"·";margin:0 6px;color:var(--line-mid)}
   .jend{font-size:11px;color:var(--muted-2)}

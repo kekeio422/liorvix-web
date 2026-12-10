@@ -180,9 +180,8 @@ async function handle(req, res) {
 
   if (pathname === '/api/jobs' && method === 'GET') {
     const filtered = filterJobs(url.searchParams);
-    /* bridge.js 每批预取 200 条（去重 + 交错需要宽窗口）；这里与服务端口径一致，
-       夹到 1..200，旧的 limit=100 调用方行为不变。 */
-    const limit = Math.max(1, Math.min(Number(url.searchParams.get('limit')) || 100, 200));
+    /* 与生产路由统一默认 40 条，同时保留显式 ?limit=1..200。 */
+    const limit = Math.max(1, Math.min(Number(url.searchParams.get('limit')) || 40, 200));
     const rawOffset = url.searchParams.get('offset');
     const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
     const offset =

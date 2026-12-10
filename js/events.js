@@ -123,7 +123,9 @@ function handleMainClick(e) {
   }
 
   const fold = e.target.closest('[data-fold-co]');
-  if (fold) { toggleFold(fold.dataset.foldCo); return; }
+  if (fold) { toggleFold(fold.dataset.foldCo, fold, false); return; }
+  const foldClose = e.target.closest('[data-fold-close]');
+  if (foldClose) { toggleFold(foldClose.dataset.foldClose, foldClose, true); return; }
 
   const guestLogin = e.target.closest('#guestLogin');
   if (guestLogin) { go('me'); return; }

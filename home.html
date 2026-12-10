@@ -2075,7 +2075,7 @@ async function loadAll(){
   const fmtN=n=>n==null?'—':Number(n).toLocaleString('en-US');
   JOBS_STATE='loading'; JOBS_ERR=''; render(); rotateStop();
   try{
-    const res=await fetch('/api/jobs?limit='+(JOBS_LIMIT*8)+'&summary=1&sort=posted&'+JOBS_QUERY,{headers:{accept:'application/json'}});
+    const res=await fetch('/api/jobs?limit='+Math.min(JOBS_LIMIT*4,40)+'&summary=1&lite=1&sort=posted&'+JOBS_QUERY,{headers:{accept:'application/json'}});
     if(!res.ok) throw new Error('岗位接口 HTTP '+res.status);
     const data=await res.json();
     const raw=Array.isArray(data.jobs)?data.jobs:[];

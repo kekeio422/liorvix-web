@@ -163,6 +163,26 @@ jobs[3] = makeJob(jobs[3].id, COMPANIES[0], jobs[3].title, 3, {
   sponsor: 'explicit',
 });
 
+/* 按公司轮转交错排列，避免单家公司独占前 40 条（无需依赖 100 条预取窗口）。
+   同时保留 jobs[1] (#2002) 在前 20 条内以便验证缺失字段边界卡片。 */
+const interleaved = [];
+const byCompany = new Map();
+for (const job of jobs) {
+  if (!byCompany.has(job.company)) byCompany.set(job.company, []);
+  byCompany.get(job.company).push(job);
+}
+let remaining = true;
+while (remaining) {
+  remaining = false;
+  for (const list of byCompany.values()) {
+    if (list.length > 0) {
+      interleaved.push(list.shift());
+      if (list.length > 0) remaining = true;
+    }
+  }
+}
+jobs.splice(0, jobs.length, ...interleaved);
+
 /* 4 条完全重复（公司 + 标题 + 地点都相同，id 不同）：去重后不该出现在列表里 */
 const DUPLICATE_IDS = [2901, 2902, 2903, 2904];
 for (let d = 0; d < DUPLICATE_IDS.length; d += 1) {

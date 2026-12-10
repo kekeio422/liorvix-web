@@ -179,12 +179,22 @@ function totalInfo(deduped) {
   return { n: Math.max(deduped.length, lxr.total), unknown: false };
 }
 
-function foldHTML(co, extras, expanded) {
+const foldBuckets = new Map();
+
+function foldListInnerHTML(co, extras) {
+  return extras.map((extra) => jobHTML(extra)).join('')
+    + '<div class="jfold-foot">'
+    + '<button type="button" class="jfold-foot-b" data-fold-close="' + esc(co) + '">'
+    + '收起 <b>' + esc(co) + '</b> 的 ' + extras.length + ' 个岗位 ▴'
+    + '</button></div>';
+}
+
+function foldHTML(co, extras, expanded, batchKey) {
   const chevron = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
   const listHTML = expanded
-    ? '<div class="jfold-list">' + extras.map((extra) => jobHTML(extra)).join('') + '</div>'
+    ? '<div class="jfold-list">' + foldListInnerHTML(co, extras) + '</div>'
     : '';
-  return '<div class="jfold' + (expanded ? ' is-open' : '') + '">'
+  return '<div class="jfold' + (expanded ? ' is-open' : '') + '" data-fold-key="' + esc(batchKey) + '">'
     + '<button type="button" class="jfold-b" data-fold-co="' + esc(co) + '" aria-expanded="' + (expanded ? 'true' : 'false') + '">'
     + '<span class="jfold-i" aria-hidden="true">' + chevron + '</span>'
     + '<span class="jfold-t">' + (expanded
@@ -196,6 +206,7 @@ function foldHTML(co, extras, expanded) {
 
 function batchRows(ordered, shown) {
   const S = state.S;
+  foldBuckets.clear();
   let html = '';
   for (let start = 0; start < shown; start += PER) {
     const batch = ordered.slice(start, Math.min(shown, start + PER));
@@ -216,7 +227,9 @@ function batchRows(ordered, shown) {
       const extras = bucket.slice(2);
       if (n === 1 && extras.length) {
         const expanded = !!S.foldOpen[co];
-        html += foldHTML(co, extras, expanded);
+        const batchKey = start + '|' + co;
+        foldBuckets.set(batchKey, extras);
+        html += foldHTML(co, extras, expanded, batchKey);
       }
     });
   }
@@ -362,8 +375,9 @@ export function renderJobs() {
   if (guestBar) guestBar.hidden = !isGuestSession();
 }
 
-function wireRowLogos() {
-  $$('#rows .tile img').forEach((img) => {
+function wireRowLogos(root) {
+  const scope = root || $('#rows') || document;
+  Array.prototype.forEach.call(scope.querySelectorAll('.tile img'), (img) => {
     const tile = img.parentNode;
     const show = () => { img.classList.add('ok'); if (tile) tile.classList.add('ok'); };
     const fail = () => {
@@ -423,8 +437,45 @@ export function loadMoreJobs() {
   });
 }
 
-export function toggleFold(co) {
+export function toggleFold(co, triggerEl, scrollBack) {
   const S = state.S;
-  S.foldOpen[co] = !S.foldOpen[co];
-  renderJobs();
+  const expanded = !S.foldOpen[co];
+  S.foldOpen[co] = expanded;
+  const wrap = triggerEl && typeof triggerEl.closest === 'function' ? triggerEl.closest('.jfold') : null;
+  const batchKey = wrap ? wrap.getAttribute('data-fold-key') : '';
+  const extras = batchKey ? foldBuckets.get(batchKey) : null;
+  if (!wrap || !extras) {
+    renderJobs();
+    return;
+  }
+
+  wrap.classList.toggle('is-open', expanded);
+  const btn = wrap.querySelector('.jfold-b');
+  if (btn) {
+    btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    const titleEl = btn.querySelector('.jfold-t');
+    if (titleEl) {
+      titleEl.innerHTML = expanded
+        ? '<b>' + esc(co) + '</b> 的其他 ' + extras.length + ' 个岗位'
+        : '更多来自 <b>' + esc(co) + '</b>（' + extras.length + ' 个岗位）';
+    }
+    const actionEl = btn.querySelector('.jfold-x');
+    if (actionEl) actionEl.textContent = expanded ? '收起' : '展开';
+  }
+
+  const prevList = wrap.querySelector('.jfold-list');
+  if (prevList) prevList.remove();
+
+  if (expanded) {
+    const list = document.createElement('div');
+    list.className = 'jfold-list';
+    list.innerHTML = foldListInnerHTML(co, extras);
+    wrap.appendChild(list);
+    wireRowLogos(list);
+  } else if (scrollBack) {
+    const rect = wrap.getBoundingClientRect();
+    if (rect.top < 72 || rect.top > window.innerHeight - 60) {
+      wrap.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }
 }
