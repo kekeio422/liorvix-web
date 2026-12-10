@@ -709,6 +709,7 @@
   /* ---------- 表单：登录 / 注册 / 验证码 / 重置 ---------- */
   var SESSION_KEY = 'liorvix.auth.session.v1';
   var OWNER_KEY = 'liorvix.auth.owner.v1';
+  var LOGGED_OUT_KEY = 'liorvix.auth.logged_out.v1';
   var LAST_EMAIL = 'liorvix.auth.last-email.v1';
   var USER_STATE_KEYS = [
     'lrx_app_ats', 'lrx_app_mock', 'lrx_app_saved', 'lrx_app_opt',
@@ -835,6 +836,7 @@
       var owner = String((user && (user.id || user.email)) || (session && session.user_id) || '').trim();
       var prev = localStorage.getItem(OWNER_KEY) || '';
       if (owner && prev && prev !== owner) clearUserCache();
+      localStorage.removeItem(LOGGED_OUT_KEY);
       localStorage.setItem(SESSION_KEY, JSON.stringify(session));
       if (owner) localStorage.setItem(OWNER_KEY, owner);
       if (pendingEmail) localStorage.setItem(LAST_EMAIL, pendingEmail);
@@ -1144,7 +1146,10 @@
     $('signedGo').addEventListener('click', function(e){ e.preventDefault(); goTo(safeNext()); });
     $('signedOut').addEventListener('click', function(e){
       e.preventDefault();
-      try { localStorage.removeItem(SESSION_KEY); } catch (err) {}
+      try {
+        localStorage.removeItem(SESSION_KEY);
+        localStorage.setItem(LOGGED_OUT_KEY, '1');
+      } catch (err) {}
       clearUserCache();
       bar.classList.add('hidden');
       say('已退出登录');

@@ -183,3 +183,45 @@ test('游客模式：设置页显示去登录，游客横幅按钮跳 /login?nex
   await page.locator('#guestLogin').click();
   await page.waitForURL('**/login?next=*');
 });
+
+test('本地 dev 回退（local-dev@localhost）与退出登录后不再自动恢复登录态', async ({ page, diagnostics }) => {
+  // 模拟本地 Next 后端在无 Bearer 时回落到 local-dev@localhost
+  await page.route('**/api/account/profile', (route) =>
+    route.fulfill({ json: { data: { id: 'dev-1', email: 'local-dev@localhost', displayName: 'Local Dev' } } })
+  );
+  await page.route('**/api/favorites', (route) =>
+    route.fulfill({ json: { favorites: [{ job_id: 1001 }] } })
+  );
+
+  // 1) 无 session 时，绝不把 local-dev@localhost 当作已登录：#guestBar、左下角、设置页三处完全一致显示游客态
+  await page.goto(`http://127.0.0.1:${webPort}/app#jobs`);
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await page.waitForSelector('#rows .job');
+
+  await expect(page.locator('#guestBar')).toBeVisible();
+  await expect(page.locator('.suser .nm')).toHaveText('未登录');
+  await page.locator('.nv[data-go="set"]').click();
+  await expect(page.locator('#setMail')).toHaveText('当前为游客模式');
+  await expect(page.locator('#btnLogout')).toHaveText('去登录');
+
+  // 2) 模拟曾经退出过登录（logged_out = '1'）：返回 /app 不会再拉取私密接口，三处继续保持未登录
+  await page.addInitScript(() => {
+    localStorage.setItem('liorvix.auth.logged_out.v1', '1');
+  });
+  let profileCalledAfterLogout = false;
+  await page.route('**/api/account/profile', (route) => {
+    profileCalledAfterLogout = true;
+    return route.fulfill({ json: { data: { id: 'dev-1', email: 'local-dev@localhost' } } });
+  });
+
+  await page.goto(`http://127.0.0.1:${webPort}/app#jobs`);
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await page.waitForSelector('#rows .job');
+
+  expect(profileCalledAfterLogout, '退出登录后不应再请求 /api/account/profile').toBe(false);
+  await expect(page.locator('#guestBar')).toBeVisible();
+  await expect(page.locator('.suser .nm')).toHaveText('未登录');
+
+  await settle(page);
+  expectCleanConsole(diagnostics);
+});

@@ -145,6 +145,8 @@ export function paintMe() {
   const setAuthTitle = $('#setAuthTitle');
   const setAuthDesc = $('#setAuthDesc');
   const btnLogout = $('#btnLogout');
+  const guestBar = $('#guestBar');
+  if (guestBar) guestBar.hidden = signedIn;
   if (setAuthTitle) setAuthTitle.textContent = signedIn ? '退出登录' : '登录 / 注册';
   if (setAuthDesc) {
     setAuthDesc.textContent = signedIn

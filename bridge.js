@@ -11,6 +11,7 @@
 
   var SESSION_KEY = 'liorvix.auth.session.v1';
   var OWNER_KEY = 'liorvix.auth.owner.v1';
+  var LOGGED_OUT_KEY = 'liorvix.auth.logged_out.v1';
   var USER_STATE_KEYS = [
     'lrx_app_ats',
     'lrx_app_mock',
@@ -184,8 +185,32 @@
     } catch (e) {}
   }
 
+  function isExplicitlyLoggedOut() {
+    try {
+      return localStorage.getItem(LOGGED_OUT_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function setLoggedOut(on) {
+    try {
+      if (on) localStorage.setItem(LOGGED_OUT_KEY, '1');
+      else localStorage.removeItem(LOGGED_OUT_KEY);
+    } catch (e) {}
+  }
+
+  function isLocalDevProfile(profile) {
+    return Boolean(profile && String(profile.email || '').trim().toLowerCase() === 'local-dev@localhost');
+  }
+
+  function shouldSkipGuestLocalDev() {
+    return !readSession() && (isExplicitlyLoggedOut() || Boolean(window.LXR && window.LXR._localDevIgnored));
+  }
+
   function writeSession(session) {
     try {
+      setLoggedOut(false);
       localStorage.setItem(SESSION_KEY, JSON.stringify(session));
       var owner = ownerOfSession(session);
       if (owner) localStorage.setItem(OWNER_KEY, owner);
@@ -338,7 +363,9 @@
     return Promise.race([revoke, timeout]).then(function () {
       removeSession();
       clearUserState();
+      setLoggedOut(true);
       if (window.LXR) {
+        window.LXR._localDevIgnored = false;
         window.LXR.profile = null;
         window.LXR.meProfile = null;
         window.LXR.credits = null;
@@ -1008,12 +1035,36 @@
     return poll();
   }
 
+  function clearUserSlicesAsGuest() {
+    if (!window.LXR) return;
+    window.LXR.profile = null;
+    window.LXR.meProfile = null;
+    window.LXR.credits = null;
+    window.LXR.creditsReady = false;
+    window.LXR.resumeItems = [];
+    window.LXR.resumesReady = false;
+    window.LXR.favoriteIds = new Set();
+    window.LXR.favoritesReady = true;
+    refreshSavedKeys();
+    emit('lxr:profile', { profile: null });
+    emit('lxr:credits', { error: true });
+    emit('lxr:resumes', { items: [], profile: null });
+    emit('lxr:favorites', { ids: [] });
+  }
+
   function loadCredits() {
+    if (shouldSkipGuestLocalDev()) {
+      window.LXR.credits = null;
+      window.LXR.creditsReady = false;
+      emit('lxr:credits', { error: true });
+      return Promise.resolve(null);
+    }
     return api('/api/credits', { optionalAuth: true })
       .then(function (response) {
         return response.json();
       })
       .then(function (payload) {
+        if (shouldSkipGuestLocalDev()) return null;
         var data = payload && payload.data ? payload.data : payload;
         window.LXR.credits = data || null;
         window.LXR.creditsReady = true;
@@ -1030,12 +1081,24 @@
   }
 
   function loadProfile() {
+    if (!readSession() && isExplicitlyLoggedOut()) {
+      window.LXR.profile = null;
+      emit('lxr:profile', { profile: null });
+      return Promise.resolve(null);
+    }
     return api('/api/account/profile', { optionalAuth: true })
       .then(function (response) {
         return response.json();
       })
       .then(function (payload) {
-        window.LXR.profile = payload && payload.data ? payload.data : payload;
+        var profile = payload && payload.data ? payload.data : payload;
+        if (!readSession() && isLocalDevProfile(profile)) {
+          window.LXR._localDevIgnored = true;
+          clearUserSlicesAsGuest();
+          return null;
+        }
+        window.LXR._localDevIgnored = false;
+        window.LXR.profile = profile;
         emit('lxr:profile', { profile: window.LXR.profile });
         return window.LXR.profile;
       })
@@ -1048,11 +1111,19 @@
   }
 
   function loadResumes() {
+    if (shouldSkipGuestLocalDev()) {
+      window.LXR.resumeItems = [];
+      window.LXR.meProfile = null;
+      window.LXR.resumesReady = false;
+      emit('lxr:resumes', { items: [], profile: null });
+      return Promise.resolve([]);
+    }
     return api('/api/resume', { optionalAuth: true })
       .then(function (response) {
         return response.json();
       })
       .then(function (data) {
+        if (shouldSkipGuestLocalDev()) return [];
         var resumes = data.resumes || [];
         var items = resumes.map(mapResume);
         var primary = resumes.filter(function (resume) { return resume.is_primary; })[0] || resumes[0];
@@ -1072,11 +1143,19 @@
   }
 
   function loadFavorites() {
+    if (shouldSkipGuestLocalDev()) {
+      window.LXR.favoriteIds = new Set();
+      window.LXR.favoritesReady = true;
+      refreshSavedKeys();
+      emit('lxr:favorites', { ids: [] });
+      return Promise.resolve(window.LXR.favoriteIds);
+    }
     return api('/api/favorites', { optionalAuth: true })
       .then(function (response) {
         return response.json();
       })
       .then(function (data) {
+        if (shouldSkipGuestLocalDev()) return new Set();
         var ids = new Set(
           (data.favorites || []).map(function (favorite) {
             return String(favorite.job_id);
@@ -1513,7 +1592,20 @@
         throw error;
       });
 
-    var rest = Promise.all([loadFavorites(), loadProfile(), loadCredits(), loadResumes()]);
+    var rest;
+    if (readSession()) {
+      rest = Promise.all([loadFavorites(), loadProfile(), loadCredits(), loadResumes()]);
+    } else if (isExplicitlyLoggedOut()) {
+      clearUserSlicesAsGuest();
+      rest = Promise.resolve([]);
+    } else {
+      rest = loadProfile().then(function (profile) {
+        if (!profile || (window.LXR && window.LXR._localDevIgnored)) {
+          return [];
+        }
+        return Promise.all([loadFavorites(), loadCredits(), loadResumes()]);
+      });
+    }
 
     return Promise.all([jobs, rest])
       .then(function () {
@@ -1534,7 +1626,15 @@
   }
 
   function boot(warm) {
-    ensureSessionIsolation(readSession());
+    var session = readSession();
+    if (session) {
+      setLoggedOut(false);
+      ensureSessionIsolation(session);
+    } else {
+      try {
+        if (localStorage.getItem(OWNER_KEY)) clearUserState();
+      } catch (e) {}
+    }
     /* 先试缓存：命中时入口脚本读到的是「已有数据」，首屏直接出内容、不闪骨架。 */
     if (warm === undefined) warm = tryWarmJobs();
     loadApp();
