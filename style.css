@@ -2829,5 +2829,74 @@
     .jdco-facts[data-cols="4"] .jdco-fact:nth-last-child(-n+2),
     .jdco-facts[data-cols="3"] .jdco-fact:last-child{border-bottom:0}
     .jdco-body{padding:14px 15px}
-    .jdco-foot{padding:10px 15px}
+    .jdfoot,.jdco-foot{padding:10px 15px}
   }
+
+  /* ==================================================== 就地登录弹层 & 2 步新手引导 */
+  .amdlg{width:min(440px,100%);padding:22px 24px 20px}
+  .amdlg h3,.obdlg h3{margin-top:8px;font-size:19px;font-weight:600;letter-spacing:-.02em;color:var(--ink)}
+  .amdlg p,.obdlg p{margin-top:6px;font-size:12.5px;line-height:1.6;color:var(--muted)}
+  .am-oauth{display:grid;grid-template-columns:1.3fr 1fr;gap:8px;margin-top:16px}
+  .am-obtn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 12px;
+    border-radius:10px;border:1px solid var(--line-mid);background:var(--sur);color:var(--ink);
+    font-size:12.5px;font-weight:500;cursor:pointer;
+    transition:background var(--t-hover),border-color var(--t-hover),transform 100ms var(--ease-out);
+  }
+  .am-obtn:hover{background:var(--sur-h);border-color:var(--line-strong)}
+  .am-obtn:active{transform:scale(.985)}
+  .am-obtn svg{width:16px;height:16px;flex:0 0 16px}
+  .am-or{
+    display:flex;align-items:center;gap:10px;margin:16px 0 12px;
+    font-size:11px;color:var(--muted-2);
+  }
+  .am-or::before,.am-or::after{content:"";flex:1;height:1px;background:var(--line-soft)}
+  .am-row{display:flex;align-items:center;gap:8px}
+  .am-inp{
+    flex:1 1 auto;min-width:0;height:38px;padding:0 12px;border-radius:10px;
+    border:1px solid var(--field-line);background:var(--field);color:var(--ink);font-size:13px;outline:none;
+    transition:background var(--t-hover),border-color var(--t-hover),box-shadow var(--t-hover);
+  }
+  .am-inp:focus{background:var(--sur);border-color:var(--ink);box-shadow:var(--ring-focus)}
+  .am-code{font-family:var(--mono);letter-spacing:.14em}
+  .am-sent{font-size:12px;color:var(--muted);margin-bottom:8px}
+  .am-sent b{color:var(--ink)}
+  .am-subacts{display:flex;align-items:center;justify-content:space-between;margin-top:10px}
+  .am-lnk{
+    font-size:12px;color:var(--muted);cursor:pointer;background:none;border:0;padding:0;
+    border-bottom:1px solid var(--line-mid);
+  }
+  .am-lnk:hover:not(:disabled){color:var(--ink);border-bottom-color:var(--ink)}
+  .am-lnk:disabled{opacity:.55;cursor:default;border-bottom-color:transparent}
+  .am-msg{margin-top:10px;font-size:12px;line-height:1.5;color:var(--muted)}
+  .am-msg.is-err{color:var(--err-fg)}
+  .am-msg[hidden],#amStepEmail[hidden],#amStepCode[hidden],#obStep1[hidden],#obStep2[hidden]{display:none}
+  .am-foot{
+    margin-top:16px;padding-top:12px;border-top:1px solid var(--line-soft);
+    display:flex;justify-content:center;
+  }
+  .am-foot a{font-size:12px;color:var(--muted);text-decoration:none}
+  .am-foot a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+
+  .obdlg{width:min(520px,100%);padding:22px 24px}
+  .ob-dots{display:flex;align-items:center;gap:5px;margin-left:auto;margin-right:8px}
+  .ob-dots i{width:14px;height:4px;border-radius:9999px;background:var(--line-mid);display:block;transition:background var(--t-hover),width var(--t-hover)}
+  .ob-dots i.on{width:24px;background:var(--ink)}
+  html[data-theme="dark"] .ob-dots i.on{background:var(--lime)}
+  .ob-grp{margin-top:16px}
+  .ob-lbl{font-size:11.5px;font-weight:600;color:var(--muted-2);margin-bottom:8px}
+  .ob-chips{display:flex;flex-wrap:wrap;gap:8px}
+  .ob-chip{
+    height:32px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--sur-2);
+    color:var(--muted);font-size:12px;font-weight:500;cursor:pointer;
+    transition:background var(--t-hover),border-color var(--t-hover),color var(--t-hover),transform 100ms var(--ease-out);
+  }
+  .ob-chip:hover{border-color:var(--line-strong);color:var(--ink)}
+  .ob-chip:active{transform:scale(.97)}
+  .ob-chip.on{background:var(--lime);border-color:var(--lime-deep);color:var(--on-lime);font-weight:600}
+  .ob-drop{
+    margin-top:18px;padding:24px 18px;border:1.5px dashed var(--line-mid);border-radius:12px;
+    background:var(--sur-2);display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;
+  }
+  .ob-drop span{font-size:11.5px;color:var(--muted-2)}
+  .obdlg .btns{margin-top:20px;display:flex;justify-content:flex-end;gap:8px}

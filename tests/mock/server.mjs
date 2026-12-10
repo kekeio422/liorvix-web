@@ -568,6 +568,23 @@ async function handle(req, res) {
     return;
   }
 
+  if (pathname === '/api/auth/me' && method === 'GET') {
+    const user = (profile && profile.data) || {};
+    sendJson(req, res, 200, {
+      authenticated: true,
+      user: {
+        id: user.id || 'demo-user',
+        email: user.email || 'demo@example.com',
+        displayName: user.displayName || 'Demo',
+        avatarUrl: user.avatarUrl || null,
+        preferredRegion: 'US',
+      },
+      hasResume: true,
+      onboardingCompleted: true,
+    });
+    return;
+  }
+
   if (pathname === '/api/account/profile' && method === 'GET') {
     sendJson(req, res, 200, profile);
     return;

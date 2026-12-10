@@ -6,7 +6,10 @@ import {
   isGuestSession, guestShuffle,
 } from './state.js';
 import { $, go, toast, renderPoints, initTheme, initSidebar, initSet, LAST_VIEW_KEY } from './ui.js';
-import { paintBadges, renderQueue } from './queue.js';
+import { paintBadges, renderQueue, toggleSaved, isDone } from './queue.js';
+import { openAsk } from './queue-modals.js';
+import { initAuthModal, resumePendingAction } from './auth-modal.js';
+import { initOnboarding, maybeShowOnboarding } from './onboarding.js';
 import {
   renderFilterBody, syncVisaUI, syncFilterMode, closeFilters, jobsHash,
   parseJobsHash, applyHashFilters, applyServerFilters, activeFilters,
@@ -19,7 +22,7 @@ import { renderRes } from './resume.js';
 import {
   meData, applyBridgeProfile, paintMe, syncMeCard, saveParsedProfile, applyResumeFilters, initMe,
 } from './me.js';
-import { renderMatch, renderMatchBalance } from './match.js';
+import { startMatch, renderMatch, renderMatchBalance } from './match.js';
 import { initEvents } from './events.js';
 
 if (window.LXR) window.LXR._moduleEntry = true;
@@ -48,6 +51,40 @@ initTheme();
 initSidebar();
 initEvents();
 initFilterDock();
+
+function resumeHandlers() {
+  return {
+    toggleSaved: (k, id) => toggleSaved(k, null, id),
+    openAts: (k) => {
+      if (isDone('ats', k)) { go('ats'); openRunner('ats', k); }
+      else openAsk('ats', k);
+    },
+    openMock: (k) => {
+      if (isDone('mock', k)) { go('mock'); openRunner('mock', k); }
+      else openAsk('mock', k);
+    },
+    startMatch: () => startMatch(),
+  };
+}
+
+let postAuthChecksDone = false;
+function runPostAuthHooks() {
+  if (isGuestSession()) return;
+  const lxr = window.LXR;
+  if (!lxr) return;
+  if (lxr.jobsReady && !postAuthChecksDone && (lxr.resumesReady || lxr.authMe?.authenticated)) {
+    postAuthChecksDone = true;
+    resumePendingAction(resumeHandlers());
+    maybeShowOnboarding();
+  }
+}
+
+initAuthModal(() => {
+  postAuthChecksDone = false;
+  refreshBridgeState('data');
+  runPostAuthHooks();
+});
+initOnboarding();
 
 let resumeAutoApplied = false;
 
@@ -143,6 +180,7 @@ function refreshBridgeState(mode) {
   renderRes();
   renderMatchBalance();
   if (state.view === 'match') renderMatch();
+  runPostAuthHooks();
   syncStamp = stampOf();
 }
 
@@ -158,7 +196,7 @@ function scheduleBridgeRefresh(mode) {
   }, 32);
 }
 
-['lxr:jobs', 'lxr:favorites', 'lxr:profile', 'lxr:credits', 'lxr:resumes', 'lxr:bootstrap'].forEach((name) => {
+['lxr:jobs', 'lxr:favorites', 'lxr:profile', 'lxr:credits', 'lxr:resumes', 'lxr:bootstrap', 'lxr:auth'].forEach((name) => {
   window.addEventListener(name, () => {
     scheduleBridgeRefresh(name === 'lxr:jobs' ? 'jobs' : 'data');
   });

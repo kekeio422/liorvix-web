@@ -3,6 +3,7 @@ import {
   state, K_SET, K_REAL_ATS, K_RES_CUR, PER, PPL, lsGet, lsSet, resById, isGuestSession,
 } from './state.js';
 import { $, $$, go, toast, renderPoints, applyMini, syncSearchUI } from './ui.js';
+import { requireAuth, openAuthModal, closeAuthModal } from './auth-modal.js';
 import {
   dOpen, dAll, oOpen, qTab, qPage, isDone, qItemOf, persist, toggleSaved, renderQueue,
 } from './queue.js';
@@ -89,7 +90,14 @@ function handleMainClick(e) {
   if (t) { e.preventDefault(); go(t.dataset.go); return; }
 
   const mstart = e.target.closest('[data-mstart]');
-  if (mstart) { if (!mstart.disabled) startMatch(); return; }
+  if (mstart) {
+    if (!mstart.disabled) {
+      requireAuth({ type: 'match' }, '登录后即可根据你的简历与求职意向进行 AI 选岗', () => {
+        startMatch();
+      });
+    }
+    return;
+  }
   if (e.target.closest('[data-mcancel]')) { cancelMatch(); return; }
   const mexpl = e.target.closest('[data-mexplain]');
   if (mexpl) { if (!mexpl.disabled) explainMatchPending(); return; }
@@ -129,26 +137,29 @@ function handleMainClick(e) {
 
   const guestLogin = e.target.closest('#guestLogin');
   if (guestLogin) {
-    if (isGuestSession()) {
-      const target = window.LXR && typeof window.LXR.loginUrl === 'function'
-        ? window.LXR.loginUrl()
-        : '/login?next=' + encodeURIComponent(location.pathname + location.search + location.hash);
-      location.href = target;
-    } else {
+    requireAuth({ type: 'resume' }, '登录后即可上传简历并按求职方向精准匹配岗位', () => {
       go('resume');
-    }
+    });
     return;
   }
 
   const save = e.target.closest('[data-save]');
-  if (save) { toggleSaved(save.dataset.save); return; }
+  if (save) {
+    const sk = save.dataset.save;
+    requireAuth({ type: 'save', k: sk }, '登录后即可跨设备收藏岗位并同步申请进度', () => {
+      toggleSaved(sk);
+    });
+    return;
+  }
 
   const ats = e.target.closest('[data-ats]');
   if (ats) {
     const ak = ats.dataset.ats;
     if (offJobs.has(ak) && !ats.classList.contains('done')) { toast('该岗位已下线，不能再做 ATS 优化'); return; }
-    if (ats.classList.contains('done')) { go('ats'); openRunner('ats', ak); }
-    else openAsk('ats', ak);
+    requireAuth({ type: 'ats', k: ak }, '登录后即可针对该岗位生成 ATS 简历优化方案', () => {
+      if (ats.classList.contains('done')) { go('ats'); openRunner('ats', ak); }
+      else openAsk('ats', ak);
+    });
     return;
   }
 
@@ -156,8 +167,10 @@ function handleMainClick(e) {
   if (mck) {
     const mk = mck.dataset.mock;
     if (offJobs.has(mk) && !isDone('mock', mk)) { toast('该岗位已下线，不能再做 AI Mock'); return; }
-    if (isDone('mock', mk)) { go('mock'); openRunner('mock', mk); }
-    else openAsk('mock', mk);
+    requireAuth({ type: 'mock', k: mk }, '登录后即可开始该岗位的 AI 模拟面试', () => {
+      if (isDone('mock', mk)) { go('mock'); openRunner('mock', mk); }
+      else openAsk('mock', mk);
+    });
     return;
   }
 
@@ -166,14 +179,16 @@ function handleMainClick(e) {
   if (e.target.closest('[data-jdsave]')) {
     const ctxS = getJobCtx();
     if (!ctxS || !ctxS.k) return;
-    toggleSaved(ctxS.k, (next) => {
-      const btn = $('#jobDlg [data-jdsave]');
-      if (!btn) return;
-      btn.classList.toggle('on', next);
-      btn.setAttribute('aria-pressed', next ? 'true' : 'false');
-      const lbl = btn.querySelector('span');
-      if (lbl) lbl.textContent = next ? '已收藏' : '收藏';
-    }, ctxS.id);
+    requireAuth({ type: 'save', k: ctxS.k, id: ctxS.id }, '登录后即可收藏该岗位并同步到多设备', () => {
+      toggleSaved(ctxS.k, (next) => {
+        const btn = $('#jobDlg [data-jdsave]');
+        if (!btn) return;
+        btn.classList.toggle('on', next);
+        btn.setAttribute('aria-pressed', next ? 'true' : 'false');
+        const lbl = btn.querySelector('span');
+        if (lbl) lbl.textContent = next ? '已收藏' : '收藏';
+      }, ctxS.id);
+    });
     return;
   }
   if (e.target.closest('[data-jdapply]')) {
@@ -189,8 +204,10 @@ function handleMainClick(e) {
     if (!ctxT || !ctxT.k) return;
     const jdAtsK = ctxT.k;
     closeJob();
-    if (isDone('ats', jdAtsK)) { go('ats'); openRunner('ats', jdAtsK); }
-    else openAsk('ats', jdAtsK);
+    requireAuth({ type: 'ats', k: jdAtsK }, '登录后即可针对该岗位生成 ATS 简历优化方案', () => {
+      if (isDone('ats', jdAtsK)) { go('ats'); openRunner('ats', jdAtsK); }
+      else openAsk('ats', jdAtsK);
+    });
     return;
   }
   if (e.target.closest('[data-jdmock]')) {
@@ -198,8 +215,10 @@ function handleMainClick(e) {
     if (!ctxM || !ctxM.k) return;
     const jdMockK = ctxM.k;
     closeJob();
-    if (isDone('mock', jdMockK)) { go('mock'); openRunner('mock', jdMockK); }
-    else openAsk('mock', jdMockK);
+    requireAuth({ type: 'mock', k: jdMockK }, '登录后即可开始该岗位的 AI 模拟面试', () => {
+      if (isDone('mock', jdMockK)) { go('mock'); openRunner('mock', jdMockK); }
+      else openAsk('mock', jdMockK);
+    });
     return;
   }
   if (e.target.closest('[data-jdresume]')) { closeJob(); go('resume'); return; }
@@ -444,6 +463,7 @@ export function initEvents() {
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if ($('#authMask')?.classList.contains('on')) closeAuthModal(false);
       if (getJobCtx()) closeJob();
       closeAsk();
       $('#pop').classList.remove('on');
@@ -601,10 +621,7 @@ export function initEvents() {
   $('#pvMask').addEventListener('click', function (e) { if (e.target === this) closePv(); });
   $('#btnLogout').addEventListener('click', () => {
     if (isGuestSession()) {
-      const target = window.LXR && typeof window.LXR.loginUrl === 'function'
-        ? window.LXR.loginUrl()
-        : '/login?next=' + encodeURIComponent(location.pathname + location.search + location.hash);
-      location.href = target;
+      openAuthModal('登录后可跨设备同步简历、收藏与优化记录');
       return;
     }
     if (window.LXR && typeof window.LXR.signOut === 'function') {

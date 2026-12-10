@@ -366,6 +366,7 @@
       setLoggedOut(true);
       if (window.LXR) {
         window.LXR._localDevIgnored = false;
+        window.LXR.authMe = { authenticated: false, user: null, hasResume: false, onboardingCompleted: false };
         window.LXR.profile = null;
         window.LXR.meProfile = null;
         window.LXR.credits = null;
@@ -1543,11 +1544,101 @@
     document.body.appendChild(script);
   }
 
+  function loadAuthMe() {
+    var headers = new Headers();
+    var accessToken = token();
+    if (accessToken) headers.set('Authorization', 'Bearer ' + accessToken);
+    return fetch(apiUrl('/api/auth/me'), {
+      headers: headers,
+      credentials: 'same-origin',
+      cache: 'no-store',
+    })
+      .then(function (response) {
+        if (!response.ok) return null;
+        return response.json().catch(function () {
+          return null;
+        });
+      })
+      .then(function (data) {
+        if (!data || typeof data.authenticated !== 'boolean') return null;
+        window.LXR.authMe = data;
+        return data;
+      })
+      .catch(function () {
+        return null;
+      });
+  }
+
+  function postAuthJson(path, body) {
+    return fetch(apiUrl(path), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(body || {}),
+    }).then(function (response) {
+      return response.json().catch(function () {
+        return {};
+      }).then(function (data) {
+        return { ok: response.ok, status: response.status, data: data || {} };
+      });
+    });
+  }
+
+  function sendOtp(email, captchaToken) {
+    return postAuthJson('/api/auth/otp', { email: email, captchaToken: captchaToken || null });
+  }
+
+  function verifyOtp(email, otpToken) {
+    return postAuthJson('/api/auth/otp/verify', { email: email, token: otpToken }).then(function (res) {
+      if (res.ok && res.data && res.data.session) {
+        ensureSessionIsolation(res.data.session);
+        writeSession(res.data.session);
+        window.LXR._localDevIgnored = false;
+        emit('lxr:auth', { signedIn: true, session: res.data.session });
+      }
+      return res;
+    });
+  }
+
+  function startOAuth(provider, nextPath) {
+    return loadAuthConfig().then(function (cfg) {
+      if (!cfg || !cfg.url || !cfg.anonKey) {
+        return { ok: false, error: '第三方登录配置不可用' };
+      }
+      var backTarget = nextPath || (location.pathname + location.search + location.hash);
+      var callbackUrl = location.origin + '/auth/callback?next=' + encodeURIComponent(backTarget);
+      location.href =
+        String(cfg.url).replace(/\/+$/, '') +
+        '/auth/v1/authorize?provider=' +
+        encodeURIComponent(provider) +
+        '&redirect_to=' +
+        encodeURIComponent(callbackUrl);
+      return { ok: true };
+    });
+  }
+
+  function reloadUserData() {
+    window.LXR._localDevIgnored = false;
+    return Promise.all([
+      loadAuthMe(),
+      loadFavorites(),
+      loadProfile(),
+      loadCredits(),
+      loadResumes(),
+    ]).then(function () {
+      window.LXR.bootstrap = bootstrapPayload();
+      emit('lxr:auth', { signedIn: true });
+      emit('lxr:bootstrap', window.LXR.bootstrap);
+      return window.LXR.bootstrap;
+    });
+  }
+
   // Snapshot handed to app.js on `lxr:bootstrap`. The same values stay on
   // window.LXR, so a late listener can rebuild state from LXR alone.
   function bootstrapPayload() {
     return {
       at: Date.now(),
+      authMe: window.LXR.authMe,
       jobs: window.LXR.jobs,
       jobsReady: window.LXR.jobsReady === true,
       jobsError: window.LXR.jobsError || null,
@@ -1593,17 +1684,28 @@
       });
 
     var rest;
-    if (readSession()) {
-      rest = Promise.all([loadFavorites(), loadProfile(), loadCredits(), loadResumes()]);
-    } else if (isExplicitlyLoggedOut()) {
+    if (isExplicitlyLoggedOut() && !readSession()) {
+      window.LXR.authMe = { authenticated: false, user: null, hasResume: false, onboardingCompleted: false };
       clearUserSlicesAsGuest();
       rest = Promise.resolve([]);
     } else {
-      rest = loadProfile().then(function (profile) {
-        if (!profile || (window.LXR && window.LXR._localDevIgnored)) {
-          return [];
+      rest = loadAuthMe().then(function (me) {
+        if (me && typeof me.authenticated === 'boolean') {
+          if (!me.authenticated) {
+            clearUserSlicesAsGuest();
+            return [];
+          }
+          return Promise.all([loadFavorites(), loadProfile(), loadCredits(), loadResumes()]);
         }
-        return Promise.all([loadFavorites(), loadCredits(), loadResumes()]);
+        if (readSession()) {
+          return Promise.all([loadFavorites(), loadProfile(), loadCredits(), loadResumes()]);
+        }
+        return loadProfile().then(function (profile) {
+          if (!profile || (window.LXR && window.LXR._localDevIgnored)) {
+            return [];
+          }
+          return Promise.all([loadFavorites(), loadCredits(), loadResumes()]);
+        });
       });
     }
 
@@ -1646,8 +1748,17 @@
     token: token,
     readSession: readSession,
     isSignedIn: function () {
+      if (window.LXR && window.LXR.authMe && typeof window.LXR.authMe.authenticated === 'boolean') {
+        return window.LXR.authMe.authenticated || Boolean(readSession());
+      }
       return Boolean(readSession() || (window.LXR && window.LXR.profile));
     },
+    authMe: null,
+    loadAuthConfig: loadAuthConfig,
+    sendOtp: sendOtp,
+    verifyOtp: verifyOtp,
+    startOAuth: startOAuth,
+    reloadUserData: reloadUserData,
     refreshSession: refreshSession,
     signOut: signOut,
     loginUrl: loginUrl,

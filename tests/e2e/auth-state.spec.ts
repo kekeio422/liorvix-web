@@ -159,7 +159,10 @@ test('127.0.0.1 发送 Bearer、401 自动 refresh_token 刷新与切号隔离',
 });
 
 test('游客模式：设置页显示去登录，游客横幅按钮跳 /login?next=...', async ({ page }) => {
-  // 模拟真实无登录态后端返回 401（optionalAuth 不应踢走游客）
+  // 模拟真实无登录态后端返回（optionalAuth 不应踢走游客）
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({ json: { authenticated: false, user: null, hasResume: false, onboardingCompleted: false } })
+  );
   await page.route('**/api/favorites', (route) => route.fulfill({ status: 401, json: { error: 'unauth' } }));
   await page.route('**/api/account/profile', (route) => route.fulfill({ status: 401, json: { error: 'unauth' } }));
   await page.route('**/api/credits', (route) => route.fulfill({ status: 401, json: { error: 'unauth' } }));
@@ -178,14 +181,135 @@ test('游客模式：设置页显示去登录，游客横幅按钮跳 /login?nex
   await expect(page.locator('#setMail')).toHaveText('当前为游客模式');
   await expect(page.locator('#btnLogout')).toHaveText('去登录');
 
-  // 回到岗位页点击游客提示「登录 / 上传简历」应跳到 /login?next=...
+  // 回到岗位页点击游客提示「登录 / 上传简历」应弹出就地登录框（带完整登录页跳转链接）
   await page.locator('.nv[data-go="jobs"]').click();
   await page.locator('#guestLogin').click();
+  await expect(page.locator('#authMask')).toHaveClass(/\bon\b/);
+  await page.locator('#amFullLogin').click();
   await page.waitForURL('**/login?next=*');
 });
 
+test('就地登录弹窗：游客点收藏触发弹窗，验证码登录/自动建号后留在当前页并自动完成收藏', async ({ page }) => {
+  let authed = false;
+  let postFavCalls = 0;
+
+  await page.route('**/api/auth/config', (route) =>
+    route.fulfill({ json: { url: 'https://supabase.test', anonKey: 'anon-test', captchaEnabled: false } })
+  );
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({
+      json: authed
+        ? {
+            authenticated: true,
+            user: { id: 'u-otp', email: 'otp@university.edu', displayName: 'OTP同学', avatarUrl: null, preferredRegion: 'US' },
+            hasResume: true,
+            onboardingCompleted: true,
+          }
+        : { authenticated: false, user: null, hasResume: false, onboardingCompleted: false },
+    })
+  );
+  await page.route('**/api/auth/otp', (route) => route.fulfill({ json: { success: true } }));
+  await page.route('**/api/auth/otp/verify', (route) => {
+    authed = true;
+    return route.fulfill({
+      json: {
+        session: {
+          access_token: 'otp-tok-1',
+          refresh_token: 'otp-ref-1',
+          expires_at: Math.floor(Date.now() / 1000) + 3600,
+          user: { id: 'u-otp', email: 'otp@university.edu', user_metadata: { username: 'otp' } },
+        },
+      },
+    });
+  });
+  await page.route('**/api/favorites', async (route) => {
+    if (route.request().method() === 'POST') {
+      postFavCalls += 1;
+      await route.fulfill({ json: { ok: true } });
+      return;
+    }
+    await route.fulfill({ json: { favorites: [] } });
+  });
+
+  await page.goto(`http://127.0.0.1:${webPort}/app#jobs`);
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await expect(page.locator('#guestBar')).toBeVisible();
+
+  // 1) 游客点击第一个岗位的收藏按钮 -> 弹出 #authMask（不跳转离开当前页）
+  const firstSave = page.locator('#rows .job [data-save]').first();
+  const targetKey = await firstSave.getAttribute('data-save');
+  expect(targetKey).toBeTruthy();
+  await firstSave.click();
+  await expect(page.locator('#authMask')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#amSub')).toContainText('收藏');
+
+  // 2) 在弹窗里直接用邮箱验证码登录
+  await page.fill('#amEmail', 'otp@university.edu');
+  await page.click('#amSendOtp');
+  await expect(page.locator('#amCode')).toBeVisible();
+  await page.fill('#amCode', '123456');
+  await page.click('#amVerify');
+
+  // 3) 弹窗关闭、停留在 #jobs、游客条消失，并且刚才点击的收藏自动续跑完成！
+  await expect(page.locator('#authMask')).not.toHaveClass(/\bon\b/);
+  await expect(page.locator('#guestBar')).toBeHidden();
+  await expect(page.locator(`#rows .job [data-save="${targetKey}"]`)).toHaveClass(/\bon\b/);
+  expect(postFavCalls).toBe(1);
+});
+
+test('新用户 2 步冷启动引导：选地区/方向同步筛选，结束后不再重复弹出', async ({ page }) => {
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user: { id: 'u-fresh', email: 'fresh@university.edu', displayName: 'Fresh', avatarUrl: null, preferredRegion: null },
+        hasResume: false,
+        onboardingCompleted: false,
+      },
+    })
+  );
+  await page.route('**/api/resume', (route) => route.fulfill({ json: { resumes: [] } }));
+  await page.route('**/api/account/profile', (route) =>
+    route.fulfill({ json: { data: { id: 'u-fresh', email: 'fresh@university.edu' } } })
+  );
+
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('__onb_seeded')) return;
+    sessionStorage.setItem('__onb_seeded', '1');
+    localStorage.setItem('liorvix.auth.session.v1', JSON.stringify({
+      access_token: 'fresh-tok',
+      refresh_token: 'fresh-ref',
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      user: { id: 'u-fresh', email: 'fresh@university.edu' },
+    }));
+  });
+
+  await page.goto(`http://127.0.0.1:${webPort}/app#jobs`);
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await expect(page.locator('#onboardMask')).toHaveClass(/\bon\b/);
+
+  // Step 1: 选美国 + 校招 + 软件工程 -> 下一步
+  await page.locator('[data-ob-cc="US"]').click();
+  await page.locator('[data-ob-kind="校招"]').click();
+  await page.locator('[data-ob-func="engineering"]').click();
+  await page.click('#obNext');
+
+  await expect(page.locator('#obStep2')).toBeVisible();
+  await expect(page.locator('#fchips')).toContainText('美国');
+  await expect(page.locator('#fchips')).toContainText('校招');
+
+  // Step 2: 稍后再传 -> 关闭并记住已完成标记
+  await page.click('#obFinish');
+  await expect(page.locator('#onboardMask')).not.toHaveClass(/\bon\b/);
+  const doneFlag = await page.evaluate(() => localStorage.getItem('liorvix.onboard.done.u-fresh'));
+  expect(doneFlag).toBe('1');
+});
+
 test('本地 dev 回退（local-dev@localhost）与退出登录后不再自动恢复登录态', async ({ page, diagnostics }) => {
-  // 模拟本地 Next 后端在无 Bearer 时回落到 local-dev@localhost
+  // 模拟无登录态时的 /api/auth/me，以及旧版后端在无 Bearer 时回落到 local-dev@localhost
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({ json: { authenticated: false, user: null, hasResume: false, onboardingCompleted: false } })
+  );
   await page.route('**/api/account/profile', (route) =>
     route.fulfill({ json: { data: { id: 'dev-1', email: 'local-dev@localhost', displayName: 'Local Dev' } } })
   );

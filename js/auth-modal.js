@@ -1,0 +1,295 @@
+// Contextual in-app auth modal (Google/GitHub + email OTP) and pending-action resume.
+import { isGuestSession } from './state.js';
+import { $, $$, go, toast } from './ui.js';
+
+const PENDING_KEY = 'liorvix.pending_action.v1';
+const LAST_EMAIL_KEY = 'liorvix.auth.last-email.v1';
+const PENDING_TTL_MS = 15 * 60 * 1000;
+
+let pendingEmail = '';
+let resendTimer = 0;
+let afterLoginHook = null;
+
+function readPendingAction() {
+  try {
+    const raw = sessionStorage.getItem(PENDING_KEY);
+    if (!raw) return null;
+    const item = JSON.parse(raw);
+    if (!item || !item.type || (item.savedAt && Date.now() - item.savedAt > PENDING_TTL_MS)) {
+      sessionStorage.removeItem(PENDING_KEY);
+      return null;
+    }
+    return item;
+  } catch (e) {
+    return null;
+  }
+}
+
+export function savePendingAction(action) {
+  if (!action || !action.type) return;
+  try {
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ...action, savedAt: Date.now() }));
+  } catch (e) {}
+}
+
+export function clearPendingAction() {
+  try { sessionStorage.removeItem(PENDING_KEY); } catch (e) {}
+}
+
+export function resumePendingAction(handlers) {
+  const action = readPendingAction();
+  clearPendingAction();
+  if (!action || !handlers) return false;
+  if (action.type === 'save' && action.k && handlers.toggleSaved) {
+    handlers.toggleSaved(action.k, action.id);
+    toast('已登录，已为你自动收藏该岗位');
+    return true;
+  }
+  if (action.type === 'ats' && action.k && handlers.openAts) {
+    handlers.openAts(action.k);
+    return true;
+  }
+  if (action.type === 'mock' && action.k && handlers.openMock) {
+    handlers.openMock(action.k);
+    return true;
+  }
+  if (action.type === 'match') {
+    go('match');
+    if (handlers.startMatch) handlers.startMatch();
+    return true;
+  }
+  if (action.type === 'resume') {
+    go('resume');
+    return true;
+  }
+  return false;
+}
+
+function setMsg(text, isErr) {
+  const el = $('#amMsg');
+  if (!el) return;
+  el.textContent = text || '';
+  el.classList.toggle('is-err', Boolean(isErr && text));
+  el.hidden = !text;
+}
+
+function setStep(step) {
+  const s1 = $('#amStepEmail');
+  const s2 = $('#amStepCode');
+  if (s1) s1.hidden = step !== 'email';
+  if (s2) s2.hidden = step !== 'code';
+  setMsg('', false);
+  const focusTarget = step === 'code' ? $('#amCode') : $('#amEmail');
+  if (focusTarget) setTimeout(() => { try { focusTarget.focus(); } catch (e) {} }, 40);
+}
+
+function startCooldown(secs) {
+  const btn = $('#amResend');
+  if (!btn) return;
+  clearInterval(resendTimer);
+  let left = Math.max(1, Number(secs) || 60);
+  const paint = () => {
+    if (left <= 0) {
+      clearInterval(resendTimer);
+      btn.disabled = false;
+      btn.textContent = '重新发送';
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = left + 's 后可重发';
+  };
+  paint();
+  resendTimer = setInterval(() => { left -= 1; paint(); }, 1000);
+}
+
+export function openAuthModal(reasonText) {
+  const mask = $('#authMask');
+  if (!mask) {
+    location.href = (window.LXR && window.LXR.loginUrl) ? window.LXR.loginUrl() : '/login';
+    return;
+  }
+  const sub = $('#amSub');
+  if (sub) sub.textContent = reasonText || '一键继续，新邮箱将自动完成注册，无需额外设密码。';
+  const emailEl = $('#amEmail');
+  if (emailEl && !emailEl.value) {
+    try { emailEl.value = localStorage.getItem(LAST_EMAIL_KEY) || ''; } catch (e) {}
+  }
+  const codeEl = $('#amCode');
+  if (codeEl) codeEl.value = '';
+  const full = $('#amFullLogin');
+  if (full) {
+    full.href = (window.LXR && window.LXR.loginUrl)
+      ? window.LXR.loginUrl()
+      : '/login?next=' + encodeURIComponent(location.pathname + location.search + location.hash);
+  }
+  setStep('email');
+  mask.classList.add('on');
+  mask.setAttribute('aria-hidden', 'false');
+}
+
+export function closeAuthModal(keepPending) {
+  const mask = $('#authMask');
+  if (!mask) return;
+  mask.classList.remove('on');
+  mask.setAttribute('aria-hidden', 'true');
+  clearInterval(resendTimer);
+  if (!keepPending) clearPendingAction();
+}
+
+export function requireAuth(action, reasonText, onAuthed) {
+  if (!isGuestSession()) {
+    if (typeof onAuthed === 'function') onAuthed();
+    return true;
+  }
+  savePendingAction(action);
+  openAuthModal(reasonText);
+  return false;
+}
+
+export function initAuthModal(onAuthenticated) {
+  afterLoginHook = typeof onAuthenticated === 'function' ? onAuthenticated : null;
+  const mask = $('#authMask');
+  if (!mask) return;
+
+  mask.addEventListener('click', (e) => {
+    if (e.target === mask || e.target.closest('[data-amclose]')) {
+      closeAuthModal(false);
+    }
+  });
+
+  $$('#authMask [data-am-oauth]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const provider = btn.getAttribute('data-am-oauth');
+      if (!provider) return;
+      if (window.LXR && typeof window.LXR.startOAuth === 'function') {
+        btn.disabled = true;
+        window.LXR.startOAuth(provider, location.pathname + location.search + location.hash).then((res) => {
+          if (res && !res.ok) {
+            btn.disabled = false;
+            setMsg(res.error || '第三方登录暂时不可用，请用下方邮箱或完整登录页', true);
+          }
+        });
+      } else {
+        location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search + location.hash);
+      }
+    });
+  });
+
+  const full = $('#amFullLogin');
+  if (full) {
+    full.addEventListener('click', (e) => {
+      e.preventDefault();
+      closeAuthModal(true);
+      location.href = (window.LXR && window.LXR.loginUrl)
+        ? window.LXR.loginUrl()
+        : '/login?next=' + encodeURIComponent(location.pathname + location.search + location.hash);
+    });
+  }
+
+  const sendCode = () => {
+    const emailInput = $('#amEmail');
+    const mail = String(emailInput ? emailInput.value : '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) {
+      setMsg('请输入有效的邮箱地址', true);
+      if (emailInput) emailInput.focus();
+      return;
+    }
+    const sendBtn = $('#amSendOtp');
+    if (sendBtn) sendBtn.disabled = true;
+    setMsg('', false);
+
+    const checkConfig = window.LXR && typeof window.LXR.loadAuthConfig === 'function'
+      ? window.LXR.loadAuthConfig()
+      : Promise.resolve(null);
+
+    checkConfig.then((cfg) => {
+      if (cfg && cfg.captchaEnabled) {
+        closeAuthModal(true);
+        const next = location.pathname + location.search + location.hash;
+        location.href = '/login?mode=otp&next=' + encodeURIComponent(next);
+        return null;
+      }
+      if (!window.LXR || typeof window.LXR.sendOtp !== 'function') {
+        throw new Error('验证码接口未就绪');
+      }
+      return window.LXR.sendOtp(mail, null);
+    }).then((res) => {
+      if (sendBtn) sendBtn.disabled = false;
+      if (!res) return;
+      if (!res.ok) {
+        setMsg((res.data && res.data.error) || '验证码发送失败，请稍后重试', true);
+        return;
+      }
+      pendingEmail = mail;
+      try { localStorage.setItem(LAST_EMAIL_KEY, mail); } catch (e) {}
+      const sentTo = $('#amSentTo');
+      if (sentTo) sentTo.textContent = mail;
+      setStep('code');
+      startCooldown(60);
+    }).catch(() => {
+      if (sendBtn) sendBtn.disabled = false;
+      setMsg('网络异常，请稍后重试', true);
+    });
+  };
+
+  const sendForm = $('#amStepEmail');
+  if (sendForm) {
+    sendForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      sendCode();
+    });
+  }
+
+  const resendBtn = $('#amResend');
+  if (resendBtn) {
+    resendBtn.addEventListener('click', () => {
+      if (!resendBtn.disabled) sendCode();
+    });
+  }
+
+  const backBtn = $('#amBack');
+  if (backBtn) {
+    backBtn.addEventListener('click', () => setStep('email'));
+  }
+
+  const codeInput = $('#amCode');
+  if (codeInput) {
+    codeInput.addEventListener('input', () => {
+      codeInput.value = codeInput.value.replace(/\D/g, '').slice(0, 6);
+    });
+  }
+
+  const verifyForm = $('#amStepCode');
+  if (verifyForm) {
+    verifyForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const token = String(codeInput ? codeInput.value : '').trim();
+      if (!/^\d{6}$/.test(token)) {
+        setMsg('请输入 6 位数字验证码', true);
+        if (codeInput) codeInput.focus();
+        return;
+      }
+      const verifyBtn = $('#amVerify');
+      if (verifyBtn) verifyBtn.disabled = true;
+      setMsg('', false);
+      window.LXR.verifyOtp(pendingEmail, token).then((res) => {
+        if (!res || !res.ok) {
+          if (verifyBtn) verifyBtn.disabled = false;
+          setMsg((res && res.data && res.data.error) || '验证码不正确或已过期', true);
+          return null;
+        }
+        return window.LXR && typeof window.LXR.reloadUserData === 'function'
+          ? window.LXR.reloadUserData()
+          : null;
+      }).then(() => {
+        if (verifyBtn) verifyBtn.disabled = false;
+        if (!window.LXR || typeof window.LXR.isSignedIn !== 'function' || !window.LXR.isSignedIn()) return;
+        closeAuthModal(true);
+        if (afterLoginHook) afterLoginHook();
+      }).catch(() => {
+        if (verifyBtn) verifyBtn.disabled = false;
+        setMsg('登录完成但同步资料失败，请刷新重试', true);
+      });
+    });
+  }
+}
