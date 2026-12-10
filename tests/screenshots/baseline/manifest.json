@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T06:51:58.988Z",
+  "generatedAt": "2026-12-09T05:17:19.962Z",
   "referenceTime": "2026-12-08T03:00:00Z",
   "theme": [
     "light",
@@ -17,7 +17,6 @@
     "pts",
     "me",
     "resume",
-    "msg",
     "set"
   ],
   "entries": [
@@ -118,26 +117,6 @@
     },
     {
       "file": "tests/screenshots/baseline/mock-390-light.png",
-      "width": 390,
-      "height": 844
-    },
-    {
-      "file": "tests/screenshots/baseline/msg-1440-dark.png",
-      "width": 1440,
-      "height": 900
-    },
-    {
-      "file": "tests/screenshots/baseline/msg-1440-light.png",
-      "width": 1440,
-      "height": 900
-    },
-    {
-      "file": "tests/screenshots/baseline/msg-390-dark.png",
-      "width": 390,
-      "height": 844
-    },
-    {
-      "file": "tests/screenshots/baseline/msg-390-light.png",
       "width": 390,
       "height": 844
     },

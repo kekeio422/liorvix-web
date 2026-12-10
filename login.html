@@ -1,0 +1,1103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex" />
+<title>Liorvix · 登录</title>
+<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+<link rel="stylesheet" href="/assets/fonts/fonts.css" />
+<link rel="stylesheet" href="/assets/vendor/altcha.css" />
+<script src="/assets/vendor/altcha.min.js" defer></script>
+<style>
+  :root{
+    --ink:#001D21; --ink-2:#00262C; --lime:#E4F222; --lime-2:#D8E81A; --lime-deep:#B9CC12;
+    --paper:#F7F6F2; --muted:#5C6664; --muted-2:#8B948F;
+    --line:#E4E3DC; --line-2:#EFEEE8;
+    --font:"Geist","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    --mono:"Chivo Mono","SFMono-Regular",ui-monospace,monospace;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{background:var(--paper);font-family:var(--font);color:var(--ink);-webkit-font-smoothing:antialiased}
+  .num{font-variant-numeric:tabular-nums}
+  .mono{font-family:var(--mono)}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  a{color:inherit;text-decoration:none}
+  svg{display:block}
+  :focus-visible{outline:2px solid rgba(0,29,33,.5);outline-offset:2px;border-radius:6px}
+  .pane-vis :focus-visible{outline-color:var(--lime)}
+
+  /* ================= 全屏双栏 =================
+     登录页整页铺满视口：左边表单、右边产品预览各占一半，
+     不再用「居中卡片 + 页面留白」的构图，避免四周出现一圈色差。 */
+  .stage{min-height:100dvh}
+  .shell{
+    width:100%;min-height:100dvh;
+    display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);
+    background:var(--paper);
+  }
+
+  /* ================= 左：表单 ================= */
+  .pane-form{
+    display:flex;flex-direction:column;
+    padding:clamp(22px,3.2vh,34px) clamp(24px,4.6vw,72px) clamp(18px,2.4vh,26px);
+    background:
+      radial-gradient(90% 55% at 0% 0%,rgba(228,242,34,.06),transparent 60%),
+      linear-gradient(180deg,#FFFFFF 0%,#FCFBF7 58%,var(--paper) 100%);
+    min-width:0;
+  }
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px}
+  .back{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);padding:6px 2px;border-radius:8px;transition:color .15s}
+  .back:hover{color:var(--ink)}
+  .back svg{width:14px;height:14px}
+  .pane-foot{
+    display:flex;align-items:center;justify-content:space-between;gap:14px;
+    padding-top:18px;font-size:11.5px;color:var(--muted-2);
+  }
+  .pane-foot .mono{font-size:10px;letter-spacing:.14em}
+  .pane-foot .plain{letter-spacing:.02em}
+  .brand{display:flex;align-items:center;gap:10px}
+  .brand .mark{
+    width:30px;height:30px;border-radius:9px;background:var(--ink);display:grid;place-items:center;flex:0 0 30px;
+  }
+  .brand .mark svg{width:18px;height:18px}
+  .brand .word{font-size:16px;font-weight:600;letter-spacing:-.02em}
+
+  .form-wrap{margin:auto;width:100%;max-width:368px;padding:26px 0}
+  h1{font-size:30px;font-weight:600;letter-spacing:-.034em;line-height:1.2}
+  .sub{margin-top:9px;font-size:14px;color:var(--muted);line-height:1.6}
+
+  .field{margin-top:20px}
+  .lbl{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:500;color:#3C4644}
+  .lbl .opt{font-size:11.5px;font-weight:400;color:var(--muted-2)}
+  .inp{
+    margin-top:7px;position:relative;display:flex;align-items:center;
+    height:44px;border:1px solid #D8D7CF;border-radius:10px;background:#fff;
+    transition:border-color .15s,box-shadow .15s;
+  }
+  .inp:focus-within{border-color:var(--ink);box-shadow:0 0 0 3px rgba(0,29,33,.07)}
+  .inp.err{border-color:#C4483A;box-shadow:0 0 0 3px rgba(196,72,58,.08)}
+  .inp input{
+    flex:1;height:100%;border:none;outline:none;background:none;padding:0 13px;
+    font-size:14px;color:var(--ink);font-family:inherit;letter-spacing:.01em;
+  }
+  .inp input::placeholder{color:#A8AEAB}
+  .eye{width:38px;height:100%;display:grid;place-items:center;color:var(--muted-2);border-radius:0 9px 9px 0}
+  .eye:hover{color:var(--ink)}
+  .eye svg{width:17px;height:17px}
+  .hint{display:none;margin-top:6px;font-size:12px;color:#B23F31}
+  .hint.on{display:block}
+
+  .row-mid{display:flex;align-items:center;justify-content:space-between;margin-top:16px;gap:12px}
+  .chk{display:flex;align-items:center;gap:9px;font-size:13px;color:#3C4644;user-select:none}
+  .box{
+    width:17px;height:17px;border-radius:5px;border:1px solid #D8D7CF;background:#fff;
+    display:grid;place-items:center;transition:background .14s,border-color .14s;flex:0 0 17px;
+  }
+  .box svg{width:11px;height:11px;opacity:0;transition:opacity .12s;color:var(--ink)}
+  .chk.on .box{background:var(--lime);border-color:var(--lime-deep)}
+  .chk.on .box svg{opacity:1}
+  .link{font-size:13px;font-weight:500;color:var(--ink);border-bottom:1px solid rgba(0,29,33,.24);padding-bottom:1px}
+  .link:hover{border-color:var(--ink)}
+
+  .btn{
+    width:100%;height:44px;border-radius:10px;font-size:14px;font-weight:500;
+    display:flex;align-items:center;justify-content:center;gap:9px;
+    transition:background .15s,transform .15s,border-color .15s,box-shadow .15s;
+  }
+  .btn-primary{margin-top:22px;background:var(--ink);color:#fff;position:relative}
+  .btn-primary:hover{background:#00272C;transform:translateY(-1px);box-shadow:0 14px 24px -18px rgba(0,29,33,.9)}
+  .btn-primary:active{transform:none}
+  .btn-primary.busy{color:transparent}
+  .btn-primary.busy::after{
+    content:"";position:absolute;width:15px;height:15px;border-radius:50%;
+    border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:spin .7s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .or{
+    display:flex;align-items:center;gap:12px;margin-top:18px;
+    font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-2);
+  }
+  .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+  .oauth{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .btn-oauth{
+    height:44px;border:1px solid #D8D7CF;border-radius:10px;background:#fff;color:var(--ink);
+    font-size:13px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:8px;
+    transition:background .15s,border-color .15s,transform .15s;
+  }
+  .btn-oauth:hover{background:#FCFCF9;border-color:#BFBEB6;transform:translateY(-1px)}
+  .btn-oauth:active{transform:none}
+  .btn-oauth svg{width:16px;height:16px;flex:0 0 16px}
+
+  .foot{margin-top:20px;text-align:center;font-size:13px;color:var(--muted)}
+  .foot a{font-weight:500;color:var(--ink);border-bottom:1px solid rgba(0,29,33,.24)}
+  .demo{margin-top:18px;display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted-2);justify-content:center}
+  .demo i{width:5px;height:5px;border-radius:50%;background:var(--lime-deep);display:block}
+  .toast{
+    position:fixed;left:50%;bottom:30px;transform:translate(-50%,14px);opacity:0;pointer-events:none;
+    background:var(--ink);color:#fff;font-size:12.5px;padding:10px 14px;border-radius:9px;
+    transition:opacity .2s,transform .2s;z-index:50;
+  }
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+
+  /* ================= 右：轮播 ================= */
+  .pane-vis{
+    position:relative;overflow:hidden;color:#F5F7F4;
+    background:
+      radial-gradient(90% 60% at 82% 12%,rgba(228,242,34,.16),transparent 62%),
+      radial-gradient(70% 50% at 10% 92%,rgba(0,182,255,.10),transparent 60%),
+      linear-gradient(160deg,#00272C 0%,#001D21 55%,#00161A 100%);
+    display:flex;flex-direction:column;justify-content:center;
+    padding:clamp(28px,4.4vh,56px) clamp(24px,4vw,64px) clamp(20px,3vh,32px);
+  }
+  .pane-vis::after{
+    content:"";position:absolute;left:32%;right:-24%;bottom:-32%;height:72%;pointer-events:none;
+    background:radial-gradient(closest-side,rgba(228,242,34,.075),transparent 72%);
+  }
+  .vis-foot{
+    position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:16px;
+    margin-top:clamp(14px,2vh,24px);font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;
+    color:rgba(245,247,244,.36);text-transform:uppercase;
+  }
+  .pane-vis::before{
+    content:"";position:absolute;inset:0;pointer-events:none;opacity:.35;
+    background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);
+    background-size:44px 44px;mask-image:radial-gradient(70% 60% at 50% 40%,#000 30%,transparent 78%);
+  }
+  .crs{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;justify-content:center;max-width:460px;width:100%;margin:0 auto}
+
+  .slide{
+    position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    opacity:0;transform:translateY(10px);transition:opacity .5s ease,transform .5s ease;
+    pointer-events:none;text-align:center;
+  }
+  .slide.on{opacity:1;transform:none;pointer-events:auto;position:relative}
+
+  .viz{width:100%;max-width:420px;height:316px;margin-bottom:24px;display:flex;align-items:center;justify-content:center;position:relative}
+  .cw{position:relative;width:100%}
+
+  /* 共用白卡 */
+  .wcard{
+    background:#fff;border-radius:14px;color:var(--ink);text-align:left;
+    box-shadow:0 30px 60px -40px rgba(0,0,0,.75),0 2px 0 rgba(255,255,255,.6) inset;
+    overflow:hidden;
+  }
+  .whead{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:11px 14px;border-bottom:1px solid var(--line-2);
+    font-family:var(--mono);font-size:9px;letter-spacing:.13em;color:#8B948F;
+  }
+  .whead .live{display:flex;align-items:center;gap:5px;color:#4F7A2E}
+  .whead .live i{width:5px;height:5px;border-radius:50%;background:var(--lime-deep);animation:pulse 1.8s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+
+  /* ---------- 1 岗位流 ---------- */
+  .jr{display:flex;align-items:center;gap:11px;padding:11px 14px;border-bottom:1px solid #F4F3EE}
+  .jr:last-of-type{border-bottom:none}
+  .jr .t{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#fff;font-family:var(--mono);font-size:11px;flex:0 0 30px}
+  .jr .nm{font-size:12.5px;font-weight:500;letter-spacing:-.01em;line-height:1.3}
+  .jr .mt{font-family:var(--mono);font-size:9px;letter-spacing:.06em;color:#98A09A;margin-top:3px}
+  .jr .sc{margin-left:auto;text-align:right;flex:0 0 auto}
+  .jr .sc b{font-family:var(--mono);font-size:12px;font-weight:500;letter-spacing:-.02em}
+  .jr .sc em{display:block;font-family:var(--mono);font-size:7.5px;letter-spacing:.1em;color:#A8AEA8;font-style:normal;margin-top:2px}
+  .jr .bars{display:flex;gap:2px;margin-top:4px;justify-content:flex-end}
+  .jr .bars i{width:3px;height:9px;border-radius:1px;background:#E6E5DE;display:block}
+  .jr .bars i.on{background:var(--lime-deep)}
+  .jr .bars i.g{background:#B4BCB5}
+  .wfoot{
+    display:flex;align-items:center;justify-content:space-between;padding:9px 14px;
+    background:#FBFAF6;border-top:1px solid #F1F0EA;
+    font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:#98A09A;
+  }
+  .float{
+    position:absolute;right:-14px;bottom:-16px;background:var(--ink);color:#fff;border-radius:12px;
+    padding:10px 13px;box-shadow:0 22px 44px -24px rgba(0,0,0,.85);text-align:left;
+  }
+  .float b{display:block;font-family:var(--mono);font-size:16px;letter-spacing:-.03em;color:var(--lime)}
+  .float span{display:block;font-size:9.5px;color:rgba(255,255,255,.55);margin-top:2px;letter-spacing:.02em}
+
+  /* ---------- 2 ATS ---------- */
+  .resume{padding:14px 15px 13px}
+  .rline{height:6px;border-radius:3px;background:#EDECE6;margin-bottom:7px}
+  .rline.w1{width:92%}.rline.w2{width:78%}.rline.w3{width:86%}.rline.w4{width:64%}.rline.w5{width:88%}
+  .rline .hl{background:rgba(228,242,34,.85);border-radius:3px;height:100%;display:inline-block;vertical-align:top}
+  .rkw{display:flex;gap:6px;margin-top:11px;flex-wrap:wrap}
+  .rkw span{font-family:var(--mono);font-size:8.5px;letter-spacing:.04em;padding:3px 6px;border-radius:5px;background:rgba(228,242,34,.28);color:#3D4A05}
+  .ringwrap{
+    position:absolute;right:-12px;bottom:-18px;background:#fff;border-radius:12px;padding:10px 12px;
+    display:flex;align-items:center;gap:9px;box-shadow:0 24px 44px -30px rgba(0,0,0,.8);
+    color:var(--ink);
+  }
+  .ring2{width:44px;height:44px;border-radius:50%;background:conic-gradient(var(--lime-deep) 0 92%,#EDECE6 92% 100%);display:grid;place-items:center;position:relative}
+  .ring2::before{content:"";position:absolute;inset:4px;border-radius:50%;background:#fff}
+  .ring2 b{position:relative;font-family:var(--mono);font-size:11px;letter-spacing:-.03em}
+  .ringtxt em{display:block;font-family:var(--mono);font-size:7.5px;letter-spacing:.1em;color:#A8AEA8;font-style:normal}
+  .ringtxt b{display:block;font-size:10.5px;font-weight:500;margin-top:2px}
+
+  /* ---------- 3 Mock ---------- */
+  .mock{padding:13px 14px 14px}
+  .q{display:flex;gap:8px;align-items:flex-start}
+  .q .av{width:20px;height:20px;border-radius:6px;background:var(--ink);color:var(--lime);display:grid;place-items:center;font-family:var(--mono);font-size:9px;flex:0 0 20px}
+  .q p{font-size:11px;line-height:1.55;color:#2C3634}
+  .ans{margin-top:9px;padding-left:28px;display:flex;flex-direction:column;gap:5px}
+  .ans i{display:block;height:5px;border-radius:3px;background:#EDECE6}
+  .ans i.a1{width:94%}.ans i.a2{width:88%}.ans i.a3{width:60%}
+  .scores{display:flex;gap:6px;margin-top:11px;padding-left:28px}
+  .scores span{font-family:var(--mono);font-size:8.5px;letter-spacing:.04em;padding:4px 7px;border-radius:5px;background:#F3F2EC;color:#5C6664}
+  .scores span b{color:var(--ink);font-weight:500}
+  .wave{display:flex;align-items:center;justify-content:space-between;gap:2px;height:24px;margin-top:9px;padding-left:28px}
+  .wave i{flex:1;max-width:3px;background:var(--lime-deep);border-radius:1px;height:9px;transform-origin:center;animation:wv 1.05s infinite ease-in-out}
+  .wave i:nth-child(3n){height:15px}
+  .wave i:nth-child(4n){height:20px}
+  .wave i:nth-child(5n){height:11px}
+  .wave i:nth-child(7n){height:23px}
+  @keyframes wv{0%,100%{transform:scaleY(.5)}50%{transform:scaleY(1.3)}}
+  .wavelab{display:flex;align-items:center;gap:6px;margin-top:12px;padding-left:28px;font-family:var(--mono);font-size:8px;letter-spacing:.14em;color:#98A09A;text-transform:uppercase}
+  .wavelab .rec{width:5px;height:5px;border-radius:50%;background:var(--lime-deep);animation:rec 1.4s infinite}
+  @keyframes rec{0%,100%{opacity:1}50%{opacity:.25}}
+
+  /* ---------- 4 队列 ---------- */
+  .kanban{display:grid;grid-template-columns:repeat(3,1fr);padding:13px 12px 15px;color:var(--ink);overflow:hidden}
+  .col{padding:0 11px;border-right:1px solid #F2F1EB}
+  .col:first-child{padding-left:0}
+  .col:last-child{border-right:none;padding-right:0}
+  .col h6{font-family:var(--mono);font-size:8px;letter-spacing:.12em;color:#98A09A;font-weight:400;display:flex;justify-content:space-between}
+  .col h6 b{color:var(--ink);font-weight:500}
+  .kcard{margin-top:8px;border:1px solid #F0EFE9;border-radius:8px;padding:8px 9px;background:#FDFDFB}
+  .kcard .kt{font-size:10px;font-weight:500;line-height:1.3}
+  .kcard .kc{font-family:var(--mono);font-size:7.5px;letter-spacing:.05em;color:#A8AEA8;margin-top:3px}
+  .kcard.hl{background:rgba(228,242,34,.22);border-color:rgba(228,242,34,.6)}
+  .slide[data-i="0"] .wfoot{padding-right:118px}
+
+  /* 文案与控制 */
+  .copy h2{font-size:20px;font-weight:500;letter-spacing:-.026em;line-height:1.35}
+  .copy p{margin-top:9px;font-size:13px;line-height:1.65;color:rgba(245,247,244,.62)}
+  .ctrl{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:28px;position:relative;z-index:2}
+  .arw{
+    width:32px;height:32px;border-radius:9px;border:1px solid rgba(255,255,255,.16);
+    display:grid;place-items:center;color:rgba(245,247,244,.72);
+    transition:background .15s,border-color .15s,color .15s;
+  }
+  .arw:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.3);color:#fff}
+  .arw svg{width:14px;height:14px}
+  .dots{display:flex;align-items:center;gap:7px}
+  .dot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.24);transition:background .2s,width .3s;padding:0}
+  .dot.on{background:var(--lime);width:20px;border-radius:3px}
+  .dot:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+
+  /* ================= 响应式 ================= */
+  @media (max-width:1080px){
+    .shell{grid-template-columns:minmax(0,1fr)}
+    .pane-form{padding:24px 22px 30px;min-height:100dvh}
+    .form-wrap{padding:24px 0}
+    h1{font-size:27px}
+    .pane-vis{padding:40px 22px 28px;min-height:560px;overflow:hidden}
+    .crs{max-width:min(420px,100%)}
+    .viz{max-width:min(340px,100%);height:260px;margin-bottom:20px}
+    .copy h2{font-size:18px}
+  }
+  @media (max-width:420px){
+    .pane-form{padding:20px 18px 26px}
+    .pane-foot{display:none}
+    .pane-vis{padding:28px 14px 22px;min-height:480px}
+    .vis-foot{display:none}
+    .viz{max-width:100%;height:240px}
+    .float{right:6px;bottom:-10px;padding:8px 10px}
+    .float b{font-size:14px}
+    .ringwrap{right:4px;bottom:-10px;padding:8px 9px}
+    .wfoot,.slide[data-i="0"] .wfoot{padding-left:12px;padding-right:96px;font-size:8px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .slide{transition:none}
+    .whead .live i,.wave i{animation:none}
+  }
+
+  /* ================= 真实表单：模式切换 / 人机验证 / 已登录条 ================= */
+  .hidden{display:none!important}
+  .chk-note{font-size:12px;color:var(--muted-2)}
+  .captcha{margin-top:16px}
+  .captcha altcha-widget{
+    --altcha-max-width:100%;
+    --altcha-border-color:#D8D7CF;
+    --altcha-border-radius:10px;
+    --altcha-color-base:#fff;
+    width:100%;
+  }
+  .signed{
+    margin-top:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#FAFAF7;
+    font-size:12.5px;color:var(--muted);
+  }
+  .signed #signedWho{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .signed .link{font-size:12.5px}
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div class="shell">
+
+    <!-- ================= 左：表单 ================= -->
+    <section class="pane-form">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Liorvix 首页">
+          <span class="mark">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M12 3v18M3 12h18" stroke="#E4F222" stroke-width="2.4" stroke-linecap="round"/>
+              <circle cx="12" cy="12" r="7.2" stroke="#E4F222" stroke-width="1.4" opacity=".55"/>
+            </svg>
+          </span>
+          <span class="word">Liorvix</span>
+        </a>
+        <a class="back" href="/">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m15 5-7 7 7 7"/>
+          </svg>
+          返回首页
+        </a>
+      </header>
+
+      <div class="form-wrap">
+        <h1 id="authTitle">登录</h1>
+        <p class="sub" id="authSub">欢迎回来。用邮箱继续你的北美校招。</p>
+
+        <form id="authForm" novalidate>
+          <div class="field" data-m="signup">
+            <label class="lbl" for="username"><span>用户名</span><span class="opt">2–40 个字符</span></label>
+            <div class="inp" id="usernameWrap">
+              <input id="username" name="username" type="text" autocomplete="nickname" placeholder="怎么称呼你" aria-describedby="usernameHint" />
+            </div>
+            <div class="hint" id="usernameHint" aria-live="polite">用户名长度需要在 2 到 40 个字符之间</div>
+          </div>
+
+          <div class="field" data-m="login signup otp reset verify">
+            <label class="lbl" for="email"><span>邮箱</span></label>
+            <div class="inp" id="emailWrap">
+              <input id="email" name="email" type="email" autocomplete="email" placeholder="you@university.edu" aria-describedby="emailHint" />
+            </div>
+            <div class="hint" id="emailHint" aria-live="polite">请输入有效的邮箱地址</div>
+          </div>
+
+          <div class="field" data-m="login signup update">
+            <label class="lbl" for="pwd"><span>密码</span><span class="opt" id="pwdOpt">至少 12 位</span></label>
+            <div class="inp" id="pwdWrap">
+              <input id="pwd" name="password" type="password" autocomplete="current-password" placeholder="输入密码" aria-describedby="pwdHint" />
+              <button class="eye" type="button" id="eye" aria-label="显示密码" aria-pressed="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                  <path d="M2.2 12S5.6 5.8 12 5.8 21.8 12 21.8 12 18.4 18.2 12 18.2 2.2 12 2.2 12z"/>
+                  <circle cx="12" cy="12" r="2.8"/>
+                </svg>
+              </button>
+            </div>
+            <div class="hint" id="pwdHint" aria-live="polite">至少 12 位，含大小写字母、数字和符号</div>
+          </div>
+
+          <div class="field" data-m="verify">
+            <label class="lbl" for="code"><span>验证码</span><span class="opt">6 位数字</span></label>
+            <div class="inp" id="codeWrap">
+              <input id="code" name="code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000" class="mono" aria-describedby="codeHint" />
+            </div>
+            <div class="hint" id="codeHint" aria-live="polite">验证码是 6 位数字</div>
+          </div>
+
+          <div class="row-mid" data-m="login">
+            <a class="link" href="#" id="toOtp">用验证码登录</a>
+            <a class="link" href="#" id="forgot">忘记密码</a>
+          </div>
+          <div class="row-mid" data-m="verify">
+            <span class="chk-note" id="codeSent">验证码已发送</span>
+            <a class="link" href="#" id="resend">重新发送</a>
+          </div>
+          <div class="row-mid" data-m="signup">
+            <span class="chk-note">注册后需要验证邮箱</span>
+            <a class="link" href="#" id="toLogin">已有账号</a>
+          </div>
+          <div class="row-mid" data-m="otp reset update">
+            <span class="chk-note" id="modeNote"></span>
+            <a class="link" href="#" id="toLogin2">返回登录</a>
+          </div>
+
+          <div class="field captcha" data-m="signup otp reset" id="captchaField">
+            <altcha-widget id="captcha" challenge="/api/auth/captcha" auto="off" type="checkbox" language="zh-cn" hidefooter></altcha-widget>
+          </div>
+
+          <button class="btn btn-primary" type="submit" id="submitBtn">登录</button>
+
+          <div class="or" aria-hidden="true"><span>或使用</span></div>
+
+          <div class="oauth">
+            <button class="btn-oauth" type="button" id="googleBtn">
+              <svg viewBox="0 0 48 48" aria-hidden="true">
+                <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.5 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.3 13.2 17.7 9.5 24 9.5z"/>
+                <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-2.8-.4-4.1H24v8.4h12.6c-.3 2.1-1.6 5.2-4.6 7.3l7.6 5.9c4.5-4.2 6.5-10.3 6.5-17.5z"/>
+                <path fill="#FBBC05" d="M10.4 28.7c-.5-1.5-.8-3.1-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.8-6.1z"/>
+                <path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.6l-7.6-5.9c-2 1.4-4.7 2.4-7.6 2.4-6.3 0-11.7-3.7-13.6-9.1l-7.8 6.1C6.5 42.6 14.6 48 24 48z"/>
+              </svg>
+              <span>Google</span>
+            </button>
+            <button class="btn-oauth" type="button" id="githubBtn">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 .5C5.73.5.5 5.73.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.18-3.1-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.74 0c2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.76.11 3.05.73.81 1.18 1.84 1.18 3.1 0 4.43-2.69 5.41-5.25 5.69.41.36.78 1.06.78 2.14 0 1.55-.02 2.79-.02 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5z"/>
+              </svg>
+              <span>GitHub</span>
+            </button>
+          </div>
+        </form>
+
+        <p class="foot" id="footLink">还没有账号？<a href="#" id="toSignup">注册</a></p>
+        <div class="signed hidden" id="signedBar">
+          <span id="signedWho">已登录</span>
+          <a class="link" href="#" id="signedGo">进入工作台</a>
+          <a class="link" href="#" id="signedOut">退出</a>
+        </div>
+
+      </div>
+
+      <footer class="pane-foot">
+        <span class="mono">© 2026 LIORVIX</span>
+        <span class="plain">为海外留学生做的求职工作台</span>
+      </footer>
+    </section>
+
+    <!-- ================= 右：轮播 ================= -->
+    <section class="pane-vis" aria-roledescription="carousel" aria-label="产品预览">
+      <div class="crs" id="crs">
+
+        <!-- 1 -->
+        <div class="slide on" data-i="0" role="group" aria-roledescription="slide" aria-label="1 / 4">
+          <div class="viz">
+            <div class="cw">
+            <div class="wcard">
+              <div class="whead"><span>NEW GRAD · US</span><span class="live"><i></i>LIVE</span></div>
+              <div class="jr">
+                <div class="t" style="background:#635BFF">S</div>
+                <div><div class="nm">Software Engineer, New Grad</div><div class="mt">STRIPE · SAN FRANCISCO</div></div>
+                <div class="sc"><b>92</b><div class="bars"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div></div>
+              </div>
+              <div class="jr">
+                <div class="t" style="background:#29B5E8">S</div>
+                <div><div class="nm">Data Engineer, University Grad</div><div class="mt">SNOWFLAKE · SAN MATEO</div></div>
+                <div class="sc"><b>84</b><div class="bars"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div></div>
+              </div>
+              <div class="jr">
+                <div class="t" style="background:#FF3621">D</div>
+                <div><div class="nm">ML Engineer, Early Career</div><div class="mt">DATABRICKS · SEATTLE</div></div>
+                <div class="sc"><b>77</b><div class="bars"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div></div>
+              </div>
+              <div class="wfoot"><span id="statSmall">— 条在招 · 15 分钟核对</span><span>US / CA</span></div>
+            </div>
+            <div class="float"><b id="statFresh">—</b><span>近 24 小时新增</span></div>
+            </div>
+          </div>
+          <div class="copy">
+            <h2>实习与校招岗位，15 分钟核对一次</h2>
+            <p>每条岗位都对着公司官网核过；查不到的字段标「未公开」，不猜也不估。</p>
+          </div>
+        </div>
+
+        <!-- 2 -->
+        <div class="slide" data-i="1" role="group" aria-roledescription="slide" aria-label="2 / 4">
+          <div class="viz">
+            <div class="cw">
+            <div class="wcard resume">
+              <div class="whead"><span>RESUME · V3</span><span>TAILORED</span></div>
+              <div style="padding:13px 14px 12px">
+                <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px">
+                  <span style="font-size:11px;font-weight:500">Software Engineer, New Grad</span>
+                  <span class="mono" style="font-size:8px;letter-spacing:.1em;color:#A8AEA8">STRIPE</span>
+                </div>
+                <div class="rline w1"></div>
+                <div class="rline w2"><span class="hl" style="width:38%"></span></div>
+                <div class="rline w3"></div>
+                <div class="rline w4"><span class="hl" style="width:52%"></span></div>
+                <div class="rline w5"></div>
+                <div class="rkw"><span>+ KUBERNETES</span><span>+ GRPC</span><span>+ 分布式系统</span></div>
+              </div>
+            </div>
+            <div class="ringwrap">
+              <div class="ring2"><b>92</b></div>
+              <div class="ringtxt"><em>ATS MATCH</em><b>补齐 3 个关键词</b></div>
+            </div>
+            </div>
+          </div>
+          <div class="copy">
+            <h2>先把简历送到 92 分</h2>
+            <p>按岗位 JD 逐条补关键词，机器筛这一关不再掉队。</p>
+          </div>
+        </div>
+
+        <!-- 3 -->
+        <div class="slide" data-i="2" role="group" aria-roledescription="slide" aria-label="3 / 4">
+          <div class="viz">
+            <div class="wcard mock">
+              <div class="whead"><span>MOCK · RD 2</span><span>STRIPE · SWE</span></div>
+              <div style="padding:12px 14px 13px">
+                <div class="q">
+                  <div class="av">Q</div>
+                  <p>Tell me about a time you optimized a slow SQL pipeline.</p>
+                </div>
+                <div class="ans"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
+                <div class="scores"><span>结构 <b>88</b></span><span>清晰度 <b>91</b></span><span>STAR <b>完整</b></span></div>
+                <div class="wavelab"><span class="rec"></span>录音中 · 实时评分</div>
+                <div class="wave">
+                  <i style="animation-delay:0s"></i><i style="animation-delay:.12s"></i><i style="animation-delay:.24s"></i><i style="animation-delay:.06s"></i><i style="animation-delay:.18s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.09s"></i><i style="animation-delay:.21s"></i><i style="animation-delay:.15s"></i><i style="animation-delay:.27s"></i>
+                  <i style="animation-delay:.06s"></i><i style="animation-delay:.18s"></i><i style="animation-delay:0s"></i><i style="animation-delay:.12s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.09s"></i><i style="animation-delay:.24s"></i><i style="animation-delay:.15s"></i><i style="animation-delay:.21s"></i><i style="animation-delay:.03s"></i>
+                  <i style="animation-delay:.24s"></i><i style="animation-delay:.09s"></i><i style="animation-delay:.21s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.12s"></i><i style="animation-delay:.06s"></i><i style="animation-delay:.27s"></i><i style="animation-delay:.18s"></i><i style="animation-delay:.0s"></i><i style="animation-delay:.15s"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="copy">
+            <h2>按这个岗位出题，直接开练</h2>
+            <p>用真实 JD 生成问题，练完给结构分、清晰度和 STAR 完成度。</p>
+          </div>
+        </div>
+
+        <!-- 4 -->
+        <div class="slide" data-i="3" role="group" aria-roledescription="slide" aria-label="4 / 4">
+          <div class="viz">
+            <div class="wcard">
+              <div class="whead"><span>PIPELINE · 22 ACTIVE</span><span>THIS WEEK</span></div>
+              <div class="kanban">
+                <div class="col">
+                  <h6><span>收藏</span><b>12</b></h6>
+                  <div class="kcard"><div class="kt">Software Engineer</div><div class="kc">STRIPE</div></div>
+                  <div class="kcard"><div class="kt">Data Engineer</div><div class="kc">SNOWFLAKE</div></div>
+                  <div class="kcard"><div class="kt">Backend Intern</div><div class="kc">DATADOG</div></div>
+                </div>
+                <div class="col">
+                  <h6><span>已优化</span><b>6</b></h6>
+                  <div class="kcard hl"><div class="kt">Software Engineer</div><div class="kc">ATS 92</div></div>
+                  <div class="kcard"><div class="kt">ML Engineer</div><div class="kc">ATS 77</div></div>
+                  <div class="kcard"><div class="kt">Data Analyst</div><div class="kc">ATS 84</div></div>
+                </div>
+                <div class="col">
+                  <h6><span>已投递</span><b>4</b></h6>
+                  <div class="kcard"><div class="kt">Backend Intern</div><div class="kc">3 天前</div></div>
+                  <div class="kcard"><div class="kt">SWE Intern</div><div class="kc">1 周前</div></div>
+                  <div class="kcard"><div class="kt">Platform Eng</div><div class="kc">2 周前</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="copy">
+            <h2>从收藏到面试，一条队列管完</h2>
+            <p>收藏、优化、投递、模拟四个状态集中管理，不再开五个表格。</p>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="ctrl">
+        <button class="arw" id="prev" aria-label="上一个">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>
+        </button>
+        <div class="dots" id="dots" role="tablist" aria-label="轮播进度"></div>
+        <button class="arw" id="next" aria-label="下一个">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+      </div>
+
+      <div class="vis-foot" aria-hidden="true">
+        <span>LIORVIX / 求职工作台</span>
+        <span>US · CA · UK · SG</span>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  /* ---------- 轮播 ---------- */
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var dotsBox = document.getElementById('dots');
+  var idx = 0, timer = null, DELAY = 6500;
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  slides.forEach(function(s, i){
+    var b = document.createElement('button');
+    b.className = 'dot' + (i === 0 ? ' on' : '');
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-label', '第 ' + (i + 1) + ' 张');
+    b.setAttribute('aria-selected', i === 0 ? 'true' : 'false');
+    b.addEventListener('click', function(){ go(i, true); });
+    dotsBox.appendChild(b);
+  });
+  var dots = Array.prototype.slice.call(dotsBox.children);
+
+  function go(n, manual){
+    idx = (n + slides.length) % slides.length;
+    slides.forEach(function(s, i){
+      s.classList.toggle('on', i === idx);
+      s.setAttribute('aria-hidden', i === idx ? 'false' : 'true');
+    });
+    dots.forEach(function(d, i){
+      d.classList.toggle('on', i === idx);
+      d.setAttribute('aria-selected', i === idx ? 'true' : 'false');
+    });
+    if(manual) restart();
+  }
+  function restart(){
+    if(reduce) return;
+    clearInterval(timer);
+    timer = setInterval(function(){ go(idx + 1); }, DELAY);
+  }
+  document.getElementById('prev').addEventListener('click', function(){ go(idx - 1, true); });
+  document.getElementById('next').addEventListener('click', function(){ go(idx + 1, true); });
+
+  var pane = document.querySelector('.pane-vis');
+  pane.addEventListener('mouseenter', function(){ clearInterval(timer); });
+  pane.addEventListener('mouseleave', restart);
+  pane.addEventListener('focusin', function(){ clearInterval(timer); });
+  pane.addEventListener('focusout', restart);
+
+  /* 触摸滑动 */
+  var sx = 0;
+  pane.addEventListener('touchstart', function(e){ sx = e.touches[0].clientX; }, {passive:true});
+  pane.addEventListener('touchend', function(e){
+    var dx = e.changedTouches[0].clientX - sx;
+    if(Math.abs(dx) > 42) go(idx + (dx < 0 ? 1 : -1), true);
+  }, {passive:true});
+
+  /* 键盘 */
+  pane.addEventListener('keydown', function(e){
+    if(e.key === 'ArrowLeft'){ go(idx - 1, true); }
+    if(e.key === 'ArrowRight'){ go(idx + 1, true); }
+  });
+
+  var q = new URLSearchParams(location.search).get("s");
+  go(q ? Math.max(0, Math.min(slides.length - 1, parseInt(q, 10) - 1)) : 0);
+  restart();
+
+  /* ---------- 表单：登录 / 注册 / 验证码 / 重置 ---------- */
+  var SESSION_KEY = 'liorvix.auth.session.v1';
+  var LAST_EMAIL = 'liorvix.auth.last-email.v1';
+  var $ = function(id){ return document.getElementById(id); };
+  var $$ = function(sel){ return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+  var toastEl = $('toast'), toastTimer = null;
+  function say(t){
+    if(!toastEl) return;
+    toastEl.textContent = t;
+    toastEl.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.classList.remove('on'); }, 3200);
+  }
+
+  var META = {
+    login:  { h: '登录',     sub: '欢迎回来。用邮箱继续你的北美校招。',       btn: '登录' },
+    signup: { h: '注册',     sub: '一个邮箱就够。注册后邮箱会收到 6 位验证码。', btn: '创建账户' },
+    otp:    { h: '验证码登录', sub: '填邮箱，我们把 6 位验证码发给你，不用记密码。', btn: '发送验证码' },
+    verify: { h: '输入验证码', sub: '6 位数字，从邮件里复制过来就行。',      btn: '验证并进入' },
+    reset:  { h: '重置密码',  sub: '填注册邮箱，我们发一封重置邮件给你。',      btn: '发送重置邮件' },
+    update: { h: '设置新密码', sub: '重置链接有效期内可以改一次密码。',         btn: '保存新密码' }
+  };
+
+  var mode = 'login';
+  var verifyKind = 'signup';   // verify 模式下验的是哪种码
+  var pendingEmail = '';
+  var captchaPayload = null;
+  var captchaOn = false;
+  var cfg = null;
+
+  var h1 = $('authTitle'), sub = $('authSub'), submitBtn = $('submitBtn');
+  var email = $('email'), pwd = $('pwd'), code = $('code'), username = $('username');
+
+  function setMode(next){
+    mode = next;
+    document.body.setAttribute('data-mode', next);
+    $$('[data-m]').forEach(function(el){
+      var wants = el.getAttribute('data-m').split(/\s+/);
+      el.classList.toggle('hidden', wants.indexOf(next) < 0);
+    });
+    var meta = META[next] || META.login;
+    h1.textContent = meta.h;
+    sub.textContent = meta.sub;
+    submitBtn.textContent = meta.btn;
+    document.title = 'Liorvix · ' + meta.h;
+    submitBtn.classList.remove('busy');
+    submitBtn.disabled = false;
+
+    /* 密码规则与浏览器自动填充跟着模式走：登录只校验非空，注册/改密才套复杂度 */
+    var newPwd = next === 'signup' || next === 'update';
+    pwd.setAttribute('autocomplete', newPwd ? 'new-password' : 'current-password');
+    $('pwdOpt').textContent = newPwd ? '至少 12 位' : '';
+    $('pwdHint').textContent = newPwd ? '至少 12 位，含大小写字母、数字和符号' : '请输入密码';
+
+    /* 底部链接：登录态给「注册」，其它模式给「返回登录」 */
+    $('footLink').classList.toggle('hidden', next !== 'login');
+    $('modeNote').textContent = '';
+
+    /* 人机验证只在这三种模式需要 */
+    if (next === 'signup' || next === 'otp' || next === 'reset') ensureCaptcha();
+    syncCaptcha();
+    var focusTarget = { login: email, signup: username, otp: email, reset: email, verify: code, update: pwd }[next];
+    if (focusTarget) setTimeout(function(){ try { focusTarget.focus(); } catch (e) {} }, 60);
+  }
+
+  /* 配置是异步拿的：setMode 可能先于 /api/auth/config 跑完，
+     所以「显示哪些模式 + 是否启用」两个条件要分开算，配置回来后再同步一次。 */
+  function syncCaptcha(){
+    var needsCaptcha = mode === 'signup' || mode === 'otp' || mode === 'reset';
+    var field = $('captchaField');
+    if (field) field.classList.toggle('hidden', !(captchaOn && needsCaptcha));
+    if (captchaOn && needsCaptcha) ensureCaptcha();
+  }
+
+  /* ---------- 人机验证（ALTCHA） ---------- */
+  var widget = $('captcha');
+  if (widget) {
+    widget.addEventListener('statechange', function(e){
+      var d = (e && e.detail) || {};
+      if (d.state === 'verified' && d.payload) captchaPayload = d.payload;
+      else if (d.state === 'error' || d.state === 'expired' || d.state === 'unverified') captchaPayload = null;
+    });
+  }
+  function ensureCaptcha(){
+    if (!captchaOn || !widget || captchaPayload) return;
+    try { widget.reset(); widget.verify(); } catch (e) {}
+  }
+  function captchaToken(){
+    return captchaPayload || null;
+  }
+
+  /* ---------- 会话 ---------- */
+  function readSession(){
+    try {
+      var raw = localStorage.getItem(SESSION_KEY);
+      var s = raw ? JSON.parse(raw) : null;
+      if (!s || !s.access_token) return null;
+      /* 过期 token 不当作已登录：否则 401 → /login?next= → 又跳回 /app，来回死循环 */
+      if (s.expires_at && Number(s.expires_at) * 1000 < Date.now() + 30000) {
+        localStorage.removeItem(SESSION_KEY);
+        return null;
+      }
+      return s;
+    } catch (e) { return null; }
+  }
+  function saveSession(session){
+    try {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      if (pendingEmail) localStorage.setItem(LAST_EMAIL, pendingEmail);
+    } catch (e) {}
+  }
+  function safeNext(){
+    var p = new URLSearchParams(location.search).get('next');
+    if (p && p.charAt(0) === '/' && p.charAt(1) !== '/' && !/^\/login(\/|$|\?)/.test(p)) return p;
+    return '/app';
+  }
+  function goTo(target){ location.replace(target); }   /* 别叫 go：轮播那个 go() 在同一个作用域里 */
+  function finish(session){
+    saveSession(session);
+    goTo(safeNext());
+  }
+
+  function api(path, body){
+    return fetch(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body || {})
+    }).then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(d){
+        return { ok: r.ok, status: r.status, data: d || {} };
+      });
+    });
+  }
+  function fail(res, fallback){
+    say((res && res.data && res.data.error) || fallback || '请求失败，请稍后重试');
+  }
+  function busy(on){
+    submitBtn.classList.toggle('busy', !!on);
+    submitBtn.disabled = !!on;
+  }
+
+  /* ---------- 校验 ---------- */
+  /* 与服务端 src/lib/auth-shared.ts 的 validatePassword 保持一致：
+     注册 / 改密先在前端讲清楚哪一条没过，别等接口回一句 400。 */
+  function passwordIssue(v){
+    if (v.length < 12) return '密码至少需要 12 位';
+    if (v.length > 128) return '密码不能超过 128 位';
+    if (/\s/.test(v)) return '密码不能包含空格';
+    if (!/[a-z]/.test(v)) return '密码需要包含小写字母';
+    if (!/[A-Z]/.test(v)) return '密码需要包含大写字母';
+    if (!/[0-9]/.test(v)) return '密码需要包含数字';
+    if (!/[^A-Za-z0-9]/.test(v)) return '密码需要包含特殊字符';
+    return '';
+  }
+  function validEmail(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v); }
+  function markErr(wrap, hint, on){
+    if (wrap) {
+      wrap.classList.toggle('err', !!on);
+      var input = wrap.querySelector('input');
+      if (input) input.setAttribute('aria-invalid', on ? 'true' : 'false');
+    }
+    if (hint) hint.classList.toggle('on', !!on);
+  }
+  [[email, 'emailWrap', 'emailHint'], [pwd, 'pwdWrap', 'pwdHint'],
+   [code, 'codeWrap', 'codeHint'], [username, 'usernameWrap', 'usernameHint']].forEach(function(row){
+    if (row[0]) row[0].addEventListener('input', function(){ markErr($(row[1]), $(row[2]), false); });
+  });
+  if (code) {
+    code.addEventListener('input', function(){
+      this.value = this.value.replace(/\D/g, '').slice(0, 6);
+    });
+  }
+
+  /* ---------- 显示 / 隐藏密码 ---------- */
+  var eye = $('eye');
+  var eyeOpen = '<path d="M2.2 12S5.6 5.8 12 5.8 21.8 12 21.8 12 18.4 18.2 12 18.2 2.2 12 2.2 12z"/><circle cx="12" cy="12" r="2.8"/>';
+  var eyeOff  = '<path d="M3 3l18 18"/><path d="M10.6 6.1A8.9 8.9 0 0 1 12 6c6.4 0 9.8 6 9.8 6a17 17 0 0 1-2.9 3.5"/><path d="M6.3 7.9A16.6 16.6 0 0 0 2.2 12s3.4 6 9.8 6a9.6 9.6 0 0 0 4-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>';
+  if (eye) eye.addEventListener('click', function(){
+    var show = pwd.type === 'password';
+    pwd.type = show ? 'text' : 'password';
+    eye.setAttribute('aria-pressed', show ? 'true' : 'false');
+    eye.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+    eye.querySelector('svg').innerHTML = show ? eyeOff : eyeOpen;
+    pwd.focus();
+  });
+
+  /* ---------- 提交 ---------- */
+  $('authForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    if (submitBtn.disabled) return;
+
+    var mail = (email.value || '').trim();
+    if (mode !== 'update' && mode !== 'verify' && !validEmail(mail)) {
+      markErr($('emailWrap'), $('emailHint'), true); email.focus(); return;
+    }
+    if (mode === 'verify' && !validEmail(mail || pendingEmail)) {
+      markErr($('emailWrap'), $('emailHint'), true); email.focus(); return;
+    }
+    if (mode === 'login' && !(pwd.value || '')) {
+      $('pwdHint').textContent = '请输入密码';
+      markErr($('pwdWrap'), $('pwdHint'), true); pwd.focus(); return;
+    }
+    if (mode === 'signup' || mode === 'update') {
+      var pwdError = passwordIssue(pwd.value || '');
+      if (pwdError) {
+        $('pwdHint').textContent = pwdError;
+        markErr($('pwdWrap'), $('pwdHint'), true); pwd.focus(); return;
+      }
+    }
+    if (mode === 'signup') {
+      var u = (username.value || '').trim();
+      if (u.length < 2 || u.length > 40) {
+        markErr($('usernameWrap'), $('usernameHint'), true); username.focus(); return;
+      }
+    }
+    if (mode === 'verify' && !/^\d{6}$/.test((code.value || '').trim())) {
+      $('codeHint').textContent = '验证码是 6 位数字';
+      markErr($('codeWrap'), $('codeHint'), true); code.focus(); return;
+    }
+    if (mode === 'signup' || mode === 'otp' || mode === 'reset') {
+      if (captchaOn && !captchaToken()) { ensureCaptcha(); say('请先完成人机验证'); return; }
+    }
+
+    busy(true);
+    if (mode === 'login')   return doLogin(mail);
+    if (mode === 'signup')  return doSignup(mail);
+    if (mode === 'otp')     return doSendOtp(mail);
+    if (mode === 'reset')   return doReset(mail);
+    if (mode === 'verify')  return doVerify(mail);
+    if (mode === 'update')  return doUpdate();
+  });
+
+  function resetCaptcha(){
+    captchaPayload = null;
+    if (captchaOn && widget) { try { widget.reset(); widget.verify(); } catch (e) {} }
+  }
+
+  function doLogin(mail){
+    api('/api/auth/login', { email: mail, password: pwd.value })
+      .then(function(r){
+        busy(false);
+        if (!r.ok || !r.data.session) return fail(r, '登录失败，请稍后重试');
+        pendingEmail = mail;
+        finish(r.data.session);
+      })
+      .catch(function(){ busy(false); say('网络异常，请稍后重试'); });
+  }
+
+  function doSignup(mail){
+    pendingEmail = mail;
+    api('/api/auth/register', {
+      email: mail,
+      password: pwd.value,
+      username: (username.value || '').trim(),
+      captchaToken: captchaToken()
+    }).then(function(r){
+      busy(false);
+      if (!r.ok) { resetCaptcha(); return fail(r, '注册失败，请稍后重试'); }
+      captchaPayload = null;   /* 这一次的证明已经用掉，回注册页要重新解一次 */
+      verifyKind = 'signup';
+      $('codeSent').textContent = '验证码已发到 ' + mail;
+      setMode('verify');
+      say('验证码已发送，去邮箱收一下');
+    }).catch(function(){ busy(false); say('网络异常，请稍后重试'); });
+  }
+
+  function doSendOtp(mail){
+    pendingEmail = mail;
+    api('/api/auth/otp', { email: mail, captchaToken: captchaToken() })
+      .then(function(r){
+        busy(false);
+        if (!r.ok) { resetCaptcha(); return fail(r, '验证码发送失败，请稍后重试'); }
+        captchaPayload = null;
+        verifyKind = 'otp';
+        $('codeSent').textContent = '验证码已发到 ' + mail;
+        setMode('verify');
+        say('验证码已发送，去邮箱收一下');
+      })
+      .catch(function(){ busy(false); say('网络异常，请稍后重试'); });
+  }
+
+  function doReset(mail){
+    api('/api/auth/reset', { email: mail, captchaToken: captchaToken() })
+      .then(function(r){
+        busy(false);
+        if (!r.ok) { resetCaptcha(); return fail(r, '发送失败，请稍后重试'); }
+        say('重置邮件已发送，去邮箱点链接');
+        resetCaptcha();
+      })
+      .catch(function(){ busy(false); say('网络异常，请稍后重试'); });
+  }
+
+  function doVerify(mail){
+    var path = verifyKind === 'otp' ? '/api/auth/otp/verify' : '/api/auth/signup/verify';
+    api(path, { email: mail || pendingEmail, token: (code.value || '').trim() })
+      .then(function(r){
+        busy(false);
+        if (!r.ok || !r.data.session) return fail(r, '验证码验证失败');
+        pendingEmail = mail || pendingEmail;
+        finish(r.data.session);
+      })
+      .catch(function(){ busy(false); say('网络异常，请稍后重试'); });
+  }
+
+  /* 改密码走 Supabase 自己的 /auth/v1/user：浏览器带 anon key + 重置链接换来的 access_token */
+  function doUpdate(){
+    var s = readSession();
+    if (!s || !cfg || !cfg.url || !cfg.anonKey) { busy(false); return say('重置链接已失效，请重新申请'); }
+    fetch(cfg.url.replace(/\/+$/, '') + '/auth/v1/user', {
+      method: 'PUT',
+      headers: {
+        'content-type': 'application/json',
+        apikey: cfg.anonKey,
+        Authorization: 'Bearer ' + s.access_token
+      },
+      body: JSON.stringify({ password: pwd.value })
+    }).then(function(r){
+      busy(false);
+      if (!r.ok) return say('密码没改成，请重新申请重置链接');
+      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+      say('密码已更新，用新密码登录');
+      pwd.value = '';
+      setMode('login');
+    }).catch(function(){ busy(false); say('网络异常，请稍后重试'); });
+  }
+
+  /* ---------- 模式切换入口 ---------- */
+  function on(id, fn){ var el = $(id); if (el) el.addEventListener('click', function(e){ e.preventDefault(); fn(); }); }
+  on('toSignup', function(){ setMode('signup'); });
+  on('toLogin',  function(){ setMode('login'); });
+  on('toLogin2', function(){ setMode('login'); });
+  on('toOtp',    function(){ setMode('otp'); });
+  on('forgot',   function(){ setMode('reset'); });
+  on('resend',   function(){
+    var mail = ($('email').value || '').trim() || pendingEmail;
+    if (!validEmail(mail)) { setMode(verifyKind === 'otp' ? 'otp' : 'signup'); return; }
+    if (captchaOn && !captchaToken()) {
+      setMode(verifyKind === 'otp' ? 'otp' : 'signup');
+      say('请先完成人机验证');
+      return;
+    }
+    pendingEmail = mail;
+    if (verifyKind === 'otp') doSendOtp(mail);
+    else api('/api/auth/resend', { email: mail, captchaToken: captchaToken() })
+      .then(function(r){ if (r.ok) { say('验证码已重新发送'); resetCaptcha(); } else fail(r, '发送失败'); })
+      .catch(function(){ say('网络异常'); });
+  });
+
+  /* ---------- OAuth：Google / GitHub ----------
+     Supabase 的 /auth/v1/authorize 直接跳转，回跳统一落在 /auth/callback；
+     上游回调页会把 access_token 写回 localStorage['liorvix.auth.session.v1']，
+     所以 /app 与 bridge.js 读得到同一份会话。GitHub 需要在 Supabase 后台开启 provider。 */
+  function startOAuth(provider, label){
+    if (!cfg || !cfg.url || !cfg.anonKey) return say(label + ' 登录暂时不可用');
+    var back = location.origin + '/auth/callback?next=' + encodeURIComponent(safeNext());
+    location.href = cfg.url.replace(/\/+$/, '') + '/auth/v1/authorize?provider=' +
+      encodeURIComponent(provider) + '&redirect_to=' + encodeURIComponent(back);
+  }
+  on('googleBtn', function(){ startOAuth('google', 'Google'); });
+  on('githubBtn', function(){ startOAuth('github', 'GitHub'); });
+
+  /* ---------- 已登录提示 ---------- */
+  function paintSigned(){
+    var s = readSession();
+    var bar = $('signedBar');
+    if (!s || !bar) return;
+    var who = (s.user && (s.user.email || (s.user.user_metadata && s.user.user_metadata.username))) || '已登录';
+    $('signedWho').textContent = '已登录 · ' + who;
+    bar.classList.remove('hidden');
+    $('signedGo').addEventListener('click', function(e){ e.preventDefault(); goTo(safeNext()); });
+    $('signedOut').addEventListener('click', function(e){
+      e.preventDefault();
+      try { localStorage.removeItem(SESSION_KEY); } catch (err) {}
+      bar.classList.add('hidden');
+      say('已退出登录');
+    });
+    /* 带着 next 进来（被 401 踢回来）就直接送回去 */
+    if (new URLSearchParams(location.search).get('next')) goTo(safeNext());
+  }
+
+  /* ---------- 启动 ---------- */
+  var params = new URLSearchParams(location.search);
+  var startMode = params.get('mode');
+  var remembered = '';
+  try { remembered = localStorage.getItem(LAST_EMAIL) || ''; } catch (e) {}
+  if (remembered) email.value = remembered;
+
+  fetch('/api/auth/config', { cache: 'no-store' }).then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(c){
+      cfg = c || null;
+      captchaOn = !!(c && c.captchaEnabled);
+      syncCaptcha();
+    })
+    .catch(function(){ /* 配置拿不到就当没有人机验证，提交时后端会拦 */ });
+
+  if (params.get('verify') === '1') {
+    verifyKind = 'signup';
+    /* 点邮件里的确认链接回来时 /auth/callback 已经建好会话，直接进工作台 */
+    if (readSession()) { goTo(safeNext()); return; }
+    setMode('verify');
+  }
+  else if (startMode === 'update-password') { setMode(readSession() ? 'update' : 'reset'); if (!readSession()) say('重置链接已失效，请重新申请'); }
+  else if (startMode === 'signup') { setMode('signup'); }
+  else { setMode('login'); }
+
+  paintSigned();
+
+  /* 右栏那一屏的数字也走真接口，拿不到就留「—」 */
+  (function(){
+    var fmt = function(n){ return n==null ? '—' : Number(n).toLocaleString('en-US'); };
+    var KIND = 'kind=' + encodeURIComponent('实习') + '&kind=' + encodeURIComponent('校招');
+    fetch('/api/jobs?limit=1&summary=1&sort=posted&' + KIND).then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        var n = d && d.pagination && d.pagination.total; if (n == null) return;
+        var b = $('statSmall'); if (b) b.textContent = fmt(n) + ' 条在招 · 15 分钟核对';
+      }).catch(function(){});
+    fetch('/api/jobs?limit=1&summary=1&posted=24h').then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        var n = d && d.pagination && d.pagination.total; if (n == null) return;
+        var el = $('statFresh'); if (el) el.textContent = '+' + fmt(n);
+      }).catch(function(){});
+  })();
+
+})();
+</script>
+</body>
+</html>
+

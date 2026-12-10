@@ -1,7 +1,8 @@
 # workspace-app 部署手册（nginx / systemd / Docker）
 
 把 `workspace-app/` 作为独立站点上线（示例域名 `app.liorvix.com`），旧 Next 站继续
-提供 `/api`、`/login`。架构取舍、缓存与登录态分析见
+提供 `/api` 与 OAuth / 邮件回跳页（`/auth/callback`）；`/login` 由本仓库的
+`login.html` 直接提供。架构取舍、缓存与登录态分析见
 [`docs/workspace-app-deploy.md`](../../docs/workspace-app-deploy.md)。
 
 **生产必须同域反代。** 工作台的 Supabase 会话存在
@@ -13,7 +14,7 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| [`nginx.conf`](./nginx.conf) | 站点 server 块：静态白名单 + `/api/`、`/login`、`/_next/` 反代；SSE、12m 上传、安全头、缓存、gzip、HTTPS 注释 |
+| [`nginx.conf`](./nginx.conf) | 站点 server 块：静态白名单 + `/api/`、`/auth/callback`、`/_next/` 反代；`/login` 直出 `login.html`；SSE、12m 上传、安全头、缓存、gzip、HTTPS 注释 |
 | [`liorvix-workspace.service`](./liorvix-workspace.service) | systemd unit：`node server.mjs`，`Restart=always` + 加固 |
 | [`../Dockerfile`](../Dockerfile) | `node:22-alpine` 镜像，非 root、`EXPOSE 5300`、`HEALTHCHECK /` |
 | [`../.dockerignore`](../.dockerignore) | 构建上下文排除 `.env` / `.git` / `tmp` / `deploy` |
@@ -28,8 +29,8 @@
 | systemd / Docker | 需要 | 不需要（只跑旧 Next） |
 | 适用 | 想用一套 Node 逻辑兜住白名单、不依赖 nginx 细节 | 不想多一个 Node 进程，静态交给 nginx |
 
-两种形态都是同域；`/api`、`/login`、`/_next/` 都反代到旧 Next。切换方式见
-`nginx.conf` 文件末尾的「备选：交给 server.mjs」注释块。
+两种形态都是同域；`/api`、`/auth/callback`、`/_next/` 反代到旧 Next，`/login` 由本站
+提供。切换方式见 `nginx.conf` 文件末尾的「备选：交给 server.mjs」注释块。
 
 > `nginx.conf` 的 upstream 默认写 **5200（本地 dev）**；systemd unit 与
 > `/etc/liorvix/workspace.env` 的 `API_ORIGIN` 默认写 **5000（生产 Next）**。
@@ -145,7 +146,8 @@ sudo nginx -t && sudo systemctl reload nginx
 ```
 
 > 形态 A（交给 5300）要按 `nginx.conf` 末尾注释：删掉 `root` 与静态白名单/兜底
-> `location`，换成反代 `location /`；`/api`、`/login`、`/_next/` 三段保持不变。
+> `location`，换成反代 `location /`；`/api`、`/auth/callback`、`/_next/` 三段保持不变
+> （登录页此时也由 5300 直出）。
 
 ## 8. 验证（5 条，可整段复制）
 
@@ -243,7 +245,8 @@ docker inspect --format '{{.State.Health.Status}}' liorvix-workspace   # healthy
 | 现象 | 常见原因 | 处理 |
 | --- | --- | --- |
 | `/api` 返回 502 `api_unavailable` | `API_ORIGIN`/upstream 端口错，或旧 Next 没起 | `curl -sI http://127.0.0.1:5000/api/health`；对照 `systemctl status liorvix.service` |
-| `/login` 白屏、Console 里 `/_next/*` 404 | 没反代 `/_next/` | 检查 `location ^~ /_next/` 是否被注释 |
+| `/login` 白屏或样式丢失 | 静态白名单漏了 `login.html` / `assets/**`，或 `/login` 仍反代到旧站 | 检查 `location = /login` 与白名单正则；确认 nginx.conf 是当前版本 |
+| OAuth 回跳页白屏、Console 里 `/_next/*` 404 | 没反代 `/_next/` | 检查 `location ^~ /_next/` 是否被注释 |
 | 面试回答最后一次性整段出现 | 中间层开了缓冲/压缩 | 确认 `/api/` 命中 `proxy_buffering off;`，且 `gzip_proxied off` |
 | `502 upstream_timeout`（登录资源） | Next 无响应/很慢 | 看 Next 日志；这是 10s 空闲超时，不是总时长 |
 | 5300 启动失败 `EADDRINUSE` | 多个进程抢端口 | `ss -ltnp '( sport = :5300 )'` 后只留一个 |

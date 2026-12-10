@@ -3,14 +3,16 @@ import {
   state, hooks, K_ATS, K_MOCK, K_SAVED, K_OPT, K_OFF, K_RES, K_RES_CUR,
   lsGet, lsSet, setJobs, replaceSet, loadVocab, buildDims, applyBridgeFavorites,
   applyCredits, applyBridgeResumes, resetList, loadFilters, hasServerFilterSelection,
+  isGuestSession, guestShuffle,
 } from './state.js';
 import { $, go, toast, renderPoints, initTheme, initSidebar, initSet } from './ui.js';
 import { paintBadges, renderQueue } from './queue.js';
 import {
   renderFilterBody, syncVisaUI, syncFilterMode, closeFilters, jobsHash,
-  parseJobsHash, applyHashFilters, applyServerFilters,
+  parseJobsHash, applyHashFilters, applyServerFilters, activeFilters,
 } from './filters.js';
 import { renderJobs, scheduleSkeleton, clearSkeleton } from './jobs.js';
+import { initFilterDock } from './filter-dock.js';
 import { startOpt, openRunner } from './ats.js';
 import { renderMockRunner } from './mock.js';
 import { renderRes } from './resume.js';
@@ -45,6 +47,26 @@ hooks.applyResumeFilters = applyResumeFilters;
 initTheme();
 initSidebar();
 initEvents();
+initFilterDock();
+
+let resumeAutoApplied = false;
+
+function shouldAutoResume() {
+  if (resumeAutoApplied) return false;
+  if (!window.LXR || !window.LXR.profile) return false;
+  try {
+    if (!localStorage.getItem('liorvix.auth.session.v1')) return false;
+  } catch (e) {
+    return false;
+  }
+  if (!state.meState || !state.meState.parsed) return false;
+  const items = window.LXR.resumeItems || [];
+  if (!items.some((item) => item && item.confirmed)) return false;
+  if (location.hash.indexOf('#jobs?') === 0) return false;
+  if (state.S.q.trim() || state.S.country.length || state.S.state.length || state.S.func.length
+    || state.S.kind.length || state.S.band.length || state.S.posted) return false;
+  return true;
+}
 
 function stampOf() {
   return [K_ATS, K_MOCK, K_SAVED, K_OPT, K_OFF, K_RES, K_RES_CUR]
@@ -62,7 +84,10 @@ function refreshBridgeState(mode) {
     if (mode === 'init') scheduleSkeleton();
     return;
   }
-  setJobs(Array.isArray(lxr.jobs) ? lxr.jobs : (Array.isArray(window.LRX_JOBS) ? window.LRX_JOBS : []));
+  setJobs(Array.isArray(lxr.jobs) ? lxr.jobs : (Array.isArray(window.LRX_JOBS) ? window.LRX_JOBS.slice() : []));
+  if (isGuestSession() && !hasServerFilterSelection() && state.S.tab === 'all' && !activeFilters().length) {
+    setJobs(guestShuffle(state.jobs));
+  }
   buildDims();
   if (lxr.favoritesReady && !state.bridgeApplied.favorites) {
     state.bridgeApplied.favorites = true;
@@ -78,6 +103,10 @@ function refreshBridgeState(mode) {
   }
   if (lxr.meProfile && !state.bridgeApplied.profile) {
     state.bridgeApplied.profile = applyBridgeProfile() || state.bridgeApplied.profile;
+  }
+  if (shouldAutoResume()) {
+    resumeAutoApplied = true;
+    applyResumeFilters(meData(), true);
   }
   const jobsArrived = lxr.jobsReady === true || !!lxr.jobsError;
   const jobsMode = mode === 'jobs' || (mode === 'init' && jobsArrived);

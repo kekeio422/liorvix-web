@@ -529,14 +529,14 @@
   .fs{margin-left:auto}
 
   /* 列表 */
-  .rows-wrap{position:relative;min-height:430px}
+  .rows-wrap{position:relative;height:430px;overflow:hidden}
   .board.is-empty .rows-wrap{display:none}
   .rows-wrap:after{    content:"";position:absolute;left:0;right:0;bottom:0;height:52px;pointer-events:none;
     background:linear-gradient(180deg,var(--fade-a),var(--fade-b) 70%,var(--sur) 100%);
     border-radius:0 0 0 0;
   }
   .rows-wrap.nofade:after{opacity:0}
-  .rows{max-height:430px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+  .rows{transition:transform .62s cubic-bezier(.22,.61,.36,1);will-change:transform}
   .rows::-webkit-scrollbar{width:6px}
   .rows::-webkit-scrollbar-thumb{background:var(--scroll-th);border-radius:4px}
   .row{
@@ -569,6 +569,7 @@
     object-fit:contain;display:block;opacity:0;transition:opacity .18s var(--ease);
   }
   .tile.has-logo img.logo.ok{opacity:1}
+  .tile.has-img .tl{visibility:hidden}
   .row:hover .tile.has-logo{background:#fff;border-color:var(--line-mid);box-shadow:none}
   .row:hover .rtitle,.row:hover .rco{color:var(--ink)}
   .row:hover .rco b{color:var(--ink)}
@@ -1285,53 +1286,15 @@
     <div class="board">
 
       <div class="bhead">
-        <span class="lbl"><span class="dot"></span>岗位看板 · 最新入库</span>
+        <span class="lbl"><span class="dot"></span>最新入库 · 自动轮转</span>
         <span class="upd"><i class="live"></i>近 24 小时新增 <b class="num" id="nTodayBoard" style="color:var(--ink);font-weight:500">—</b> 个</span>
       </div>
 
-      <div class="bbar">
-        <label class="search">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input id="q" type="text" placeholder="搜索岗位、公司或城市" autocomplete="off" />
-        </label>
-        <div class="seg">
-          <button class="on" data-tab="all">推荐 <span class="n" id="nAll">16</span></button>
-          <button data-tab="saved">收藏 <span class="n" id="nSaved">0</span></button>
-          <button data-tab="opt">已优化 <span class="n" id="nOpt">0</span></button>
-        </div>
-        <div class="sortwrap">
-          <button class="sortbtn" id="sortBtn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
-            <span id="sortLabel">最新发布</span>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
-          </button>
-          <div class="menu" id="sortMenu">
-            <button data-sort="new" class="on">最新发布
-              <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m4 12 6 6L20 6"/></svg></button>
-            <button data-sort="pay">薪资从高到低
-              <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m4 12 6 6L20 6"/></svg></button>
-            <button data-sort="level">入门 / New Grad 优先
-              <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m4 12 6 6L20 6"/></svg></button>
-          </div>
-        </div>
-      </div>
-
-      <div class="filters">
-        <span class="fl">筛选</span>
-        <button class="chip" data-f="region">地区 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
-        <button class="chip" data-f="fn">职能 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
-        <button class="chip" data-f="level">届别 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
-        <button class="chip" data-f="mode">工作方式 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
-        <button class="chip" data-t="newtoday">仅今日新增</button>
-        <button class="chip reset fs" id="resetAll">重置</button>
-      </div>
-
-      <div class="rows-wrap"><div class="rows" id="rows"></div></div>
+      <div class="rows-wrap" id="boardViewport"><div class="rows" id="rows"></div></div>
 
       <div class="bempty" id="bempty">
-        <div class="t">没有符合条件的岗位</div>
-        <div class="s">换个关键词，或把筛选放宽一点。</div>
-        <div class="a"><button class="btn btn-dark" id="emptyReset">清空筛选</button></div>
+        <div class="t">岗位还没入库</div>
+        <div class="s">来源那边一有新的，这里会自己转起来。</div>
       </div>
 
       <div class="bfoot">
@@ -1906,16 +1869,20 @@
 
 <script>
 /* ================= 数据：/api/jobs 实时接口 =================
-   首页只展示「最新入库」的一批：按 posted 倒序取实习与校招，去重后取前 12 条。
+   首页岗位板只干一件事：把最新入库的岗位自动轮着放一遍。
+   搜索、筛选、收藏、排序都在工作台里，这里一个按钮都不留。
    接口挂了就显示错误态与重试，不拿示例数据兜底。 */
 const JOBS_LIMIT = 12;
 const JOBS_QUERY = 'kind=' + encodeURIComponent('实习') + '&kind=' + encodeURIComponent('校招');
+const ROTATE_MS = 3600;
 let JOBS = [], JOBS_TOTAL = 0, JOBS_STATE = 'loading', JOBS_ERR = '';
 
-const GEO_ZH = {north_america:'北美', europe:'欧洲', asia:'亚洲', oceania:'大洋洲', south_america:'南美', africa:'非洲'};
 const MODE_ZH = {onsite:'Onsite', hybrid:'Hybrid', remote:'Remote'};
 const LEVEL_ZH = {intern:'实习', entry:'初级', junior:'初级', mid:'中级', senior:'高级', lead:'负责人'};
 const CUR_ZH = {USD:'$', CAD:'CAD ', GBP:'£', EUR:'€', AUD:'A$', SGD:'S$', INR:'₹', JPY:'¥', CNY:'¥', HKD:'HK$'};
+
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 /* card_v2.salary → "$140K–180K / yr"；没有就 null，调用处显示「未公开」 */
 function payText(s){
@@ -1946,10 +1913,8 @@ function mapJob(j){
     dir:j.direction||'',
     kind:j.employment_kind||j.job_type||'',
     city:loc.label||j.region||'',
-    region:j.continent||'',
     mode:mode, level:lvl,
     exp:j.experience_min_years!=null ? j.experience_min_years+' 年+' : '',
-    payAmt:cv.salary&&cv.salary.max!=null ? cv.salary.max : 0,
     payText:payText(cv.salary)||(j.salary_range&&String(j.salary_range).trim())||'未公开',
     ago:mins, fresh:mins!=null&&mins<24*60,
     visa:spon==='explicit'||spon==='yes',
@@ -1957,48 +1922,11 @@ function mapJob(j){
   };
 }
 
-/* 筛选词表只从这一批岗位里长出来，不编选项；没有的维度就是空菜单 */
-const FL = {region:{}, fn:{}, level:{}, mode:{}};
-const FLABEL = {region:'地区', fn:'职能', level:'届别', mode:'工作方式'};
-function buildFilters(){
-  const cnt={region:{}, fn:{}, level:{}, mode:{}};
-  JOBS.forEach(j=>{
-    if(j.region) cnt.region[j.region]=(cnt.region[j.region]||0)+1;
-    if(j.dir) cnt.fn[j.dir]=(cnt.fn[j.dir]||0)+1;
-    if(j.level) cnt.level[j.level]=(cnt.level[j.level]||0)+1;
-    if(j.mode) cnt.mode[j.mode]=(cnt.mode[j.mode]||0)+1;
-  });
-  const top=o=>Object.keys(o).sort((a,b)=>o[b]-o[a]).slice(0,6);
-  const pack=(o,zh)=>{const out={};top(o).forEach(k=>{out[k]=zh[k]||k;});return out;};
-  FL.region=pack(cnt.region,GEO_ZH);
-  FL.fn=pack(cnt.fn,{});
-  FL.level=pack(cnt.level,LEVEL_ZH);
-  FL.mode=pack(cnt.mode,MODE_ZH);
-  if(st.region&&!FL.region[st.region]) st.region=null;
-  if(st.fn&&!FL.fn[st.fn]) st.fn=null;
-  if(st.level&&!FL.level[st.level]) st.level=null;
-  if(st.mode&&!FL.mode[st.mode]) st.mode=null;
-}
-
-/* ================= 状态 ================= */
-const KS='lrx_f_saved', KO='lrx_f_opts', KM='lrx_f_mocks';
-const rd=k=>{try{return new Set(JSON.parse(localStorage.getItem(k)||'[]'))}catch(e){return new Set()}};
-const wr=(k,s)=>{try{localStorage.setItem(k,JSON.stringify([...s]))}catch(e){}};
-let saved=rd(KS), opts=rd(KO), mocks=rd(KM);
-let st={q:'',tab:'all',sort:'new',region:null,fn:null,level:null,mode:null,visa:false,newtoday:false};
-const key=j=>j.id;
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-
 const IC={
   pin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>',
   brief:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
   pay:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c-.7-1-1.8-1.5-3-1.5-1.7 0-3 1-3 2.2S10.3 12.5 12 13s3 1 3 2.3S13.7 17 12 17c-1.2 0-2.3-.5-3-1.5"/></svg>',
-  cap:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8l10-4 10 4-10 4-10-4Z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/></svg>',
-  arrow:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>',
-  doc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 14h6M9 17h4"/></svg>',
-  mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>',
-  heart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 13.5c1.4-1.4 3-3.2 3-5.4A5.4 5.4 0 0 0 16.6 2.7c-1.8 0-3.4 1-4.6 2.5-1.2-1.5-2.8-2.5-4.6-2.5A5.4 5.4 0 0 0 2 8.1c0 2.2 1.6 4 3 5.4l7 7Z"/></svg>'
+  cap:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8l10-4 10 4-10 4-10-4Z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/></svg>'
 };
 
 function ago(m){
@@ -2009,108 +1937,73 @@ function ago(m){
   return Math.round(d/7)+' 周前';
 }
 
-function filtered(){
-  let l=JOBS.filter(j=>{
-    if(st.region && j.region!==st.region) return false;
-    if(st.fn && j.dir!==st.fn) return false;
-    if(st.level && j.level!==st.level) return false;
-    if(st.mode && j.mode!==st.mode) return false;
-    if(st.visa && !j.visa) return false;
-    if(st.newtoday && !j.fresh) return false;
-    if(st.q){const q=st.q.toLowerCase(); if(!((j.title+' '+j.c+' '+j.dir+' '+j.city).toLowerCase().includes(q))) return false;}
-    return true;
-  });
-  if(st.tab==='saved') l=l.filter(j=>saved.has(key(j)));
-  if(st.tab==='opt') l=l.filter(j=>opts.has(key(j)));
-  const byAge=(a,b)=>(a.ago==null?1e9:a.ago)-(b.ago==null?1e9:b.ago);
-  const rank={intern:0,entry:1,junior:1,mid:2,senior:3,lead:4};
-  if(st.sort==='pay') l=[...l].sort((a,b)=>b.payAmt-a.payAmt);
-  else if(st.sort==='level') l=[...l].sort((a,b)=>(rank[a.level]===undefined?9:rank[a.level])-(rank[b.level]===undefined?9:rank[b.level])||byAge(a,b));
-  else l=[...l].sort(byAge);
-  return l;
+/* 一条岗位。clone=true 的那份给轮转用，读屏器不重复念 */
+function rowHTML(j, clone){
+  const tg=[
+    j.fresh?'<span class="tg tg-n"><i></i>今日新增</span>':'',
+    j.kind?'<span class="tg tg-e">'+esc(j.kind)+'</span>':'',
+    j.visa?'<span class="tg tg-v">明确 sponsor</span>':''
+  ].join('');
+  const head=j.url
+    ? '<a class="rtitle" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer"'+(clone?' tabindex="-1"':'')+'>'+esc(j.title)+'</a>'
+    : '<div class="rtitle">'+esc(j.title)+'</div>';
+  /* 企业 logo 用接口给的地址；加载失败先退到备用地址，再退到首字母方块 */
+  const tile=j.logo
+    ? '<div class="tile has-logo" data-letter="'+esc(j.i)+'"><span class="tl" aria-hidden="true">'+esc(j.i)+'</span><img class="logo" src="'+esc(j.logo)+'" data-fb="'+esc(j.logo2)+'" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></div>'
+    : '<div class="tile">'+esc(j.i)+'</div>';
+  return '<article class="row"'+(clone?' aria-hidden="true"':'')+'>'
+    + tile
+    + '<div class="rmain">'+head
+    +   '<div class="rco"><b>'+esc(j.c)+'</b>'+(j.dir?' · '+esc(j.dir):'')+'</div>'
+    +   '<div class="rmeta">'
+    +     (j.city?'<span>'+IC.pin+esc(j.city)+'</span>':'')
+    +     (j.mode?'<span>'+IC.brief+esc(MODE_ZH[j.mode]||j.mode)+'</span>':'')
+    +     '<span class="pay">'+IC.pay+esc(j.payText)+'</span>'
+    +     (j.level?'<span>'+IC.cap+esc(LEVEL_ZH[j.level]||j.level)+(j.exp?' · '+esc(j.exp):'')+'</span>':'')
+    +   '</div>'
+    +   '<div class="rtags">'+tg+'</div>'
+    + '</div>'
+    + '<div class="rside"><span class="ago num">'+ago(j.ago)+'</span></div>'
+    + '</article>';
 }
 
 function render(){
-  const list=filtered();
   const fmtN=n=>n==null?'—':Number(n).toLocaleString('en-US');
   const cT=$('#cTotal'); if(cT) cT.textContent=fmtN(JOBS_TOTAL);
   const cS=$('#cShown'); if(cS) cS.textContent=JOBS.length||'—';
-  $('#nAll').textContent=JOBS.length;
-  $('#nSaved').textContent=saved.size;
-  $('#nOpt').textContent=opts.size;
 
   if(JOBS_STATE==='loading'){
     $('#rows').innerHTML='<div class="bstate"><i class="bs-spin"></i>正在取最新入库的岗位…</div>';
     $('#bempty').style.display='none';
-    document.querySelector('.board').classList.remove('is-empty');
     return;
   }
   if(JOBS_STATE==='error'){
     $('#rows').innerHTML='<div class="bstate is-err"><b>岗位接口没有响应</b><span>'+esc(JOBS_ERR||'')+'</span><button class="btn btn-dark" data-retry>重试</button></div>';
     $('#bempty').style.display='none';
-    document.querySelector('.board').classList.remove('is-empty');
     const rb=$('#rows [data-retry]'); if(rb) rb.addEventListener('click',loadAll);
     return;
   }
 
-  $('#bempty').style.display=list.length?'none':'flex';
-  document.querySelector('.board').classList.toggle('is-empty', !list.length);
-
-  $('#rows').innerHTML=list.map(j=>{
-    const k=key(j), sv=saved.has(k), op=opts.has(k), mk=mocks.has(k);
-    const tg=[
-      j.fresh?'<span class="tg tg-n"><i></i>今日新增</span>':'',
-      j.kind?'<span class="tg tg-e">'+esc(j.kind)+'</span>':'',
-      j.visa?'<span class="tg tg-v">明确 sponsor</span>':''
-    ].join('');
-    const head=j.url
-      ? '<a class="rtitle" href="'+esc(j.url)+'" target="_blank" rel="noopener noreferrer">'+esc(j.title)+'</a>'
-      : '<div class="rtitle">'+esc(j.title)+'</div>';
-    /* 企业 logo 用接口给的地址；加载失败先退到备用地址，再退到首字母方块 */
-    const tile=j.logo
-      ? '<div class="tile has-logo" data-letter="'+esc(j.i)+'"><span class="tl" aria-hidden="true">'+esc(j.i)+'</span><img class="logo" src="'+esc(j.logo)+'" data-fb="'+esc(j.logo2)+'" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></div>'
-      : '<div class="tile">'+esc(j.i)+'</div>';
-    return '<article class="row" data-key="'+esc(k)+'">'
-      + tile
-      + '<div class="rmain">'+head
-      +   '<div class="rco"><b>'+esc(j.c)+'</b>'+(j.dir?' · '+esc(j.dir):'')+'</div>'
-      +   '<div class="rmeta">'
-      +     (j.city?'<span>'+IC.pin+esc(j.city)+'</span>':'')
-      +     (j.mode?'<span>'+IC.brief+esc(MODE_ZH[j.mode]||j.mode)+'</span>':'')
-      +     '<span class="pay">'+IC.pay+esc(j.payText)+'</span>'
-      +     (j.level?'<span>'+IC.cap+esc(LEVEL_ZH[j.level]||j.level)+(j.exp?' · '+esc(j.exp):'')+'</span>':'')
-      +   '</div>'
-      +   '<div class="rtags">'+tg+'</div>'
-      + '</div>'
-      + '<div class="rside">'
-      +   '<span class="ago num">'+ago(j.ago)+'</span>'
-      +   '<button class="ico '+(sv?'on':'')+'" data-save aria-label="收藏">'+IC.heart+'</button>'
-      +   '<div class="rfns">'
-      +     '<button class="fbtn fbtn-ats '+(op?'done':'')+'" data-ats>'+IC.doc+(op?'已优化':'ATS 优化')+'</button>'
-      +     '<button class="fbtn fbtn-mock '+(mk?'done':'')+'" data-mock>'+IC.mic+(mk?'已生成':'AI Mock')+'</button>'
-      +   '</div>'
-      + '</div>'
-      + '</article>';
-  }).join('');
-
+  $('#bempty').style.display=JOBS.length?'none':'flex';
+  const tr=$('#rows');
+  tr.style.transition='none';
+  tr.style.transform='translate3d(0,0,0)';
+  rotIdx=0;
+  /* 两遍：第二遍是轮转接回起点用的副本，视觉上和第一遍首行对齐 */
+  tr.innerHTML=JOBS.map(j=>rowHTML(j,false)).join('')+JOBS.map(j=>rowHTML(j,true)).join('');
   wireLogos();
-
-  const wrap=document.querySelector('.rows-wrap'), rr=$('#rows');
-  requestAnimationFrame(()=>{
-    const over=rr.scrollHeight-rr.clientHeight>6;
-    wrap.classList.toggle('nofade',!over);
-  });
 }
 
-/* logo 加载失败：先试备用地址，再退回首字母（首字母一直在图下面兜着，不会出现白框） */
+/* logo 加载失败：先试备用地址，再退回首字母（首字母垫在图下面，不会出现白框） */
 function wireLogos(){
   $$('#rows .tile img.logo').forEach(img=>{
+    const tile=img.parentElement;
     const drop=()=>{
-      const tile=img.parentElement; if(!tile) return;
+      if(!tile) return;
       img.remove();
       tile.classList.remove('has-logo');   /* 退回深色首字母方块，和没有 logo 的岗位一致 */
     };
-    const ok=()=>img.classList.add('ok');
+    const ok=()=>{ img.classList.add('ok'); if(tile) tile.classList.add('has-img'); };
     img.addEventListener('load',()=>{ if(img.naturalWidth>0) ok(); });
     img.addEventListener('error',()=>{
       const fb=img.getAttribute('data-fb');
@@ -2125,10 +2018,62 @@ function wireLogos(){
   });
 }
 
+/* ================= 自动轮转 ================= */
+let rotIdx=0, rotTimer=null, rotPaused=false, rotVisible=false;
+const rotReduce=(function(){
+  try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; }
+})();
+
+function rotateStop(){ if(rotTimer){ clearInterval(rotTimer); rotTimer=null; } }
+
+function advance(){
+  const tr=$('#rows'); if(!tr) return;
+  const kids=tr.children;
+  if(kids.length < JOBS.length*2) return;
+  rotIdx++;
+  if(rotIdx>JOBS.length) rotIdx=1;
+  const target=kids[rotIdx];
+  if(!target) return;
+  tr.style.transition='transform .62s cubic-bezier(.22,.61,.36,1)';
+  tr.style.transform='translate3d(0,'+(-target.offsetTop)+'px,0)';
+  if(rotIdx===JOBS.length){
+    /* 走到副本首行，画面和起点一模一样，这里瞬回起点，看不出接缝 */
+    setTimeout(()=>{
+      tr.style.transition='none';
+      tr.style.transform='translate3d(0,0,0)';
+      rotIdx=0;
+      requestAnimationFrame(()=>{ requestAnimationFrame(()=>{ tr.style.transition=''; }); });
+    }, 680);
+  }
+}
+
+function rotateStart(){
+  rotateStop();
+  if(rotReduce || JOBS_STATE!=='ready' || JOBS.length<2) return;
+  rotTimer=setInterval(()=>{
+    if(rotPaused || !rotVisible || document.hidden) return;
+    advance();
+  }, ROTATE_MS);
+}
+
+(function initRotate(){
+  const vp=$('#boardViewport'); if(!vp) return;
+  vp.addEventListener('mouseenter',()=>{ rotPaused=true; });
+  vp.addEventListener('mouseleave',()=>{ rotPaused=false; });
+  vp.addEventListener('focusin',()=>{ rotPaused=true; });
+  vp.addEventListener('focusout',()=>{ rotPaused=false; });
+  if('IntersectionObserver' in window){
+    const io=new IntersectionObserver(function(es){
+      es.forEach(function(e){ rotVisible=e.isIntersecting; });
+    },{threshold:0});
+    io.observe(vp);
+  } else { rotVisible=true; }
+})();
+
 /* ================= 取数 ================= */
 async function loadAll(){
   const fmtN=n=>n==null?'—':Number(n).toLocaleString('en-US');
-  JOBS_STATE='loading'; JOBS_ERR=''; render();
+  JOBS_STATE='loading'; JOBS_ERR=''; render(); rotateStop();
   try{
     const res=await fetch('/api/jobs?limit='+(JOBS_LIMIT*8)+'&summary=1&sort=posted&'+JOBS_QUERY,{headers:{accept:'application/json'}});
     if(!res.ok) throw new Error('岗位接口 HTTP '+res.status);
@@ -2155,13 +2100,14 @@ async function loadAll(){
     if(chosen.length<JOBS_LIMIT) chosen=pick(0);
     JOBS=chosen.slice(0,JOBS_LIMIT).map(mapJob);
     JOBS_TOTAL=(data.pagination&&data.pagination.total)||0;
-    JOBS_STATE='ready'; buildFilters();
+    JOBS_STATE='ready';
 
     const newest=JOBS.reduce((m,j)=>(j.ago!=null&&(m==null||j.ago<m))?j.ago:m,null);
     const $a=$('#liveAgo'); if($a) $a.textContent=newest==null?'—':ago(newest);
     const $t=$('#nTotal'); if($t) $t.textContent=fmtN(JOBS_TOTAL);
     const $lt=$('#ldTotal'); if($lt) $lt.textContent=fmtN(JOBS_TOTAL);
     render();
+    rotateStart();
   }catch(err){
     JOBS_STATE='error'; JOBS_ERR=String(err&&err.message||err);
     render();
@@ -2181,121 +2127,14 @@ async function loadAll(){
   }).catch(()=>{});
 }
 
-/* ================= 交互 ================= */
-function toast(m){
-  $('#toastMsg').textContent=m;
-  const t=$('#toast'); t.classList.add('show');
-  clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2300);
-}
-
-$('#rows').addEventListener('click',e=>{
-  const row=e.target.closest('.row'); if(!row) return;
-  const j=JOBS.find(x=>key(x)===row.dataset.key); if(!j) return;
-  const k=key(j);
-
-  if(e.target.closest('[data-save]')){
-    const b=e.target.closest('[data-save]');
-    if(saved.has(k)){saved.delete(k);b.classList.remove('on');toast('已取消收藏')}
-    else{saved.add(k);b.classList.add('on');toast('已收藏')}
-    wr(KS,saved); render(); return;
-  }
-  if(e.target.closest('[data-ats]')){
-    if(opts.has(k)) return;
-    opts.add(k); wr(KO,opts);
-    toast('ATS 优化：已按这份 JD 对齐关键词');
-    render(); return;
-  }
-  if(e.target.closest('[data-mock]')){
-    if(mocks.has(k)) return;
-    mocks.add(k); wr(KM,mocks);
-    toast('AI Mock：已按这份 JD 生成 6 道面试题');
-    render(); return;
-  }
-});
-
-$('#q').addEventListener('input',e=>{st.q=e.target.value.trim(); render()});
-
-$$('.seg button').forEach(b=>b.addEventListener('click',()=>{
-  $$('.seg button').forEach(x=>x.classList.remove('on')); b.classList.add('on');
-  st.tab=b.dataset.tab; render();
-}));
-
-$('#sortBtn').addEventListener('click',e=>{e.stopPropagation(); $('#sortMenu').classList.toggle('show')});
-$('#sortMenu').addEventListener('click',e=>{
-  const b=e.target.closest('button'); if(!b) return;
-  st.sort=b.dataset.sort;
-  $$('#sortMenu button').forEach(x=>x.classList.remove('on')); b.classList.add('on');
-  $('#sortLabel').textContent=b.textContent.trim();
-  $('#sortMenu').classList.remove('show'); render();
-});
-document.addEventListener('click',()=>$('#sortMenu').classList.remove('show'));
-
-function closeMenus(){$$('.menu.f').forEach(m=>m.remove()); $$('.chip[data-f]').forEach(c=>{if(!st[c.dataset.f])c.classList.remove('on')})}
-$$('.chip[data-f]').forEach(chip=>{
-  chip.addEventListener('click',e=>{
-    e.stopPropagation();
-    const f=chip.dataset.f, wasOpen=chip.classList.contains('on');
-    closeMenus();
-    if(wasOpen){ return; }
-    chip.classList.add('on');
-    const m=document.createElement('div'); m.className='menu f';
-    Object.keys(FL[f]).forEach(k=>{
-      const b=document.createElement('button'); b.dataset.v=k;
-      b.innerHTML=`${FL[f][k]}<svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m4 12 6 6L20 6"/></svg>`;
-      if(st[f]===k) b.classList.add('on');
-      b.onclick=ev=>{ev.stopPropagation(); st[f]=st[f]===k?null:k; paintChips(); render(); m.remove();};
-      m.appendChild(b);
-    });
-    document.body.appendChild(m);
-    const r=chip.getBoundingClientRect();
-    m.style.position='absolute'; m.style.left=r.left+scrollX+'px'; m.style.top=r.bottom+scrollY+8+'px'; m.style.zIndex=90; m.style.right='auto';
-    m.classList.add('show');
-  });
-});
-document.addEventListener('click',closeMenus);
-
-$$('.chip[data-t]').forEach(c=>c.addEventListener('click',()=>{
-  const k=c.dataset.t; st[k]=!st[k]; c.classList.toggle('on',st[k]); render();
-}));
-
-function paintChips(){
-  $$('.chip[data-f]').forEach(c=>{
-    const f=c.dataset.f;
-    if(st[f]){c.classList.add('on'); c.innerHTML=`${FL[f][st[f]]} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>`}
-    else{c.classList.remove('on'); c.innerHTML=`${FLABEL[f]} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>`}
-  });
-}
-
-function resetAll(){
-  st={q:'',tab:'all',sort:st.sort,region:null,fn:null,level:null,mode:null,visa:false,newtoday:false};
-  $('#q').value='';
-  $$('.seg button').forEach(x=>x.classList.toggle('on',x.dataset.tab==='all'));
-  $$('.chip[data-t]').forEach(c=>c.classList.remove('on'));
-  paintChips(); render();
-}
-$('#resetAll').addEventListener('click',resetAll);
-$('#emptyReset').addEventListener('click',resetAll);
-
-/* FAQ */
-$$('.faq .q').forEach(q=>{
-  q.querySelector('.qhead').addEventListener('click',()=>{
-    const open=q.classList.contains('open');
-    $$('.faq .q').forEach(x=>x.classList.remove('open'));
-    if(!open) q.classList.add('open');
-  });
-});
-
 /* nav 变色 */
 const nav=$('#nav');
-const onScroll=()=>{nav.classList.toggle('solid', window.scrollY>64)};
-window.addEventListener('scroll',onScroll,{passive:true}); onScroll();
+if(nav){
+  const onScroll=()=>{nav.classList.toggle('solid', window.scrollY>64)};
+  window.addEventListener('scroll',onScroll,{passive:true}); onScroll();
+}
 
-/* 快捷键 / */
-document.addEventListener('keydown',e=>{
-  if(e.key==='/' && document.activeElement.tagName!=='INPUT'){e.preventDefault(); $('#q').focus(); $('#board').scrollIntoView({behavior:'smooth',block:'center'})}
-});
-
-render(); paintChips();
+render();
 loadAll();
 
 </script>

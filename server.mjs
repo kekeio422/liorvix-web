@@ -6,12 +6,12 @@
  * /workspace/ through a rewrite. It is now its own app:
  *
  *   - everything in this directory is served from the site root
- *     (/ -> home.html, /app -> index.html, /assets/*, /js/*, ...)
- *   - /api/* and /login* are proxied to the Next app (default :5200), which
+ *     (/ -> home.html, /app -> index.html, /login -> login.html, /assets/*, /js/*, ...)
+ *   - /api/* and /auth/callback are proxied to the Next app (default :5200), which
  *     keeps serving the old site's pages and all of its API routes
- *   - /_next/* (the old site's build output) is proxied too, so the login page
- *     booted through /login can load its JS/CSS instead of rendering a bare
- *     shell. These are read-only assets: GET/HEAD only, 10s timeout.
+ *   - /_next/* (the old site's build output) is proxied too, so the OAuth / email
+ *     callback page can load its JS/CSS instead of rendering a bare shell. These
+ *     are read-only assets: GET/HEAD only, 10s timeout.
  *
  * The proxy streams both directions: interview chat/summary answer with SSE
  * and must not be buffered, otherwise the "typing" effect turns into one
@@ -92,14 +92,16 @@ function isProxyPath(pathname) {
   return (
     pathname === '/api' ||
     pathname.startsWith('/api/') ||
-    pathname === '/login' ||
-    pathname.startsWith('/login/')
+    // OAuth 回跳页仍是上游的 Next 页面；它由浏览器端 supabase-js 写 localStorage，
+    // 所以按同源反代过去，登录态才会落在本站 origin 上。
+    pathname === '/auth/callback' ||
+    pathname.startsWith('/auth/callback/')
   );
 }
 
-// Next's immutable build output. The login page is proxied from the Next app,
-// so its `/_next/static/*` references resolve on this origin only if we proxy
-// them; without this the page is an unstyled, non-interactive shell.
+// Next's immutable build output. The OAuth callback page still comes from
+// upstream, so its `/_next/static/*` references resolve on this origin only if
+// we proxy them; without this the callback page is an unstyled shell.
 function isNextAssetPath(pathname) {
   return pathname === '/_next' || pathname.startsWith('/_next/');
 }
@@ -118,6 +120,8 @@ const PUBLIC_FILES = new Set([
   // 关于我们已经并进首页：内容样式与交互单独成文件，仍按站点根加载。
   'about.css',
   'about.js',
+  // 登录 / 注册页：自己实现，不再反代上游 /login
+  'login.html',
 ]);
 const PUBLIC_DIRS = ['assets', 'js'];
 
@@ -140,6 +144,8 @@ const PAGE_ROUTES = new Map([
   ['/app/', '/index.html'],
   ['/about', '/about.html'],
   ['/about/', '/about.html'],
+  ['/login', '/login.html'],
+  ['/login/', '/login.html'],
 ]);
 
 function resolveStaticPath(urlPath) {
@@ -322,7 +328,7 @@ function proxy(req, res, options) {
     });
   });
 
-  // Bounded wait only where it was asked for. `/api` and `/login` stay
+  // Bounded wait only where it was asked for. `/api` and `/auth/callback` stay
   // unbounded: an interview SSE stream can legitimately idle between chunks.
   if (timeoutMs > 0) {
     upstreamReq.setTimeout(timeoutMs, () => {
@@ -371,7 +377,7 @@ server.on('clientError', (error, socket) => {
 server.listen(PORT, HOST, () => {
   console.log(`[workspace] static  http://${HOST}:${PORT}/`);
   console.log(`[workspace] root    ${ROOT}`);
-  console.log(`[workspace] api     /api/* /login* -> ${API_ORIGIN}`);
+  console.log(`[workspace] api     /api/* /auth/callback -> ${API_ORIGIN}`);
   console.log(`[workspace] assets  /_next/* (GET/HEAD, ${NEXT_ASSET_TIMEOUT_MS}ms) -> ${API_ORIGIN}`);
 });
 

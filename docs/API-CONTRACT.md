@@ -15,19 +15,25 @@
 
 | 路径 | 转发目标 | 说明 |
 | --- | --- | --- |
-| `/api/*`、`/login*` | 旧 Next | 全部数据接口 + 登录页（整页 HTML） |
-| `/_next/*` | 旧 Next | 登录页的 JS/CSS；只允许 `GET`/`HEAD`，10s 超时，失败 `502 next_assets_unavailable` |
+| `/api/*` | 旧 Next | 全部数据接口 |
+| `/auth/callback`、`/auth/callback/*` | 旧 Next | OAuth / 邮件链接的回跳页（页面在旧站，登录态写回本 origin 的 localStorage） |
+| `/_next/*` | 旧 Next | 上述页面的 JS/CSS；只允许 `GET`/`HEAD`，10s 超时，失败 `502 next_assets_unavailable` |
+
+`/login` 由本仓库的 `login.html` 直接提供，不再反代。
 
 `config.js` 的 `window.WORKSPACE_CONFIG` 可覆盖：`apiBase` 拼在所有接口路径前、
 `loginBase` 拼在 401 跳转的 `/login?next=` 前。默认空串（同源 + 反代），不要动。
 
 ### 1.2 鉴权
 
-- token 存在 `localStorage['liorvix.auth.session.v1']`（由旧站登录页写入该 key，
-  格式 `{ access_token, ... }`）。
+- token 存在 `localStorage['liorvix.auth.session.v1']`，由本仓库的 `login.html`（密码登录 /
+  验证码登录）或旧站 `/auth/callback`（OAuth、邮件链接）写入，格式 `{ access_token, ... }`。
 - `bridge.js` 的 `token()` 在 `localhost` / `127.0.0.1` 上**不发送** Bearer（本地开发
   直接用旧站的匿名/本地鉴权）；其它 host 上带 `Authorization: Bearer <access_token>`。
-- 登录页由旧站提供：`GET /login?next=<本页>`。401 时 `bridge.js` 整页跳过去。
+- 401 时 `bridge.js` 整页跳到 `loginBase + '/login?next=<本页>'`；`login.html` 只接受站内
+  相对路径回跳（`/login` 自身会被忽略），登录成功 `location.replace(next)`。
+- 过期会话：`login.html` 读 session 时会检查 `expires_at`，过期即丢弃，避免
+  「401 → /login?next= → 又跳回上一页」的死循环。
 - 服务端允许登录的来源白名单由**旧站进程**的环境变量 `WORKSPACE_ALLOWED_ORIGINS`
   控制（逗号分隔；默认含 `http://127.0.0.1:5300` / `http://localhost:5300`）。
   新前端改域名后必须同步这个变量，否则登录回跳会被拒。
@@ -70,13 +76,14 @@
 | `search` | 关键词 | 自由文本 |
 | `continent` | 可重复 | 洲（`north_america` / `europe` / `asia` / `oceania` / `south_america` / `africa`） |
 | `country` | 可重复 | ISO-3166 alpha-2 国家码（`US` / `GB` …） |
+| `state` | 可重复 | 州/省：`<ISO2>:<token>`，例如 `CA:alberta`、`US:california`；token 取 2.1a `subdivisions` 原值（小写全名）。服务端按 `region` 文本 ILIKE 匹配，未显式给 `country` 时自动收窄到州所属国家 |
 | `kind` | 可重复 | 用工类型：`实习` / `校招` / `社招` / `兼职` / `合同` / `unknown`（中文原值） |
 | `mode` | 可重复 | 工作方式：`remote` / `hybrid` / `onsite` / `unknown` |
 | `band` | 可重复 | 经验段：`0-1` / `2` / `3-4` / `5-7` / `8+` |
 | `function` | 可重复 | 职能：`engineering` / `data` / `product_design` / `marketing` / `sales` / `operations` / `finance` / `healthcare` / `education` / `legal` / `hr` / `trades` / `admin` |
 | `direction` | 可重复 | 方向：以 `/api/configs` 的 `direction` 词表为准（`SDE` / `ML/AI` / `Data` / `PM` / `Quant` / `Finance` …） |
 | `sponsorship` | `yes` / `no` / `unknown` | 赞助筛选（单选） |
-| `posted` | `24h` / `7d` / `30d` | 发布时间（单选） |
+| `posted` | `24h` / `3d` / `7d` / `30d` | 发布时间（单选） |
 | `job_type` | 可重复 | **旧参数**，`kind` 的别名；两者 total 已逐值相等（T1 单源化后） |
 | `sort` | 可选 | `relevance`（默认）/ `new` / `latest` / `posted` / `salary`；非法值 400 |
 
@@ -90,9 +97,12 @@
 {
   "jobs": [ { "id": 1, "title": "…", "company": "…", "card_v2": { }, "pagination 之外同旧站字段": "…" } ],
   "pagination": { "offset": 0, "limit": 100, "returned": 100, "total": 12345,
-                  "total_is_estimate": true, "has_more": true }
+                  "total_is_estimate": true, "total_is_unknown": false, "has_more": true }
 }
 ```
+
+  带 `state=` 筛选时 `total_is_unknown=true`（region 文本匹配无可用统计）。前端把
+  `total` 当作下限，显示「已展示 N / 共 M+ 条」，翻页只看 `pagination.has_more`。
 
   卡片字段（`bridge.js` 的 `mapJob()` 读的就是这些）：`id`、`title`、`company`、
   `direction`、`region`、`posted_at`、`first_seen_at`、`salary_range`、
@@ -127,13 +137,19 @@
 {
   "continents": [ { "value": "north_america", "label": "北美", "jobs": 308752, "countries": 17 } ],
   "countries":  [ { "code": "US", "name": "United States", "continent": "north_america", "jobs": 287759 } ],
+  "subdivisions": [
+    { "country": "CA", "token": "alberta", "name": "Alberta" },
+    { "country": "US", "token": "california", "name": "California" }
+  ],
   "unplaced": 0,
   "total": 524201,
   "generated_at": "2026-12-08T08:31:44.000Z"
 }
 ```
 
-  实测规模：6 个洲、165 个国家。`jobs` / `countries` 是全库在招数，**不随当前筛选变化**。
+  实测规模：6 个洲、165 个国家；`subdivisions` 来自 `job_country_taxonomy`
+  `kind='state'` 的全名行（US 56 / CA 13 / AU 8，2026-12-09 实测 77 条）。
+  `subdivisions` 只影响筛选器选项，不带岗位计数（州级没有预计算表）。
 - 失败降级：结构未就绪时返回 `{ "unavailable": true }`。此时前端不画地区维度，也不自己编
   国家清单（`country_code` 是受控 ISO 码，猜不出来）。
 - 前端兜底：只保留「能查到词表才显示」的语义；本地只留 `COUNTRY_ZH` 做中文名美化。
@@ -398,17 +414,25 @@
 - 错误：`400 总结参数无效` / `面试内容太少`、`401`、`404 面试会话不存在`、
   `409 请先正常结束面试` / `REPORT_GENERATING`（报告正在生成，稍后重试）、`500`。
 
-### 2.16 鉴权相关
+### 2.16 鉴权相关（`/login` 页面）
 
-| 接口 | 谁在用 | 说明 |
-| --- | --- | --- |
-| `GET /api/auth/config` | **只有 `scripts/preflight.mjs`** | 200 `{ url, anonKey, captchaEnabled, devAuth }`；preflight 用它判断旧站 Supabase 配置是否就绪 |
-| `GET /login?next=…`（页面） | 401 跳转、用户点登录 | 旧站整页 HTML，`/_next/*` 由本仓库反代；**本仓库不实现登录表单** |
-| `GET /auth/callback`（页面） | 旧站 OAuth 回跳 | 不在本仓库；OAuth 完成后登录态写旧站 origin 的 localStorage |
+调用点全部在 `login.html`。所有 POST 都是 JSON，错误信封见 §1.3；限流命中返回 429。
 
-登录成功后的会话 key 是 `liorvix.auth.session.v1`；`next` 参数只接受旧站白名单里的
-origin（`WORKSPACE_ALLOWED_ORIGINS`）。已知遗留：旧站 `/login` 目前登录成功后固定回
-`/home`，跨站回跳未闭环——这是**旧站**待修项，不要在本仓库兜。
+| 接口 | 请求 | 成功响应 | 说明 |
+| --- | --- | --- | --- |
+| `GET /api/auth/config` | — | `{ url, anonKey, captchaEnabled, devAuth }` | 页面启动时拿 Supabase 公共配置；`captchaEnabled` 决定是否显示 ALTCHA |
+| `GET /api/auth/captcha` | —（ALTCHA widget 发起） | ALTCHA challenge | 自托管人机验证，仅注册 / 验证码 / 重置需要 |
+| `POST /api/auth/login` | `{ email, password }` | `{ user, session }` | 密码登录；失败 401 |
+| `POST /api/auth/register` | `{ email, password, username, captchaToken }` | `{ success, requiresEmailConfirmation, verificationMethod }` | 注册后等 6 位邮箱验证码；密码策略 12 位 + 大小写 + 数字 + 符号、无空格 |
+| `POST /api/auth/otp` | `{ email, captchaToken }` | `{ success }` | 发送验证码登录邮件（只对已注册邮箱） |
+| `POST /api/auth/otp/verify` | `{ email, token }` | `{ session, user }` | 验证码登录换会话 |
+| `POST /api/auth/signup/verify` | `{ email, token }` | `{ session, user }` | 注册邮箱验证换会话 |
+| `POST /api/auth/reset` | `{ email, captchaToken }` | `{ success }` | 发密码重置邮件 |
+| `POST /api/auth/resend` | `{ email, captchaToken }` | `{ success }` | 重发注册确认邮件 |
+
+页面另外直连 Supabase（不经本仓库）：`GET <url>/auth/v1/authorize?provider=google|github&redirect_to=…`
+负责 OAuth；`PUT <url>/auth/v1/user`（`apikey` + `Authorization: Bearer <access_token>`）负责
+改密码。OAuth 回跳固定为当前 origin 的 `/auth/callback?next=…`，由 `server.mjs` 反代到旧站页面。
 
 ### 2.17 `GET /api/health` — 健康检查（仅 preflight）
 

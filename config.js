@@ -3,8 +3,8 @@
  *
  * Loaded by index.html *before* bridge.js, so bridge.js can read it at boot.
  * The defaults below mean "same origin": the workspace server on :5300 proxies
- * /api/* and /login* to the Next app, so nothing has to be configured for the
- * normal local or production setup.
+ * /api/* and /auth/callback to the Next app, and serves /login itself
+ * (login.html), so nothing has to be configured for the normal setup.
  *
  * Only change these when the API and the login page live on a *different*
  * origin than this app (for example a split deployment, or a static host that

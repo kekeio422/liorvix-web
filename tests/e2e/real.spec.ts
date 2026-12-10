@@ -1,4 +1,5 @@
 import { test, expect } from '../helpers/diagnostics';
+import { VIEWS } from '../helpers/views';
 
 /**
  * real project：打到已经在跑的 5300（它再反代 5200）。
@@ -7,7 +8,8 @@ import { test, expect } from '../helpers/diagnostics';
 test('真实链路：5300 → 5200 冒烟', async ({ page, request, baseURL, diagnostics }) => {
   const response = await page.goto(`${baseURL}/app`);
   expect(response?.status(), 'GET /app 状态码').toBe(200);
-  await expect(page.locator('#snav .nv'), '导航项总数').toHaveCount(9);
+  // 导航项与 VIEWS 同源，避免视图增减后这里再写死一个数字。
+  await expect(page.locator('#snav .nv'), '导航项总数').toHaveCount(VIEWS.length);
 
   await page.waitForFunction(
     () => {

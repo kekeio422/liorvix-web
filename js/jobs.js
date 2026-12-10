@@ -1,12 +1,12 @@
-// Job card markup, pagination, load-more button, deferred skeleton, and job list rendering.
+// Job card markup, diversity/dedup window, load-more, deferred skeleton, and list rendering.
 import {
-  state, DIM_BY_ST, SORTS, PER,
-  countryLabel, dimText, filterSig, saveFilters, visibleTotal, jobIdOf,
+  state, hooks, PER, SORTS,
+  countryLabel, filterSig, saveFilters, jobIdOf, setJobs, isGuestSession,
 } from './state.js';
 import { $, $$, key, esc, IC, ago } from './ui.js';
 import { inQueue, isSaved, isOpt, paintBadges } from './queue.js';
 import {
-  jobFiltered, activeFilters, renderAutoBar, renderFilterBar, renderFilterBody, writeJobsHash,
+  jobFiltered, activeFilters, renderAutoBar, renderFilterBar, writeJobsHash,
 } from './filters.js';
 
 let skeletonTimer = 0;
@@ -18,6 +18,47 @@ export function clearSkeleton() {
     clearTimeout(skeletonTimer);
     skeletonTimer = 0;
   }
+}
+
+const MODE_TEXT = { remote: '远程', hybrid: '混合办公', onsite: '坐班' };
+const KIND_TEXT = { '实习': '实习', '校招': '校招', '社招': '社招', '兼职': '兼职', '合同': '合同' };
+
+function dayText(iso) {
+  if (!iso) return '';
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return '';
+  return at.toISOString().slice(0, 10);
+}
+
+function logoHTML(j) {
+  const src = String(j.logo || '');
+  const fb = String(j.logoFallback || '');
+  const tone = (String(j.c || '?').charCodeAt(0) || 65) % 6;
+  return '<div class="tile' + (src ? ' has-img' : '') + '" aria-hidden="true">'
+    + '<span class="tmono t' + tone + '">' + esc(j.i || '?') + '</span>'
+    + (src ? '<img class="timg" src="' + esc(src) + '" alt="" loading="lazy" referrerpolicy="no-referrer"'
+      + (fb && fb !== src ? ' data-fb="' + esc(fb) + '"' : '') + '>' : '')
+    + '</div>';
+}
+
+function sponsorText(raw) {
+  if (raw === 'explicit' || raw === 'yes') return { t: 'Sponsor 明确', cls: 'is-yes' };
+  if (raw === 'likely') return { t: 'Sponsor 可能', cls: 'is-likely' };
+  return { t: 'Sponsor 未知', cls: '' };
+}
+
+function metaHTML(j) {
+  const bits = [];
+  if (j.pay > 0 && j.payText && j.payText !== '面议') {
+    bits.push('<span class="jpay">' + esc(j.payText) + '</span>');
+  } else {
+    bits.push('<span class="jmiss">薪资未公开</span>');
+  }
+  const deadline = dayText(j.deadline);
+  bits.push(deadline ? '<span class="jdl">截止 ' + esc(deadline) + '</span>' : '<span class="jmiss">截止日期未标注</span>');
+  const sp = sponsorText(j.sponsor);
+  bits.push('<span class="jspn ' + sp.cls + '">' + sp.t + '</span>');
+  return '<div class="jmeta">' + bits.join('<span class="jsep">·</span>') + '</div>';
 }
 
 export function jobHTML(j) {
@@ -33,47 +74,44 @@ export function jobHTML(j) {
   const mockLbl = mst === 'done' ? '已模拟' : mst === 'wait' ? '待模拟' : 'AI Mock';
 
   const plat = String(j.ind || '').replace(/\s*·\s*官网直采\s*$/, '');
+  const regTxt = countryLabel(j.cc);
+  const companyLine = '<b class="jco">' + esc(j.c) + '</b>' + (plat ? '<span class="jsl">/</span>' + esc(plat) : '')
+    + (regTxt ? '<span class="jdot">·</span>' + esc(regTxt) : '');
 
-  const facts = [];
-  const cityTxt = (j.city && j.city !== '—') ? j.city : '';
-  if (cityTxt) facts.push({ ic: IC.pin, t: cityTxt });
-  if (j.kind) facts.push({ ic: IC.brief, t: dimText(DIM_BY_ST.kind, j.kind) });
-  const levelTxt = [j.level, j.exp].filter(Boolean).join(' · ');
-  if (levelTxt) facts.push({ ic: IC.cap, t: levelTxt });
-  if (j.dir) facts.push({ ic: IC.grid, t: dimText(DIM_BY_ST.dir, j.dir) });
-  if (j.mode) facts.push({ ic: IC.clock, t: dimText(DIM_BY_ST.mode, j.mode) });
-  if (j.pay) facts.push({ ic: IC.pay, t: j.payText, cls: 'pay' });
-  const factsHTML = facts.length
-    ? '<div class="jfacts">' + facts.map((c) => (
-      '<div class="jf ' + (c.cls || '') + '">' + c.ic + '<b>' + esc(c.t) + '</b></div>'
-    )).join('') + '</div>'
-    : '';
+  const lineBits = [];
+  if (j.city && j.city !== '—') lineBits.push('<span class="jloc">' + esc(j.city) + '</span>');
+  if (j.mode) lineBits.push('<span class="jmode">' + esc(MODE_TEXT[j.mode] || j.mode) + '</span>');
+  if (j.kind) lineBits.push('<span class="jkind">' + esc(KIND_TEXT[j.kind] || j.kind) + '</span>');
+  if (j.level) lineBits.push('<span class="jlevel">' + esc(j.level) + '</span>');
+  const jline = lineBits.length
+    ? '<div class="jline">' + lineBits.join('<span class="jsep">·</span>') + '</div>'
+    : '<div class="jline"><span class="jmiss">地点未标注</span></div>';
 
   const skAll = (j.skills || []).filter(Boolean);
   const skShow = skAll.slice(0, 4), skRest = skAll.length - skShow.length;
+  // 没返回技能就不占位：技能是加分信息，缺了写「未标注」只会把每张卡都拉长一行。
   const skillsHTML = skAll.length
     ? '<div class="jsk">' + skShow.map((x) => '<span>' + esc(x) + '</span>').join('')
       + (skRest > 0 ? '<span class="more">+' + skRest + '</span>' : '') + '</div>'
     : '';
 
-  const regTxt = countryLabel(j.cc);
-  const compLine = esc(j.c) + (plat ? '<span class="jsl">/</span>' + esc(plat) : '') + (regTxt ? '<span class="jdot">·</span>' + esc(regTxt) : '');
-
   const jid = jobIdOf(j);
   const openAttr = jid ? ' data-open="' + esc(jid) + '" tabindex="0" role="group" aria-label="查看岗位详情：' + esc(j.title) + '"' : '';
 
-  return '<div class="job' + (off ? ' off' : '') + '"' + openAttr + '>'
-    + '<div class="tile">' + esc(j.i) + '</div>'
+  return '<div class="job' + (off ? ' off' : '') + '" data-co="' + esc(j.c) + '"' + openAttr + '>'
+    + logoHTML(j)
     + '<div class="jmain">'
-    + '<div class="jt">' + esc(j.title) + (off ? '<span class="jofftag">已下线</span>' : '') + '</div>'
-    + '<div class="jc">' + compLine + '</div>'
-    + factsHTML
+    + '<div class="jt"><span>' + esc(j.title) + '</span>'
+    + (j.fresh ? '<span class="jnew">今日新上线</span>' : '')
+    + (off ? '<span class="jofftag">已下线</span>' : '')
+    + '</div>'
+    + '<div class="jsub">' + companyLine + '</div>'
+    + jline
+    + metaHTML(j)
     + skillsHTML
     + '<div class="jfoot">'
-    + '<div class="jtagline">'
-    + (j.fresh ? '<span class="jnew">今日新上线</span>' : '')
-    + '<span class="ago">' + ago(j.ago) + '</span>'
-    + '</div>'
+    + '<div class="jtagline"><span class="ago">' + ago(j.ago) + '</span>'
+    + (j.visa ? '<span class="jvisa">签证友好</span>' : '') + '</div>'
     + '<div class="acts">'
     + '<button class="ico ' + (sv ? 'on' : '') + '" data-save="' + esc(k) + '" aria-label="收藏">' + IC.heart + '</button>'
     + '<button class="act ats ' + st + '" data-ats="' + esc(k) + '"' + ((off && st !== 'done') ? ' disabled' : '') + '><i class="ichip">' + IC.spark + '</i>' + atsLbl + '</button>'
@@ -85,46 +123,100 @@ export function jobHTML(j) {
     + '</div>';
 }
 
-export function renderPager(total, page) {
-  const pg = $('#pager');
-  if (!pg) return;
-  if (total <= 1) { pg.hidden = true; pg.innerHTML = ''; return; }
-  pg.hidden = false;
-  const chevL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg>';
-  const chevR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m10 6 6 6-6 6"/></svg>';
-  let html = '<button class="pg" data-pg="prev"' + (page === 1 ? ' disabled' : '') + ' aria-label="上一页">' + chevL + '</button>';
-  const shown = [];
-  for (let n = 1; n <= total; n++) {
-    if (total <= 7 || n === 1 || n === total || Math.abs(n - page) <= 1) shown.push(n);
-    else if (shown[shown.length - 1] !== 0) shown.push(0);
+function dedupe(list) {
+  const seen = new Set(), out = [];
+  for (let i = 0; i < list.length; i++) {
+    const j = list[i];
+    const sig = (j.c + '|' + j.title + '|' + j.city).toLowerCase();
+    if (seen.has(sig)) continue;
+    seen.add(sig);
+    out.push(j);
   }
-  shown.forEach((n) => {
-    html += n === 0 ? '<span class="pgd">…</span>'
-      : '<button class="pg ' + (n === page ? 'on' : '') + '" data-pg="' + n + '">' + n + '</button>';
-  });
-  html += '<button class="pg" data-pg="next"' + (page === total ? ' disabled' : '') + ' aria-label="下一页">' + chevR + '</button>';
-  pg.innerHTML = html;
+  return out;
 }
 
-export function renderMore() {
-  const pg = $('#pager');
-  if (!pg) return;
-  let box = $('#lxrMore');
-  if (!box) {
-    box = document.createElement('div');
-    box.id = 'lxrMore';
-    box.style.cssText = 'display:flex;justify-content:center;padding:14px 0 4px';
-    pg.parentNode.insertBefore(box, pg.nextSibling);
+/* 推荐排序：按公司轮转，避免整页被同一家公司占满；仍保留原始时间顺序。 */
+function diversify(list) {
+  const groups = new Map(), order = [];
+  list.forEach((j) => {
+    const k = j.c || '?';
+    if (!groups.has(k)) { groups.set(k, []); order.push(k); }
+    groups.get(k).push(j);
+  });
+  const out = [];
+  let more = true;
+  while (more) {
+    more = false;
+    for (let i = 0; i < order.length; i++) {
+      const bucket = groups.get(order[i]);
+      if (bucket.length) {
+        out.push(bucket.shift());
+        if (bucket.length) more = true;
+      }
+    }
   }
-  const JOBS = state.jobs;
-  const total = (window.LXR && window.LXR.total) || 0;
-  if (total > JOBS.length && window.LXR && window.LXR.loadMore) {
-    box.hidden = false;
-    box.innerHTML = '<button class="pg" data-more type="button">加载更多（已显示 ' + JOBS.length.toLocaleString() + ' / 共 ' + total.toLocaleString() + '）</button>';
-  } else {
-    box.hidden = true;
-    box.innerHTML = '';
+  return out;
+}
+
+function orderedJobs(list) {
+  const S = state.S, out = list.slice();
+  if (S.sort === 'new') out.sort((a, b) => a.ago - b.ago);
+  else if (S.sort === 'fresh') out.sort((a, b) => (b.fresh ? 1 : 0) - (a.fresh ? 1 : 0) || a.ago - b.ago);
+  else if (S.sort === 'pay') out.sort((a, b) => (b.pay || -1) - (a.pay || -1));
+  out.sort((a, b) => (state.offJobs.has(key(a)) ? 1 : 0) - (state.offJobs.has(key(b)) ? 1 : 0));
+  return S.sort === 'rec' ? diversify(out) : out;
+}
+
+function totalInfo(deduped) {
+  const lxr = window.LXR, S = state.S;
+  const localOnly = S.skills.length || S.payMin || S.payMax;
+  const hasMore = !!(lxr && lxr.pagination && lxr.pagination.has_more);
+  if (lxr && lxr.totalUnknown && hasMore && !localOnly && S.tab === 'all') {
+    return { n: Math.max(deduped.length, Number(lxr.total) || 0), unknown: true };
   }
+  const loadedAll = !lxr || !lxr.total || (state.jobs.length >= lxr.total) || !hasMore;
+  if (loadedAll || localOnly || S.tab !== 'all') return { n: deduped.length, unknown: false };
+  return { n: Math.max(deduped.length, lxr.total), unknown: false };
+}
+
+function foldHTML(co, extras, expanded) {
+  return '<div class="jfold' + (expanded ? ' is-open' : '') + '">'
+    + '<button type="button" class="jfold-b" data-fold-co="' + esc(co) + '" aria-expanded="' + (expanded ? 'true' : 'false') + '">'
+    + '<i class="jfold-i">' + (expanded ? '−' : '+') + '</i>'
+    + '<span class="jfold-t">' + (expanded
+      ? esc(co) + ' 的其他 ' + extras.length + ' 个岗位'
+      : '更多来自 ' + esc(co) + '（' + extras.length + ' 个岗位）')
+    + '</span><span class="jfold-x">' + (expanded ? '收起' : '展开') + '</span></button></div>';
+}
+
+function batchRows(ordered, shown) {
+  const S = state.S;
+  let html = '';
+  for (let start = 0; start < shown; start += PER) {
+    const batch = ordered.slice(start, Math.min(shown, start + PER));
+    const groups = new Map();
+    batch.forEach((j) => {
+      const co = j.c || '?';
+      if (!groups.has(co)) groups.set(co, []);
+      groups.get(co).push(j);
+    });
+    const used = new Map();
+    batch.forEach((j) => {
+      const co = j.c || '?';
+      const bucket = groups.get(co) || [];
+      const n = used.get(co) || 0;
+      if (n >= 2) return;
+      used.set(co, n + 1);
+      html += jobHTML(j);
+      const extras = bucket.slice(2);
+      if (n === 1 && extras.length) {
+        const expanded = !!S.foldOpen[co];
+        html += foldHTML(co, extras, expanded);
+        if (expanded) extras.forEach((extra) => { html += jobHTML(extra); });
+      }
+    });
+  }
+  return html;
 }
 
 function isJobsPending() {
@@ -186,19 +278,27 @@ export function renderJobs() {
   if (rowsEl) rowsEl.removeAttribute('aria-busy');
   const S = state.S, JOBS = state.jobs;
   const l = jobFiltered();
+  const deduped = dedupe(l);
   const sig = filterSig();
-  if (sig !== state.lastSig) { state.lastSig = sig; S.page = 1; }
-  const total = Math.max(1, Math.ceil(l.length / PER));
-  if (S.page > total) S.page = total;
-  if (S.page < 1) S.page = 1;
-  const from = (S.page - 1) * PER;
-  $('#rows').innerHTML = l.slice(from, from + PER).map(jobHTML).join('');
-  renderPager(total, S.page);
+  if (sig !== state.lastSig) {
+    state.lastSig = sig;
+    S.shown = PER;
+    S.foldOpen = {};
+  }
+  const ordered = orderedJobs(deduped);
+  const totalMeta = totalInfo(deduped);
+  const total = totalMeta.n;
+  const totalLabel = totalMeta.unknown ? total.toLocaleString() + '+' : total.toLocaleString();
+  const shown = Math.max(PER, Math.min(S.shown || PER, ordered.length || PER));
+  S.shown = shown;
+  if (rowsEl) rowsEl.innerHTML = ordered.length ? batchRows(ordered, shown) : '';
+  wireRowLogos();
   const noSource = !JOBS.length && !S.q.trim() && !activeFilters().length && !(window.LXR && window.LXR.serverActive);
   const jerr = $('#jerror');
   if (jerr) jerr.hidden = !noSource;
-  $('#jempty').hidden = l.length > 0 || noSource;
-  if (l.length === 0 && !noSource) {
+  const jempty = $('#jempty');
+  if (jempty) jempty.hidden = ordered.length > 0 || noSource;
+  if (ordered.length === 0 && !noSource) {
     const eh = $('#jempty h3'), ep = $('#jempty p');
     if (S.tab === 'saved') {
       if (state.saved.size) { eh.textContent = '当前条件下没有收藏的岗位'; ep.textContent = '把筛选放宽一点，或者切回推荐看看。'; }
@@ -212,41 +312,115 @@ export function renderJobs() {
     else if (activeFilters().length) { eb.hidden = false; eb.textContent = '清空筛选'; eb.dataset.act = 'f'; }
     else { eb.hidden = true; }
   }
-  const localOnly = S.skills.length || S.payMin || S.payMax;
-  const shownTotal = visibleTotal(l.length);
-  $('#cTot').textContent = shownTotal;
-  $('#cTot').title = (!localOnly && S.tab === 'all' && shownTotal > l.length)
-    ? '服务端匹配总数；当前展示前 ' + JOBS.length + ' 条' : '';
+  $('#cTot').textContent = totalLabel;
+  const shownCount = Math.min(shown, ordered.length);
+  const cShown = $('#cShown');
+  if (cShown) cShown.textContent = '已展示 ' + shownCount.toLocaleString() + ' / 共 ' + totalLabel + ' 条';
+  // 州/省级筛选（region 文本匹配）服务端给不出精确总数：标明这是「已加载去重条数」，
+  // 不让「91+」变成一个凭空出现的数字。
+  const unknownHint = totalMeta.unknown
+    ? '服务端未给出精确总数：' + total.toLocaleString() + ' 是已加载岗位去重后的条数，还有更多'
+    : '';
+  const cTotEl = $('#cTot');
+  if (cTotEl) { cTotEl.title = unknownHint; cTotEl.setAttribute('aria-label', unknownHint || ('共 ' + totalLabel + ' 个岗位')); }
+  if (cShown) cShown.title = unknownHint;
   $$('#seg button').forEach((b) => {
     const t = b.dataset.tab;
     let n;
-    if (t === S.tab) n = (t === 'all') ? shownTotal : l.length;
-    else if (t === 'all' && window.LXR && window.LXR.total && !S.skills.length && !S.payMin && !S.payMax) n = window.LXR.total;
+    if (t === S.tab) n = (t === 'all') ? totalLabel : deduped.length;
+    else if (t === 'all' && window.LXR && window.LXR.total) n = totalLabel;
     else {
-      const keep = S.tab; S.tab = t; n = jobFiltered().length; S.tab = keep;
+      const keep = S.tab; S.tab = t; n = dedupe(jobFiltered()).length; S.tab = keep;
     }
     b.classList.toggle('on', t === S.tab);
     b.innerHTML = (t === 'all' ? '推荐' : t === 'saved' ? '收藏' : '已优化') + ' <b>' + n + '</b>';
   });
-  renderFilterBar(shownTotal);
+  renderFilterBar(total);
   renderAutoBar();
   saveFilters();
-  renderMore();
-  if (noSource && jerr) jerr.hidden = false;
-  if ($('#fdrawer') && $('#fdrawer').classList.contains('on') && $('#fBody')) renderFilterBody();
-  const fc = $('#fCount'); if (fc) fc.textContent = visibleTotal(l.length);
-  if (S.sort === 'match') S.sort = 'new';
+  renderMore(total, ordered.length, shown, totalMeta.unknown);
+  const fc = $('#fCount'); if (fc) fc.textContent = total;
   const smBtn = $('#sortMatch');
   if (smBtn) {
     smBtn.disabled = true;
     smBtn.setAttribute('aria-disabled', 'true');
     smBtn.title = '列表不再本地计算匹配分，请到「AI 选岗」查看服务端结果';
   }
-  $('#sortLabel').textContent = (SORTS.filter((s) => s.k === S.sort)[0] || { t: '最新发布' }).t;
-  const fr = JOBS.filter((j) => j.fresh).length;
+  $('#sortLabel').textContent = (SORTS.filter((s) => s.k === S.sort)[0] || { t: '推荐' }).t;
+  const fr = deduped.filter((j) => j.fresh).length;
   $('#todayN').textContent = fr;
   if ($('#freshCount')) $('#freshCount').textContent = fr;
   $$('#sortPop button').forEach((b) => { b.classList.toggle('on', b.dataset.sort === S.sort); });
   paintBadges();
   writeJobsHash();
+  hooks.renderFilterDock();
+  const guestBar = $('#guestBar');
+  if (guestBar) guestBar.hidden = !isGuestSession();
+}
+
+function wireRowLogos() {
+  $$('#rows .tile img').forEach((img) => {
+    const tile = img.parentNode;
+    const show = () => { img.classList.add('ok'); if (tile) tile.classList.add('ok'); };
+    const fail = () => {
+      const fb = img.getAttribute('data-fb');
+      if (fb && img.src !== fb) { img.setAttribute('data-fb', ''); img.src = fb; return; }
+      img.remove();
+      // 图挂了就把首字母块放回来，别留一个空方块。
+      if (tile) tile.classList.remove('has-img', 'ok');
+    };
+    if (img.complete) {
+      if (img.naturalWidth) show(); else fail();
+      return;
+    }
+    img.addEventListener('load', show);
+    img.addEventListener('error', fail);
+  });
+}
+
+export function renderMore(total, loaded, shown, totalUnknown) {
+  const pg = $('#pager');
+  if (!pg) return;
+  let box = $('#lxrMore');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'lxrMore';
+    box.style.cssText = 'display:flex;justify-content:center;padding:14px 0 4px';
+    pg.parentNode.insertBefore(box, pg.nextSibling);
+  }
+  const hasMorePages = window.LXR && window.LXR.pagination && window.LXR.pagination.has_more;
+  const more = shown < loaded || (totalUnknown && hasMorePages)
+    || (window.LXR && window.LXR.total && state.jobs.length < window.LXR.total);
+  if (more) {
+    box.hidden = false;
+    box.innerHTML = '<button class="pg pgmore" data-more type="button">加载更多（已显示 '
+      + Math.min(shown, loaded).toLocaleString() + ' / 共 ' + total.toLocaleString()
+      + (totalUnknown ? '+' : '') + '）</button>';
+  } else {
+    box.hidden = true;
+    box.innerHTML = '';
+  }
+}
+
+export function loadMoreJobs() {
+  const S = state.S;
+  const l = dedupe(jobFiltered());
+  if (S.shown < l.length) {
+    S.shown += PER;
+    renderJobs();
+    return Promise.resolve({ added: PER });
+  }
+  if (!window.LXR || !window.LXR.loadMore) return Promise.resolve({ added: 0 });
+  return window.LXR.loadMore().then((res) => {
+    setJobs(Array.isArray(window.LXR.jobs) ? window.LXR.jobs.slice() : state.jobs);
+    S.shown += PER;
+    renderJobs();
+    return res;
+  });
+}
+
+export function toggleFold(co) {
+  const S = state.S;
+  S.foldOpen[co] = !S.foldOpen[co];
+  renderJobs();
 }

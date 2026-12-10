@@ -17,6 +17,55 @@ let jobCtx = null;
 let jobSeq = 0;
 const jdVerifiedIds = {};
 
+/**
+ * 详情预取：鼠标在卡片上停留 140ms（或键盘聚焦）就先拉详情。
+ * 真实详情接口 0.7–1s，提前拉完点开就是瞬间出内容；同一条岗位同时只发一个请求。
+ */
+const JD_PREFETCH_DELAY = 140;
+const jdInflight = new Map();
+
+function detailRequest(id, opts) {
+  const hit = jdInflight.get(id);
+  if (hit) return hit;
+  const p = window.LXR.jobDetail(id, opts || {});
+  jdInflight.set(id, p);
+  const done = () => { if (jdInflight.get(id) === p) jdInflight.delete(id); };
+  p.then(done, done);
+  return p;
+}
+
+export function prefetchJob(id) {
+  const key = String(id || '');
+  if (!/^\d+$/.test(key)) return;
+  if (!window.LXR || typeof window.LXR.jobDetail !== 'function') return;
+  if (jobCtx && jobCtx.id === key) return;
+  detailRequest(key).catch(() => {});
+}
+
+let jdHoverTimer = 0;
+function prefetchTargetOf(target) {
+  if (!target || typeof target.closest !== 'function') return null;
+  const card = target.closest('#rows .job[data-open]');
+  if (card) return card.dataset.open;
+  const sim = target.closest('#jobDlg [data-jdsim]');
+  return sim ? sim.dataset.jdsim : null;
+}
+
+document.addEventListener('pointerover', (e) => {
+  if (e.pointerType && e.pointerType !== 'mouse') return;
+  const id = prefetchTargetOf(e.target);
+  if (!id) return;
+  clearTimeout(jdHoverTimer);
+  jdHoverTimer = setTimeout(() => prefetchJob(id), JD_PREFETCH_DELAY);
+});
+document.addEventListener('pointerout', (e) => {
+  if (prefetchTargetOf(e.target)) clearTimeout(jdHoverTimer);
+});
+document.addEventListener('focusin', (e) => {
+  const id = prefetchTargetOf(e.target);
+  if (id) prefetchJob(id);
+});
+
 export function getJobCtx() { return jobCtx; }
 
 function jdExternalUrl(url) {
@@ -204,6 +253,18 @@ function jdFactHTML(label, value, note, cls) {
     + '</div>';
 }
 
+function jdTileHTML(src, fallback, initial) {
+  const s = jdExternalUrl(src), f = jdExternalUrl(fallback);
+  const first = s || f;
+  return '<div class="jdtile' + (first ? ' has-img' : '') + '" aria-hidden="true">'
+    + '<span>' + esc(initial) + '</span>'
+    + (first
+      ? '<img src="' + esc(first) + '" alt="" referrerpolicy="no-referrer"'
+        + (f && f !== first ? ' data-fb="' + esc(f) + '"' : '') + '>'
+      : '')
+    + '</div>';
+}
+
 function jobHeadHTML(detail, card) {
   const title = (detail && detail.title) || (card && card.title) || '岗位详情';
   const company = (detail && detail.company) || (card && card.c) || '';
@@ -219,11 +280,13 @@ function jobHeadHTML(detail, card) {
     if (card.level && card.level !== '未标注') bits.push(esc(card.level));
     if (card.mode && card.mode !== '未标注') bits.push(esc(card.mode));
   }
-  const logo = detail ? jdExternalUrl(detail.logo_url || detail.logo_fallback_url) : '';
+  // 详情没回来之前先用列表卡片上的 logo，避免先闪一个首字母「默认 logo」。
+  const logo = detail
+    ? (detail.logo_url || detail.logo_fallback_url)
+    : (card && (card.logo || card.logoFallback)) || '';
+  const logoFb = detail ? detail.logo_fallback_url : (card && card.logoFallback) || '';
   return '<header class="jdhead">'
-    + '<div class="jdtile"><span>' + esc(jdInitial(company || title)) + '</span>'
-    + (logo ? '<img src="' + esc(logo) + '" alt="" loading="lazy" referrerpolicy="no-referrer" style="visibility:hidden">' : '')
-    + '</div>'
+    + jdTileHTML(logo, logoFb, jdInitial(company || title))
     + '<div class="jdheadmain">'
     + '<h2 class="jdtitle" id="jobDlgTitle">' + esc(title) + '</h2>'
     + '<div class="jdsub">' + bits.join('<i>·</i>') + '</div>'
@@ -236,8 +299,9 @@ function jobHeadHTML(detail, card) {
 
 function jobSkeletonHTML(card) {
   const line = (w) => '<i class="jdsk-line" style="width:' + w + '%"></i>';
-  return jobHeadHTML(null, card)
-    + '<div class="jdscroll jdsk" aria-hidden="true">'
+  // 只出正文骨架：头部（标题/公司/logo）在打开瞬间就用卡片数据渲染好了，
+  // 再整块换掉会让 logo 重新淡入一次，看起来像「闪了一下默认 logo」。
+  return '<div class="jdscroll jdsk" aria-hidden="true">'
     + '<div class="jdsk-facts"><i></i><i></i><i></i><i></i></div>'
     + '<div class="jdsk-acts"><i></i><i></i><i></i></div>'
     + '<div class="jdsk-body">' + line(92) + line(84) + line(96) + line(72) + line(88) + line(46) + '</div>'
@@ -413,10 +477,17 @@ export function jdFocusables() {
 }
 
 function wireJobLogo() {
-  const img = $('#jobDlg .jdtile img');
+  const tile = $('#jobDlg .jdtile');
+  if (!tile) return;
+  const img = tile.querySelector('img');
   if (!img) return;
-  const show = () => { img.style.visibility = ''; };
-  const drop = () => { if (img.parentNode) img.parentNode.removeChild(img); };
+  const show = () => { img.classList.add('ok'); tile.classList.add('ok'); };
+  const drop = () => {
+    const fb = img.getAttribute('data-fb');
+    if (fb && img.src !== fb) { img.setAttribute('data-fb', ''); img.src = fb; return; }
+    if (img.parentNode) img.parentNode.removeChild(img);
+    tile.classList.remove('has-img', 'ok');
+  };
   if (img.complete) {
     if (img.naturalWidth) show(); else drop();
     return;
@@ -465,10 +536,11 @@ export function openJob(id, trigger) {
   dlg.setAttribute('aria-busy', 'true');
   document.body.style.overflow = 'hidden';
   body.innerHTML = jobHeadHTML(null, card);
+  wireJobLogo();
   focusJobDialog();
   ctx.skeletonTimer = setTimeout(() => {
     if (!jobCtx || jobCtx.seq !== ctx.seq || !ctx.loading) return;
-    body.innerHTML = jobSkeletonHTML(card);
+    if (!body.querySelector('.jdsk')) body.insertAdjacentHTML('beforeend', jobSkeletonHTML());
     dlg.setAttribute('aria-busy', 'true');
   }, JOB_SKELETON_DELAY);
   if (!window.LXR || typeof window.LXR.jobDetail !== 'function') {
@@ -477,8 +549,7 @@ export function openJob(id, trigger) {
     body.innerHTML = jobErrorHTML({ status: 500 }, card);
     return;
   }
-  window.LXR.jobDetail(id, ctx.abort ? { signal: ctx.abort.signal } : {}).then((detail) => {
-    if (!jobCtx || jobCtx.seq !== ctx.seq) return;
+  window.LXR.jobDetail(id, ctx.abort ? { signal: ctx.abort.signal } : {}).then((detail) => {    if (!jobCtx || jobCtx.seq !== ctx.seq) return;
     clearTimeout(ctx.skeletonTimer);
     ctx.loading = false;
     if (!ctx.k) ctx.k = (detail.company || '') + '|' + (detail.title || '');

@@ -8,8 +8,8 @@
 | 新前端（本仓库） | `D:\UserFiles\Desktop\rising path项目\liorvix-web` | **5300** | 原生 HTML/CSS/JS + `server.mjs` |
 | 旧站 / 后端 API | `D:\UserFiles\Desktop\rising path项目` | **5200**（本地约定）；`src/server.ts` 默认 5000；生产以 systemd 为准 | Next.js 16 + Supabase |
 
-浏览器**只访问 5300**。5300 上 `/api/*`、`/login*`、`/_next/*` 由 `server.mjs` 反代到
-`API_ORIGIN`（默认 `http://127.0.0.1:5200`）。
+浏览器**只访问 5300**。5300 上 `/api/*`、`/auth/callback`、`/_next/*` 由 `server.mjs`
+反代到 `API_ORIGIN`（默认 `http://127.0.0.1:5200`）；`/login` 由本仓库 `login.html` 直接返回。
 
 ---
 
@@ -55,7 +55,7 @@ node server.mjs
 | --- | --- | --- |
 | `PORT` | `5300` | 本仓库监听端口 |
 | `HOST` | `127.0.0.1` | 监听地址；局域网访问设 `0.0.0.0` |
-| `API_ORIGIN` | `http://127.0.0.1:5200` | `/api/*`、`/login*`、`/_next/*` 的转发目标 |
+| `API_ORIGIN` | `http://127.0.0.1:5200` | `/api/*`、`/auth/callback`、`/_next/*` 的转发目标（`/login` 不走它） |
 
 部署期还可以用 `config.js` 里的 `window.WORKSPACE_CONFIG = { apiBase, loginBase }`
 覆盖接口前缀与登录前缀（默认空串 = 同源反代，不要动）。
@@ -151,7 +151,8 @@ node scripts/preflight.mjs
 
 - 生产部署形态、nginx / systemd / SSE / 缓存 / 回滚 / 验收清单：
   [`deploy/README.md`](../deploy/README.md)。
-- 推荐**同域**部署：nginx 把 `/` 给 5300，`/api/`、`/login`、`/_next/` 给旧站；
+- 推荐**同域**部署：nginx 把 `/` 给 5300，`/api/`、`/auth/callback`、`/_next/` 给旧站；
+  `/login` 由 5300（或 nginx 静态）直接给 `login.html`，不要再反代旧站。
   `/api/` 段必须 `proxy_buffering off` + 足够长的 `proxy_read_timeout`（面试 SSE）。
 - 旧仓库与新仓库的边界及总纲说明：旧仓库 `docs/MASTER-PLAN.md` §0.1。
 
@@ -161,12 +162,14 @@ node scripts/preflight.mjs
 | --- | --- | --- |
 | 页面能开，列表区报「工作台数据加载失败」 | 5200 没起 / `API_ORIGIN` 写错 | `curl http://127.0.0.1:5200/api/auth/config`；502 看 `server.mjs` 日志 |
 | `/api/*` 返回 `502 api_unavailable` | 上游连不上 | 起旧站；核对 `API_ORIGIN`；检查防火墙 |
-| `/_next/*` 返回 `502 next_assets_unavailable` 或 `405` | 登录页资源代理失败 / 用了非 GET | 旧站是否在跑；`/_next` 只允许 GET/HEAD，10s 超时 |
-| 登录页样式全丢 | `/_next/*` 没代理成功 | 见上；旧站 dev 的 HMR WebSocket 本来就不代理，不影响页面 |
+| `/_next/*` 返回 `502 next_assets_unavailable` 或 `405` | OAuth / 邮件回跳页资源代理失败，或用了非 GET | 旧站是否在跑；`/_next` 只允许 GET/HEAD，10s 超时 |
+| 回跳页样式全丢 | `/_next/*` 没代理成功 | 见上；旧站 dev 的 HMR WebSocket 本来就不代理，不影响页面 |
+| `/login` 打开是旧站页面 | nginx 仍把 `/login` 反代给旧站 | 改成直出 `login.html`（见 `deploy/nginx.conf`） |
 | 一直跳登录 | token 不在本 origin / 白名单没配 | 生产必须同域；`WORKSPACE_ALLOWED_ORIGINS` 要含本站 origin |
 | 面试/匹配的「打字机」一次性蹦完 | 反代开了压缩或缓冲 | `/api/` 段 `proxy_buffering off`；确认 `accept-encoding: identity` |
 | 页面 404 | 文件不在静态白名单 | 加进 `server.mjs` 的 `PUBLIC_FILES` 或放 `assets/` |
 | `EADDRINUSE` | 5300/5200 被占 | 见 §1.4 |
 
-已知遗留（不在本仓库修）：旧站 `/login` 登录后固定回 `/home`，跨站回跳未闭环；
-OAuth / 邮件链接仍锚定旧域；CSP 未启用。细节见 `README.md`「已解决 / 仍遗留」。
+已知遗留：邮件里的验证 / 重置链接由旧站 `AUTH_SITE_URL` 决定 origin；若它仍指向
+`https://liorvix.com`，点链接会在旧域完成并停在旧登录页（六位验证码流程不受影响）。
+OAuth 回跳已改回当前 origin 的 `/auth/callback`。CSP 未启用。细节见 `README.md`「已解决 / 仍遗留」。

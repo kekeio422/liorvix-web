@@ -14,7 +14,7 @@ import {
   jobFiltered, setVisa, syncRange, renderFilterBody, toggleFilter,
   openFilters, closeFilters, clearFilters, getPopFor, setPopFor, applyServerFilters,
 } from './filters.js';
-import { renderJobs } from './jobs.js';
+import { renderJobs, loadMoreJobs, toggleFold } from './jobs.js';
 import { getJobCtx, jdFocusables, openJob, closeJob, reloadJobDetail } from './detail.js';
 import {
   getAtsOpt, startOpt, saveRealOpt, closeDirty, keepOrigOpt,
@@ -51,9 +51,14 @@ function handleMainClick(e) {
     return;
   }
   if (e.target.closest('#visaFriendly')) { setVisa(S.sponsor !== 'yes'); return; }
-  if (e.target.closest('#fEdit') || e.target.closest('#fMore')) { openFilters(); return; }
+  if (e.target.closest('#fEdit')) { openFilters(); return; }
+  if (e.target.closest('#fMore')) { S.chipsAll = !S.chipsAll; renderJobs(); return; }
   if (e.target.closest('[data-morecountry]')) { S.moreCountry = !S.moreCountry; renderFilterBody(); return; }
-  if (e.target.closest('#autoEdit')) { openFilters(); return; }
+  if (e.target.closest('#autoEdit')) {
+    const btn = document.querySelector('[data-fd="function"]');
+    if (btn) btn.click(); else openFilters();
+    return;
+  }
   if (e.target.closest('#autoClear')) { clearFilters(); toast('已清空筛选，回到全部岗位'); return; }
   const frmChip = e.target.closest('[data-frm]');
   if (frmChip) { toggleFilter(frmChip.dataset.frm, frmChip.dataset.fv); return; }
@@ -107,7 +112,7 @@ function handleMainClick(e) {
     if (more.disabled) return;
     more.disabled = true;
     more.textContent = '加载中…';
-    window.LXR.loadMore().then((res) => {
+    loadMoreJobs().then((res) => {
       if (!res || !res.added) toast('没有更多岗位了');
       renderJobs();
     }).catch(() => {
@@ -116,6 +121,12 @@ function handleMainClick(e) {
     });
     return;
   }
+
+  const fold = e.target.closest('[data-fold-co]');
+  if (fold) { toggleFold(fold.dataset.foldCo); return; }
+
+  const guestLogin = e.target.closest('#guestLogin');
+  if (guestLogin) { go('me'); return; }
 
   const save = e.target.closest('[data-save]');
   if (save) { toggleSaved(save.dataset.save); return; }

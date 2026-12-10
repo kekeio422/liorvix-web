@@ -14,7 +14,7 @@ export const K_RES = 'lrx_app_res';
 export const K_RES_CUR = 'lrx_app_rescur';
 export const K_MINI = 'lrx_side_mini';
 
-export const PER = 10;
+export const PER = 20;
 export const QPER = 10;
 export const PPL = 10;
 export const PAY_MAX = 400;
@@ -41,19 +41,21 @@ export function lsSet(k, v) {
    值一律是服务端词表里的原值；中文只出现在 LABEL / COUNTRY_ZH / 词表返回的 name 里。 */
 export const DIMS = [
   { st: 'continent', hash: 'continent', param: 'continents', voc: 'continent', chip: '地区', title: '地区 · 洲', en: 'REGION', multi: true, server: true },
-  { st: 'country', hash: 'country', param: 'countries', voc: 'country', chip: '地区', title: '地区 · 国家', en: 'LOCATION', multi: true, server: true,
-    hint: '选了具体国家就不再按洲筛' },
-  { st: 'kind', hash: 'kind', param: 'kinds', voc: 'kind', chip: '类型', title: '岗位类型', en: 'JOB TYPE', multi: true, server: true },
-  { st: 'func', hash: 'function', param: 'functions', voc: 'func', chip: '职能', title: '职能', en: 'FUNCTION', multi: true, server: true },
+  { st: 'country', hash: 'country', param: 'countries', voc: 'country', chip: '地区', title: '地区 · 国家', en: 'LOCATION', multi: true, server: true, dock: true,
+    hint: '先选国家，再选州/省' },
+  { st: 'state', hash: 'state', param: 'states', voc: 'subdivision', chip: '地区', title: '地区 · 州/省', en: 'SUBDIVISION', multi: true, server: true, hidden: true, dock: true,
+    hint: '按岗位地点文本匹配州/省；没有细分地点的岗位不会出现在这里' },
+  { st: 'kind', hash: 'kind', param: 'kinds', voc: 'kind', chip: '工作类型', title: '工作类型', en: 'JOB TYPE', multi: true, server: true, dock: true },
+  { st: 'func', hash: 'function', param: 'functions', voc: 'func', chip: '岗位类型', title: '岗位类型', en: 'JOB FUNCTION', multi: true, server: true, dock: true },
   { st: 'dir', hash: 'direction', param: 'directions', voc: 'dir', chip: '方向', title: '方向', en: 'TRACK', multi: true, server: true, hidden: true,
     hint: '方向由服务端按 JD 关键词归类，约一半岗位落入兜底值，分类尚在校准' },
   { st: 'sponsor', hash: 'sponsor', param: 'sponsorship', voc: 'sponsor', chip: 'Sponsor', title: 'Sponsor', en: 'SPONSORSHIP', multi: false, server: true,
     hint: '单选：Sponsor 明确 / 无 / 未知；未知表示接口没给' },
   { st: 'mode', hash: 'mode', param: 'modes', voc: 'mode', chip: '方式', title: '工作方式', en: 'WORK MODEL', multi: true, server: true,
     hint: '服务端把「未标注」当作没有该字段，不列为筛选项' },
-  { st: 'band', hash: 'band', param: 'bands', voc: 'band', chip: '经验', title: '经验要求', en: 'EXPERIENCE', multi: true, server: true,
+  { st: 'band', hash: 'band', param: 'bands', voc: 'band', chip: '经验', title: '经验要求', en: 'EXPERIENCE', multi: true, server: true, dock: true,
     hint: '服务端把「未标注」当作没有该字段，不列为筛选项' },
-  { st: 'posted', hash: 'posted', param: 'posted', voc: 'posted', chip: '时间', title: '发布时间', en: 'POSTED', multi: false, server: true,
+  { st: 'posted', hash: 'posted', param: 'posted', voc: 'posted', chip: '时间', title: '更新时间', en: 'POSTED', multi: false, server: true, dock: true,
     hint: '单选：只看最近发布的岗位' },
   { st: 'skills', hash: 'skill', param: '', voc: '', chip: '技能', title: '技能', en: 'SKILLS', multi: true, server: false,
     hint: '服务端暂不支持按技能筛选：只在已加载的岗位里过滤' },
@@ -68,7 +70,7 @@ export const ALLOWED = {
   band: ['0-1', '2', '3-4', '5-7', '8+'],
   func: ['engineering', 'data', 'product_design', 'marketing', 'sales', 'operations', 'finance', 'healthcare', 'education', 'legal', 'hr', 'trades', 'admin'],
   sponsor: ['yes', 'no', 'unknown'],
-  posted: ['24h', '7d', '30d'],
+  posted: ['24h', '3d', '7d', '30d'],
 };
 
 export const LABEL = {
@@ -76,11 +78,12 @@ export const LABEL = {
   mode: { remote: '远程', hybrid: '混合办公', onsite: '坐班', unknown: '未标注' },
   band: { '0-1': '0–1 年', '2': '2 年', '3-4': '3–4 年', '5-7': '5–7 年', '8+': '8 年以上', unknown: '未标注' },
   func: {
-    engineering: '工程', data: '数据', product_design: '产品与设计', marketing: '市场', sales: '销售', operations: '运营',
-    finance: '财务', healthcare: '医疗', education: '教育', legal: '法务', hr: '人力资源', trades: '蓝领技工', admin: '行政',
+    engineering: '软件工程', data: '数据与 AI', product_design: '产品与设计', marketing: '市场与增长', sales: '销售与客户成功',
+    operations: '运营与供应链', finance: '金融与财务', healthcare: '医疗健康', education: '教育', legal: '法务与合规',
+    hr: '人力资源', trades: '技术工种', admin: '行政与客服',
   },
   sponsor: { yes: 'Sponsor 明确', no: '无 Sponsor', unknown: 'Sponsor 未知' },
-  posted: { '24h': '24 小时内', '7d': '7 天内', '30d': '30 天内' },
+  posted: { '24h': '过去 24 小时', '3d': '过去 3 天', '7d': '过去 7 天', '30d': '过去 30 天' },
   continent: { north_america: '北美', europe: '欧洲', asia: '亚洲', oceania: '大洋洲', south_america: '南美', africa: '非洲' },
   dir: {
     'SDE': '软件开发', 'ML/AI': '机器学习 / AI', 'Data': '数据', 'PM': '产品', 'Quant': '量化', 'Finance': '金融',
@@ -98,6 +101,7 @@ export const COUNTRY_ZH = {
 };
 
 export const SORTS = [
+  { k: 'rec', t: '推荐' },
   { k: 'match', t: '匹配度优先' },
   { k: 'new', t: '最新发布' },
   { k: 'fresh', t: '今日新增优先' },
@@ -137,6 +141,7 @@ export const hooks = {
   go: () => {},
   renderJobs: () => {},
   renderFilterBody: () => {},
+  renderFilterDock: () => {},
   renderPoints: () => {},
   renderQueue: () => {},
   renderRes: () => {},
@@ -194,9 +199,9 @@ export const state = {
   plog: [],
   pLogPage: 1,
   S: {
-    q: '', tab: 'all', sort: 'new', continent: [], country: [], kind: [], func: [], dir: [], sponsor: '',
+    q: '', tab: 'all', sort: 'rec', continent: [], country: [], state: [], kind: [], func: [], dir: [], sponsor: '',
     mode: [], band: [], posted: '', skills: [], payMin: 0, payMax: 0, auto: false, loose: true,
-    moreCountry: false, countryLoose: false, page: 1,
+    moreCountry: false, countryLoose: false, page: 1, shown: PER, foldOpen: {}, chipsAll: false,
   },
   searchSeq: 0,
   serverFilterPending: 0,
@@ -231,6 +236,7 @@ export function loadVocab() {
     state.vocabLoading = false;
     const fd = document.getElementById('fdrawer');
     if (fd && fd.classList.contains('on')) hooks.renderFilterBody();
+    hooks.renderFilterDock();
   }).catch(() => {
     state.vocabLoading = false;
   });
@@ -252,9 +258,26 @@ export function countryLabel(code) {
   return code;
 }
 
+export function subdivisionLabel(value) {
+  if (!value) return '';
+  const list = vocabList('subdivision');
+  for (let i = 0; i < list.length; i++) {
+    const row = list[i];
+    if (row.v === value) return row.name || row.v;
+  }
+  const raw = String(value);
+  const at = raw.indexOf(':');
+  return at > 0 ? raw.slice(at + 1) : raw;
+}
+
+export function subdivisionsOf(country) {
+  return vocabList('subdivision').filter((row) => !country || row.country === country);
+}
+
 export function dimText(d, v) {
   if (!v) return '';
   if (d.st === 'country') return countryLabel(v);
+  if (d.st === 'state') return subdivisionLabel(v);
   if (d.st === 'continent') return (LABEL.continent && LABEL.continent[v]) || v;
   if (LABEL[d.st] && LABEL[d.st][v]) return LABEL[d.st][v];
   return v;
@@ -323,6 +346,8 @@ if (window.LXR && window.LXR.creditsReady && window.LXR.credits) {
 
 export function resetList() {
   state.S.page = 1;
+  state.S.shown = PER;
+  state.S.foldOpen = {};
 }
 
 export function normalizeSelection() {
@@ -357,7 +382,6 @@ export function saveFilters() {
   DIMS.forEach((d) => { out[d.st] = S[d.st]; });
   lsSet(K_FILTER, out);
 }
-
 export function loadFilters() {
   const f = lsGet(K_FILTER, null);
   if (!f) return;
@@ -411,6 +435,42 @@ export function visibleTotal(fallback) {
   const S = state.S;
   if (lxr && lxr.total && S.tab === 'all' && !S.skills.length && !S.payMin && !S.payMax) return lxr.total;
   return fallback;
+}
+
+export function isGuestSession() {
+  if (!window.LXR) return false;
+  if (window.LXR.profile) return false;
+  try {
+    return !localStorage.getItem('liorvix.auth.session.v1');
+  } catch (e) {
+    return true;
+  }
+}
+
+/* 访客只拿到最新一批岗位；用会话级种子做确定性打乱，刷新与翻页顺序保持稳定。 */
+export function guestShuffle(list) {
+  const arr = Array.isArray(list) ? list.slice() : [];
+  let seed = '';
+  try {
+    seed = sessionStorage.getItem('lrx_guest_seed') || '';
+    if (!seed) {
+      seed = String(Date.now()) + Math.random().toString(36).slice(2);
+      sessionStorage.setItem('lrx_guest_seed', seed);
+    }
+  } catch (e) {
+    seed = 'guest';
+  }
+  const hash = (value) => {
+    let h = 2166136261;
+    const text = String(value) + '|' + seed;
+    for (let i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  };
+  arr.sort((a, b) => hash(a.id || a.c + a.title) - hash(b.id || b.c + b.title));
+  return arr;
 }
 
 export function payRangeText() {

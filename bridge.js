@@ -258,6 +258,9 @@
       title: card.title || job.title || '未命名岗位',
       ind: industryText,
       city: (card.location && card.location.label) || job.region || '—',
+      /* 公司 logo：优先列表行给的官方头像，其次卡片里的公司头像；缺失时前端退回首字母块 */
+      logo: String(job.logo_url || company.logoUrl || ''),
+      logoFallback: String(job.logo_fallback_url || company.logoFallbackUrl || ''),
       /* 结构字段，值 = 服务端词表原值（见文件上方「岗位的结构字段」）：
          cc 国家码 / dir 方向 / kind 用工类型 / mode 工作方式 / level 级别 */
       cc: countryCode(job.country_code),
@@ -833,6 +836,7 @@
   var DIM_PARAM = {
     continents: 'continent',
     countries: 'country',
+    states: 'state',
     kinds: 'kind',
     modes: 'mode',
     bands: 'band',
@@ -976,6 +980,7 @@
         window.LXR.raw = data;
         window.LXR.pagination = data.pagination || null;
         window.LXR.total = data.pagination ? data.pagination.total : jobs.length;
+        window.LXR.totalUnknown = Boolean(data.pagination && data.pagination.total_is_unknown);
         window.LXR.query = filters.search;
         window.LXR.filters = filters;
         window.LXR.serverActive = Boolean(filtered);
@@ -994,7 +999,7 @@
     if (loadMorePending) return loadMorePending;
     var current = window.LXR.jobs || [];
     var total = window.LXR.total || 0;
-    if (current.length > 0 && current.length >= total) {
+    if (current.length > 0 && !window.LXR.totalUnknown && current.length >= total) {
       return Promise.resolve({ added: 0, total: total });
     }
     var params = jobParams(currentFilters(), current.length);
@@ -1011,10 +1016,12 @@
           return true;
         });
         Array.prototype.push.apply(current, added);
-        if (incoming.length < PAGE_SIZE) {
-          window.LXR.total = current.length;
-        } else if (data.pagination) {
+        if (data.pagination) {
           window.LXR.total = data.pagination.total;
+          window.LXR.totalUnknown = Boolean(data.pagination.total_is_unknown);
+        }
+        if (incoming.length < PAGE_SIZE && !window.LXR.totalUnknown) {
+          window.LXR.total = current.length;
         }
         refreshIndex();
         return { added: added.length, total: window.LXR.total };
@@ -1085,6 +1092,18 @@
               jobs: Number(row.jobs) || 0,
             };
           }).filter(function (row) { return row.v; }),
+          subdivision: (geo && Array.isArray(geo.subdivisions) ? geo.subdivisions : []).map(function (row) {
+            var country = countryCode(row && row.country);
+            var token = String((row && row.token) || '').trim().toLowerCase();
+            if (!country || !token) return null;
+            return {
+              v: country + ':' + token,
+              country: country,
+              token: token,
+              name: String((row && row.name) || token),
+              jobs: null,
+            };
+          }).filter(Boolean),
           kind: facetList('employment_kind'),
           mode: facetList('workplace_mode'),
           band: facetList('experience_band'),

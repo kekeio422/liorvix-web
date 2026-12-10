@@ -253,7 +253,7 @@ function startFieldEdit(el) {
   box.addEventListener('blur', () => { fin(true); });
 }
 
-function fnFromRoles(roles) {
+export function fnFromRoles(roles) {
   const out = [];
   (roles || []).forEach((r) => {
     const t = String(r).toLowerCase();
@@ -284,7 +284,7 @@ function shortFilterText() {
 export function applyResumeFilters(d, silent) {
   const S = state.S, FL = state.fl;
   S.q = ''; const qi = $('#q'); if (qi) qi.value = '';
-  S.tab = 'all'; S.sort = 'new'; S.page = 1;
+  S.tab = 'all'; S.sort = 'rec'; S.page = 1;
   DIMS.forEach((x) => { S[x.st] = x.multi ? [] : ''; });
   S.country = d.cc ? [d.cc] : [];
   S.func = fnFromRoles(d.roles);

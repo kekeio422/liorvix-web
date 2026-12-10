@@ -19,8 +19,9 @@
 
 | URL | 文件 | 说明 |
 | --- | --- | --- |
-| `/` | `home.html` | 首页（fructus 设计稿，含静态示例岗位板 + 「关于我们」整段内容） |
+| `/` | `home.html` | 首页（fructus 设计稿，含实时岗位轮播 + 「关于我们」整段内容） |
 | `/app` | `index.html` | 工作台 SPA（真实接口与交互） |
+| `/login` | `login.html` | 登录 / 注册 / 验证码 / 重置密码（走 `/api/auth/*`；含 Google / GitHub OAuth） |
 | `/about` | — | 302 跳到 `/#about-us`（关于页已并入首页滚动） |
 | `/about.css`、`/about.js` | 同名文件 | 首页 `#about` 区块的样式与交互（选择器都带 `#about` 前缀） |
 | `/app.js`、`/bridge.js`、`/config.js`、`/style.css` | 同名文件 | 工作台资源，保持绝对路径 |
@@ -33,10 +34,10 @@
 「进入关于我们」按钮会平滑滑到这一屏。`home.html` 的 CSS 与脚本仍内联
 （`about.css` / `about.js` 是唯一拆出去的两份），字体统一使用 `/assets/fonts/fonts.css`。
 
-数据接口不在这里实现：`/api/*` 和 `/login*` 由 `server.mjs` 反向代理到旧 Next 站
-（默认 `http://127.0.0.1:5200`）；登录页引用的 `/_next/*` 构建产物也一并代理，
-否则 `/login` 只能看到没样式、没交互的壳。旧站继续提供它的 API 与老页面，
-新工作台只负责界面。
+数据接口不在这里实现：`/api/*` 和 OAuth 回跳页 `/auth/callback` 由 `server.mjs` 反向代理到
+旧 Next 站（默认 `http://127.0.0.1:5200`），回跳页引用的 `/_next/*` 构建产物也一并代理。
+登录页本身已在本地实现（`login.html` + `/api/auth/*`），不再反代。旧站继续提供它的 API
+与老页面，新工作台只负责界面。
 
 ## 本地启动
 
@@ -63,7 +64,7 @@ node server.mjs     # 等价于 pnpm start
 | --- | --- | --- |
 | `PORT` | `5300` | 监听端口 |
 | `HOST` | `127.0.0.1` | 监听地址；要让同一局域网访问就设 `0.0.0.0` |
-| `API_ORIGIN` | `http://127.0.0.1:5200` | 旧 Next 站的 origin，`/api/*`、`/login*`、`/_next/*` 转发目标 |
+| `API_ORIGIN` | `http://127.0.0.1:5200` | 旧 Next 站的 origin，`/api/*`、`/auth/callback`、`/_next/*` 转发目标 |
 
 ```bash
 # 例：API 在另一台机器上
@@ -84,8 +85,8 @@ $env:PORT=5300; $env:API_ORIGIN='https://app.example.com'; node server.mjs
 ## 行为约定
 
 - `*.html` / `*.js` / `*.css` 一律 `Cache-Control: no-store`；图片字体 `max-age=3600`。
-- 支持 `HEAD`；干净路由只有 `/`、`/app`（`/app/` 等价）和 `/about`（302 到
-  `/#about-us`），其余走静态白名单，未知路径返回 `text/plain` 的 404，不做 SPA fallback。
+- 支持 `HEAD`；干净路由只有 `/`、`/app`（`/app/` 等价）、`/login`（`/login/` 等价）和
+  `/about`（302 到 `/#about-us`），其余走静态白名单，未知路径返回 `text/plain` 的 404，不做 SPA fallback。
 - 代理保留 method / headers / body，双向流式转发，`/api/interview/chat`、
   `/api/interview/summary` 的 SSE 不会被缓冲（流式请求强制 `accept-encoding: identity`）。
 - `/_next/*`（旧站构建产物）只允许 `GET`/`HEAD`：其它方法返回 `405` + JSON；
@@ -95,9 +96,9 @@ $env:PORT=5300; $env:API_ORIGIN='https://app.example.com'; node server.mjs
 - 上游连不上时返回 `502` + JSON：`{ "error": "api_unavailable", ... }`。
 - 统一带安全头：`X-Content-Type-Options`、`X-Frame-Options: SAMEORIGIN`、
   `Referrer-Policy`、`Permissions-Policy`、`Cross-Origin-Opener-Policy`。
-- 不提供目录列表；**静态层是白名单**，只有 `index.html`、`home.html`、`about.html`
-  （跳转壳）、`about.css`、`about.js`、`app.js`、`bridge.js`、`config.js`、`style.css`
-  和 `assets/**` 会被服务。
+- 不提供目录列表；**静态层是白名单**，只有 `index.html`、`home.html`、`login.html`、
+  `about.html`（跳转壳）、`about.css`、`about.js`、`app.js`、`bridge.js`、`config.js`、
+  `style.css` 和 `assets/**` 会被服务。
   `server.mjs`、`package.json`、`README.md`、`.env`、`.gitignore` 一律 404
   （`assets/../server.mjs` 这类路径同样被挡）。
 
@@ -141,7 +142,7 @@ server {
     proxy_set_header X-Forwarded-Proto $scheme;
   }
 
-  # 旧 Next 站的 API、登录页与登录页资源
+  # 旧 Next 站的 API 与 OAuth 回跳页资源
   location /api/ {
     proxy_pass http://127.0.0.1:5200;
     proxy_http_version 1.1;
@@ -149,8 +150,8 @@ server {
     proxy_buffering off;           # SSE 前提
     proxy_read_timeout 3600s;
   }
-  location /login {
-    proxy_pass http://127.0.0.1:5200;
+  location /auth/callback {
+    proxy_pass http://127.0.0.1:5200;   # OAuth 回跳仍由旧站页面承接
   }
   location /_next/ {
     proxy_pass http://127.0.0.1:5200;
@@ -275,24 +276,21 @@ rewrite 挂在 `/workspace/` 下，页面内资源路径全是 `/workspace/xxx`�
 **已解决**
 
 - **登录页资源**：`server.mjs` 增加 `/_next/*` 代理（仅 GET/HEAD、10s 超时、失败 502 JSON）。
-  `GET /login` 返回的 HTML 所引用的 `/_next/static/*` 现在在 5300 上返回 200，
-  登录页的样式与脚本能加载、表单可见（实测见 `docs/workspace-app-deploy.md` §6）。
+  OAuth 回跳页 `/auth/callback` 仍由旧站返回，它引用的 `/_next/static/*` 在 5300 上返回 200。
 - **登录页不再只有壳**：Next dev 的 HMR WebSocket 不代理（页面仍可加载，热更新不可用），
   生产是静态产物，没有影响。
 - **SSE 不回退**：`/api/*` 的流式行为保持不变，实测 4 个事件间隔约 400ms 逐条到达。
 
 **仍遗留**
 
-- **登录回跳未闭环**：旧站 `/login` 不读取 `next`，登录成功一律
-  `router.replace('/home')`；`/auth/callback` 只接受站内相对路径。
-  因此 401 → `/login?next=...` 之后，登录会落在旧站自己的 `/home`，不会回到 5300。
-  本地 `loginBase=http://127.0.0.1:5399` 探针已复现：
-  `5314/ → 5399/login?next=%2F → 5399/home`。
-  最小修法（Next 登录页白名单 + 整页跳转，工作台侧 bridge 发绝对 `next`）写在
-  `docs/workspace-app-deploy.md` §4.3；**本次未修改 `src/`**，需要旧站任务排期。
-- **OAuth / 邮件验证链接仍锚定旧域**：登录页把回调写死为
-  `https://liorvix.com/auth/callback`，`AUTH_SITE_URL` 决定邮件链接的 origin。
-  新域登录态存在自己 origin 的 `localStorage`，旧域完成的 OAuth 不会被工作台读到。
+- ~~登录回跳未闭环~~ **已解决（本仓库自建 `/login`）**：`login.html` 读 `?next=`，只接受
+  站内相对路径（否则回 `/app`），登录成功 `location.replace(next)`。所以 401 →
+  `/login?next=<本页>` 之后会回到原来那一页，不再落到旧站的 `/home`。旧站的 `/login`
+  已不再被使用；`/auth/callback`（OAuth 回跳）仍走旧站页面。
+- **OAuth / 邮件链接的 origin 仍由部署决定**：登录页的 Google / GitHub 回跳用**当前页面
+  的 origin**（`/auth/callback` 由 `server.mjs` 反代），生产即 `https://app.liorvix.com`；
+  邮件里的验证 / 重置链接由旧站 `AUTH_SITE_URL` 生成。若它仍指向 `https://liorvix.com`，
+  点邮件链接会在旧域完成验证并停在旧登录页；六位验证码流程不受影响，可在新页直接完成。
   迁移方案与代价见 `docs/workspace-app-deploy.md` §4.4。
 - **CSP**：仍未启用。工作台依赖内联脚本（主题初始化）与 `style.css` 里的内联样式，
   CSP 需要配合 nonce/hash 才能不打断渲染，属于单独一轮的工作。

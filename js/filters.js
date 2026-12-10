@@ -104,20 +104,22 @@ export function renderAutoBar() {
 export function renderFilterBar(total) {
   const box = $('#fchips');
   if (!box) return;
-  const list = activeFilters(), MAX = 4;
+  const list = activeFilters(), MAX = state.S.chipsAll ? 99 : 4;
   const shown = list.slice(0, MAX), rest = list.length - shown.length;
   let html = shown.map((a) => (
     '<button type="button" class="fchip" data-frm="' + a.f + '" data-fv="' + esc(String(a.v)) + '">'
     + '<b>' + a.g + '</b>' + esc(a.t) + '<i class="x">×</i></button>'
   )).join('');
   if (rest > 0) html += '<button type="button" class="fmore" id="fMore">+' + rest + '</button>';
+  else if (state.S.chipsAll && list.length > 4) html += '<button type="button" class="fmore" id="fMore">收起</button>';
   if (!list.length) {
     const n = (typeof total === 'number') ? total : state.jobs.length;
     html = '<span class="fempty">' + (n > 0 ? '还没加条件 · 先看全部 ' + n + ' 个岗位' : '还没加条件') + '</span>';
   }
   box.innerHTML = html;
   const r = $('#resetAll'); if (r) r.hidden = !list.length;
-  const c = $('#fCnt'); if (c) { c.hidden = !list.length; c.textContent = list.length; }
+  // #fCnt 是「更多筛选」上的角标，由 filter-dock 按抽屉内的维度统计；
+  // 这里改了会两个模块互相覆盖。
 }
 
 export function syncVisaUI() {
@@ -226,7 +228,7 @@ export function renderFilterBody() {
     + '<div class="tx"><b>未公开薪资的岗位也展示</b><span>没写薪资的岗位先留着、排到列表底部；结构维度以服务端返回为准，前端不改写</span></div>'
     + '<button type="button" class="flsw' + (S.loose ? ' on' : '') + '" data-loose aria-pressed="' + (S.loose ? 'true' : 'false') + '" aria-label="缺字段的岗位也展示"><i></i></button>'
     + '</div>';
-  ['continent', 'country', 'kind', 'func', 'dir', 'sponsor', 'mode', 'band', 'posted'].forEach((k) => {
+  ['continent', 'sponsor', 'mode'].forEach((k) => {
     const d = DIM_BY_ST[k];
     if (d && !d.hidden) html += dimSectionHTML(d);
   });
@@ -269,13 +271,18 @@ export function toggleFilter(field, raw) {
       S[field] = (S[field] === raw) ? '' : raw;
     }
     if (field === 'continent' && S.continent.length) S.country = [];
-    if (field === 'country' && S.country.length) S.continent = [];
+    if (field === 'country' && S.country.length) {
+      S.continent = [];
+      S.state = S.state.filter((v) => String(v).indexOf(S.country[0] + ':') === 0);
+    }
+    if (field === 'state') S.countryLoose = false;
     if (field === 'sponsor') syncVisaUI();
     S.page = 1;
     if (d.server) applyServerFilters(); else hooks.renderJobs();
   } else {
     hooks.renderJobs();
   }
+  hooks.renderFilterDock();
   if ($('#fdrawer') && $('#fdrawer').classList.contains('on')) renderFilterBody();
 }
 
@@ -309,10 +316,12 @@ export function clearFilters(keepQuery) {
   const S = state.S;
   DIMS.forEach((d) => { S[d.st] = d.multi ? [] : ''; });
   S.payMin = 0; S.payMax = 0; S.auto = false; S.countryLoose = false;
+  S.shown = 20; S.foldOpen = {};
   syncVisaUI();
   if (!keepQuery) { S.q = ''; const qi = $('#q'); if (qi) qi.value = ''; }
   S.page = 1;
   applyServerFilters();
+  hooks.renderFilterDock();
   if ($('#fdrawer').classList.contains('on')) renderFilterBody();
 }
 

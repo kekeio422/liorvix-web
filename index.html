@@ -143,30 +143,37 @@
           <div class="sortwrap">
             <button class="sortbtn" id="sortBtn" aria-expanded="false">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
-              <span id="sortLabel">最新发布</span>
+              <span id="sortLabel">推荐</span>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
             </button>
             <div class="pop" id="sortPop" style="position:absolute;left:auto;right:0;top:calc(100% + 7px)">
+              <button data-sort="rec" class="on">推荐</button>
               <button data-sort="match" id="sortMatch" disabled aria-disabled="true" title="列表不再本地计算匹配分，请到「AI 选岗」查看服务端结果">匹配度优先<span class="sortnote">需 AI 选岗</span></button>
-              <button data-sort="new" class="on">最新发布</button>
+              <button data-sort="new">最新发布</button>
               <button data-sort="fresh">今日新增优先</button>
               <button data-sort="pay">薪资从高到低</button>
             </div>
           </div>
         </div>
 
+        <!-- 五个主筛选项：点开就是独立弹层，选项与计数来自服务端词表 -->
+        <div class="fdock" id="fdock">
+          <div class="fdock-row" id="fdockRow" role="group" aria-label="岗位筛选"></div>
+          <button class="fdock-more" id="fEdit" type="button" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M5 6h14M5 18h9"/></svg>
+            <span>更多筛选</span>
+            <span class="cnt" id="fCnt" hidden>0</span>
+          </button>
+          <div class="fdpop" id="fdPop" role="dialog" aria-label="筛选岗位" hidden></div>
+        </div>
+
         <div class="fbar" id="frow">
           <span class="flbl">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
-            <span>筛选</span>
+            <span>已选</span>
           </span>
           <div id="fchips"></div>
           <button class="freset" id="resetAll" hidden>清空</button>
-          <button class="fedit" id="fEdit" aria-haspopup="dialog">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M5 6h14M5 18h9"/></svg>
-            <span>编辑筛选</span>
-            <span class="cnt" id="fCnt" hidden>0</span>
-          </button>
         </div>
 
         <div class="autobar" id="autoBar" hidden>
@@ -179,6 +186,12 @@
           </div>
           <button type="button" class="lnkbtn" id="autoEdit">调整</button>
           <button type="button" class="lnkbtn mut" id="autoClear">清空</button>
+        </div>
+
+        <div class="guestbar" id="guestBar" hidden>
+          <span class="gbdot" aria-hidden="true"></span>
+          <p id="guestTxt"><b>未登录</b> · 先随机看最新岗位；登录并上传简历后，会按你的求职方向直接匹配。</p>
+          <button type="button" class="lnkbtn" id="guestLogin">登录 / 上传简历</button>
         </div>
 
         <div class="rows" id="rows"></div>
@@ -203,8 +216,8 @@
 
         <div class="bfoot">
           <span>共 <b id="cTot">0</b> 个岗位</span>
-          <span>·</span>
-          <span>数据来自服务端岗位库</span>
+          <span class="cshown" id="cShown">已展示 0 / 共 0 条</span>
+          <span class="bfoot-note">数据来自服务端岗位库</span>
           <div class="pager" id="pager" hidden></div>
         </div>
       </div>

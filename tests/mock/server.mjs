@@ -208,8 +208,16 @@ async function handle(req, res) {
   if (pathname === '/api/jobs/filters' && method === 'GET') {
     sendJson(req, res, 200, {
       total: jobs.length,
-      continents: [{ value: 'north_america', jobs: jobs.length, countries: 1 }],
-      countries: [{ code: 'US', name: 'United States', continent: 'north_america', jobs: jobs.length }],
+      continents: [{ value: 'north_america', jobs: jobs.length, countries: 2 }],
+      countries: [
+        { code: 'US', name: 'United States', continent: 'north_america', jobs: jobs.length },
+        { code: 'CA', name: 'Canada', continent: 'north_america', jobs: jobs.length },
+      ],
+      subdivisions: [
+        { country: 'CA', token: 'alberta', name: 'Alberta' },
+        { country: 'CA', token: 'british columbia', name: 'British Columbia' },
+        { country: 'US', token: 'california', name: 'California' },
+      ],
     });
     return;
   }

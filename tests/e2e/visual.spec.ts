@@ -7,7 +7,7 @@ import { freezeClock, setTheme } from '../helpers/clock';
 import { pngSize } from '../helpers/png';
 
 /**
- * 视觉基线：9 个视图 × 1440/390 × 亮/暗 = 36 张 PNG。
+ * 视觉基线：8 个视图 × 1440/390 × 亮/暗 = 32 张 PNG。
  *
  * 生成的是「基线」而不是「比对」：每次运行先清空 tests/screenshots/baseline，
  * 再重新截图并写 manifest.json。后续做回归时可以直接拿这些 PNG 做 diff，
@@ -90,7 +90,7 @@ for (const view of VIEWS) {
   });
 }
 
-test('视觉基线清单：36 张、宽高全部正确', async () => {
+test('视觉基线清单：数量与宽高全部正确', async () => {
   const files = fs
     .readdirSync(BASELINE_DIR)
     .filter((name) => name.endsWith('.png'))
@@ -106,8 +106,12 @@ test('视觉基线清单：36 张、宽高全部正确', async () => {
     };
   });
 
-  expect(entries.filter((entry) => entry.width === 1440), '1440 宽基线').toHaveLength(18);
-  expect(entries.filter((entry) => entry.width === 390), '390 宽基线').toHaveLength(18);
+  expect(entries.filter((entry) => entry.width === 1440), '1440 宽基线').toHaveLength(
+    VIEWS.length * THEMES.length
+  );
+  expect(entries.filter((entry) => entry.width === 390), '390 宽基线').toHaveLength(
+    VIEWS.length * THEMES.length
+  );
 
   const manifest = {
     generatedAt: new Date().toISOString(),
