@@ -3,7 +3,7 @@ import {
   state, hooks, PER, SORTS,
   countryLabel, filterSig, saveFilters, jobIdOf, setJobs, isGuestSession,
 } from './state.js';
-import { $, $$, key, esc, IC, ago } from './ui.js';
+import { $, $$, key, esc, IC, ago, syncSearchUI } from './ui.js';
 import { inQueue, isSaved, isOpt, paintBadges } from './queue.js';
 import {
   jobFiltered, activeFilters, renderAutoBar, renderFilterBar, writeJobsHash,
@@ -11,6 +11,9 @@ import {
 
 let skeletonTimer = 0;
 let skeletonDue = false;
+let lastRowsHTML = '';
+let rowsSettled = false;
+let settleTimer = 0;
 
 export function clearSkeleton() {
   skeletonDue = false;
@@ -306,6 +309,7 @@ function jobsSkeletonHTML() {
 function renderJobsSkeleton() {
   const rows = $('#rows');
   if (!rows) return;
+  lastRowsHTML = '';
   if (!$('#jobsSkeleton')) rows.innerHTML = jobsSkeletonHTML();
   rows.setAttribute('aria-busy', 'true');
   const jerr = $('#jerror'); if (jerr) jerr.hidden = true;
@@ -335,8 +339,22 @@ export function renderJobs() {
   const totalLabel = totalMeta.unknown ? total.toLocaleString() + '+' : total.toLocaleString();
   const shown = Math.max(PER, Math.min(S.shown || PER, ordered.length || PER));
   S.shown = shown;
-  if (rowsEl) rowsEl.innerHTML = ordered.length ? batchRows(ordered, shown) : '';
-  wireRowLogos();
+  syncSearchUI();
+  const nextHTML = ordered.length ? batchRows(ordered, shown) : '';
+  const hasSkeleton = Boolean(rowsEl && rowsEl.querySelector('#jobsSkeleton'));
+  if (rowsEl && (hasSkeleton || nextHTML !== lastRowsHTML)) {
+    rowsEl.innerHTML = nextHTML;
+    lastRowsHTML = nextHTML;
+    wireRowLogos();
+    if (ordered.length && !rowsSettled) {
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => {
+        rowsSettled = true;
+        const rNow = $('#rows');
+        if (rNow) rNow.classList.add('rows-settled');
+      }, 260);
+    }
+  }
   const noSource = !JOBS.length && !S.q.trim() && !activeFilters().length && !(window.LXR && window.LXR.serverActive);
   const jerr = $('#jerror');
   if (jerr) jerr.hidden = !noSource;
@@ -477,6 +495,7 @@ export function toggleFold(co, triggerEl, scrollBack) {
   }
 
   wrap.classList.toggle('is-open', expanded);
+  lastRowsHTML = '';
   const btn = wrap.querySelector('.jfold-b');
   if (btn) {
     btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');

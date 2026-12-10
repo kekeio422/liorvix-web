@@ -77,6 +77,8 @@ function stampOf() {
 let syncStamp = '';
 let bridgeRefreshTimer = 0;
 let bridgeRefreshMode = 'data';
+let lastJobsRef = null;
+let lastFavSize = -1;
 
 function refreshBridgeState(mode) {
   const lxr = window.LXR;
@@ -84,6 +86,8 @@ function refreshBridgeState(mode) {
     if (mode === 'init') scheduleSkeleton();
     return;
   }
+  const jobsChanged = lxr.jobs !== lastJobsRef;
+  lastJobsRef = lxr.jobs;
   setJobs(Array.isArray(lxr.jobs) ? lxr.jobs : (Array.isArray(window.LRX_JOBS) ? window.LRX_JOBS.slice() : []));
   if (isGuestSession() && !hasServerFilterSelection() && state.S.tab === 'all' && !activeFilters().length) {
     setJobs(guestShuffle(state.jobs));
@@ -93,6 +97,8 @@ function refreshBridgeState(mode) {
     state.bridgeApplied.favorites = true;
     applyBridgeFavorites();
   }
+  const favChanged = state.saved.size !== lastFavSize;
+  lastFavSize = state.saved.size;
   if (lxr.creditsReady && lxr.credits && !state.bridgeApplied.credits) {
     state.bridgeApplied.credits = true;
     applyCredits(lxr.credits);
@@ -104,19 +110,28 @@ function refreshBridgeState(mode) {
   if (lxr.meProfile && !state.bridgeApplied.profile) {
     state.bridgeApplied.profile = applyBridgeProfile() || state.bridgeApplied.profile;
   }
+  let resumeAutoTriggered = false;
   if (shouldAutoResume()) {
     resumeAutoApplied = true;
+    resumeAutoTriggered = true;
     applyResumeFilters(meData(), true);
   }
   const jobsArrived = lxr.jobsReady === true || !!lxr.jobsError;
   const jobsMode = mode === 'jobs' || (mode === 'init' && jobsArrived);
   if (jobsArrived) clearSkeleton();
+  const shouldPaintJobs =
+    mode === 'init'
+    || mode === 'jobs'
+    || jobsChanged
+    || favChanged
+    || resumeAutoTriggered
+    || !jobsArrived;
   if (!jobsArrived) {
     scheduleSkeleton();
     renderJobs();
   } else if (jobsMode && lxr.jobsReady && hasServerFilterSelection() && lxr.filterJobs) {
     applyServerFilters();
-  } else if (state.serverFilterPending === 0) {
+  } else if (state.serverFilterPending === 0 && shouldPaintJobs) {
     renderJobs();
   }
   renderPoints();
@@ -140,7 +155,7 @@ function scheduleBridgeRefresh(mode) {
     const next = bridgeRefreshMode;
     bridgeRefreshMode = 'data';
     refreshBridgeState(next);
-  }, 0);
+  }, 32);
 }
 
 ['lxr:jobs', 'lxr:favorites', 'lxr:profile', 'lxr:credits', 'lxr:resumes', 'lxr:bootstrap'].forEach((name) => {
@@ -170,7 +185,6 @@ const fEntry = $('#fEdit');
 if (fEntry) fEntry.setAttribute('data-fopen', '');
 if (state.S.sort === 'match') state.S.sort = 'new';
 
-renderJobs();
 renderPoints();
 paintBadges();
 initMe();
@@ -194,7 +208,10 @@ function syncStore() {
   state.resCur = lsGet(K_RES_CUR, state.resCur);
 }
 
-function syncAndPaint() {
+function syncAndPaint(force) {
+  const s = stampOf();
+  if (!force && s === syncStamp) return;
+  syncStamp = s;
   syncStore();
   paintBadges();
   renderJobs();
@@ -204,8 +221,7 @@ function syncAndPaint() {
 }
 
 setInterval(() => {
-  const s = stampOf();
-  if (s !== syncStamp) { syncStamp = s; syncAndPaint(); }
+  syncAndPaint(false);
 }, 1500);
 syncStamp = stampOf();
 
@@ -213,10 +229,10 @@ window.addEventListener('storage', (ev) => {
   if (!ev.key) return;
   if (ev.key !== K_ATS && ev.key !== K_MOCK && ev.key !== K_SAVED && ev.key !== K_OPT
     && ev.key !== K_OFF && ev.key !== K_RES && ev.key !== K_RES_CUR) return;
-  syncAndPaint();
+  syncAndPaint(true);
 });
-window.addEventListener('focus', syncAndPaint);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) syncAndPaint(); });
+window.addEventListener('focus', () => syncAndPaint(false));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncAndPaint(false); });
 
 let dockTimer = 0;
 window.addEventListener('resize', () => {

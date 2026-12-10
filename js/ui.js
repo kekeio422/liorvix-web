@@ -149,12 +149,23 @@ export function renderPoints() {
   renderPlgPager(totalP, state.pLogPage);
 }
 
+export function syncSearchUI() {
+  const qi = $('#q');
+  const box = qi ? qi.closest('.search-main') : null;
+  const clr = $('#qClear');
+  const val = qi ? String(qi.value || '') : '';
+  if (clr) clr.hidden = !val;
+  if (box) box.classList.toggle('has-val', Boolean(val));
+}
+
 export function go(v) {
   if (!$('#v-' + v)) v = 'jobs';
   hooks.closeFilters();
   state.view = v;
   $$('.view').forEach((s) => { s.classList.toggle('on', s.id === 'v-' + v); });
   $$('#snav .nv').forEach((a) => { a.classList.toggle('on', a.dataset.go === v); });
+  const su = $('.suser');
+  if (su) su.classList.toggle('on', v === 'me');
   if (v === 'ats' || v === 'mock') hooks.renderQueue(v);
   if (v === 'match') hooks.renderMatch();
   if (v === 'pts') renderPoints();

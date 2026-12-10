@@ -5,7 +5,7 @@ import {
   buildDims, resetList, normalizeSelection, relaxAutoFilters,
   visibleTotal, payRangeText,
 } from './state.js';
-import { $, key, esc, toast } from './ui.js';
+import { $, key, esc, toast, syncSearchUI } from './ui.js';
 import { inQueue, isSaved, isOpt } from './queue.js';
 
 let popFor = null;
@@ -319,6 +319,7 @@ export function clearFilters(keepQuery) {
   S.shown = 20; S.foldOpen = {};
   syncVisaUI();
   if (!keepQuery) { S.q = ''; const qi = $('#q'); if (qi) qi.value = ''; }
+  syncSearchUI();
   S.page = 1;
   applyServerFilters();
   hooks.renderFilterDock();
@@ -414,6 +415,7 @@ export function applyHashFilters(input) {
   normalizeSelection();
   S.auto = false;
   const qi = $('#q'); if (qi) qi.value = S.q;
+  syncSearchUI();
   syncVisaUI();
 }
 

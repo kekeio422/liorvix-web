@@ -2,7 +2,7 @@
 import {
   state, K_ME, ME_VER, DIMS, DIM_BY_ST, lsGet, lsSet, dimText, payRangeText,
 } from './state.js';
-import { $, $$, esc, toast } from './ui.js';
+import { $, $$, esc, toast, syncSearchUI } from './ui.js';
 import { syncVisaUI, clearFilters, applyServerFilters } from './filters.js';
 import { renderJobs } from './jobs.js';
 import { openFm, closeFm } from './resume.js';
@@ -284,6 +284,7 @@ function shortFilterText() {
 export function applyResumeFilters(d, silent) {
   const S = state.S, FL = state.fl;
   S.q = ''; const qi = $('#q'); if (qi) qi.value = '';
+  syncSearchUI();
   S.tab = 'all'; S.sort = 'rec'; S.page = 1;
   DIMS.forEach((x) => { S[x.st] = x.multi ? [] : ''; });
   S.country = d.cc ? [d.cc] : [];

@@ -89,16 +89,16 @@
     </a>
   </nav>
 
-  <div class="suser">
+  <a class="suser" href="#me" data-go="me" aria-label="个人中心" title="个人中心">
     <div class="av"></div>
     <div class="txt">
       <div class="nm"></div>
       <div class="em"></div>
     </div>
-    <a class="go" href="#me" data-go="me" aria-label="个人信息">
+    <span class="go" aria-hidden="true">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
-    </a>
-  </div>
+    </span>
+  </a>
 </aside>
 
 <div class="navmask" id="navMask" aria-hidden="true"></div>
@@ -126,11 +126,15 @@
       <div class="jobsbody">
       <div class="card">
         <div class="tbar">
-          <label class="search">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <div class="search search-main" role="search">
+            <svg class="search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input id="q" type="search" placeholder="搜索岗位、公司、城市或技能" autocomplete="off" aria-label="搜索岗位" />
-            <kbd>/</kbd>
-          </label>
+            <button class="search-clr" id="qClear" type="button" hidden aria-label="清空搜索" title="清空搜索">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+            <kbd id="qKbd" aria-hidden="true">/</kbd>
+            <button class="search-go" id="qGo" type="button">搜索</button>
+          </div>
           <div class="tgroup">
             <div class="seg" id="seg">
               <button data-tab="all" class="on">推荐 <b>0</b></button>

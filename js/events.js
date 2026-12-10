@@ -2,7 +2,7 @@
 import {
   state, K_SET, K_REAL_ATS, K_RES_CUR, PER, PPL, lsGet, lsSet, resById,
 } from './state.js';
-import { $, $$, go, toast, renderPoints, applyMini } from './ui.js';
+import { $, $$, go, toast, renderPoints, applyMini, syncSearchUI } from './ui.js';
 import {
   dOpen, dAll, oOpen, qTab, qPage, isDone, qItemOf, persist, toggleSaved, renderQueue,
 } from './queue.js';
@@ -217,6 +217,7 @@ function handleMainClick(e) {
       qi.value = company;
       try { qi.focus({ preventScroll: true }); } catch (err) {}
     }
+    syncSearchUI();
     if (window.LXR && window.LXR.filterJobs) applyServerFilters();
     else renderJobs();
     const vj = $('#v-jobs');
@@ -472,8 +473,17 @@ export function initEvents() {
   });
 
   let qTimer = 0;
+  const runQuerySearch = (val) => {
+    clearTimeout(qTimer);
+    state.S.q = val;
+    state.S.page = 1;
+    syncSearchUI();
+    if (!window.LXR || !window.LXR.filterJobs) { renderJobs(); return; }
+    applyServerFilters();
+  };
   $('#q').addEventListener('input', (e) => {
     state.S.q = e.target.value;
+    syncSearchUI();
     clearTimeout(qTimer);
     if (!window.LXR || !window.LXR.filterJobs) { renderJobs(); return; }
     qTimer = setTimeout(applyServerFilters, e.target.value.trim() ? 350 : 120);
@@ -481,11 +491,35 @@ export function initEvents() {
   $('#q').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
-    clearTimeout(qTimer);
-    state.S.q = e.target.value;
-    if (!window.LXR || !window.LXR.filterJobs) { renderJobs(); return; }
-    applyServerFilters();
+    runQuerySearch(e.target.value);
   });
+  const qGo = $('#qGo');
+  if (qGo) {
+    qGo.addEventListener('click', () => {
+      const qi = $('#q');
+      runQuerySearch(qi ? qi.value : state.S.q);
+    });
+  }
+  const qClear = $('#qClear');
+  if (qClear) {
+    qClear.addEventListener('click', () => {
+      const qi = $('#q');
+      if (qi) {
+        qi.value = '';
+        try { qi.focus({ preventScroll: true }); } catch (err) {}
+      }
+      runQuerySearch('');
+    });
+  }
+  const qBox = document.querySelector('.search-main');
+  if (qBox) {
+    qBox.addEventListener('click', (e) => {
+      if (e.target.closest('button, input')) return;
+      const qi = $('#q');
+      if (qi) qi.focus();
+    });
+  }
+  syncSearchUI();
   document.addEventListener('input', (e) => {
     const el = e.target;
     if (!el || !el.classList || !el.classList.contains('frin')) return;
@@ -510,6 +544,7 @@ export function initEvents() {
   $('#emptyReset').addEventListener('click', function () {
     if (this.dataset.act === 'q') {
       state.S.q = ''; const qi = $('#q'); if (qi) qi.value = '';
+      syncSearchUI();
       state.S.page = 1;
       applyServerFilters();
       return;
