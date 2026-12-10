@@ -8,9 +8,25 @@ const JD_SIMILAR_LIMIT = 6;
 const JD_VERIFY_DELAY = 1500;
 
 const JD_SECTION_LABELS = {
-  requirements: '任职要求', responsibilities: '工作职责', qualifications: '任职资格',
-  benefits: '福利待遇', skills: '技能要求', about: '团队介绍', description: '岗位描述',
+  responsibilities: '工作职责',
+  requirements: '任职要求',
+  preferred: '加分项',
+  qualifications: '任职资格',
+  benefits: '福利待遇',
+  physical: '工作环境与出差',
+  skills: '技能要求',
+  about: '团队介绍',
+  description: '岗位描述',
 };
+const JD_SECTION_ORDER = [
+  'responsibilities',
+  'requirements',
+  'preferred',
+  'qualifications',
+  'benefits',
+  'physical',
+  'about',
+];
 const JD_SIMILAR_REASON = { like_direction: '同方向', like_region: '同地区', same_company: '同公司' };
 
 let jobCtx = null;
@@ -346,11 +362,27 @@ function jdSection(title, html) {
 
 function jobSectionsHTML(detail) {
   const out = [];
-  if (detail.description) out.push(jdSection('岗位描述', jdParagraphs(detail.description)));
   const structured = detail.requirements_structured;
+  const llm = structured && structured.llm && typeof structured.llm === 'object' ? structured.llm : null;
+  if (llm && typeof llm.summary === 'string' && llm.summary.trim()) {
+    out.push('<section class="jdsec jdsummary"><h3>岗位速览</h3><p>' + esc(llm.summary.trim()) + '</p></section>');
+  }
+
+  const rawSkills = (structured && structured.facets && Array.isArray(structured.facets.skills) && structured.facets.skills.length)
+    ? structured.facets.skills
+    : (llm && Array.isArray(llm.skills) ? llm.skills : []);
+  const skills = rawSkills.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 8);
+  if (skills.length) {
+    out.push('<section class="jdsec jdskills"><h3>核心技能</h3><div class="jdchips">'
+      + skills.map((s) => '<span>' + esc(s) + '</span>').join('') + '</div></section>');
+  }
+
   let hasStructured = false;
   if (structured && structured.sections && typeof structured.sections === 'object') {
-    Object.keys(structured.sections).forEach((name) => {
+    const keys = Object.keys(structured.sections);
+    const orderedKeys = JD_SECTION_ORDER.filter((k) => keys.includes(k))
+      .concat(keys.filter((k) => !JD_SECTION_ORDER.includes(k)));
+    orderedKeys.forEach((name) => {
       const items = structured.sections[name];
       if (!Array.isArray(items) || !items.length) return;
       hasStructured = true;
@@ -359,11 +391,16 @@ function jobSectionsHTML(detail) {
     });
   }
   if (!hasStructured) {
+    if (detail.description) out.push(jdSection('岗位描述', jdParagraphs(detail.description)));
     if (detail.requirements) out.push(jdSection('任职要求', jdParagraphs(detail.requirements)));
     if (detail.responsibilities) out.push(jdSection('工作职责', jdParagraphs(detail.responsibilities)));
     if (detail.nice_to_have) out.push(jdSection('加分项', jdParagraphs(detail.nice_to_have)));
-  } else if (detail.nice_to_have) {
-    out.push(jdSection('加分项', jdParagraphs(detail.nice_to_have)));
+  } else {
+    if (detail.nice_to_have) out.push(jdSection('加分项', jdParagraphs(detail.nice_to_have)));
+    if (detail.description) {
+      out.push('<details class="jdsec jdorig"><summary>查看官网完整原文</summary>'
+        + '<div class="jdorig-body">' + jdParagraphs(detail.description) + '</div></details>');
+    }
   }
   if (out.length) return out.join('');
   return '<div class="jdempty"><p>官网未提供正文，点官网查看完整 JD。</p>'
