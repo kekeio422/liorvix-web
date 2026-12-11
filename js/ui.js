@@ -208,6 +208,39 @@ export function initSet() {
   });
 }
 
+export function companyMonogram(name) {
+  const raw = String(name || '').trim();
+  if (!raw) return '?';
+  const cleaned = raw
+    .replace(/\s*\([^)]{1,48}\)\s*$/g, '')
+    .replace(/\s*(?:\||–|—|-)\s+.+$/g, '')
+    .trim() || raw;
+  const stop = new Set(['the', 'a', 'an', 'of', 'and', 'for', 'in', 'on', 'at', 'inc', 'llc', 'ltd', 'corp', 'co', 'company', 'group', 'holdings']);
+  const tokens = cleaned.split(/[\s/&,+·]+/).filter(Boolean);
+  const meaningful = tokens.filter((w) => !stop.has(w.toLowerCase()));
+  const words = meaningful.length ? meaningful : tokens;
+  if (words.length >= 2) {
+    const a = words[0].replace(/[^A-Za-z0-9\u4e00-\u9fff]/g, '').charAt(0);
+    const b = words[1].replace(/[^A-Za-z0-9\u4e00-\u9fff]/g, '').charAt(0);
+    if (a && b) return (a + b).toUpperCase();
+  }
+  const single = (words[0] || cleaned).replace(/[^A-Za-z0-9\u4e00-\u9fff]/g, '');
+  if (!single) return cleaned.charAt(0).toUpperCase() || '?';
+  if (/^[\u4e00-\u9fff]/.test(single)) return single.slice(0, 1);
+  return single.slice(0, 2).toUpperCase();
+}
+
+export function companyTone(name) {
+  const s = String(name || '').trim().toLowerCase();
+  if (!s) return 0;
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) % 8;
+}
+
 export function initTheme() {
   const KEY = 'lrx_theme';
   const root = document.documentElement;

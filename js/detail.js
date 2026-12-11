@@ -1,6 +1,6 @@
 // Job detail drawer: metadata, structured sections, match score, similar jobs, and async verify.
 import { jobByKeyOrId, confirmedResumeId, JD_RECOMMEND_LABELS } from './state.js';
-import { $, key, esc, IC, ago, fmtN, toast } from './ui.js';
+import { $, key, esc, IC, ago, fmtN, toast, companyMonogram, companyTone } from './ui.js';
 import { isSaved } from './queue.js';
 import { formatJdBlocksHTML } from './jd-format.js';
 
@@ -91,8 +91,7 @@ function jdExternalUrl(url) {
 }
 
 function jdInitial(name) {
-  const s = String(name || '').trim();
-  return s ? s.charAt(0).toUpperCase() : '?';
+  return companyMonogram(name);
 }
 
 function jdWords(value) {
@@ -367,12 +366,13 @@ function jdFactHTML(label, value, note, cls) {
     + '</div>';
 }
 
-function jdTileHTML(src, fallback, initial, extraCls) {
+function jdTileHTML(src, fallback, initial, extraCls, tone) {
   const s = jdExternalUrl(src), f = jdExternalUrl(fallback);
   const first = s || f;
   const cls = 'jdtile' + (extraCls ? ' ' + extraCls : '') + (first ? ' has-img' : '');
+  const tCls = typeof tone === 'number' ? 'tmono t' + tone : '';
   return '<div class="' + cls + '" aria-hidden="true">'
-    + '<span>' + esc(initial) + '</span>'
+    + '<span' + (tCls ? ' class="' + tCls + '"' : '') + '>' + esc(initial) + '</span>'
     + (first
       ? '<img src="' + esc(first) + '" alt="" referrerpolicy="no-referrer"'
         + (f && f !== first ? ' data-fb="' + esc(f) + '"' : '') + '>'
@@ -402,8 +402,9 @@ function jobHeadHTML(detail, card) {
     ? (detail.logo_url || detail.logo_fallback_url)
     : (card && (card.logo || card.logoFallback)) || '';
   const logoFb = detail ? detail.logo_fallback_url : (card && card.logoFallback) || '';
+  const monoName = company || title;
   return '<header class="jdhead">'
-    + jdTileHTML(logo, logoFb, jdInitial(company || title))
+    + jdTileHTML(logo, logoFb, jdInitial(monoName), '', companyTone(monoName))
     + '<div class="jdheadmain">'
     + '<h2 class="jdtitle" id="jobDlgTitle">' + esc(title) + '</h2>'
     + '<div class="jdsub">' + bits.join('<i>·</i>') + '</div>'
@@ -704,9 +705,10 @@ function jobCompanyHTML(detail, card) {
       + '</div>'
     : '';
 
+  const coMonoName = companyName || detail.title;
   const headHTML = '<header class="jdco-head">'
     + '<div class="jdco-brand">'
-    + jdTileHTML(logo, logoFb, jdInitial(companyName || detail.title), 'jdco-logo')
+    + jdTileHTML(logo, logoFb, jdInitial(coMonoName), 'jdco-logo', companyTone(coMonoName))
     + '<div class="jdco-ident">'
     + (companyName ? '<strong class="jdco-name">' + esc(companyName) + '</strong>' : '')
     + (listedBadge

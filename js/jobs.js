@@ -3,7 +3,7 @@ import {
   state, hooks, PER, SORTS,
   countryLabel, filterSig, saveFilters, jobIdOf, setJobs, isGuestSession,
 } from './state.js';
-import { $, $$, key, esc, IC, ago, syncSearchUI } from './ui.js';
+import { $, $$, key, esc, IC, ago, syncSearchUI, companyMonogram, companyTone } from './ui.js';
 import { inQueue, isSaved, isOpt, paintBadges } from './queue.js';
 import {
   jobFiltered, activeFilters, renderAutoBar, renderFilterBar, writeJobsHash,
@@ -36,9 +36,10 @@ function dayText(iso) {
 function logoHTML(j) {
   const src = String(j.logo || '');
   const fb = String(j.logoFallback || '');
-  const tone = (String(j.c || '?').charCodeAt(0) || 65) % 6;
+  const mono = companyMonogram(j.c || j.i || '?');
+  const tone = companyTone(j.c || j.i || '');
   return '<div class="tile' + (src ? ' has-img' : '') + '" aria-hidden="true">'
-    + '<span class="tmono t' + tone + '">' + esc(j.i || '?') + '</span>'
+    + '<span class="tmono t' + tone + '">' + esc(mono) + '</span>'
     + (src ? '<img class="timg" src="' + esc(src) + '" alt="" loading="lazy" referrerpolicy="no-referrer"'
       + (fb && fb !== src ? ' data-fb="' + esc(fb) + '"' : '') + '>' : '')
     + '</div>';
