@@ -2029,23 +2029,22 @@
 
   /* 关键事实条 */
   .jdfacts.jdfacts-detail{
-    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 4px;
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:0 0 12px;
     padding:0;border-top:0;
   }
   .jdfact{
-    display:flex;flex-direction:column;gap:4px;min-width:0;
+    display:flex;flex-direction:column;gap:5px;min-width:0;
     padding:12px 14px;border:1px solid var(--line-soft);border-radius:12px;background:var(--paper-2);
     transition:border-color var(--t-hover),background var(--t-hover);
   }
   .jdfact:hover{border-color:var(--line-mid);background:var(--sur-h)}
   .jdfact .k{font-size:10px;letter-spacing:.06em;color:var(--muted-2);font-family:var(--mono)}
   .jdfact b{
-    font-size:13px;font-weight:600;line-height:1.35;color:var(--ink);
-    overflow-wrap:anywhere;
+    font-size:14px;font-weight:650;line-height:1.35;color:var(--ink);
+    overflow-wrap:anywhere;font-variant-numeric:tabular-nums;
   }
-  .jdfact .n{font-size:11px;line-height:1.5;color:var(--muted-2);overflow-wrap:anywhere}
-  .jdfact.pay b{color:var(--pay-fg);background:var(--pay-bg);border-radius:4px;padding:1px 8px;align-self:flex-start;font-variant-numeric:tabular-nums}
-  .jdfacts-detail .jdfact:last-child{grid-column:span 2}
+  .jdfact .n{font-size:11px;line-height:1.45;color:var(--muted-2);overflow-wrap:anywhere}
+  .jdfact.pay b{color:var(--pay-fg);background:var(--pay-bg);border-radius:6px;padding:2px 8px;align-self:flex-start;font-variant-numeric:tabular-nums}
   .jdfact.bad b{color:#9E3B31}
   .jdfact.bad .n{color:#9E3B31}
   html[data-theme="dark"] .jdfact.bad b,
@@ -2662,46 +2661,89 @@
   .job:hover .tile{background:transparent;border:0;box-shadow:none;transform:none}
   .job:hover .tile .tmono{transform:none}
   .jmain{min-width:0;display:flex;flex-direction:column;gap:0}
-  .job .jt{display:flex;align-items:center;gap:8px;height:25px;font-size:17px;font-weight:650;letter-spacing:-.024em;line-height:25px}
-  .job .jt>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .job .jt{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-height:24px;font-size:16.5px;font-weight:650;letter-spacing:-.022em;line-height:24px}
+  .job .jt-left{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px}
+  .job .jt-left>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .job .jt .jnew{flex:none;height:20px;font-size:10.5px;padding:0 7px}
-  .job .jsub{height:20px;line-height:20px;margin-top:2px;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .job .jt .jpay{
+    flex:none;font-size:13.5px;font-weight:700;line-height:24px;color:var(--ink);
+    font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap;
+  }
+  .job .jsub{height:20px;line-height:20px;margin-top:3px;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .job .jsub .jco{font-weight:600;color:var(--ink)}
-  .job .jsub .jsl{margin:0 7px;color:var(--line-mid)}
-  .job .jsub .jdot{margin:0 7px;color:var(--line-mid)}
-  .job .jline{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-height:20px;margin-top:4px;font-size:12px;color:var(--muted);white-space:normal;overflow:visible;height:auto}
+  .job .jsub .jsl{margin:0 6px;color:var(--line-mid)}
+  .job .jsub .jdot{margin:0 6px;color:var(--line-mid)}
+  .job .jline{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-height:20px;margin-top:6px;font-size:12px;color:var(--muted);white-space:normal;overflow:visible;height:auto}
   .job .jline .jloc{color:var(--ink);font-weight:500}
   .job .jline .jmode,.job .jline .jkind,.job .jline .jlevel{
-    display:inline-flex;align-items:center;height:19px;padding:0 7px;border-radius:5px;
-    background:var(--sur-gh);border:1px solid var(--jsk-bd);font-size:10.5px;color:var(--muted);
+    display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:6px;
+    background:var(--sur-gh);border:1px solid var(--jsk-bd);font-size:11px;color:var(--muted);
   }
   .job .jline .jsep{margin:0 1px;color:var(--line-mid)}
-  .job .jmeta{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;margin-top:7px;font-size:11.5px;line-height:18px;color:var(--muted-2)}
-  .job .jmeta .jsep{margin:0 3px;color:var(--line-mid)}
-  .job .jmeta .jpay{font-size:13px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-  .job .jmeta .jdl{color:var(--muted)}
-  .job .jmeta .jmiss{color:var(--muted-2)}
-  .job .jmeta .jspn.is-yes{color:var(--tag-v-fg);font-weight:550}
-  .job .jmeta .jspn.is-likely{color:var(--tag-e-fg);font-weight:550}
-  .job .jmeta .jspn.is-no{color:#B34034;font-weight:550}
-  html[data-theme="dark"] .job .jmeta .jspn.is-no{color:#F2A398}
-  .jdvisa-ev{
-    margin:10px 0 4px;padding:11px 14px;border-radius:11px;border:1px solid var(--line-soft);
-    background:var(--paper-2);font-size:12px;line-height:1.55;
+  .job .jmeta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin-top:8px;font-size:11.5px;line-height:18px;color:var(--muted)}
+  .job .jmeta .jdl{
+    display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;
+    background:var(--paper-2);border:1px solid var(--line-soft);font-size:11px;color:var(--muted);
+    font-variant-numeric:tabular-nums;
   }
-  .jdvisa-ev.is-good{border-color:rgba(21,86,82,.22);background:rgba(21,86,82,.045)}
-  .jdvisa-ev.is-bad{border-color:rgba(158,59,49,.25);background:rgba(158,59,49,.05)}
-  html[data-theme="dark"] .jdvisa-ev.is-good{border-color:rgba(155,224,211,.22);background:rgba(155,224,211,.06)}
-  html[data-theme="dark"] .jdvisa-ev.is-bad{border-color:rgba(242,163,152,.25);background:rgba(242,163,152,.07)}
-  .jdvisa-ev-head{font-size:11px;font-weight:600;color:var(--ink)}
-  .jdvisa-ev.is-bad .jdvisa-ev-head{color:#9E3B31}
-  html[data-theme="dark"] .jdvisa-ev.is-bad .jdvisa-ev-head{color:#F2A398}
-  .jdvisa-ev-quote{
-    margin:6px 0 0;padding:6px 10px;border-left:2px solid var(--line-mid);
-    color:var(--muted);font-size:11.5px;overflow-wrap:anywhere;
+  .job .jmeta .jspn{
+    display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:999px;
+    font-size:11px;font-weight:600;line-height:1;letter-spacing:.01em;
   }
-  .jdvisa-ev-src{margin-top:6px;font-size:11px;color:var(--muted-2)}
-  .jdvisa-ev-src a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+  .job .jmeta .jspn::before{content:"";width:6px;height:6px;border-radius:50%;flex:none;background:currentColor}
+  .job .jmeta .jspn.is-yes{background:var(--tag-v-bg);color:var(--tag-v-fg);border:1px solid rgba(21,86,82,.18)}
+  .job .jmeta .jspn.is-likely{background:rgba(15,118,110,.08);color:#0F6A62;border:1px solid rgba(15,118,110,.18)}
+  .job .jmeta .jspn.is-no{background:rgba(179,64,52,.08);color:#A8382B;border:1px solid rgba(179,64,52,.18)}
+  html[data-theme="dark"] .job .jmeta .jspn.is-yes{border-color:rgba(155,224,211,.22)}
+  html[data-theme="dark"] .job .jmeta .jspn.is-likely{background:rgba(110,231,216,.10);color:#7CE3D4;border-color:rgba(110,231,216,.22)}
+  html[data-theme="dark"] .job .jmeta .jspn.is-no{background:rgba(242,163,152,.10);color:#F2A398;border-color:rgba(242,163,152,.22)}
+
+  /* 详情页一体化签证背书卡 */
+  .jdvisa-card{
+    margin:0 0 14px;padding:14px 16px;border-radius:14px;border:1px solid var(--line-soft);
+    background:var(--paper-2);display:flex;flex-direction:column;gap:10px;
+  }
+  .jdvisa-card.is-good{
+    border-color:rgba(21,86,82,.22);
+    background:linear-gradient(135deg,rgba(21,86,82,.055) 0%,var(--paper-2) 65%);
+  }
+  .jdvisa-card.is-bad{
+    border-color:rgba(158,59,49,.25);
+    background:linear-gradient(135deg,rgba(158,59,49,.055) 0%,var(--paper-2) 65%);
+  }
+  html[data-theme="dark"] .jdvisa-card.is-good{
+    border-color:rgba(155,224,211,.24);
+    background:linear-gradient(135deg,rgba(155,224,211,.08) 0%,var(--paper-2) 70%);
+  }
+  html[data-theme="dark"] .jdvisa-card.is-bad{
+    border-color:rgba(242,163,152,.25);
+    background:linear-gradient(135deg,rgba(242,163,152,.08) 0%,var(--paper-2) 70%);
+  }
+  .jdvisa-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  .jdvisa-main{min-width:0;flex:1 1 220px}
+  .jdvisa-badge{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:650;color:#155652}
+  .jdvisa-badge i{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+  .jdvisa-card.is-bad .jdvisa-badge{color:#9E3B31}
+  html[data-theme="dark"] .jdvisa-card.is-good .jdvisa-badge{color:#9BE0D3}
+  html[data-theme="dark"] .jdvisa-card.is-bad .jdvisa-badge{color:#F2A398}
+  .jdvisa-sub{margin:4px 0 0;font-size:12px;line-height:1.5;color:var(--muted)}
+  .jdvisa-kpis{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+  .jdvisa-kpi{
+    display:flex;flex-direction:column;gap:2px;padding:7px 11px;border-radius:9px;
+    background:var(--sur);border:1px solid var(--line-soft);min-width:86px;
+  }
+  .jdvisa-kpi span{font-size:10px;color:var(--muted-2)}
+  .jdvisa-kpi b{font-size:13px;font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums}
+  .jdvisa-quote{
+    margin:0;padding:8px 11px;border-left:2px solid var(--line-mid);border-radius:0 8px 8px 0;
+    background:var(--sur);color:var(--muted);font-size:11.5px;line-height:1.55;overflow-wrap:anywhere;
+  }
+  .jdvisa-foot{
+    padding-top:8px;border-top:1px dashed var(--line-soft);
+    font-size:11px;line-height:1.5;color:var(--muted-2);overflow-wrap:anywhere;
+  }
+  .jdvisa-foot a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+  .jdvisa-disclaimer{color:var(--muted-2)}
   .job .jsk{height:auto;min-height:20px;flex-wrap:wrap;margin-top:9px;gap:6px;overflow:visible}
   .job .jsk span{height:20px;line-height:18px;font-size:10.5px}
   .job .jsk .jsk-empty{color:var(--muted-2);font-size:10.5px}
@@ -2731,8 +2773,8 @@
     .job{grid-template-columns:46px minmax(0,1fr);gap:0 12px;padding:14px 14px;border-radius:14px}
     .job .tile,.tile{width:46px;height:46px;border-radius:12px}
     .tile .tmono{border-radius:12px;font-size:16px}
-    .job .jt{font-size:15.5px;height:auto;line-height:1.35;flex-wrap:wrap}
-    .job .jt>span:first-child{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+    .job .jt{font-size:15.5px;height:auto;line-height:1.35;flex-wrap:wrap;gap:6px 10px}
+    .job .jt-left>span:first-child{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
     .job .jsub{white-space:normal;height:auto;line-height:1.45}
     .jfold.is-open{padding:8px 8px 10px;border-radius:14px}
     .jfold-list{padding-left:10px}

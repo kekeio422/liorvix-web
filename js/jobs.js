@@ -73,26 +73,20 @@ function sponsorText(j) {
     }
     return { t: 'Sponsor 可能', cls: 'is-likely', title: '企业有官方签证赞助历史' };
   }
-  if (sig && sig.notApplicable) {
-    return null;
-  }
-  return { t: 'Sponsor 未知', cls: '', title: '' };
+  return null;
 }
 
 function metaHTML(j) {
   const bits = [];
-  if (j.pay > 0 && j.payText && j.payText !== '面议') {
-    bits.push('<span class="jpay">' + esc(j.payText) + '</span>');
-  } else {
-    bits.push('<span class="jmiss">薪资未公开</span>');
-  }
   const deadline = dayText(j.deadline);
-  bits.push(deadline ? '<span class="jdl">截止 ' + esc(deadline) + '</span>' : '<span class="jmiss">截止日期未标注</span>');
+  if (deadline) {
+    bits.push('<span class="jdl">截止 ' + esc(deadline) + '</span>');
+  }
   const sp = sponsorText(j);
   if (sp) {
     bits.push('<span class="jspn ' + sp.cls + '"' + (sp.title ? ' title="' + esc(sp.title) + '"' : '') + '>' + esc(sp.t) + '</span>');
   }
-  return '<div class="jmeta">' + bits.join('<span class="jsep">·</span>') + '</div>';
+  return bits.length ? '<div class="jmeta">' + bits.join('') + '</div>' : '';
 }
 
 /* 上市徽标：只在 listedStatus === 'public' 时出现。
@@ -125,13 +119,15 @@ export function jobHTML(j) {
   // 规模跟在行业后面（「software industry 10000+ 人」）；没有行业但有规模时也照样显示。
   const sizeTxt = String(j.sz || '').trim();
   const sizeHTML = sizeTxt ? '<span class="jco-size">' + esc(sizeTxt) + ' 人</span>' : '';
-  // 行业和规模之间留一个真实空格（不只是 CSS margin），复制/朗读出来不会粘成「Energy201-500 人」。
-  const coBits = plat ? esc(plat) + (sizeHTML ? ' ' + sizeHTML : '') : sizeHTML;
+  const restParts = [];
+  if (plat) restParts.push(esc(plat));
+  if (sizeHTML) restParts.push(sizeHTML);
+  if (regTxt) restParts.push(esc(regTxt));
   const companyLine = '<b class="jco">' + esc(j.c) + '</b>'
     + listedBadgeHTML(j)
-    + (coBits ? '<span class="jsub-rest"><span class="jsl">/</span>' + coBits
-      + (regTxt ? '<span class="jdot">·</span>' + esc(regTxt) : '') + '</span>'
-      : regTxt ? '<span class="jsub-rest"><span class="jdot">·</span>' + esc(regTxt) + '</span>' : '');
+    + (restParts.length
+      ? '<span class="jsub-rest"><span class="jdot">·</span>' + restParts.join('<span class="jdot">·</span>') + '</span>'
+      : '');
   // 一句话简介：后端给多少就显示多少（已由后端截断），单行 CSS 省略，没有就整行不渲染。
   const oneLiner = String(j.onel || '').trim();
   const oneLineHTML = oneLiner
@@ -145,7 +141,7 @@ export function jobHTML(j) {
   if (j.level) lineBits.push('<span class="jlevel">' + esc(j.level) + '</span>');
   const jline = lineBits.length
     ? '<div class="jline">' + lineBits.join('<span class="jsep">·</span>') + '</div>'
-    : '<div class="jline"><span class="jmiss">地点未标注</span></div>';
+    : '';
 
   const skAll = (j.skills || []).filter(Boolean);
   const skShow = skAll.slice(0, 4), skRest = skAll.length - skShow.length;
@@ -157,22 +153,24 @@ export function jobHTML(j) {
 
   const jid = jobIdOf(j);
   const openAttr = jid ? ' data-open="' + esc(jid) + '" tabindex="0" role="group" aria-label="查看岗位详情：' + esc(j.title) + '"' : '';
+  const payHTML = (j.pay > 0 && j.payText && j.payText !== '面议')
+    ? '<span class="jpay">' + esc(j.payText) + '</span>'
+    : '';
 
   return '<div class="job' + (off ? ' off' : '') + '" data-co="' + esc(j.c) + '"' + openAttr + '>'
     + logoHTML(j)
     + '<div class="jmain">'
-    + '<div class="jt"><span>' + esc(j.title) + '</span>'
+    + '<div class="jt"><div class="jt-left"><span>' + esc(j.title) + '</span>'
     + (j.fresh ? '<span class="jnew">今日新上线</span>' : '')
     + (off ? '<span class="jofftag">已下线</span>' : '')
-    + '</div>'
+    + '</div>' + payHTML + '</div>'
     + '<div class="jsub">' + companyLine + '</div>'
     + oneLineHTML
     + jline
     + metaHTML(j)
     + skillsHTML
     + '<div class="jfoot">'
-    + '<div class="jtagline"><span class="ago">' + ago(j.ago) + '</span>'
-    + (j.visa ? '<span class="jvisa">签证友好</span>' : '') + '</div>'
+    + '<div class="jtagline"><span class="ago">' + ago(j.ago) + '</span></div>'
     + '<div class="acts">'
     + '<button class="ico ' + (sv ? 'on' : '') + '" data-save="' + esc(k) + '" aria-label="收藏">' + IC.heart + '</button>'
     + '<button class="act ats ' + st + '" data-ats="' + esc(k) + '"' + ((off && st !== 'done') ? ' disabled' : '') + '><i class="ichip">' + IC.spark + '</i>' + atsLbl + '</button>'

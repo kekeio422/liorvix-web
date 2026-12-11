@@ -52,7 +52,7 @@ test.describe('工作台冒烟（mock 后端）', () => {
     expectCleanConsole(diagnostics);
   });
 
-  test('打开详情抽屉：岗位信息、缺截止日期、相似岗位', async ({ page, baseURL, diagnostics }) => {
+  test('打开详情抽屉：岗位信息、缺字段隐藏、相似岗位', async ({ page, baseURL, diagnostics }) => {
     await page.goto(`${baseURL}/app#jobs`);
     await page.waitForSelector('#rows .job[data-open="1002"]');
 
@@ -64,8 +64,8 @@ test.describe('工作台冒烟（mock 后端）', () => {
     const body = page.locator('#jobDlgBody');
     await expect(body, '岗位标题').toContainText('Data Analyst (New Grad)');
     await expect(body, '公司名').toContainText('Helio Systems');
-    await expect(body, '缺截止日期文案').toContainText('未标注截止');
-    await expect(body, '缺薪资文案').toContainText('官网未公开薪资');
+    await expect(body, '缺截止不显示未标注').not.toContainText('未标注截止');
+    await expect(body, '缺薪资不显示未公开').not.toContainText('官网未公开薪资');
 
     await expect(page.locator('#jdSimilar'), '相似岗位区块').toBeVisible();
     await expect(page.locator('#jdSimilar .jdsim'), '相似岗位数量').toHaveCount(6);

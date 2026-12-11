@@ -150,16 +150,18 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     expectCleanConsole(diagnostics);
   });
 
-  test('卡片信息层级：缺薪资 / 缺截止 / Sponsor 未知都明说，不编造', async ({ page, diagnostics }) => {
+  test('卡片信息层级：缺字段不展示占位文案，完整字段层级清晰', async ({ page, diagnostics }) => {
     await openJobs(page);
 
-    // job 2002：fixture 里故意三家都缺（薪资 null、valid_through null、sponsorship unknown）
+    // job 2002：fixture 里缺薪资、valid_through、sponsorship unknown -> 不渲染空占位文案
     const missing = page.locator('#rows .job[data-open="2002"]');
     await expect(missing, '缺字段岗位仍在列表').toBeVisible();
-    await expect(missing, '缺薪资文案').toContainText('薪资未公开');
-    await expect(missing, '缺截止文案').toContainText('截止日期未标注');
-    await expect(missing, 'Sponsor 缺失文案').toContainText('Sponsor 未知');
     await expect(missing.locator('.jpay'), '缺薪资不渲染金额').toHaveCount(0);
+    await expect(missing.locator('.jdl'), '缺截止不渲染截止').toHaveCount(0);
+    await expect(missing.locator('.jspn'), '缺 Sponsor 不渲染徽标').toHaveCount(0);
+    await expect(missing).not.toContainText('薪资未公开');
+    await expect(missing).not.toContainText('截止日期未标注');
+    await expect(missing).not.toContainText('Sponsor 未知');
 
     // 同一家公司里字段齐全的 2004：先展开折叠，薪资 / 截止 / Sponsor 都要有真值
     await page.locator('#q').fill('Vertex');
@@ -169,7 +171,7 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     await expect(full, '字段齐全的岗位').toBeVisible();
     await expect(full.locator('.jpay'), '薪资片段').toHaveCount(1);
     await expect(full, '截止日期').toContainText(/截止 (?:2027-)?01-15/);
-    await expect(full, 'Sponsor 明确').toContainText('Sponsor 明确');
+    await expect(full.locator('.jspn'), 'Sponsor 明确').toContainText('Sponsor 明确');
 
     // 标题/公司/地点顺序：标题在第一行、地点在第三行
     const order = await full.evaluate((el) => {

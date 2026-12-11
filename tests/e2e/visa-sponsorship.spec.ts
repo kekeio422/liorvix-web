@@ -216,20 +216,26 @@ test('签证四态徽标、supported 筛选、详情溯源卡与国内岗降噪'
   await expect(noCard.locator('.jspn')).toContainText('不支持 Sponsor');
   await expect(cnCard.locator('.jspn')).toHaveCount(0);
 
-  // 2) 点开 US 历史支持详情 -> 展示官方 USCIS 统计与来源链接
+  // 2) 点开 US 历史支持详情 -> 一体化签证卡展示官方 USCIS 统计与来源链接
   await usCard.click();
   await expect(page.locator('#jobDlg')).toBeVisible();
-  await expect(page.locator('#jobDlg .jdvisa-ev')).toContainText('USCIS H-1B Employer Data Hub');
-  await expect(page.locator('#jobDlg .jdfact').filter({ hasText: '赞助' })).toContainText('27,168');
+  await expect(page.locator('#jobDlg .jdvisa-card.is-good')).toContainText('USCIS H-1B Employer Data Hub');
+  await expect(page.locator('#jobDlg .jdvisa-card.is-good')).toContainText('27,168');
   await page.locator('#jobDlg [data-jdclose]').click();
 
   // 3) 点开 ITAR 拒签详情 -> 展示限制原因与 JD 原文引述
   await noCard.click();
-  await expect(page.locator('#jobDlg .jdvisa-ev.is-bad')).toContainText('ITAR');
-  await expect(page.locator('#jobDlg .jdfact.bad')).toContainText('不支持 Sponsor');
+  await expect(page.locator('#jobDlg .jdvisa-card.is-bad')).toContainText('ITAR');
+  await expect(page.locator('#jobDlg .jdvisa-card.is-bad')).toContainText('不支持 Sponsor');
   await page.locator('#jobDlg [data-jdclose]').click();
 
-  // 4) 开启「签证友好」-> 发 sponsorship=supported 并只保留 US/GB 支持岗
+  // 4) 点开国内岗详情 -> 无海外签证信息且无冗余"未标注"卡片
+  await cnCard.click();
+  await expect(page.locator('#jobDlg')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('#jobDlg .jdvisa-card')).toHaveCount(0);
+  await page.locator('#jobDlg [data-jdclose]').click();
+
+  // 5) 开启「签证友好」-> 发 sponsorship=supported 并只保留 US/GB 支持岗
   await page.click('#visaFriendly');
   await expect(page.locator('#rows .job')).toHaveCount(2);
   expect(seenUrls.some((u) => u.includes('sponsorship=supported'))).toBe(true);

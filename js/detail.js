@@ -198,19 +198,19 @@ function scheduleJobVerify(id, ctx) {
   }, JD_VERIFY_DELAY);
 }
 
-function jdBenchmark(b) {
-  if (!b || typeof b.p50 !== 'number') return '';
+function jdBenchmarkData(b) {
+  if (!b || typeof b.p50 !== 'number') return null;
   const currency = String(b.currency || '').toUpperCase();
   const amount = (currency === 'USD' ? '$' : currency ? currency + ' ' : '$') + fmtN(Math.round(b.p50));
-  const sample = b.sampleSize ? '（样本 ' + fmtN(b.sampleSize) + '）' : '';
-  return '同职能参考 ' + amount + sample + ' · 仅供参考';
+  const sample = b.sampleSize ? '同职能样本 ' + fmtN(b.sampleSize) + ' · 仅供参考' : '同职能参考 · 仅供参考';
+  return { amount, note: sample };
 }
 
 function jdDeadline(detail) {
   const raw = detail.valid_through;
-  if (!raw) return { text: '未标注截止', note: '官网没有给出可核实的截止日期', cls: '' };
+  if (!raw) return null;
   const ts = Date.parse(raw);
-  if (!Number.isFinite(ts)) return { text: '未标注截止', note: '', cls: '' };
+  if (!Number.isFinite(ts)) return null;
   const date = new Date(ts);
   const label = (date.getMonth() + 1) + ' 月 ' + date.getDate() + ' 日截止';
   const days = Math.ceil((ts - Date.now()) / 86400000);
@@ -226,7 +226,16 @@ function jdExperience(detail, card) {
   if (lo != null) return lo + '+ 年';
   if (hi != null) return '≤' + hi + ' 年';
   if (card && card.exp && card.exp !== '未标注') return card.exp;
-  return '未标注经验';
+  return null;
+}
+
+function jdWorkplaceText(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (!s) return null;
+  if (s === 'remote') return '远程';
+  if (s === 'hybrid') return '混合办公';
+  if (s === 'on-site' || s === 'onsite' || s === 'in-office') return '线下办公';
+  return String(raw).trim();
 }
 
 const SPONSOR_NO_REASON_NOTES = {
@@ -236,101 +245,86 @@ const SPONSOR_NO_REASON_NOTES = {
   explicit_no: '岗位明确写了不支持签证赞助',
 };
 
-function jdSponsorship(detail) {
+function jdVisaCardHTML(detail) {
   const sig = detail && detail.sponsorship_signal && typeof detail.sponsorship_signal === 'object'
     ? detail.sponsorship_signal
     : null;
-  if (sig && sig.kind) {
-    if (sig.kind === 'no') {
-      return {
-        text: '不支持 Sponsor',
-        note: SPONSOR_NO_REASON_NOTES[sig.reason] || '岗位明确写了不支持签证赞助',
-        cls: 'bad',
-      };
+  const raw = (sig && sig.kind) || String(detail.sponsorship || '').toLowerCase();
+  if (!raw || raw === 'unknown' || (sig && sig.notApplicable)) return '';
+
+  const isNo = raw === 'no';
+  const kpis = [];
+  let title = '签证支持';
+  let sub = '';
+
+  if (isNo) {
+    title = '不支持 Sponsor';
+    sub = (sig && SPONSOR_NO_REASON_NOTES[sig.reason]) || '岗位明确说明不支持签证赞助';
+  } else if (raw === 'explicit' || raw === 'yes') {
+    const fields = detail.field_evidence && detail.field_evidence.fields;
+    const entry = fields && fields.sponsorship;
+    const inferred = (sig && sig.basis === 'company_history') || (!!entry && (entry.status === 'pending_recheck' || entry.source === 'official_description_inferred'));
+    title = inferred ? '历史线索：可能支持' : 'Sponsor 明确';
+    sub = inferred ? '岗位存在推断线索，投递前请向企业确认' : '岗位描述中明确写明提供签证赞助';
+  } else if (raw === 'likely') {
+    if (sig && sig.program === 'us_h1b') {
+      title = 'H-1B 历史支持';
+      sub = '企业近 3 年在美存在官方 H-1B 获批记录';
+      if (sig.filings3yr) kpis.push({ label: '近3年获批', val: fmtN(sig.filings3yr) + ' 份' });
+      if (sig.initialApprovals3yr) kpis.push({ label: '含新签', val: fmtN(sig.initialApprovals3yr) + ' 份' });
+      if (typeof sig.approvalRate === 'number') kpis.push({ label: '获批率', val: (sig.approvalRate * 100).toFixed(1) + '%' });
+    } else if (sig && sig.program === 'uk_skilled_worker') {
+      title = 'UK 持牌雇主';
+      sub = '列入英国官方 Skilled Worker 持牌雇主名录';
+      if (sig.licenseRating) kpis.push({ label: '牌照评级', val: String(sig.licenseRating) });
+    } else {
+      title = '历史线索：可能支持';
+      sub = '企业存在历史签证赞助记录，投递前请核对要求';
     }
-    if (sig.kind === 'explicit') {
-      return { text: '明示支持 Sponsor', note: '岗位描述里写明提供签证赞助', cls: 'good' };
-    }
-    if (sig.kind === 'likely') {
-      if (sig.program === 'us_h1b') {
-        const parts = [];
-        if (sig.filings3yr) parts.push('近3年获批 ' + fmtN(sig.filings3yr) + ' 份');
-        if (sig.initialApprovals3yr) parts.push('含新签 ' + fmtN(sig.initialApprovals3yr) + ' 份');
-        if (typeof sig.approvalRate === 'number') parts.push('获批率 ' + (sig.approvalRate * 100).toFixed(1) + '%');
-        return {
-          text: 'H-1B 历史支持',
-          note: parts.join(' · ') || 'USCIS 有近 3 年 H-1B 获批记录',
-          cls: 'good',
-        };
-      }
-      if (sig.program === 'uk_skilled_worker') {
-        return {
-          text: 'UK 持牌雇主',
-          note: 'Skilled Worker · ' + (sig.licenseRating || '持牌雇主'),
-          cls: 'good',
-        };
-      }
-      return { text: '历史线索：可能 Sponsor', note: '企业有历史签证赞助记录，投递前请核对要求', cls: '' };
-    }
-    if (sig.notApplicable) {
-      return { text: '本土岗位', note: '国内岗位不涉及海外工签赞助', cls: '' };
-    }
-    return { text: '未标注 Sponsor', note: '官网未说明，暂未匹配到官方签证记录', cls: '' };
+  } else {
+    return '';
   }
 
-  const raw = String(detail.sponsorship || '').toLowerCase();
-  const fields = detail.field_evidence && detail.field_evidence.fields;
-  const entry = fields && fields.sponsorship;
-  const inferred = !!entry && (entry.status === 'pending_recheck' || entry.source === 'official_description_inferred');
-  if (raw === 'no') return { text: '不支持 Sponsor', note: '岗位明确写了不支持签证赞助', cls: 'bad' };
-  if (raw === 'yes') {
-    return inferred
-      ? { text: '历史线索：可能 Sponsor', note: '岗位描述里是推断线索，投递前请向公司确认', cls: '' }
-      : { text: '明示支持 Sponsor', note: '岗位描述里写明提供签证赞助', cls: 'good' };
-  }
-  return { text: '未标注 Sponsor', note: '官网没有说明是否提供赞助', cls: '' };
-}
-
-function jdVisaEvidenceHTML(detail) {
-  const sig = detail && detail.sponsorship_signal && typeof detail.sponsorship_signal === 'object'
-    ? detail.sponsorship_signal
-    : null;
-  if (!sig || sig.kind === 'unknown') return '';
-  const quote = typeof sig.quote === 'string' && sig.quote.trim() ? sig.quote.trim() : '';
-  const sourceName = typeof sig.sourceName === 'string' && sig.sourceName.trim() ? sig.sourceName.trim() : '';
-  const sourceUrl = jdExternalUrl(sig.sourceUrl);
-  if (!quote && !sourceName) return '';
-
-  const isNo = sig.kind === 'no';
-  const headText = isNo
-    ? '签证限制 / 不赞助原文依据'
-    : sig.kind === 'explicit'
-      ? '官网明示赞助原文依据'
-      : '官方政府签证背书 · 仅作历史参考，具体以 JD 要求为准';
-
-  const years = Array.isArray(sig.fiscalYears) && sig.fiscalYears.length
+  const quote = sig && typeof sig.quote === 'string' && sig.quote.trim() ? sig.quote.trim() : '';
+  const sourceName = sig && typeof sig.sourceName === 'string' && sig.sourceName.trim() ? sig.sourceName.trim() : '';
+  const sourceUrl = sig ? jdExternalUrl(sig.sourceUrl) : '';
+  const years = sig && Array.isArray(sig.fiscalYears) && sig.fiscalYears.length
     ? '（FY' + sig.fiscalYears.join('–') + '）'
     : '';
-  const srcHTML = sourceName
-    ? '<div class="jdvisa-ev-src">数据来源：'
+
+  const kpisHTML = kpis.length
+    ? '<div class="jdvisa-kpis">' + kpis.map((item) => (
+      '<div class="jdvisa-kpi"><span>' + esc(item.label) + '</span><b>' + esc(item.val) + '</b></div>'
+    )).join('') + '</div>'
+    : '';
+
+  const quoteHTML = quote
+    ? '<blockquote class="jdvisa-quote">“' + esc(quote) + '”</blockquote>'
+    : '';
+
+  const footHTML = sourceName
+    ? '<div class="jdvisa-foot">数据来源：'
       + (sourceUrl
         ? '<a href="' + esc(sourceUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(sourceName) + '</a>'
         : '<span>' + esc(sourceName) + '</span>')
       + esc(years)
-      + '</div>'
+      + '<span class="jdvisa-disclaimer"> · 历史记录仅供参考，以岗位 JD 为准</span></div>'
     : '';
 
-  return '<div class="jdvisa-ev' + (isNo ? ' is-bad' : ' is-good') + '">'
-    + '<div class="jdvisa-ev-head">' + esc(headText) + '</div>'
-    + (quote ? '<blockquote class="jdvisa-ev-quote">“' + esc(quote) + '”</blockquote>' : '')
-    + srcHTML
-    + '</div>';
+  return '<section class="jdvisa-card ' + (isNo ? 'is-bad' : 'is-good') + '" aria-label="签证赞助评估">'
+    + '<div class="jdvisa-top">'
+    + '<div class="jdvisa-main"><div class="jdvisa-badge"><i></i><b>' + esc(title) + '</b></div><p class="jdvisa-sub">' + esc(sub) + '</p></div>'
+    + kpisHTML
+    + '</div>'
+    + quoteHTML
+    + footHTML
+    + '</section>';
 }
 
 function jdPosted(detail) {
-  if (!detail.posted_at) return '未标注';
+  if (!detail.posted_at) return null;
   const ts = Date.parse(detail.posted_at);
-  if (!Number.isFinite(ts)) return '未标注';
+  if (!Number.isFinite(ts)) return null;
   const mins = Math.max(1, Math.round((Date.now() - ts) / 60000));
   if (mins >= 525600) return Math.max(1, Math.floor(mins / 525600)) + ' 年前';
   return ago(mins);
@@ -365,9 +359,11 @@ function jobHeadHTML(detail, card) {
   if (company) bits.push(esc(company));
   if (region) bits.push(esc(region));
   if (detail) {
-    const workplace = jdWords(detail.workplace_type);
+    const workplace = jdWorkplaceText(detail.workplace_type);
     if (workplace) bits.push(esc(workplace));
     if (detail.employment_type) bits.push(esc(detail.employment_type));
+    const posted = jdPosted(detail);
+    if (posted) bits.push('发布于 ' + esc(posted));
   } else if (card) {
     if (card.level && card.level !== '未标注') bits.push(esc(card.level));
     if (card.mode && card.mode !== '未标注') bits.push(esc(card.mode));
@@ -402,19 +398,27 @@ function jobSkeletonHTML(card) {
 }
 
 function jobFactsHTML(detail, card) {
+  const facts = [];
   const salary = detail.salary_range;
-  const benchmark = salary ? '' : jdBenchmark(detail.salary_benchmark);
-  const salaryNote = salary ? '' : (benchmark || '官网未公开薪资');
+  const benchmark = salary ? null : jdBenchmarkData(detail.salary_benchmark);
+  if (salary) {
+    facts.push(jdFactHTML('薪资', salary, '', 'pay'));
+  } else if (benchmark) {
+    facts.push(jdFactHTML('参考薪资', benchmark.amount, benchmark.note, ''));
+  }
+  const exp = jdExperience(detail, card);
+  if (exp) {
+    facts.push(jdFactHTML('经验要求', exp, '', ''));
+  }
   const deadline = jdDeadline(detail);
-  const sponsor = jdSponsorship(detail);
-  const facts = [
-    jdFactHTML('薪资', salary || '未公开', salaryNote, salary ? 'pay' : ''),
-    jdFactHTML('经验', jdExperience(detail, card), ''),
-    jdFactHTML('截止', deadline.text, deadline.note, deadline.cls),
-    jdFactHTML('赞助', sponsor.text, sponsor.note, sponsor.cls),
-    jdFactHTML('发布', jdPosted(detail), ''),
-  ];
-  return '<div class="jdfacts jdfacts-detail">' + facts.join('') + '</div>';
+  if (deadline) {
+    facts.push(jdFactHTML('申请截止', deadline.text, deadline.note, deadline.cls));
+  }
+  const mode = jdWorkplaceText(detail.workplace_type) || jdWords(detail.employment_type);
+  if (mode) {
+    facts.push(jdFactHTML('工作方式', mode, '', ''));
+  }
+  return facts.length ? '<div class="jdfacts jdfacts-detail">' + facts.join('') + '</div>' : '';
 }
 
 function jobActionsHTML(detail, k) {
@@ -739,7 +743,7 @@ function jobDetailHTML(detail, card) {
   return jobHeadHTML(detail, card)
     + '<div class="jdscroll">'
     + jobFactsHTML(detail, card)
-    + jdVisaEvidenceHTML(detail)
+    + jdVisaCardHTML(detail)
     + jobActionsHTML(detail, k)
     + jobSectionsHTML(detail)
     + jobCompanyHTML(detail, card)
