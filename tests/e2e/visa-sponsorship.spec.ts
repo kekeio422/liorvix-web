@@ -149,6 +149,83 @@ const VISA_JOBS = [
       isActive: true,
     },
   },
+  {
+    id: 9105,
+    title: 'Clinical Operations Coordinator',
+    company: 'Small Health Co',
+    region: 'Boston, MA, United States',
+    country_code: 'US',
+    direction: 'Operations',
+    employment_kind: '社招',
+    workplace_type: 'On-site',
+    salary_range: null,
+    posted_at: '2026-12-10T02:00:00Z',
+    sponsorship: 'unknown',
+    card_v2: {
+      id: '9105',
+      title: 'Clinical Operations Coordinator',
+      company: { id: 'smallhealth', name: 'Small Health Co', listedStatus: 'private' },
+      location: { label: 'Boston, MA, United States', extra: 0, count: null, workModel: 'onsite' },
+      level: 'mid',
+      employment: 'full_time',
+      salary: null,
+      postedAt: '2026-12-10T02:00:00Z',
+      sponsorship: {
+        kind: 'likely',
+        basis: 'company_history',
+        sponsorshipTier: 'limited',
+        program: 'us_h1b',
+        filings3yr: 2,
+        initialApprovals3yr: 0,
+        approvalRate: 1,
+        fiscalYears: ['2022', '2023'],
+        sourceName: 'USCIS H-1B Employer Data Hub',
+        sourceUrl: 'https://www.uscis.gov/tools/reports-and-studies/h-1b-employer-data-hub',
+        countryScope: 'US',
+      },
+      skills: [],
+      applyUrl: 'https://example.com/jobs/9105',
+      detailHref: '/jobs/9105',
+      isActive: true,
+    },
+  },
+  {
+    id: 9106,
+    title: 'Platform Engineer',
+    company: 'Adyen',
+    region: 'Amsterdam, Netherlands',
+    country_code: 'NL',
+    direction: 'SDE',
+    employment_kind: '社招',
+    workplace_type: 'Hybrid',
+    salary_range: null,
+    posted_at: '2026-12-10T01:00:00Z',
+    sponsorship: 'unknown',
+    card_v2: {
+      id: '9106',
+      title: 'Platform Engineer',
+      company: { id: 'adyen', name: 'Adyen', listedStatus: 'public', ticker: 'ADYEN', exchange: 'EURONEXT' },
+      location: { label: 'Amsterdam, Netherlands', extra: 0, count: null, workModel: 'hybrid' },
+      level: 'mid',
+      employment: 'full_time',
+      salary: null,
+      postedAt: '2026-12-10T01:00:00Z',
+      sponsorship: {
+        kind: 'likely',
+        basis: 'company_history',
+        sponsorshipTier: 'strong',
+        program: 'nl_ind_sponsor',
+        licenseRating: 'IND Recognised Sponsor',
+        sourceName: 'Netherlands IND Recognised Sponsors Register',
+        sourceUrl: 'https://ind.nl/en/public-register-recognised-sponsors/public-register-regular-labour-and-highly-skilled-migrants',
+        countryScope: 'NL',
+      },
+      skills: ['Java'],
+      applyUrl: 'https://example.com/jobs/9106',
+      detailHref: '/jobs/9106',
+      isActive: true,
+    },
+  },
 ];
 
 test.beforeAll(async () => {
@@ -174,7 +251,11 @@ test('签证四态徽标、supported 筛选、详情溯源卡与国内岗降噪'
     const parsed = new URL(reqUrl);
     const sp = parsed.searchParams.get('sponsorship') || '';
     const filtered = sp === 'supported'
-      ? VISA_JOBS.filter((j) => j.card_v2.sponsorship.kind === 'likely' || j.card_v2.sponsorship.kind === 'explicit')
+      ? VISA_JOBS.filter(
+          (j) =>
+            j.card_v2.sponsorship.kind === 'explicit' ||
+            (j.card_v2.sponsorship.kind === 'likely' && j.card_v2.sponsorship.sponsorshipTier !== 'limited'),
+        )
       : VISA_JOBS;
     await route.fulfill({
       json: { jobs: filtered, total: filtered.length, page: 1, limit: 40 },
@@ -203,18 +284,22 @@ test('签证四态徽标、supported 筛选、详情溯源卡与国内岗降噪'
 
   await page.goto(`http://127.0.0.1:${webPort}/app#jobs`);
   await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
-  await expect(page.locator('#rows .job')).toHaveCount(4);
+  await expect(page.locator('#rows .job')).toHaveCount(6);
 
-  // 1) 四态徽标与 CN 降噪验证
+  // 1) 四态 + 少量 H-1B + NL IND 徽标与 CN 降噪验证
   const usCard = page.locator('#rows .job[data-open="9101"]');
   const ukCard = page.locator('#rows .job[data-open="9102"]');
   const noCard = page.locator('#rows .job[data-open="9103"]');
   const cnCard = page.locator('#rows .job[data-open="9104"]');
+  const limitedCard = page.locator('#rows .job[data-open="9105"]');
+  const nlCard = page.locator('#rows .job[data-open="9106"]');
 
   await expect(usCard.locator('.jspn')).toContainText('H-1B 历史支持');
   await expect(ukCard.locator('.jspn')).toContainText('UK 持牌雇主');
   await expect(noCard.locator('.jspn')).toContainText('不支持 Sponsor');
   await expect(cnCard.locator('.jspn')).toHaveCount(0);
+  await expect(limitedCard.locator('.jspn.is-limited')).toContainText('少量 H-1B 记录');
+  await expect(nlCard.locator('.jspn')).toContainText('NL 持牌雇主');
 
   // 2) 点开 US 历史支持详情 -> 一体化签证卡展示官方 USCIS 统计与来源链接
   await usCard.click();
@@ -229,15 +314,25 @@ test('签证四态徽标、supported 筛选、详情溯源卡与国内岗降噪'
   await expect(page.locator('#jobDlg .jdvisa-card.is-bad')).toContainText('不支持 Sponsor');
   await page.locator('#jobDlg [data-jdclose]').click();
 
-  // 4) 点开国内岗详情 -> 无海外签证信息且无冗余"未标注"卡片
+  // 4) 点开少量 H-1B 与 NL 详情 -> 展示对应签证卡
+  await limitedCard.click();
+  await expect(page.locator('#jobDlg .jdvisa-card.is-limited')).toContainText('少量 H-1B 记录');
+  await page.locator('#jobDlg [data-jdclose]').click();
+
+  await nlCard.click();
+  await expect(page.locator('#jobDlg .jdvisa-card.is-good')).toContainText('NL 持牌雇主');
+  await expect(page.locator('#jobDlg .jdvisa-card.is-good')).toContainText('IND 认证雇主');
+  await page.locator('#jobDlg [data-jdclose]').click();
+
+  // 5) 点开国内岗详情 -> 无海外签证信息且无冗余"未标注"卡片
   await cnCard.click();
   await expect(page.locator('#jobDlg')).toHaveAttribute('aria-busy', 'false');
   await expect(page.locator('#jobDlg .jdvisa-card')).toHaveCount(0);
   await page.locator('#jobDlg [data-jdclose]').click();
 
-  // 5) 开启「签证友好」-> 发 sponsorship=supported 并只保留 US/GB 支持岗
+  // 6) 开启「签证友好」-> 发 sponsorship=supported 并只保留高置信支持岗（含 NL，排除 limited）
   await page.click('#visaFriendly');
-  await expect(page.locator('#rows .job')).toHaveCount(2);
+  await expect(page.locator('#rows .job')).toHaveCount(3);
   expect(seenUrls.some((u) => u.includes('sponsorship=supported'))).toBe(true);
 
   // 5) 390px 窄屏无横向溢出

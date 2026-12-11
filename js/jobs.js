@@ -56,6 +56,13 @@ function sponsorText(j) {
   if (raw === 'likely') {
     if (sig && sig.program === 'us_h1b') {
       const filings = sig.filings3yr ? sig.filings3yr + ' 份' : '多份';
+      if (sig.sponsorshipTier === 'limited') {
+        return {
+          t: '少量 H-1B 记录',
+          cls: 'is-limited',
+          title: '近 3 年 USCIS 获批 ' + filings + '（少量历史记录，投递前请向企业确认）',
+        };
+      }
       const initial = sig.initialApprovals3yr ? ' · 新签 ' + sig.initialApprovals3yr + ' 份' : '';
       return {
         t: 'H-1B 历史支持',
@@ -69,6 +76,20 @@ function sponsorText(j) {
         t: 'UK 持牌雇主',
         cls: 'is-likely',
         title: 'UK Home Office Skilled Worker 持牌雇主' + rating,
+      };
+    }
+    if (sig && sig.program === 'nl_ind_sponsor') {
+      return {
+        t: 'NL 持牌雇主',
+        cls: 'is-likely',
+        title: '列入荷兰移民局 IND 认证雇主名录',
+      };
+    }
+    if (sig && sig.program === 'ca_lmia') {
+      return {
+        t: 'CA LMIA 支持',
+        cls: 'is-likely',
+        title: '加拿大 ESDC 正向 LMIA 历史记录',
       };
     }
     return { t: 'Sponsor 可能', cls: 'is-likely', title: '企业有官方签证赞助历史' };

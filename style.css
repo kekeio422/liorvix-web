@@ -2693,9 +2693,11 @@
   .job .jmeta .jspn::before{content:"";width:6px;height:6px;border-radius:50%;flex:none;background:currentColor}
   .job .jmeta .jspn.is-yes{background:var(--tag-v-bg);color:var(--tag-v-fg);border:1px solid rgba(21,86,82,.18)}
   .job .jmeta .jspn.is-likely{background:rgba(15,118,110,.08);color:#0F6A62;border:1px solid rgba(15,118,110,.18)}
+  .job .jmeta .jspn.is-limited{background:rgba(161,98,7,.08);color:#854D0E;border:1px solid rgba(161,98,7,.20)}
   .job .jmeta .jspn.is-no{background:rgba(179,64,52,.08);color:#A8382B;border:1px solid rgba(179,64,52,.18)}
   html[data-theme="dark"] .job .jmeta .jspn.is-yes{border-color:rgba(155,224,211,.22)}
   html[data-theme="dark"] .job .jmeta .jspn.is-likely{background:rgba(110,231,216,.10);color:#7CE3D4;border-color:rgba(110,231,216,.22)}
+  html[data-theme="dark"] .job .jmeta .jspn.is-limited{background:rgba(245,158,11,.12);color:#FCD34D;border-color:rgba(245,158,11,.24)}
   html[data-theme="dark"] .job .jmeta .jspn.is-no{background:rgba(242,163,152,.10);color:#F2A398;border-color:rgba(242,163,152,.22)}
 
   /* 详情页一体化签证背书卡 */
@@ -2711,6 +2713,10 @@
     border-color:rgba(158,59,49,.25);
     background:linear-gradient(135deg,rgba(158,59,49,.055) 0%,var(--paper-2) 65%);
   }
+  .jdvisa-card.is-limited{
+    border-color:rgba(161,98,7,.24);
+    background:linear-gradient(135deg,rgba(161,98,7,.055) 0%,var(--paper-2) 65%);
+  }
   html[data-theme="dark"] .jdvisa-card.is-good{
     border-color:rgba(155,224,211,.24);
     background:linear-gradient(135deg,rgba(155,224,211,.08) 0%,var(--paper-2) 70%);
@@ -2719,13 +2725,19 @@
     border-color:rgba(242,163,152,.25);
     background:linear-gradient(135deg,rgba(242,163,152,.08) 0%,var(--paper-2) 70%);
   }
+  html[data-theme="dark"] .jdvisa-card.is-limited{
+    border-color:rgba(245,158,11,.24);
+    background:linear-gradient(135deg,rgba(245,158,11,.08) 0%,var(--paper-2) 70%);
+  }
   .jdvisa-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
   .jdvisa-main{min-width:0;flex:1 1 220px}
   .jdvisa-badge{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:650;color:#155652}
   .jdvisa-badge i{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
   .jdvisa-card.is-bad .jdvisa-badge{color:#9E3B31}
+  .jdvisa-card.is-limited .jdvisa-badge{color:#854D0E}
   html[data-theme="dark"] .jdvisa-card.is-good .jdvisa-badge{color:#9BE0D3}
   html[data-theme="dark"] .jdvisa-card.is-bad .jdvisa-badge{color:#F2A398}
+  html[data-theme="dark"] .jdvisa-card.is-limited .jdvisa-badge{color:#FCD34D}
   .jdvisa-sub{margin:4px 0 0;font-size:12px;line-height:1.5;color:var(--muted)}
   .jdvisa-kpis{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
   .jdvisa-kpi{

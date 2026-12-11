@@ -273,6 +273,7 @@ function jdVisaCardHTML(detail) {
   let title = '签证支持';
   let sub = '';
 
+  let tone = isNo ? 'is-bad' : 'is-good';
   if (isNo) {
     title = '不支持 Sponsor';
     sub = (sig && SPONSOR_NO_REASON_NOTES[sig.reason]) || '岗位明确说明不支持签证赞助';
@@ -284,8 +285,12 @@ function jdVisaCardHTML(detail) {
     sub = inferred ? '岗位存在推断线索，投递前请向企业确认' : '岗位描述中明确写明提供签证赞助';
   } else if (raw === 'likely') {
     if (sig && sig.program === 'us_h1b') {
-      title = 'H-1B 历史支持';
-      sub = '企业近 3 年在美存在官方 H-1B 获批记录';
+      const isLimited = sig.sponsorshipTier === 'limited';
+      title = isLimited ? '少量 H-1B 记录' : 'H-1B 历史支持';
+      sub = isLimited
+        ? '企业近 3 年在美存在少量 H-1B 获批记录，投递前建议向 HR 确认'
+        : '企业近 3 年在美存在官方 H-1B 获批记录';
+      if (isLimited) tone = 'is-limited';
       if (sig.filings3yr) kpis.push({ label: '近3年获批', val: fmtN(sig.filings3yr) + ' 份' });
       if (sig.initialApprovals3yr) kpis.push({ label: '含新签', val: fmtN(sig.initialApprovals3yr) + ' 份' });
       if (typeof sig.approvalRate === 'number') kpis.push({ label: '获批率', val: (sig.approvalRate * 100).toFixed(1) + '%' });
@@ -293,6 +298,14 @@ function jdVisaCardHTML(detail) {
       title = 'UK 持牌雇主';
       sub = '列入英国官方 Skilled Worker 持牌雇主名录';
       if (sig.licenseRating) kpis.push({ label: '牌照评级', val: String(sig.licenseRating) });
+    } else if (sig && sig.program === 'nl_ind_sponsor') {
+      title = 'NL 持牌雇主';
+      sub = '列入荷兰移民局 IND Recognised Sponsors 公开名录';
+      kpis.push({ label: '认证状态', val: 'IND 认证雇主' });
+    } else if (sig && sig.program === 'ca_lmia') {
+      title = 'CA LMIA 支持';
+      sub = '企业存在加拿大官方正向 LMIA 获批记录';
+      if (sig.filings3yr) kpis.push({ label: '获批岗位', val: fmtN(sig.filings3yr) + ' 个' });
     } else {
       title = '历史线索：可能支持';
       sub = '企业存在历史签证赞助记录，投递前请核对要求';
@@ -327,7 +340,7 @@ function jdVisaCardHTML(detail) {
       + '<span class="jdvisa-disclaimer"> · 历史记录仅供参考，以岗位 JD 为准</span></div>'
     : '';
 
-  return '<section class="jdvisa-card ' + (isNo ? 'is-bad' : 'is-good') + '" aria-label="签证赞助评估">'
+  return '<section class="jdvisa-card ' + tone + '" aria-label="签证赞助评估">'
     + '<div class="jdvisa-top">'
     + '<div class="jdvisa-main"><div class="jdvisa-badge"><i></i><b>' + esc(title) + '</b></div><p class="jdvisa-sub">' + esc(sub) + '</p></div>'
     + kpisHTML
