@@ -44,10 +44,39 @@ function logoHTML(j) {
     + '</div>';
 }
 
-function sponsorText(raw) {
-  if (raw === 'explicit' || raw === 'yes') return { t: 'Sponsor 明确', cls: 'is-yes' };
-  if (raw === 'likely') return { t: 'Sponsor 可能', cls: 'is-likely' };
-  return { t: 'Sponsor 未知', cls: '' };
+function sponsorText(j) {
+  const sig = j && j.sponsorSignal && typeof j.sponsorSignal === 'object' ? j.sponsorSignal : null;
+  const raw = (sig && sig.kind) || (j && j.sponsor) || 'unknown';
+  if (raw === 'no') {
+    return { t: '不支持 Sponsor', cls: 'is-no', title: '岗位明示不支持赞助或有签证/身份限制' };
+  }
+  if (raw === 'explicit' || raw === 'yes') {
+    return { t: 'Sponsor 明确', cls: 'is-yes', title: '岗位描述明示支持签证赞助' };
+  }
+  if (raw === 'likely') {
+    if (sig && sig.program === 'us_h1b') {
+      const filings = sig.filings3yr ? sig.filings3yr + ' 份' : '多份';
+      const initial = sig.initialApprovals3yr ? ' · 新签 ' + sig.initialApprovals3yr + ' 份' : '';
+      return {
+        t: 'H-1B 历史支持',
+        cls: 'is-likely',
+        title: '近 3 年 USCIS 获批 ' + filings + initial,
+      };
+    }
+    if (sig && sig.program === 'uk_skilled_worker') {
+      const rating = sig.licenseRating ? '（' + sig.licenseRating + '）' : '';
+      return {
+        t: 'UK 持牌雇主',
+        cls: 'is-likely',
+        title: 'UK Home Office Skilled Worker 持牌雇主' + rating,
+      };
+    }
+    return { t: 'Sponsor 可能', cls: 'is-likely', title: '企业有官方签证赞助历史' };
+  }
+  if (sig && sig.notApplicable) {
+    return null;
+  }
+  return { t: 'Sponsor 未知', cls: '', title: '' };
 }
 
 function metaHTML(j) {
@@ -59,8 +88,10 @@ function metaHTML(j) {
   }
   const deadline = dayText(j.deadline);
   bits.push(deadline ? '<span class="jdl">截止 ' + esc(deadline) + '</span>' : '<span class="jmiss">截止日期未标注</span>');
-  const sp = sponsorText(j.sponsor);
-  bits.push('<span class="jspn ' + sp.cls + '">' + sp.t + '</span>');
+  const sp = sponsorText(j);
+  if (sp) {
+    bits.push('<span class="jspn ' + sp.cls + '"' + (sp.title ? ' title="' + esc(sp.title) + '"' : '') + '>' + esc(sp.t) + '</span>');
+  }
   return '<div class="jmeta">' + bits.join('<span class="jsep">·</span>') + '</div>';
 }
 

@@ -2682,7 +2682,26 @@
   .job .jmeta .jdl{color:var(--muted)}
   .job .jmeta .jmiss{color:var(--muted-2)}
   .job .jmeta .jspn.is-yes{color:var(--tag-v-fg);font-weight:550}
-  .job .jmeta .jspn.is-likely{color:var(--tag-e-fg)}
+  .job .jmeta .jspn.is-likely{color:var(--tag-e-fg);font-weight:550}
+  .job .jmeta .jspn.is-no{color:#B34034;font-weight:550}
+  html[data-theme="dark"] .job .jmeta .jspn.is-no{color:#F2A398}
+  .jdvisa-ev{
+    margin:10px 0 4px;padding:11px 14px;border-radius:11px;border:1px solid var(--line-soft);
+    background:var(--paper-2);font-size:12px;line-height:1.55;
+  }
+  .jdvisa-ev.is-good{border-color:rgba(21,86,82,.22);background:rgba(21,86,82,.045)}
+  .jdvisa-ev.is-bad{border-color:rgba(158,59,49,.25);background:rgba(158,59,49,.05)}
+  html[data-theme="dark"] .jdvisa-ev.is-good{border-color:rgba(155,224,211,.22);background:rgba(155,224,211,.06)}
+  html[data-theme="dark"] .jdvisa-ev.is-bad{border-color:rgba(242,163,152,.25);background:rgba(242,163,152,.07)}
+  .jdvisa-ev-head{font-size:11px;font-weight:600;color:var(--ink)}
+  .jdvisa-ev.is-bad .jdvisa-ev-head{color:#9E3B31}
+  html[data-theme="dark"] .jdvisa-ev.is-bad .jdvisa-ev-head{color:#F2A398}
+  .jdvisa-ev-quote{
+    margin:6px 0 0;padding:6px 10px;border-left:2px solid var(--line-mid);
+    color:var(--muted);font-size:11.5px;overflow-wrap:anywhere;
+  }
+  .jdvisa-ev-src{margin-top:6px;font-size:11px;color:var(--muted-2)}
+  .jdvisa-ev-src a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
   .job .jsk{height:auto;min-height:20px;flex-wrap:wrap;margin-top:9px;gap:6px;overflow:visible}
   .job .jsk span{height:20px;line-height:18px;font-size:10.5px}
   .job .jsk .jsk-empty{color:var(--muted-2);font-size:10.5px}

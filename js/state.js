@@ -50,7 +50,7 @@ export const DIMS = [
   { st: 'dir', hash: 'direction', param: 'directions', voc: 'dir', chip: '方向', title: '方向', en: 'TRACK', multi: true, server: true, hidden: true,
     hint: '方向由服务端按 JD 关键词归类，约一半岗位落入兜底值，分类尚在校准' },
   { st: 'sponsor', hash: 'sponsor', param: 'sponsorship', voc: 'sponsor', chip: 'Sponsor', title: 'Sponsor', en: 'SPONSORSHIP', multi: false, server: true,
-    hint: '单选：Sponsor 明确 / 无 / 未知；未知表示接口没给' },
+    hint: '支持含官方历史背书（USCIS H-1B / UK 持牌雇主）；岗位明确拒绝则一票否决' },
   { st: 'mode', hash: 'mode', param: 'modes', voc: 'mode', chip: '方式', title: '工作方式', en: 'WORK MODEL', multi: true, server: true,
     hint: '服务端把「未标注」当作没有该字段，不列为筛选项' },
   { st: 'band', hash: 'band', param: 'bands', voc: 'band', chip: '经验', title: '经验要求', en: 'EXPERIENCE', multi: true, server: true, dock: true,
@@ -69,7 +69,7 @@ export const ALLOWED = {
   mode: ['remote', 'hybrid', 'onsite'],
   band: ['0-1', '2', '3-4', '5-7', '8+'],
   func: ['engineering', 'data', 'product_design', 'marketing', 'sales', 'operations', 'finance', 'healthcare', 'education', 'legal', 'hr', 'trades', 'admin'],
-  sponsor: ['yes', 'no', 'unknown'],
+  sponsor: ['supported', 'explicit', 'exclude_no', 'yes', 'no', 'unknown'],
   posted: ['24h', '3d', '7d', '30d'],
 };
 
@@ -82,7 +82,14 @@ export const LABEL = {
     operations: '运营与供应链', finance: '金融与财务', healthcare: '医疗健康', education: '教育', legal: '法务与合规',
     hr: '人力资源', trades: '技术工种', admin: '行政与客服',
   },
-  sponsor: { yes: 'Sponsor 明确', no: '无 Sponsor', unknown: 'Sponsor 未知' },
+  sponsor: {
+    supported: '支持 Sponsor（含历史）',
+    explicit: '仅岗位明示支持',
+    exclude_no: '隐藏不支持',
+    yes: '明示支持',
+    no: '不支持',
+    unknown: 'Sponsor 未知',
+  },
   posted: { '24h': '过去 24 小时', '3d': '过去 3 天', '7d': '过去 7 天', '30d': '过去 30 天' },
   continent: { north_america: '北美', europe: '欧洲', asia: '亚洲', oceania: '大洋洲', south_america: '南美', africa: '非洲' },
   dir: {

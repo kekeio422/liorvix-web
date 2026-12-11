@@ -561,6 +561,7 @@
       fresh: ago < 1440,
       visa: card.sponsorship && (card.sponsorship.kind === 'explicit' || card.sponsorship.kind === 'likely'),
       sponsor: sponsorKind,
+      sponsorSignal: card.sponsorship || null,
       deadline: job.valid_through || card.validThrough || card.valid_through || '',
       tags: [],
       skills: skills,
@@ -631,6 +632,8 @@
       salary_range: detailText(job.salary_range),
       valid_through: job.valid_through || null,
       sponsorship: detailText(job.sponsorship) || 'unknown',
+      sponsorship_signal:
+        job.sponsorship_signal && typeof job.sponsorship_signal === 'object' ? job.sponsorship_signal : null,
       posted_at: job.posted_at || null,
       experience_text: detailText(job.experience_text),
       experience_min_years: detailNumber(job.experience_min_years),

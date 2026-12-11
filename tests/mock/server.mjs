@@ -262,7 +262,8 @@ function withCompanyProfile(payload) {
         enriched_at: '2026-12-10T00:00:00Z',
         sources,
       };
-  return { ...payload, job: { ...payload.job, company_profile: profile } };
+  const sponsorshipSignal = payload.job.sponsorship_signal || findJob(payload.job.id)?.card_v2?.sponsorship || null;
+  return { ...payload, job: { ...payload.job, company_profile: profile, sponsorship_signal: sponsorshipSignal } };
 }
 
 function argValue(name) {
@@ -374,7 +375,15 @@ function filterJobs(query) {
     if (directions.length && !directions.includes(job.direction)) return false;
     if (sponsorship) {
       const kind = String(job.card_v2?.sponsorship?.kind || 'unknown').toLowerCase();
-      if (kind !== sponsorship) return false;
+      if (sponsorship === 'supported') {
+        if (kind !== 'explicit' && kind !== 'likely' && kind !== 'yes') return false;
+      } else if (sponsorship === 'explicit') {
+        if (kind !== 'explicit' && kind !== 'yes') return false;
+      } else if (sponsorship === 'exclude_no') {
+        if (kind === 'no') return false;
+      } else if (kind !== sponsorship) {
+        return false;
+      }
     }
     return true;
   });

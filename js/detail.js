@@ -229,18 +229,102 @@ function jdExperience(detail, card) {
   return '未标注经验';
 }
 
+const SPONSOR_NO_REASON_NOTES = {
+  export_control_itar: '涉及 ITAR / 出口管制限制，不提供外籍签证赞助',
+  security_clearance: '要求政府/国防安全审查权限，不提供签证赞助',
+  citizenship_required: '岗位要求本国公民或永久居民身份',
+  explicit_no: '岗位明确写了不支持签证赞助',
+};
+
 function jdSponsorship(detail) {
+  const sig = detail && detail.sponsorship_signal && typeof detail.sponsorship_signal === 'object'
+    ? detail.sponsorship_signal
+    : null;
+  if (sig && sig.kind) {
+    if (sig.kind === 'no') {
+      return {
+        text: '不支持 Sponsor',
+        note: SPONSOR_NO_REASON_NOTES[sig.reason] || '岗位明确写了不支持签证赞助',
+        cls: 'bad',
+      };
+    }
+    if (sig.kind === 'explicit') {
+      return { text: '明示支持 Sponsor', note: '岗位描述里写明提供签证赞助', cls: 'good' };
+    }
+    if (sig.kind === 'likely') {
+      if (sig.program === 'us_h1b') {
+        const parts = [];
+        if (sig.filings3yr) parts.push('近3年获批 ' + fmtN(sig.filings3yr) + ' 份');
+        if (sig.initialApprovals3yr) parts.push('含新签 ' + fmtN(sig.initialApprovals3yr) + ' 份');
+        if (typeof sig.approvalRate === 'number') parts.push('获批率 ' + (sig.approvalRate * 100).toFixed(1) + '%');
+        return {
+          text: 'H-1B 历史支持',
+          note: parts.join(' · ') || 'USCIS 有近 3 年 H-1B 获批记录',
+          cls: 'good',
+        };
+      }
+      if (sig.program === 'uk_skilled_worker') {
+        return {
+          text: 'UK 持牌雇主',
+          note: 'Skilled Worker · ' + (sig.licenseRating || '持牌雇主'),
+          cls: 'good',
+        };
+      }
+      return { text: '历史线索：可能 Sponsor', note: '企业有历史签证赞助记录，投递前请核对要求', cls: '' };
+    }
+    if (sig.notApplicable) {
+      return { text: '本土岗位', note: '国内岗位不涉及海外工签赞助', cls: '' };
+    }
+    return { text: '未标注 Sponsor', note: '官网未说明，暂未匹配到官方签证记录', cls: '' };
+  }
+
   const raw = String(detail.sponsorship || '').toLowerCase();
   const fields = detail.field_evidence && detail.field_evidence.fields;
   const entry = fields && fields.sponsorship;
   const inferred = !!entry && (entry.status === 'pending_recheck' || entry.source === 'official_description_inferred');
-  if (raw === 'no') return { text: '明示不提供 Sponsor', note: '岗位明确写了不支持签证赞助', cls: '' };
+  if (raw === 'no') return { text: '不支持 Sponsor', note: '岗位明确写了不支持签证赞助', cls: 'bad' };
   if (raw === 'yes') {
     return inferred
       ? { text: '历史线索：可能 Sponsor', note: '岗位描述里是推断线索，投递前请向公司确认', cls: '' }
       : { text: '明示支持 Sponsor', note: '岗位描述里写明提供签证赞助', cls: 'good' };
   }
   return { text: '未标注 Sponsor', note: '官网没有说明是否提供赞助', cls: '' };
+}
+
+function jdVisaEvidenceHTML(detail) {
+  const sig = detail && detail.sponsorship_signal && typeof detail.sponsorship_signal === 'object'
+    ? detail.sponsorship_signal
+    : null;
+  if (!sig || sig.kind === 'unknown') return '';
+  const quote = typeof sig.quote === 'string' && sig.quote.trim() ? sig.quote.trim() : '';
+  const sourceName = typeof sig.sourceName === 'string' && sig.sourceName.trim() ? sig.sourceName.trim() : '';
+  const sourceUrl = jdExternalUrl(sig.sourceUrl);
+  if (!quote && !sourceName) return '';
+
+  const isNo = sig.kind === 'no';
+  const headText = isNo
+    ? '签证限制 / 不赞助原文依据'
+    : sig.kind === 'explicit'
+      ? '官网明示赞助原文依据'
+      : '官方政府签证背书 · 仅作历史参考，具体以 JD 要求为准';
+
+  const years = Array.isArray(sig.fiscalYears) && sig.fiscalYears.length
+    ? '（FY' + sig.fiscalYears.join('–') + '）'
+    : '';
+  const srcHTML = sourceName
+    ? '<div class="jdvisa-ev-src">数据来源：'
+      + (sourceUrl
+        ? '<a href="' + esc(sourceUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(sourceName) + '</a>'
+        : '<span>' + esc(sourceName) + '</span>')
+      + esc(years)
+      + '</div>'
+    : '';
+
+  return '<div class="jdvisa-ev' + (isNo ? ' is-bad' : ' is-good') + '">'
+    + '<div class="jdvisa-ev-head">' + esc(headText) + '</div>'
+    + (quote ? '<blockquote class="jdvisa-ev-quote">“' + esc(quote) + '”</blockquote>' : '')
+    + srcHTML
+    + '</div>';
 }
 
 function jdPosted(detail) {
@@ -655,6 +739,7 @@ function jobDetailHTML(detail, card) {
   return jobHeadHTML(detail, card)
     + '<div class="jdscroll">'
     + jobFactsHTML(detail, card)
+    + jdVisaEvidenceHTML(detail)
     + jobActionsHTML(detail, k)
     + jobSectionsHTML(detail)
     + jobCompanyHTML(detail, card)

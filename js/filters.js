@@ -123,7 +123,7 @@ export function renderFilterBar(total) {
 }
 
 export function syncVisaUI() {
-  const on = state.S.sponsor === 'yes';
+  const on = state.S.sponsor === 'supported' || state.S.sponsor === 'yes' || state.S.sponsor === 'explicit';
   const b = $('#visaFriendly');
   if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   const s = $('#swVisaOnly');
@@ -132,7 +132,7 @@ export function syncVisaUI() {
 
 export function setVisa(on) {
   const S = state.S;
-  S.sponsor = on ? 'yes' : '';
+  S.sponsor = on ? 'supported' : '';
   S.auto = false;
   S.page = 1;
   syncVisaUI();
@@ -185,6 +185,16 @@ export function syncRange(kind, wrap) {
 }
 
 function dimOptions(d) {
+  if (d.st === 'sponsor') {
+    const raw = vocabList('sponsor');
+    const yesEntry = raw.find((o) => o.v === 'yes');
+    const yesCount = yesEntry ? yesEntry.jobs : null;
+    return [
+      { v: 'supported', jobs: null },
+      { v: 'explicit', jobs: yesCount },
+      { v: 'exclude_no', jobs: null },
+    ];
+  }
   let list = vocabList(d.voc);
   if (list.length) {
     if (d.st === 'mode' || d.st === 'band') list = list.filter((o) => o.v !== 'unknown');
