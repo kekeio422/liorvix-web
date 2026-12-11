@@ -201,9 +201,25 @@ function scheduleJobVerify(id, ctx) {
 function jdBenchmarkData(b) {
   if (!b || typeof b.p50 !== 'number') return null;
   const currency = String(b.currency || '').toUpperCase();
-  const amount = (currency === 'USD' ? '$' : currency ? currency + ' ' : '$') + fmtN(Math.round(b.p50));
-  const sample = b.sampleSize ? '同职能样本 ' + fmtN(b.sampleSize) + ' · 仅供参考' : '同职能参考 · 仅供参考';
-  return { amount, note: sample };
+  const prefix = currency === 'USD' ? '$' : currency ? currency + ' ' : '$';
+  const hasRange = typeof b.p25 === 'number' && typeof b.p75 === 'number' && b.p25 > 0 && b.p75 >= b.p25;
+  const lo = hasRange ? Math.round(b.p25) : Math.round(b.p50);
+  const hi = hasRange ? Math.round(b.p75) : Math.round(b.p50);
+  const amount = lo === hi
+    ? prefix + fmtN(lo)
+    : prefix + fmtN(lo) + ' – ' + prefix + fmtN(hi);
+  if (b.scope === 'company-direction') {
+    return {
+      label: '本公司参考薪资',
+      amount,
+      note: '基于 ' + (b.companyName || '该公司') + ' ' + fmtN(b.sampleSize) + ' 个同类在招岗 · 仅供参考',
+    };
+  }
+  return {
+    label: '同职能参考薪资',
+    amount,
+    note: (b.sampleSize ? '同职能样本 ' + fmtN(b.sampleSize) : '行业样本') + ' · 仅供参考',
+  };
 }
 
 function jdDeadline(detail) {
@@ -404,7 +420,7 @@ function jobFactsHTML(detail, card) {
   if (salary) {
     facts.push(jdFactHTML('薪资', salary, '', 'pay'));
   } else if (benchmark) {
-    facts.push(jdFactHTML('参考薪资', benchmark.amount, benchmark.note, ''));
+    facts.push(jdFactHTML(benchmark.label, benchmark.amount, benchmark.note, ''));
   }
   const exp = jdExperience(detail, card);
   if (exp) {
