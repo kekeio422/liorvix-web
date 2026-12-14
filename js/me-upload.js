@@ -1,8 +1,9 @@
 // Resume file upload flow (server async parse with local fallback) and resume list sync.
-import { state, hooks, K_RES, K_RES_CUR, lsSet, applyCredits } from './state.js';
-import { $, $$, toast } from './ui.js';
+import { state, hooks, K_RES, K_RES_CUR, lsSet, applyCredits, applyBridgeResumes } from './state.js';
+import { $, $$, esc, toast } from './ui.js';
 import { readResume, nameFromFile } from './resume-parser.js';
 import { renderRes } from './resume.js';
+import { openSegPanel } from './resume-seg.js';
 
 let meBusy = false;
 
@@ -19,15 +20,35 @@ export function upShowDone(name, ext, took, count, weak) {
   $('#upDone').hidden = false;
 }
 
-function reloadResumeList() {
+const STATUS_STAGE_TEXT = {
+  uploaded: '已上传，排队解析中…',
+  parsing: '正在提取简历正文…',
+  extracting_profile: '正在抽取教育、经历与技能结构…',
+  deriving_segmentation: '正在推导求职分层与地区策略…',
+  needs_confirmation: '解析完成，请核对并确认求职画像',
+  ready: '解析完成',
+};
+
+function setResumeUploadStatus(name, msg, isError) {
+  const box = $('#resUploadStatus');
+  if (!box) return;
+  if (!msg) {
+    box.hidden = true;
+    box.innerHTML = '';
+    return;
+  }
+  box.hidden = false;
+  box.classList.toggle('is-err', Boolean(isError));
+  box.innerHTML = '<strong>' + esc(name || '简历处理') + '</strong><span>' + esc(msg) + '</span>';
+}
+
+function reloadResumeList(openConfirmId) {
   if (!window.LXR || !window.LXR.resumes) return;
-  window.LXR.resumes().then((items) => {
-    state.resData = { folders: [{ id: 'f0', name: '默认' }], items };
-    if (!state.resData.items.some((it) => it.id === state.resCur)) {
-      state.resCur = state.resData.items.length ? state.resData.items[0].id : '';
-    }
+  window.LXR.resumes().then(() => {
+    applyBridgeResumes();
     lsSet(K_RES, state.resData); lsSet(K_RES_CUR, state.resCur);
     renderRes();
+    if (openConfirmId) openSegPanel(openConfirmId);
   }).catch(() => {});
 }
 
@@ -81,9 +102,12 @@ function upRunServer(name, file) {
     if (steps[i]) steps[i].className = 'stp on';
   };
   stepOn(0);
+  setResumeUploadStatus(name, '正在上传简历文件…', false);
   window.LXR.uploadResume(file).then((resume) => {
     stepOn(1);
+    setResumeUploadStatus(name, STATUS_STAGE_TEXT.parsing, false);
     return window.LXR.waitForResume(resume.id, (status) => {
+      setResumeUploadStatus(name, STATUS_STAGE_TEXT[status] || '正在解析…', false);
       if (status === 'extracting_profile') stepOn(2);
       else if (status === 'deriving_segmentation' || status === 'needs_confirmation') stepOn(3);
     });
@@ -96,21 +120,26 @@ function upRunServer(name, file) {
     upShowDone(name, ext, ((Date.now() - t0) / 1000).toFixed(1), r.count || 0, false);
     hooks.paintMe();
     hooks.applyResumeFilters(hooks.meData());
-    reloadResumeList();
+    const needsConfirm = resume.processing_status === 'needs_confirmation' || resume.segmentation_confirmed !== true;
+    setResumeUploadStatus(name, needsConfirm ? STATUS_STAGE_TEXT.needs_confirmation : '', false);
+    reloadResumeList(needsConfirm ? resume.id : null);
     meBusy = false;
     if (window.LXR.refreshCredits) window.LXR.refreshCredits().then((c) => { applyCredits(c); });
-    toast('简历已上传并解析完成');
+    toast(needsConfirm ? '简历已解析，请在下方核对并确认求职画像' : '简历已上传并解析完成');
   }).catch((error) => {
     meBusy = false;
     const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
     if (isLocal && error.status === 500) {
       toast('本地只读：已改用本机解析');
+      setResumeUploadStatus(name, '', false);
       upRunLocal(name, file);
       return;
     }
     $('#upSteps').hidden = true;
     $('#upAct').hidden = false;
-    toast('上传失败：' + (error.status ? 'HTTP ' + error.status : (error.message || '请稍后重试')));
+    const msg = (error && (error.serverMessage || error.message)) || '请稍后重试';
+    setResumeUploadStatus(name, '解析失败：' + msg, true);
+    toast('上传失败：' + (error.status ? 'HTTP ' + error.status : msg));
   });
 }
 

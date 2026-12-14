@@ -3,6 +3,7 @@ import {
   state, hooks, K_RES_CUR, lsSet, saveRes, resFolderName, resById, folderById,
 } from './state.js';
 import { $, $$, esc, IC, toast } from './ui.js';
+import { renderSegPanel, buildStructuredResumeHTML } from './resume-seg.js';
 
 let resFilter = '';
 let fmCfg = null;
@@ -49,9 +50,20 @@ function moveFolderOrder(fromId, toId, after) {
   toast('已调整文件夹顺序');
 }
 
+function statusTagHTML(it) {
+  if (it.processingStatus === 'failed') return '<span class="rtag err">解析失败</span>';
+  if (it.processingStatus && it.processingStatus !== 'ready' && it.processingStatus !== 'needs_confirmation') {
+    return '<span class="rtag warn">解析中</span>';
+  }
+  if (it.confirmed) return '<span class="rtag ok">已确认</span>';
+  if (it.needsConfirmation) return '<span class="rtag warn">待确认画像</span>';
+  return '';
+}
+
 export function renderRes() {
   const bar = $('#foldBar'), list = $('#resList'), dz = $('#dropZone');
   if (!bar || !list) return;
+  renderSegPanel();
   bar.innerHTML = resFoldersHTML();
   if (dz) dz.style.display = (resFilter === ':ats') ? 'none' : '';
   const items = state.resData.items.filter((it) => {
@@ -68,11 +80,15 @@ export function renderRes() {
   }
   list.innerHTML = items.map((it) => {
     const cur = state.resCur === it.id;
+    const needConfirm = Boolean(it.realId && it.needsConfirmation);
+    const confirmLabel = needConfirm ? '确认画像' : '修正画像';
     return '<div class="rit">'
       + '<div class="rfile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/></svg></div>'
       + '<div><div class="rname pvlink" data-pv="' + it.id + '" title="预览这份简历">' + esc(it.name)
+      + statusTagHTML(it)
       + (it.ats ? '<span class="rtag opt"><i></i>ATS 优化</span>' : '')
       + (cur ? '<span class="rtag">ATS 使用中</span>' : '') + '</div>'
+      + (it.processingError ? '<div class="rerr">' + esc(it.processingError) + '</div>' : '')
       + (it.ats && it.job ? '<div class="rjob"><b>' + esc(it.company || '') + '</b><span>·</span><span>' + esc(it.job) + '</span></div>' : '')
       + '<div class="rsub"><span>' + esc(it.ver) + '</span><span>·</span><span>' + esc(resFolderName(it.folder)) + '</span>'
       + '<span>·</span><span>PDF · ' + esc(it.size) + '</span>'
@@ -82,6 +98,8 @@ export function renderRes() {
       + '<span>·</span><span>更新于 ' + esc(it.upd) + '</span>'
       + '</div></div>'
       + '<div class="racts">'
+      + (it.realId ? '<button class="' + (needConfirm ? 'btn-lime' : 'btn-ghost') + ' rsa" data-rconfirm="' + it.realId + '">' + confirmLabel + '</button>' : '')
+      + (it.realId ? '<button class="btn-ghost rsa" data-rreparse="' + it.realId + '">重解析</button>' : '')
       + '<button class="btn-ghost rsa" data-pv="' + it.id + '">预览</button>'
       + (cur ? '' : '<button class="btn-ghost rsa" data-ruse="' + it.id + '">设为使用</button>')
       + '<button class="btn-ghost rsa" data-rmove="' + it.id + '">移动</button>'
@@ -89,42 +107,6 @@ export function renderRes() {
       + '<button class="ico" data-rdel="' + it.id + '" aria-label="删除">' + IC.trash + '</button>'
       + '</div></div>';
   }).join('');
-}
-
-function pvHeaderHTML() {
-  const d = hooks.meData();
-  const p = (window.LXR && window.LXR.meProfile) || {};
-  const name = String(d.name || p.name || '').trim();
-  const mail = String(d.mail || p.mail || '').trim();
-  const loc = String(d.loc || p.loc || '').trim();
-  if (!name) {
-    return '<div class="pvhd"><div class="pvnm">未填写</div>'
-      + '<div class="pvcx">还没有简历，先上传一份；预览抬头会自动填好</div></div>';
-  }
-  const line = [];
-  if (mail) line.push(esc(mail));
-  if (loc) line.push(esc(loc));
-  return '<div class="pvhd"><div class="pvnm">' + esc(name) + '</div>'
-    + (line.length ? '<div class="pvcx">' + line.join(' · ') + '</div>' : '')
-    + '</div>';
-}
-
-function pvPaperHTML() {
-  const d = hooks.meData();
-  const secs = [];
-  const edu = [d.school, d.major, d.cohort].filter(Boolean).join(' · ');
-  if (edu) secs.push({ h: '教育 · EDUCATION', lines: [edu] });
-  if (d.visa || d.loc) secs.push({ h: '基本信息 · PROFILE', lines: [[d.loc, d.visa].filter(Boolean).join(' · ')] });
-  if (d.roles && d.roles.length) secs.push({ h: '求职意向 · TARGET', lines: [d.roles.join(' · ')] });
-  if (d.stack && d.stack.length) secs.push({ h: '技能 · SKILLS', lines: [d.stack.join(' · ')] });
-  if (!secs.length) secs.push({ h: '简历内容', lines: ['解析画像暂时为空；上传简历后这里会显示从简历里读到的字段。'] });
-  let out = '<div class="pvpaper">' + pvHeaderHTML();
-  secs.forEach((sec) => {
-    out += '<div class="pvsec"><div class="pvh">' + esc(sec.h) + '</div>';
-    sec.lines.forEach((t) => { out += '<div class="pvline">' + esc(t) + '</div>'; });
-    out += '</div>';
-  });
-  return out + '</div>';
 }
 
 export function openPv(id) {
@@ -135,9 +117,9 @@ export function openPv(id) {
     + '<span>·</span><span>PDF · ' + esc(it.size || '—') + '</span>'
     + '<span>·</span><span>更新于 ' + esc(it.upd || '—') + '</span>'
     + (state.resCur === it.id ? '<span class="pvcur">ATS 使用中</span>' : '');
-  $('#pvBody').innerHTML = pvPaperHTML();
+  $('#pvBody').innerHTML = buildStructuredResumeHTML(it, hooks.meData());
   $('#pvBody').scrollTop = 0;
-  $('#pvNote').textContent = '预览内容来自简历解析画像；原文以服务端保存的文件为准。';
+  $('#pvNote').textContent = '预览内容来自服务端完整解析画像；原文以已保存的文件为准。';
   const hb = $('#pvHi'); if (hb) hb.style.display = 'none';
   $('#pvUse').style.display = (state.resCur === it.id) ? 'none' : '';
   $('#pvMask').classList.add('on');

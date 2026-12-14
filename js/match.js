@@ -1,5 +1,5 @@
 // AI Match orchestration: SSE match run, cancellation, queue/favorite actions, and lazy explain backfill.
-import { confirmedResumeId } from './state.js';
+import { confirmedResumeId, hooks } from './state.js';
 import { $, toast } from './ui.js';
 import { toggleSaved, addQueue, renderQueue } from './queue.js';
 import {
@@ -33,6 +33,36 @@ export function setMatchLimit(val) {
   MATCH.filters.reportLimit = MATCH_LIMITS.indexOf(n) > -1 ? n : 8;
 }
 
+function restoreMatchIfNeeded(resumeId) {
+  const rid = String(resumeId || '');
+  if (!rid || MATCH.running || MATCH.restoreInflight) return;
+  if (MATCH.restoredFor === rid || MATCH.matches.length > 0) return;
+  if (!window.LXR || typeof window.LXR.restoreMatchHistory !== 'function') return;
+
+  MATCH.restoreInflight = true;
+  MATCH.restoredFor = rid;
+  renderMatchResults();
+  window.LXR.restoreMatchHistory(rid).then((data) => {
+    MATCH.restoreInflight = false;
+    if (String(MATCH.forResume) !== rid) return;
+    if (data && data.restored && Array.isArray(data.matches) && data.matches.length > 0) {
+      MATCH.matches = data.matches.slice();
+      MATCH.meta = { match_summary: data.match_summary || null, restored: false };
+      MATCH.restored = true;
+      MATCH.done = true;
+      MATCH.stale = false;
+      MATCH.stage = 'complete';
+      registerMatchCards();
+    }
+    paintMatchProgress();
+    paintMatchNotice();
+    renderMatchResults();
+  }).catch(() => {
+    MATCH.restoreInflight = false;
+    renderMatchResults();
+  });
+}
+
 export function renderMatch() {
   const body = $('#matchBody'); if (!body) return;
   renderMatchBalance();
@@ -47,6 +77,11 @@ export function renderMatch() {
     MATCH.error = null;
     MATCH.done = false;
     MATCH.stage = '';
+    MATCH.restored = false;
+    MATCH.restoreInflight = false;
+    MATCH.restoredFor = '';
+    MATCH.selectedIds = new Set();
+    MATCH.feedbackByJob = {};
     if (MATCH.explainAbort) { try { MATCH.explainAbort.abort(); } catch (e) {} }
     MATCH.explainInflight = false;
     MATCH.explainAbort = null;
@@ -62,6 +97,7 @@ export function renderMatch() {
   paintMatchProgress();
   paintMatchNotice();
   renderMatchResults();
+  restoreMatchIfNeeded(rid);
 }
 
 function upsertMatch(match) {
@@ -102,7 +138,7 @@ function finishMatch(error, renderBalanceSoon) {
   renderMatchResults();
 }
 
-export function startMatch() {
+export function startMatch(extraOpts) {
   if (MATCH.running || Date.now() < MATCH.cooldownUntil) return;
   const resumeId = confirmedResumeId();
   if (!resumeId) {
@@ -118,8 +154,13 @@ export function startMatch() {
     jobTypes: f.jobTypes.slice(), locale: 'zh', stream: true, reportLimit: f.reportLimit,
   };
   if (f.sponsorship) payload.sponsorship = f.sponsorship;
+  if (extraOpts && Array.isArray(extraOpts.jobIds) && extraOpts.jobIds.length) {
+    payload.jobIds = extraOpts.jobIds;
+  }
+  if (extraOpts && extraOpts.refresh) payload.refresh = true;
   MATCH.running = true;
   MATCH.cancelled = false;
+  MATCH.restored = false;
   MATCH.error = null;
   MATCH.meta = null;
   MATCH.done = false;
@@ -201,8 +242,9 @@ export function matchToggleSave(btn) {
   toggleSaved(k, () => { renderMatchResults(); }, id);
 }
 
-export function matchQueue(type, btn) {
-  const id = btn.dataset.mats || btn.dataset.mmock || btn.getAttribute('data-mats') || btn.getAttribute('data-mmock');
+export function matchQueue(type, btn, openNow) {
+  const id = btn.dataset.mats || btn.dataset.mmock || btn.dataset.mgoAts
+    || btn.getAttribute('data-mats') || btn.getAttribute('data-mmock') || btn.getAttribute('data-mgo-ats');
   const k = btn.dataset.mkey;
   const r = matchResultById(id);
   if (!r) return;
@@ -210,7 +252,63 @@ export function matchQueue(type, btn) {
   addQueue(type, k, 'wait', 'manual');
   renderQueue(type);
   renderMatchResults();
+  if (openNow) {
+    hooks.go(type);
+    hooks.openRunner(type, k);
+    return;
+  }
   toast(type === 'ats' ? '已加入 ATS 优化队列' : '已加入 AI Mock 队列');
+}
+
+export function toggleMatchSelect(jobId) {
+  const id = String(jobId || '');
+  if (!id) return;
+  if (MATCH.selectedIds.has(id)) {
+    MATCH.selectedIds.delete(id);
+  } else {
+    if (MATCH.selectedIds.size >= 8) {
+      toast('一次最多勾选 8 个岗位进行批量重评');
+      renderMatchResults();
+      return;
+    }
+    MATCH.selectedIds.add(id);
+  }
+  renderMatchResults();
+}
+
+export function clearMatchSelection() {
+  MATCH.selectedIds.clear();
+  renderMatchResults();
+}
+
+export function startBatchMatch() {
+  const ids = Array.from(MATCH.selectedIds).map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  if (ids.length < 2 || ids.length > 8) {
+    toast('请先勾选 2–8 个岗位再发起批量重评');
+    return;
+  }
+  MATCH.selectedIds.clear();
+  startMatch({ jobIds: ids, refresh: true });
+}
+
+export function submitMatchFeedback(btn) {
+  const jobId = btn && btn.dataset ? btn.dataset.mfbId : '';
+  const feedback = btn && btn.dataset ? btn.dataset.mfb : '';
+  const resumeId = confirmedResumeId();
+  if (!resumeId || !jobId || !feedback) return;
+  if (!window.LXR || typeof window.LXR.submitMatchFeedback !== 'function') {
+    toast('当前环境拿不到反馈接口');
+    return;
+  }
+  btn.disabled = true;
+  window.LXR.submitMatchFeedback(resumeId, jobId, feedback).then(() => {
+    MATCH.feedbackByJob[String(jobId)] = feedback;
+    renderMatchResults();
+    toast('反馈已记录，后续匹配会自动参考');
+  }).catch((error) => {
+    btn.disabled = false;
+    toast((error && (error.serverMessage || error.message)) || '反馈提交失败，请重试');
+  });
 }
 
 function matchPendingExplainIds(limit) {

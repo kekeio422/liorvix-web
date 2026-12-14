@@ -4,6 +4,12 @@ import {
 } from './state.js';
 import { $, $$, esc, IC } from './ui.js';
 import { inQueue, isSaved } from './queue.js';
+import {
+  matchErrorInfo, matchRestoredBannerHTML, matchBatchBarHTML, matchFeedbackHTML,
+  matchSponsorText, matchDeadlineText, matchErrorHTML,
+} from './match-actions.js';
+
+export { matchErrorInfo };
 
 const MATCH_REGIONS = [
   { v: '美国', t: '美国' }, { v: '加拿大', t: '加拿大' }, { v: '英国', t: '英国' },
@@ -34,6 +40,8 @@ export const MATCH = {
   filters: null, running: false, abort: null, matches: [], meta: null, error: null,
   stage: '', stageCurrent: 0, stageTotal: 0, cancelled: false, stale: true, done: false,
   open: {}, cooldownUntil: 0, cooldownTimer: 0, forResume: '',
+  restored: false, restoreInflight: false, restoredFor: '',
+  selectedIds: new Set(), feedbackByJob: {},
   explainInflight: false, explainAbort: null, explainError: '',
 };
 
@@ -205,21 +213,6 @@ export function paintMatchProgress() {
   }
 }
 
-function matchSponsorText(v) {
-  return v === 'yes' ? '明确支持' : v === 'no' ? '不支持' : '未注明';
-}
-
-function matchDeadlineText(raw) {
-  const ts = Date.parse(raw || '');
-  if (!Number.isFinite(ts)) return { text: '未标注', cls: '' };
-  const d = new Date(ts);
-  const days = Math.ceil((ts - Date.now()) / 86400000);
-  if (days < 0) return { text: '已过期', cls: 'bad' };
-  const label = (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日';
-  if (days <= 7) return { text: label + ' · 剩 ' + days + ' 天', cls: 'warn' };
-  return { text: label, cls: '' };
-}
-
 export function matchResultById(id) {
   const want = String(id);
   for (let i = 0; i < MATCH.matches.length; i++) {
@@ -266,6 +259,8 @@ function matchCardHTML(r) {
   const confText = Number.isFinite(conf) ? (conf >= 75 ? '高' : conf >= 50 ? '中' : '低') : '—';
   const k = matchCardKey(r);
   const sv = isSaved(k), inAts = inQueue('ats', k), inMock = inQueue('mock', k);
+  const selected = MATCH.selectedIds && MATCH.selectedIds.has(id);
+  const fb = MATCH.feedbackByJob ? MATCH.feedbackByJob[id] : '';
   const pending = r.explain_status === 'pending', failed = r.explain_status === 'failed';
   let reason = String(r.match_reason || '').trim();
   if (!reason) {
@@ -311,8 +306,9 @@ function matchCardHTML(r) {
   }).join('');
 
   const html = [];
-  html.push('<article class="mcard2' + (blocked ? ' blocked' : '') + '" data-mcard="' + id + '">');
+  html.push('<article class="mcard2' + (blocked ? ' blocked' : '') + (selected ? ' is-picked' : '') + '" data-mcard="' + id + '">');
   html.push('<div class="mchead">');
+  html.push('  <label class="msel-chk" title="勾选以批量重评（2–8 个）"><input type="checkbox" data-msel="' + id + '"' + (selected ? ' checked' : '') + ' aria-label="勾选岗位进行批量重评"></label>');
   html.push('  <div class="mcscore"><b>' + score + '</b><span>分</span></div>');
   html.push('  <div class="mcname"><div class="mctitle">' + esc(r.job_title || '未知岗位') + '</div>'
     + '<div class="mcsub">' + esc(r.company || '未知公司') + '</div></div>');
@@ -349,9 +345,11 @@ function matchCardHTML(r) {
   html.push('<div class="mcacts">'
     + '<button class="jdbtn' + (sv ? ' on' : '') + '" type="button" data-mfav="' + id + '" data-mkey="' + esc(k) + '" aria-pressed="' + (sv ? 'true' : 'false') + '">' + (sv ? '已收藏' : '收藏') + '</button>'
     + '<button class="jdbtn' + (inAts ? ' on' : '') + '" type="button" data-mats="' + id + '" data-mkey="' + esc(k) + '">' + (inAts ? '已在 ATS 队列' : '加入 ATS') + '</button>'
+    + '<button class="jdbtn" type="button" data-mgo-ats="' + id + '" data-mkey="' + esc(k) + '">去 ATS 优化</button>'
     + '<button class="jdbtn' + (inMock ? ' on' : '') + '" type="button" data-mmock="' + id + '" data-mkey="' + esc(k) + '">' + (inMock ? '已在 Mock 队列' : '加入 Mock') + '</button>'
     + '<button class="jdbtn primary" type="button" data-mopen="' + id + '">看详情</button>'
     + '</div>');
+  html.push(matchFeedbackHTML(id, fb));
   html.push('</article>');
   return html.join('');
 }
@@ -359,6 +357,10 @@ function matchCardHTML(r) {
 export function renderMatchResults() {
   const box = $('#matchResults'); if (!box) return;
   if (!MATCH.matches.length) {
+    if (MATCH.restoreInflight) {
+      box.innerHTML = '<div class="memptyhint">正在恢复最近一次匹配记录…</div>';
+      return;
+    }
     if (MATCH.done && !MATCH.error) {
       const meta = MATCH.meta && MATCH.meta.match_summary;
       const why = meta && meta.empty_reason === 'no_suitable' ? '放宽地区或赞助条件后再试一次。' : '换个方向或地区再试一次。';
@@ -371,41 +373,10 @@ export function renderMatchResults() {
     return;
   }
   const head = '<div class="mreshead"><b>' + MATCH.matches.length + ' 条结果</b>'
-    + '<span>按服务端分数排序' + (MATCH.running ? ' · 正在更新' : '') + '</span></div>';
-  box.innerHTML = head + '<div class="mlist' + (MATCH.running && MATCH.stale ? ' stale' : '') + '">'
+    + '<span>按服务端分数排序' + (MATCH.running ? ' · 正在更新' : '') + ' · 可勾选 2–8 条定向重评</span></div>';
+  box.innerHTML = matchRestoredBannerHTML(MATCH) + matchBatchBarHTML(MATCH) + head
+    + '<div class="mlist' + (MATCH.running && MATCH.stale ? ' stale' : '') + '">'
     + MATCH.matches.map(matchCardHTML).join('') + '</div>';
-}
-
-export function matchErrorInfo(error) {
-  const status = error && error.status, code = error && error.code, message = (error && error.message) || '';
-  if (code === 'CREDIT_INSUFFICIENT' || status === 402) {
-    return { kind: 'credits', title: '积分不足', message: '这次 AI 选岗需要扣积分，当前账户余额不够。' };
-  }
-  if (status === 401) return { kind: 'auth', title: '登录已过期', message: '正在跳转登录，重新登录后再试。' };
-  if (status === 409) return { kind: 'profile', title: '简历画像还没确认', message: '服务端只给已确认画像的简历打分，先去简历页确认。' };
-  if (status === 429) {
-    return { kind: 'throttle', title: '匹配请求太频繁', message: '短时间内请求过多，稍等一下再试。', retryAfter: Number(error && error.retryAfter) || 30 };
-  }
-  if (status === 504) return { kind: 'timeout', title: '这次匹配超时了', message: '已经出来的结果会保留，可以缩小范围或直接重试。' };
-  if (status === 400) return { kind: 'bad', title: '请求参数不对', message: message || '检查一下筛选条件再试。' };
-  if (status === 502 || status === 503) return { kind: 'upstream', title: '匹配服务暂时不可用', message: '上游还没准备好，稍后重试。' };
-  return { kind: 'network', title: '匹配没跑起来', message: message || '网络或服务端出了点问题，可以重试。' };
-}
-
-function matchErrorHTML(err) {
-  const actions = [];
-  if (err.kind === 'credits') actions.push('<button class="btn-ghost" type="button" data-go="pts">去积分</button>');
-  if (err.kind === 'profile') actions.push('<button class="btn-ghost" type="button" data-go="resume">去简历页</button>');
-  if (err.kind !== 'profile' && err.kind !== 'auth') actions.push('<button class="btn-ghost" type="button" data-mretry>重试</button>');
-  let extra = '';
-  if (err.kind === 'credits') {
-    const bal = window.LXR && window.LXR.credits ? Number(window.LXR.credits.balance) : NaN;
-    if (Number.isFinite(bal)) extra = ' 当前余额 ' + bal + ' 积分。';
-  }
-  return '<div class="mnotice bad" role="alert"><b>' + esc(err.title) + '</b>'
-    + '<span>' + esc(err.message) + esc(extra) + '</span>'
-    + (actions.length ? '<div class="mact">' + actions.join('') + '</div>' : '')
-    + '</div>';
 }
 
 export function paintMatchNotice() {
