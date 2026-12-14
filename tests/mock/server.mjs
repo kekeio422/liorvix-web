@@ -20,6 +20,7 @@
  * All data is synthetic. No database, no auth, no network.
  */
 import http from 'node:http';
+import crypto from 'node:crypto';
 
 import { credits, profile, resume } from './fixtures.mjs';
 import * as baseDataset from './fixtures.mjs';
@@ -563,10 +564,30 @@ async function handle(req, res) {
     sendJson(req, res, 200, { resume, processing_status: 'ready' });
     return;
   }
+  if (pathname === '/api/resume/active' && (method === 'GET' || method === 'PATCH')) {
+    const body = method === 'PATCH' ? JSON.parse((await readBody(req)).toString('utf8') || '{}') : {};
+    sendJson(req, res, 200, { resumeId: Number(body.resumeId) || resume.id, resume });
+    return;
+  }
+  if (pathname === '/api/resume/reparse' && method === 'POST') {
+    await readBody(req);
+    sendJson(req, res, 200, { resume, processing_status: 'ready' });
+    return;
+  }
   const resumeMatch = pathname.match(/^\/api\/resume\/(\d+)$/);
   if (resumeMatch) {
     if (String(resume.id) !== resumeMatch[1]) {
       sendJson(req, res, 404, { error: 'resume_not_found' });
+      return;
+    }
+    if (method === 'PATCH') {
+      const body = JSON.parse((await readBody(req)).toString('utf8') || '{}');
+      const updated = {
+        ...resume,
+        segmentation_confirmed: body.confirm === true ? true : resume.segmentation_confirmed,
+        segmentation_overrides: body.overrides || resume.segmentation_overrides || null,
+      };
+      sendJson(req, res, 200, { resume: updated });
       return;
     }
     if (method === 'DELETE') {
@@ -600,16 +621,32 @@ async function handle(req, res) {
   }
 
   if (pathname === '/api/ai/match' && method === 'GET') {
-    sendJson(req, res, 200, {
-      match: {
-        job_id: Number(url.searchParams.get('jobId')) || null,
-        match_score: 86,
-        recommendation_type: 'apply_now',
-        match_reason: '技能与岗位要求高度重合，只缺一项部署经验。',
+    const qJobId = Number(url.searchParams.get('jobId'));
+    if (qJobId) {
+      sendJson(req, res, 200, {
+        match: {
+          job_id: qJobId,
+          match_score: 86,
+          recommendation_type: 'apply_now',
+          match_reason: '技能与岗位要求高度重合，只缺一项部署经验。',
+          resume_profile_version: 1,
+        },
         resume_profile_version: 1,
-      },
+      });
+      return;
+    }
+    sendJson(req, res, 200, {
+      match: null,
+      matches: [],
+      restored: false,
       resume_profile_version: 1,
+      match_summary: null,
     });
+    return;
+  }
+  if (pathname === '/api/ai/match/feedback' && method === 'POST') {
+    await readBody(req);
+    sendJson(req, res, 200, { ok: true });
     return;
   }
   if (pathname === '/api/ai/match' && method === 'POST') {
@@ -645,8 +682,166 @@ async function handle(req, res) {
     return;
   }
 
+  if (pathname === '/api/interview/jobs' && method === 'GET') {
+    const company = (url.searchParams.get('company') || '').trim();
+    if (company) {
+      sendJson(req, res, 200, {
+        jobs: jobs.filter((j) => j.company === company).map((j) => ({ id: j.id, title: j.title, company: j.company })),
+      });
+      return;
+    }
+    const companies = Array.from(new Set(jobs.map((j) => j.company).filter(Boolean)));
+    sendJson(req, res, 200, { companies });
+    return;
+  }
+  if (pathname === '/api/interview/favorites' && method === 'GET') {
+    const favJob = jobs.find((j) => Number(j.id) === 1003) || jobs[0];
+    sendJson(req, res, 200, {
+      favorites: favJob ? [{ id: favJob.id, title: favJob.title, company: favJob.company, region: favJob.region }] : [],
+    });
+    return;
+  }
+  if (pathname === '/api/company-dna' && method === 'GET') {
+    const name = (url.searchParams.get('name') || 'Stripe').trim();
+    sendJson(req, res, 200, {
+      company: name,
+      available: true,
+      source: 'curated',
+      version: 2,
+      tagline: '重视高并发工程落地与结构化沟通深度',
+      focusAreas: [
+        { dimension: '系统设计', weight: 0.35 },
+        { dimension: '编码实践', weight: 0.35 },
+        { dimension: '行为表达', weight: 0.3 },
+      ],
+      tone: '严谨务实',
+      cultureKeywords: ['Ownership', 'Clarity', 'Reliability'],
+      signatureQuestions: ['谈谈你在生产环境中排查过最棘手的一次性能问题。'],
+    });
+    return;
+  }
+  if (pathname === '/api/interview/realtime-ticket' && method === 'POST') {
+    const raw = await readBody(req);
+    const body = raw ? JSON.parse(raw) : {};
+    sendJson(req, res, 200, {
+      ticket: 'mock-ticket-1',
+      capability: body.capability === 'tts' ? 'tts' : 'asr',
+      expiresAt: '2027-01-01T00:00:00Z',
+    });
+    return;
+  }
+  if (pathname === '/api/interview/turn-plan' && method === 'POST') {
+    await readBody(req);
+    sendJson(req, res, 200, {
+      plan: {
+        version: 1,
+        action: 'probe',
+        intentKey: 'probe.latency.metric',
+        dimension: '系统设计',
+        scenarioKey: 'distributed-cache',
+        angle: '量化延迟收益与容量评估',
+        evidenceIds: ['proj-1'],
+      },
+      token: 'mock_plan_token_0123456789abcdef',
+    });
+    return;
+  }
+  if (pathname === '/api/interview/asr' && method === 'POST') {
+    await readBody(req);
+    sendJson(req, res, 200, { text: '我们在网关层引入了多级缓存，把 p99 延迟降低了 42%。' });
+    return;
+  }
+  if (pathname === '/api/interview/tts' && method === 'POST') {
+    await readBody(req);
+    sendText(req, res, 200, '', 'audio/mpeg');
+    return;
+  }
+  if (pathname === '/api/interview/feedback' && method === 'POST') {
+    const raw = await readBody(req);
+    const body = raw ? JSON.parse(raw) : {};
+    const score = Number(body.realismScore || 8);
+    sendJson(req, res, 200, { success: true, status: score < 6 ? 'pending_review' : 'high_quality' });
+    return;
+  }
+  if (pathname === '/api/dashboard' && method === 'GET') {
+    sendJson(req, res, 200, {
+      interviews: [
+        {
+          id: 901,
+          target_company: 'Northwind Cloud',
+          mode: 'gauntlet',
+          total_rounds: 2,
+          report_grade: 'A',
+          overall_score: 88,
+          created_at: '2026-12-10T10:00:00Z',
+        },
+      ],
+    });
+    return;
+  }
+  if (pathname === '/api/dashboard/interviews/901' && method === 'GET') {
+    sendJson(req, res, 200, {
+      interview: {
+        id: 901,
+        target_company: 'Northwind Cloud',
+        mode: 'gauntlet',
+        total_rounds: 2,
+        report_grade: 'A',
+        overall_score: 88,
+        messages: [
+          { role: 'interviewer', interviewerName: 'Staff Engineer', content: '请讲一次你解决高并发瓶颈的经历。' },
+          { role: 'candidate', content: '我主导重构了异步任务队列，峰值吞吐提升 3 倍。' },
+        ],
+        report: {
+          verdict: { pass: true, grade: 'A', overallScore: 88, hireLevel: 'Strong Hire', vote: '2/2 PASS', headline: '结构清晰、指标意识强' },
+          radar: [
+            { dimension: '技术深度', score: 90, diagnosis: '能讲清锁竞争与队列背压取舍' },
+            { dimension: '系统设计', score: 86, diagnosis: '容量估算合理' },
+            { dimension: '问题拆解', score: 88, diagnosis: '定位路径严谨' },
+            { dimension: '沟通表达', score: 87, diagnosis: '重点突出' },
+            { dimension: '项目实证', score: 91, diagnosis: '量化数据充分' },
+            { dimension: '文化匹配', score: 85, diagnosis: '主动承担跨组协作' },
+          ],
+          highlights: { best: { title: '背压保护方案拆解', reason: '完整对比了令牌桶与动态并发窗口' }, mistakes: ['容量估算可以补充存储增长曲线'] },
+          actionPlan: { immediate: ['整理 2 个高可用演练案例'], practice: ['补充多区域容灾问答题'], reading: ['DDIA 第 11 章'] },
+        },
+      },
+    });
+    return;
+  }
+  if (pathname.startsWith('/vad/') && (method === 'GET' || method === 'HEAD')) {
+    sendText(req, res, 200, 'vad-ok', 'application/octet-stream');
+    return;
+  }
+
+  if (pathname === '/api/optimize/job-options' && method === 'GET') {
+    sendJson(req, res, 200, { favorites: [], applications: [] });
+    return;
+  }
+  if (pathname === '/api/jobs/search-jd' && method === 'POST') {
+    await readBody(req);
+    sendJson(req, res, 200, { success: true, matches: [], source: null, matchQuality: 'none', jdContent: '', length: 0 });
+    return;
+  }
+  if (pathname === '/api/ai/optimize' && method === 'GET') {
+    sendJson(req, res, 200, { optimizations: [] });
+    return;
+  }
   if (pathname === '/api/ai/optimize') {
     sendJson(req, res, 501, { error: 'not_implemented_in_mock', message: 'mock 不覆盖 ATS 优化，测试用不到。' });
+    return;
+  }
+  if (pathname === '/api/ai/optimize/score' && method === 'POST') {
+    await readBody(req);
+    sendJson(req, res, 200, {
+      optimization_id: 1,
+      comparison: {
+        original: { match_score: 72, score_breakdown: { ats: 70, keywords: 68, experience: 75, evidence: 72, region: 80, profile_fit: 74 } },
+        optimized: { match_score: 86, score_breakdown: { ats: 88, keywords: 89, experience: 84, evidence: 86, region: 85, profile_fit: 86 } },
+        summary: '关键词对齐度与量化表达显著提升。',
+        key_changes: ['补充 Go 与分布式任务关键词', '量化 p99 延迟优化幅度'],
+      },
+    });
     return;
   }
 
@@ -659,6 +854,59 @@ const server = http.createServer((req, res) => {
     if (!res.headersSent) sendJson(req, res, 500, { error: 'mock_internal_error' });
     else res.destroy();
   });
+});
+
+function sendWsFrame(socket, text) {
+  const payload = Buffer.from(text, 'utf8');
+  const len = payload.length;
+  const header = len < 126
+    ? Buffer.from([0x81, len])
+    : Buffer.from([0x81, 126, (len >> 8) & 0xff, len & 0xff]);
+  socket.write(Buffer.concat([header, payload]));
+}
+
+server.on('upgrade', (req, socket) => {
+  const pathname = (req.url || '/').split('?')[0];
+  if (pathname !== '/ws/interview/asr' && pathname !== '/ws/interview/tts') {
+    socket.destroy();
+    return;
+  }
+  const key = req.headers['sec-websocket-key'];
+  const protos = String(req.headers['sec-websocket-protocol'] || '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (!key) { socket.destroy(); return; }
+  const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+  const hdrs = [
+    'HTTP/1.1 101 Switching Protocols',
+    'Upgrade: websocket',
+    'Connection: Upgrade',
+    `Sec-WebSocket-Accept: ${accept}`,
+  ];
+  if (protos[0]) hdrs.push(`Sec-WebSocket-Protocol: ${protos[0]}`);
+  socket.write(hdrs.join('\r\n') + '\r\n\r\n');
+
+  if (pathname === '/ws/interview/asr') {
+    sendWsFrame(socket, JSON.stringify({ type: 'ready', provider: 'mock', language: 'zh' }));
+  }
+  socket.on('data', (chunk) => {
+    if (chunk.length < 6) return;
+    const masked = (chunk[1] & 0x80) !== 0;
+    let len = chunk[1] & 0x7f;
+    let off = 2;
+    if (len === 126 && chunk.length >= 4) { len = chunk.readUInt16BE(2); off = 4; }
+    if (!masked || chunk.length < off + 4 + len || (chunk[0] & 0x0f) !== 1) return;
+    const mask = chunk.subarray(off, off + 4);
+    const data = Buffer.alloc(len);
+    for (let i = 0; i < len; i++) data[i] = chunk[off + 4 + i] ^ mask[i % 4];
+    try {
+      const msg = JSON.parse(data.toString('utf8'));
+      if (pathname === '/ws/interview/tts' && msg.type === 'speak') {
+        sendWsFrame(socket, JSON.stringify({ type: 'done', requestId: msg.requestId }));
+      } else if (pathname === '/ws/interview/asr' && msg.type === 'commit') {
+        sendWsFrame(socket, JSON.stringify({ type: 'final', confirmedText: '我通过多级缓存降低了延迟。' }));
+      }
+    } catch {}
+  });
+  socket.on('error', () => {});
 });
 
 server.on('clientError', (error, socket) => {

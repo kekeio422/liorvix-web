@@ -256,6 +256,8 @@
         </div>
       </div>
 
+      <div class="ats-ws" id="atsWorkspace"></div>
+
       <div class="card" id="atsBox">
         <div class="tbar">
           <label class="search">
@@ -315,6 +317,7 @@
         </div>
       </div>
 
+      <div id="mockSetup"></div>
       <div class="card" id="mockBox">
         <div class="tbar">
           <label class="search">
@@ -517,6 +520,8 @@
         </div>
       </div>
       <div class="card">
+        <div class="res-up-status" id="resUploadStatus" hidden></div>
+        <div class="res-seg-panel" id="resSegPanel" hidden></div>
         <div class="foldbar" id="foldBar"></div>
         <div class="rlist2" id="resList"></div>
         <div class="rdrop" id="dropZone">拖拽 pdf / docx 到这里，或点击选择文件</div>
@@ -858,8 +863,17 @@
       </div>
     </header>
     <div class="rishot">
-      <span>真实接口 · 2 题文字作答</span>
+      <span id="riRoundPill">第 1/1 轮</span>
+      <span id="riVoicePill">实时双工语音</span>
       <span id="riSession">会话未建立</span>
+    </div>
+    <div class="ri-stage-bar">
+      <div class="ri-asr-live" id="riAsrLive">正在初始化语音通道…</div>
+      <div class="ri-meter"><i id="riMicBar"></i></div>
+      <div class="ri-cam-wrap" id="riCamWrap" hidden>
+        <video id="riCamVideo" autoplay muted playsinline></video>
+        <span>本地预览</span>
+      </div>
     </div>
     <div class="richat" id="riChat" role="log" aria-live="polite" aria-label="面试对话"></div>
     <div class="riq" id="riQBox">
@@ -867,11 +881,15 @@
       <p id="riQ">正在联系面试官…</p>
     </div>
     <div class="rianswer" id="riAnsBox">
-      <textarea id="riText" rows="3" placeholder="先用文字作答，面试官会根据你的回答继续追问…（Ctrl + Enter 发送）" aria-label="你的回答"></textarea>
+      <textarea id="riText" rows="2" placeholder="直接语音回答，或在此补充/修改文字后发送…（Ctrl + Enter）" aria-label="你的回答"></textarea>
       <div class="ribtns">
-        <span class="rihint" id="riHint">等面试官把问题说完…</span>
+        <span class="rihint" id="riHint">支持随时打断 · 实时字幕 80ms 同步</span>
+        <button class="btn-ghost" type="button" data-ri-interrupt id="riInterrupt" hidden>打断面试官</button>
+        <button class="btn-ghost" type="button" data-ri-mute id="riMuteBtn" disabled>静音</button>
+        <button class="btn-lime" type="button" data-ri-commit id="riVoiceCommit" disabled>提交语音回答</button>
+        <button class="btn-lime" type="button" data-ri-nextround id="riNextRound" hidden>进入下一轮</button>
         <button class="btn-ghost" type="button" data-riend id="riEnd">结束面试</button>
-        <button class="btn-dark" type="button" id="riSend" disabled>发送回答</button>
+        <button class="btn-dark" type="button" id="riSend" disabled>发送文字</button>
       </div>
     </div>
     <div class="ristatus" id="riStatus" role="status" aria-live="polite">正在建立会话…</div>

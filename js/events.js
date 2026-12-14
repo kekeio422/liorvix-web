@@ -19,19 +19,24 @@ import { renderJobs, loadMoreJobs, toggleFold } from './jobs.js';
 import { getJobCtx, jdFocusables, openJob, closeJob, reloadJobDetail } from './detail.js';
 import {
   getAtsOpt, startOpt, saveRealOpt, closeDirty, keepOrigOpt,
-  requestExit, toggleChange, discardOpt, openRunner,
+  requestExit, toggleChange, discardOpt, openRunner, cancelRealOpt, runAtsScore, exportCurrentAts,
 } from './ats.js';
+import { handleAtsWorkspaceClick } from './ats-workspace.js';
 import {
   getRealInterview, openRealInterview, closeRealInterview, sendRealAnswer, endRealInterview,
+  commitVoiceAnswer, interruptInterviewer, toggleMockMute, nextGauntletRound,
 } from './mock.js';
+import { handleMockSetupClick } from './mock-setup.js';
 import {
   setResFilter, renderRes, openPv, closePv, getPvCtx, closeFm, pickFmFolder, confirmFmOk,
   askFolderNew, askFolderRename, askFolderDel, askResMove, askResRename, askResDel, initFolderDrag,
 } from './resume.js';
+import { openSegPanel, handleSegPanelClick } from './resume-seg.js';
 import { upRun } from './me.js';
 import {
   startMatch, cancelMatch, explainMatchPending, toggleMatchFilter,
   toggleMatchBreakdown, setMatchLimit, matchToggleSave, matchQueue,
+  toggleMatchSelect, clearMatchSelection, startBatchMatch, submitMatchFeedback,
 } from './match.js';
 
 function closeFloating() {
@@ -79,6 +84,12 @@ function handleMainClick(e) {
     if (sc2) sc2.scrollTop = 0;
     return;
   }
+  if (handleAtsWorkspaceClick(e)) return;
+  if (handleMockSetupClick(e)) return;
+  if (e.target.closest('[data-ats-cancel]')) { cancelRealOpt(); return; }
+  if (e.target.closest('[data-ats-score]')) { runAtsScore(); return; }
+  const atsExp = e.target.closest('[data-ats-export]');
+  if (atsExp) { exportCurrentAts(atsExp.dataset.atsExport); return; }
   const cvt = e.target.closest('[data-cvh]');
   if (cvt) { toggleChange(parseInt(cvt.dataset.cvh, 10)); return; }
   if (e.target.closest('[data-dvclose]')) { closeDirty(); return; }
@@ -101,7 +112,7 @@ function handleMainClick(e) {
   if (e.target.closest('[data-mcancel]')) { cancelMatch(); return; }
   const mexpl = e.target.closest('[data-mexplain]');
   if (mexpl) { if (!mexpl.disabled) explainMatchPending(); return; }
-  if (e.target.closest('[data-mretry]')) { startMatch(); return; }
+  if (e.target.closest('[data-mretry]')) { startMatch({ refresh: true }); return; }
   const mf = e.target.closest('[data-mf]');
   if (mf) { toggleMatchFilter(mf.dataset.mf, mf.dataset.mv); return; }
   const mbrk = e.target.closest('[data-mbrk]');
@@ -110,10 +121,24 @@ function handleMainClick(e) {
   if (mfav) { matchToggleSave(mfav); return; }
   const mats = e.target.closest('[data-mats]');
   if (mats) { matchQueue('ats', mats); return; }
+  const mgoAts = e.target.closest('[data-mgo-ats]');
+  if (mgoAts) { matchQueue('ats', mgoAts, true); return; }
   const mmock = e.target.closest('[data-mmock]');
   if (mmock) { matchQueue('mock', mmock); return; }
   const mopen = e.target.closest('[data-mopen]');
   if (mopen) { openJob(mopen.dataset.mopen, mopen); return; }
+  const mfb = e.target.closest('[data-mfb]');
+  if (mfb) { submitMatchFeedback(mfb); return; }
+  if (e.target.closest('[data-mbatch-clear]')) { clearMatchSelection(); return; }
+  if (e.target.closest('[data-mbatch-run]')) { startBatchMatch(); return; }
+  const msel = e.target.closest('[data-msel]');
+  if (msel) { toggleMatchSelect(msel.dataset.msel); return; }
+
+  const guestUnlock = e.target.closest('[data-guest-unlock]');
+  if (guestUnlock) {
+    requireAuth({ type: 'jobs_more' }, '登录后即可浏览全部在招岗位，解锁不限量翻页与精准筛选');
+    return;
+  }
 
   const more = e.target.closest('[data-more]');
   if (more) {
@@ -121,6 +146,11 @@ function handleMainClick(e) {
     more.disabled = true;
     more.textContent = '加载中…';
     loadMoreJobs().then((res) => {
+      if (res && res.guestCapped) {
+        requireAuth({ type: 'jobs_more' }, '已达游客 20 条预览上限，登录后即可解锁全部岗位');
+        renderJobs();
+        return;
+      }
       if (!res || !res.added) toast('没有更多岗位了');
       renderJobs();
     }).catch(() => {
@@ -280,7 +310,16 @@ function handleMainClick(e) {
   }
 
   const seg = e.target.closest('#seg button');
-  if (seg) { S.tab = seg.dataset.tab; renderJobs(); return; }
+  if (seg) {
+    const nextTab = seg.dataset.tab;
+    if (nextTab !== 'all' && isGuestSession()) {
+      requireAuth({ type: 'view', view: 'jobs' }, '登录后即可查看你的收藏与已优化岗位');
+      return;
+    }
+    S.tab = nextTab;
+    renderJobs();
+    return;
+  }
 
   const run = e.target.closest('[data-run]');
   if (run) {
@@ -343,7 +382,7 @@ function handleMainClick(e) {
   if (e.target.closest('[data-delok]')) { confirmDel(); return; }
 
   const riStart = e.target.closest('[data-ristart]');
-  if (riStart) { openRealInterview(riStart.dataset.k || state.runCtx.mock); return; }
+  if (riStart) { openRealInterview(riStart.dataset.ristart || riStart.dataset.k || state.runCtx.mock); return; }
   if (e.target.closest('[data-riclose]')) { closeRealInterview(); return; }
   if (e.target.closest('[data-riagain]')) {
     const curRi = getRealInterview();
@@ -353,6 +392,10 @@ function handleMainClick(e) {
     return;
   }
   if (e.target.closest('#riSend')) { sendRealAnswer(); return; }
+  if (e.target.closest('[data-ri-commit]')) { commitVoiceAnswer(); return; }
+  if (e.target.closest('[data-ri-interrupt]')) { interruptInterviewer(); return; }
+  if (e.target.closest('[data-ri-mute]')) { toggleMockMute(); return; }
+  if (e.target.closest('[data-ri-nextround]')) { nextGauntletRound(); return; }
   if (e.target.closest('[data-riend]')) { endRealInterview(); return; }
 
   const swl = e.target.closest('[data-sw]');
@@ -384,7 +427,52 @@ function handleMainClick(e) {
   if (!e.target.closest('#sortPop') && !e.target.closest('#sortBtn')) $('#sortPop').classList.remove('on');
 }
 
+function activateResumeItem(it) {
+  if (!it) return;
+  state.resCur = it.id;
+  lsSet(K_RES_CUR, state.resCur);
+  renderRes();
+  toast('ATS 会用「' + it.name + '」');
+  if (it.realId && window.LXR && typeof window.LXR.setActiveResume === 'function') {
+    window.LXR.setActiveResume(it.realId).then(() => {
+      renderRes();
+    }).catch((error) => {
+      toast((error && (error.serverMessage || error.message)) || '切换主简历失败，请稍后重试');
+    });
+  }
+}
+
 function handleResumeClick(e) {
+  if (handleSegPanelClick(e)) return;
+  const rconfirm = e.target.closest('[data-rconfirm]');
+  if (rconfirm) { openSegPanel(rconfirm.dataset.rconfirm); return; }
+  const rreparse = e.target.closest('[data-rreparse]');
+  if (rreparse) {
+    const rid = rreparse.dataset.rreparse;
+    if (!window.LXR || typeof window.LXR.reparseResume !== 'function') return;
+    rreparse.disabled = true;
+    rreparse.textContent = '解析中…';
+    window.LXR.reparseResume(rid).then(() => {
+      renderRes();
+      toast('已重新触发简历解析');
+      if (window.LXR.waitForResume) {
+        return window.LXR.waitForResume(rid).then((res) => {
+          return window.LXR.resumes().then(() => {
+            renderRes();
+            if (res && (res.processing_status === 'needs_confirmation' || res.segmentation_confirmed !== true)) {
+              openSegPanel(rid);
+            }
+          });
+        });
+      }
+      return null;
+    }).catch((error) => {
+      rreparse.disabled = false;
+      rreparse.textContent = '重解析';
+      toast((error && (error.serverMessage || error.message)) || '重解析失败，请稍后重试');
+    });
+    return;
+  }
   const rf = e.target.closest('#foldBar [data-rf]');
   if (rf) { setResFilter(rf.dataset.rf); renderRes(); return; }
   if (e.target.closest('[data-fnew]')) { askFolderNew(); return; }
@@ -395,18 +483,15 @@ function handleResumeClick(e) {
   if (e.target.closest('[data-pvclose]')) { closePv(); return; }
   if (e.target.closest('[data-pvuse]') && getPvCtx()) {
     const it0 = resById(getPvCtx().id); if (!it0) return;
-    state.resCur = it0.id; lsSet(K_RES_CUR, state.resCur);
+    activateResumeItem(it0);
     $('#pvUse').style.display = 'none';
-    renderRes();
     const ps = $('#pvSub');
     if (ps && !ps.querySelector('.pvcur')) ps.insertAdjacentHTML('beforeend', '<span class="pvcur">ATS 使用中</span>');
-    toast('ATS 会用「' + it0.name + '」');
     return;
   }
   const ruse = e.target.closest('[data-ruse]');
   if (ruse) {
-    state.resCur = ruse.dataset.ruse; lsSet(K_RES_CUR, state.resCur); renderRes();
-    const u = resById(state.resCur); toast('ATS 会用「' + (u ? u.name : '') + '」');
+    activateResumeItem(resById(ruse.dataset.ruse));
     return;
   }
   const rmv = e.target.closest('[data-rmove]');
