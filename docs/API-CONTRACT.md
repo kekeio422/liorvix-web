@@ -10,14 +10,16 @@
 
 ### 1.1 网络形态
 
-同源。浏览器只访问 `http://127.0.0.1:5300`（生产是工作台域名），`server.mjs` 把下面三类
-路径反代到 `API_ORIGIN`（默认 `http://127.0.0.1:5200`，即旧 Next 站）：
+同源。浏览器只访问 `http://127.0.0.1:5300`（生产是工作台域名），`server.mjs` 将以下路径反代到 `API_ORIGIN`（默认 `http://127.0.0.1:5200`，即后端 Next.js + 自定义 WS 服务）：
 
 | 路径 | 转发目标 | 说明 |
 | --- | --- | --- |
-| `/api/*` | 旧 Next | 全部数据接口 |
-| `/auth/callback`、`/auth/callback/*` | 旧 Next | OAuth / 邮件链接的回跳页（页面在旧站，登录态写回本 origin 的 localStorage） |
-| `/_next/*` | 旧 Next | 上述页面的 JS/CSS；只允许 `GET`/`HEAD`，10s 超时，失败 `502 next_assets_unavailable` |
+| `/api/*` | 后端服务 | 全部数据接口（SSE 需禁用缓冲、`accept-encoding: identity`） |
+| `/auth/callback`、`/auth/callback/*` | 后端服务 | OAuth / 邮件链接的回跳页（登录态写回本 origin 的 localStorage） |
+| `/admin`、`/admin/*` | 后端服务 | 运营后台（Stage 6 接入，透传 `Cookie` / `Set-Cookie`，独立管理员会话） |
+| `/_next/*` | 后端服务 | 上述页面（`/admin/*`、`/auth/callback`）的 JS/CSS；只允许 `GET`/`HEAD` |
+| `/ws/interview/asr`、`/ws/interview/tts` | 后端自定义 WS 服务 | 全真语音面试 WebSocket 双向代理（`upgrade` 握手，Stage 5 接入；仅带一次性 ticket，不传长期 token） |
+| `/vad/*` | 后端静态资源 | Silero v5 ONNX 模型与 WASM 文件（Stage 5 接入） |
 
 `/login` 由本仓库的 `login.html` 直接提供，不再反代。
 
@@ -26,17 +28,13 @@
 
 ### 1.2 鉴权
 
-- token 存在 `localStorage['liorvix.auth.session.v1']`，由本仓库的 `login.html`（密码登录 /
-  验证码登录）或旧站 `/auth/callback`（OAuth、邮件链接）写入，格式 `{ access_token, ... }`。
-- `bridge.js` 的 `token()` 在 `localhost` / `127.0.0.1` 上**不发送** Bearer（本地开发
-  直接用旧站的匿名/本地鉴权）；其它 host 上带 `Authorization: Bearer <access_token>`。
-- 401 时 `bridge.js` 整页跳到 `loginBase + '/login?next=<本页>'`；`login.html` 只接受站内
-  相对路径回跳（`/login` 自身会被忽略），登录成功 `location.replace(next)`。
-- 过期会话：`login.html` 读 session 时会检查 `expires_at`，过期即丢弃，避免
-  「401 → /login?next= → 又跳回上一页」的死循环。
-- 服务端允许登录的来源白名单由**旧站进程**的环境变量 `WORKSPACE_ALLOWED_ORIGINS`
-  控制（逗号分隔；默认含 `http://127.0.0.1:5300` / `http://localhost:5300`）。
-  新前端改域名后必须同步这个变量，否则登录回跳会被拒。
+> 完整四级角色权限矩阵、缓存隔离与全量接口审计见根仓 [docs/full-stack-architecture-spec.md](../../docs/full-stack-architecture-spec.md) §1。
+
+- token 存在 `localStorage['liorvix.auth.session.v1']`，由工作台弹窗 `#authMask`（邮箱 OTP / OAuth）、`login.html`（密码登录 / 注册 / OTP / 重置）或 `/auth/callback` 写入，格式 `{ access_token, ... }`。
+- **单一真相源与 Bearer 策略**：`bridge.js` 以 `GET /api/auth/me` 返回的 `authenticated` 为唯一登录态真相源，**所有环境（含 `localhost` / `127.0.0.1`）均按有效 session 发送 `Authorization: Bearer <access_token>`**；若 `/api/auth/me` 返回 `authenticated: false`，前端必须立即清除过期的本地会话与用户缓存（`lrx_app_*` 按 `userId` 隔离）。
+- **401 处理**：工作台内遇到未登录拦截或 `401 AUTH_REQUIRED`，优先清空本地失效态并打开 `#authMask`（保存 `pendingAction`，登录后自动续跑）；独立登录页 `/login?next=<本页>` 只接受站内相对路径回跳（`/login` 自身会被忽略），登录成功 `location.replace(next)`。
+- **过期会话**：`login.html` 与 `bridge.js` 均以服务端 `/api/auth/me` 及 `expires_at` 校验会话有效性，过期即丢弃，避免「401 → /login?next= → 又跳回上一页」的死循环。
+- 服务端允许登录的来源白名单由**后端进程**的环境变量 `WORKSPACE_ALLOWED_ORIGINS` 控制（逗号分隔；默认含 `http://127.0.0.1:5300` / `http://localhost:5300`）。新前端改域名后必须同步这个变量，否则登录回跳会被拒。
 
 ### 1.3 错误信封
 

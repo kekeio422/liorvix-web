@@ -27,6 +27,8 @@
  */
 import http from 'node:http';
 import https from 'node:https';
+import net from 'node:net';
+import tls from 'node:tls';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -92,6 +94,8 @@ function isProxyPath(pathname) {
   return (
     pathname === '/api' ||
     pathname.startsWith('/api/') ||
+    pathname === '/admin' ||
+    pathname.startsWith('/admin/') ||
     // OAuth 回跳页仍是上游的 Next 页面；它由浏览器端 supabase-js 写 localStorage，
     // 所以按同源反代过去，登录态才会落在本站 origin 上。
     pathname === '/auth/callback' ||
@@ -104,6 +108,14 @@ function isProxyPath(pathname) {
 // we proxy them; without this the callback page is an unstyled shell.
 function isNextAssetPath(pathname) {
   return pathname === '/_next' || pathname.startsWith('/_next/');
+}
+
+function isVadAssetPath(pathname) {
+  return pathname === '/vad' || pathname.startsWith('/vad/');
+}
+
+function isWsProxyPath(pathname) {
+  return pathname === '/ws/interview/asr' || pathname === '/ws/interview/tts';
 }
 
 // Only these are public. Everything else in this directory (server.mjs,
@@ -348,7 +360,7 @@ const server = http.createServer((req, res) => {
     proxy(req, res);
     return;
   }
-  if (isNextAssetPath(pathname)) {
+  if (isNextAssetPath(pathname) || isVadAssetPath(pathname)) {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.setHeader('Allow', 'GET, HEAD');
       sendJson(res, 405, { error: 'method_not_allowed', allow: ['GET', 'HEAD'] });
@@ -370,6 +382,91 @@ const server = http.createServer((req, res) => {
   });
 });
 
+server.on('upgrade', (req, clientSocket, head) => {
+  const pathname = (req.url || '/').split('?')[0].split('#')[0];
+  if (!isWsProxyPath(pathname)) {
+    clientSocket.write('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
+    clientSocket.destroy();
+    return;
+  }
+
+  const upstreamPort = Number(UPSTREAM_PORT);
+  const upstreamSocket = UPSTREAM.protocol === 'https:'
+    ? tls.connect({
+      host: UPSTREAM.hostname,
+      port: upstreamPort,
+      servername: UPSTREAM.hostname,
+    })
+    : net.connect({ host: UPSTREAM.hostname, port: upstreamPort });
+
+  const closeBoth = () => {
+    if (!upstreamSocket.destroyed) upstreamSocket.destroy();
+    if (!clientSocket.destroyed) clientSocket.destroy();
+  };
+
+  upstreamSocket.on('error', () => {
+    if (clientSocket.writable) {
+      clientSocket.write('HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n');
+    }
+    closeBoth();
+  });
+  clientSocket.on('error', closeBoth);
+  clientSocket.on('close', () => {
+    if (!upstreamSocket.destroyed) upstreamSocket.destroy();
+  });
+  upstreamSocket.on('close', () => {
+    if (!clientSocket.destroyed) clientSocket.destroy();
+  });
+
+  upstreamSocket.once('connect', () => {
+    upstreamSocket.setNoDelay(true);
+    clientSocket.setNoDelay(true);
+
+    const lines = [`GET ${req.url || '/'} HTTP/1.1`];
+    const headers = req.headers || {};
+    const remote = clientSocket.remoteAddress || '';
+    const forwardedFor = headers['x-forwarded-for']
+      ? `${headers['x-forwarded-for']}, ${remote}`
+      : String(remote);
+
+    let sawHost = false;
+    let sawFwdFor = false;
+    let sawFwdProto = false;
+    let sawFwdHost = false;
+
+    for (let i = 0; i < req.rawHeaders.length; i += 2) {
+      const name = req.rawHeaders[i];
+      const value = req.rawHeaders[i + 1];
+      const lower = name.toLowerCase();
+      if (lower === 'host') {
+        lines.push(`Host: ${UPSTREAM.host}`);
+        sawHost = true;
+      } else if (lower === 'x-forwarded-for') {
+        lines.push(`${name}: ${forwardedFor}`);
+        sawFwdFor = true;
+      } else if (lower === 'x-forwarded-proto') {
+        lines.push(`${name}: ${value}`);
+        sawFwdProto = true;
+      } else if (lower === 'x-forwarded-host') {
+        lines.push(`${name}: ${value}`);
+        sawFwdHost = true;
+      } else {
+        lines.push(`${name}: ${value}`);
+      }
+    }
+    if (!sawHost) lines.push(`Host: ${UPSTREAM.host}`);
+    if (!sawFwdFor && forwardedFor) lines.push(`X-Forwarded-For: ${forwardedFor}`);
+    if (!sawFwdProto) lines.push('X-Forwarded-Proto: http');
+    if (!sawFwdHost) lines.push(`X-Forwarded-Host: ${headers.host || `${HOST}:${PORT}`}`);
+
+    upstreamSocket.write(lines.join('\r\n') + '\r\n\r\n');
+    if (head && head.length > 0) upstreamSocket.write(head);
+
+    upstreamSocket.pipe(clientSocket);
+    clientSocket.pipe(upstreamSocket);
+  });
+});
+
 server.on('clientError', (error, socket) => {
   if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
 });
@@ -377,8 +474,9 @@ server.on('clientError', (error, socket) => {
 server.listen(PORT, HOST, () => {
   console.log(`[workspace] static  http://${HOST}:${PORT}/`);
   console.log(`[workspace] root    ${ROOT}`);
-  console.log(`[workspace] api     /api/* /auth/callback -> ${API_ORIGIN}`);
-  console.log(`[workspace] assets  /_next/* (GET/HEAD, ${NEXT_ASSET_TIMEOUT_MS}ms) -> ${API_ORIGIN}`);
+  console.log(`[workspace] api     /api/* /admin/* /auth/callback -> ${API_ORIGIN}`);
+  console.log(`[workspace] assets  /_next/* /vad/* (GET/HEAD, ${NEXT_ASSET_TIMEOUT_MS}ms) -> ${API_ORIGIN}`);
+  console.log(`[workspace] ws      /ws/interview/{asr,tts} -> ${API_ORIGIN}`);
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
