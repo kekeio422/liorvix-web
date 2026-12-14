@@ -1,7 +1,7 @@
 #
 # Liorvix workspace —— 独立静态站 + API 反向代理（零依赖 Node 服务）
 #
-# 构建（在 workspace-app 目录，上下文就是本目录）：
+# 构建（在 liorvix-web 目录，上下文就是本目录）：
 #   docker build -t liorvix-workspace:local .
 #
 # 运行：

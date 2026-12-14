@@ -124,9 +124,11 @@ $env:PORT=5300; $env:API_ORIGIN='https://app.example.com'; node server.mjs
 ## 生产部署建议
 
 推荐**同域**部署，让反向代理把路径分开，而不是让浏览器跨域。
-完整方案（拓扑对比、可直接复制的 nginx/systemd、SSE、缓存、OAuth、回滚、验收清单）
-见旧仓库 `docs/workspace-app-deploy.md`（`D:\UserFiles\Desktop\rising path项目`）；
-本仓库保留可复制的模板在 [`deploy/`](./deploy/README.md)。最小骨架：
+完整方案（拓扑对比、可直接复制的 nginx/systemd、SSE、缓存、OAuth、回滚）
+见 [`deploy/README.md`](./deploy/README.md)，上线逐项勾选见
+[`deploy/CHECKLIST.md`](./deploy/CHECKLIST.md)。两仓两条线：后端在 `/opt/liorvix`
+（`liorvix.service`，生产 `:5000`），本仓库在 `/opt/liorvix-web`（零构建）。
+最小骨架（生产端口 5000；本地 dev 是 5200）：
 
 ```nginx
 server {
@@ -144,17 +146,20 @@ server {
 
   # 旧 Next 站的 API 与 OAuth 回跳页资源
   location /api/ {
-    proxy_pass http://127.0.0.1:5200;
+    proxy_pass http://127.0.0.1:5000;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_buffering off;           # SSE 前提
     proxy_read_timeout 3600s;
   }
   location /auth/callback {
-    proxy_pass http://127.0.0.1:5200;   # OAuth 回跳仍由旧站页面承接
+    proxy_pass http://127.0.0.1:5000;   # OAuth 回跳仍由旧站页面承接
   }
   location /_next/ {
-    proxy_pass http://127.0.0.1:5200;
+    proxy_pass http://127.0.0.1:5000;
+  }
+  location /admin/ {
+    proxy_pass http://127.0.0.1:5000;   # 运营后台（Next 页面）
   }
 }
 ```

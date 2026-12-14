@@ -1,8 +1,8 @@
 # =============================================================================
-# Liorvix 工作台 —— 独立静态站 + /api、/login 反向代理（node server.mjs）
+# Liorvix 工作台（liorvix-web）—— 独立静态站 + /api、/admin、/login 反向代理（node server.mjs）
 #
 # 安装：
-#   sudo install -m 0644 workspace-app/deploy/liorvix-workspace.service \
+#   sudo install -m 0644 /opt/liorvix-web/deploy/liorvix-workspace.service \
 #        /etc/systemd/system/liorvix-workspace.service
 #   sudo systemctl daemon-reload
 #   sudo systemctl enable --now liorvix-workspace.service
@@ -10,12 +10,12 @@
 #
 # 使用前提与边界：
 # - 5300 只监听 127.0.0.1，由 nginx 对外；不要直接把 5300 暴露到公网。
-# - 与 nginx「静态直出」形态二选一：nginx 直接读 workspace-app 时，本服务不是必需。
+# - 与 nginx「静态直出」形态二选一：nginx 直接读 liorvix-web 时，本服务不是必需。
 #   两种都用时，nginx 只把 `/` 反代到 5300（见 deploy/nginx.conf 文件末尾），
 #   不要再用 nginx 直接服务同一批静态文件。
 # - API_ORIGIN 指向生产 Next（liorvix.service，默认 5000）；本地 dev 是 5200。
 #   本地调试不需要本 unit，直接：
-#     cd workspace-app && PORT=5300 API_ORIGIN=http://127.0.0.1:5200 node server.mjs
+#     cd liorvix-web && PORT=5300 API_ORIGIN=http://127.0.0.1:5200 node server.mjs
 # - 环境变量优先级：EnvironmentFile 里的同名变量覆盖下面的 Environment=。
 #   环境文件不要进 git（里面有密钥/端口）。
 # - server.mjs 零依赖、无构建步骤；更新 = 替换文件 + restart。
@@ -23,7 +23,7 @@
 
 [Unit]
 Description=Liorvix workspace (standalone static site + API proxy)
-Documentation=file:///opt/liorvix/docs/workspace-app-deploy.md
+Documentation=file:///opt/liorvix-web/deploy/README.md
 After=network-online.target
 Wants=network-online.target
 # 不 Wants/Requires liorvix.service：旧站挂掉时工作台仍应能启动并返回 502 JSON
@@ -33,7 +33,7 @@ Wants=network-online.target
 Type=simple
 User=www-data
 Group=www-data
-WorkingDirectory=/opt/liorvix/workspace-app
+WorkingDirectory=/opt/liorvix-web
 
 Environment=NODE_ENV=production
 Environment=HOST=127.0.0.1
@@ -55,7 +55,7 @@ KillSignal=SIGTERM
 
 # ---- 加固 ----
 # 静态服务只读文件、只监听端口，不需要写盘、不需要任何 capability。
-# ProtectSystem=strict 让整个文件系统只读，workspace-app 的「读」不受影响，
+# ProtectSystem=strict 让整个文件系统只读，liorvix-web 的「读」不受影响，
 # 因此这里不需要 ReadWritePaths。
 NoNewPrivileges=true
 ProtectSystem=strict

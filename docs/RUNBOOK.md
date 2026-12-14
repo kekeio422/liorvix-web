@@ -151,7 +151,12 @@ node scripts/preflight.mjs
 
 - 生产部署形态、nginx / systemd / SSE / 缓存 / 回滚 / 验收清单：
   [`deploy/README.md`](../deploy/README.md)。
-- 推荐**同域**部署：nginx 把 `/` 给 5300，`/api/`、`/auth/callback`、`/_next/` 给旧站；
+- 上线逐项勾选（配置 / 发布 / 验收 / 回滚 / 已知风险）：[`deploy/CHECKLIST.md`](../deploy/CHECKLIST.md)。
+- 两个仓库两条线：后端在 `/opt/liorvix`（`liorvix.service`，生产 `:5000`，用
+  `liorvix-deploy` / `liorvix-rollback`）；本仓库在 `/opt/liorvix-web`（nginx 直出或
+  `liorvix-workspace.service` 跑 `:5300`），发布 = `git pull --ff-only`，零构建。
+- 推荐**同域**部署：nginx 把 `/` 给 5300 或静态目录，`/api/`、`/auth/callback`、`/_next/`、
+  `/admin/`、`/logo.svg`、`/favicon.ico` 给后端；
   `/login` 由 5300（或 nginx 静态）直接给 `login.html`，不要再反代旧站。
   `/api/` 段必须 `proxy_buffering off` + 足够长的 `proxy_read_timeout`（面试 SSE）。
 - 旧仓库与新仓库的边界及总纲说明：旧仓库 `docs/MASTER-PLAN.md` §0.1。
