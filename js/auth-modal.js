@@ -40,15 +40,34 @@ function resetModalCaptcha(autoVerify) {
   } catch (e) { amCaptchaState = 'idle'; }
 }
 
+function syncModalOAuth(providers) {
+  if (!providers) return;
+  let visibleCount = 0;
+  $$('#authMask [data-am-oauth]').forEach((btn) => {
+    const p = btn.getAttribute('data-am-oauth');
+    const disabled = Boolean(p && providers[p] === false);
+    btn.hidden = disabled;
+    if (!disabled) visibleCount += 1;
+  });
+  const wrap = $('#authMask .am-oauth');
+  if (wrap) {
+    wrap.hidden = visibleCount === 0;
+    wrap.style.gridTemplateColumns = visibleCount === 1 ? '1fr' : '';
+  }
+  const sep = $('#authMask .am-or');
+  if (sep) sep.hidden = visibleCount === 0;
+}
+
 function prepareModalCaptcha() {
   const wrap = $('#amCaptchaWrap');
   const loadCfg = window.LXR && typeof window.LXR.loadAuthConfig === 'function'
     ? window.LXR.loadAuthConfig()
     : Promise.resolve(null);
   return loadCfg.then((cfg) => {
+    if (cfg && cfg.providers) syncModalOAuth(cfg.providers);
     const enabled = Boolean(cfg && cfg.captchaEnabled);
     if (wrap) wrap.hidden = !enabled;
-    if (enabled && !amCaptchaToken && amCaptchaState !== 'verifying') resetModalCaptcha(true);
+    if (enabled && !amCaptchaToken && amCaptchaState !== 'verifying') resetModalCaptcha(false);
     return enabled;
   }).catch(() => {
     if (wrap) wrap.hidden = true;
@@ -93,50 +112,22 @@ function readPendingAction() {
 
 export function savePendingAction(action) {
   if (!action || !action.type) return;
-  try {
-    sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ...action, savedAt: Date.now() }));
-  } catch (e) {}
+  try { sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ...action, savedAt: Date.now() })); } catch (e) {}
 }
 
-export function clearPendingAction() {
-  try { sessionStorage.removeItem(PENDING_KEY); } catch (e) {}
-}
+export function clearPendingAction() { try { sessionStorage.removeItem(PENDING_KEY); } catch (e) {} }
 
 export function resumePendingAction(handlers) {
   const action = readPendingAction();
   clearPendingAction();
   if (!action || !handlers) return false;
-  if (action.type === 'save' && action.k && handlers.toggleSaved) {
-    handlers.toggleSaved(action.k, action.id);
-    toast('已登录，已为你自动收藏该岗位');
-    return true;
-  }
-  if (action.type === 'ats' && action.k && handlers.openAts) {
-    handlers.openAts(action.k);
-    return true;
-  }
-  if (action.type === 'mock' && action.k && handlers.openMock) {
-    handlers.openMock(action.k);
-    return true;
-  }
-  if (action.type === 'match') {
-    go('match');
-    if (handlers.startMatch) handlers.startMatch();
-    return true;
-  }
-  if (action.type === 'resume') {
-    go('resume');
-    return true;
-  }
-  if (action.type === 'view' && action.view) {
-    go(action.view);
-    return true;
-  }
-  if (action.type === 'jobs_more') {
-    if (handlers.unlockJobs) handlers.unlockJobs();
-    toast('已登录，已为你解锁全部岗位');
-    return true;
-  }
+  if (action.type === 'save' && action.k && handlers.toggleSaved) { handlers.toggleSaved(action.k, action.id); toast('已登录，已为你自动收藏该岗位'); return true; }
+  if (action.type === 'ats' && action.k && handlers.openAts) { handlers.openAts(action.k); return true; }
+  if (action.type === 'mock' && action.k && handlers.openMock) { handlers.openMock(action.k); return true; }
+  if (action.type === 'match') { go('match'); if (handlers.startMatch) handlers.startMatch(); return true; }
+  if (action.type === 'resume') { go('resume'); return true; }
+  if (action.type === 'view' && action.view) { go(action.view); return true; }
+  if (action.type === 'jobs_more') { if (handlers.unlockJobs) handlers.unlockJobs(); toast('已登录，已为你解锁全部岗位'); return true; }
   return false;
 }
 
@@ -295,14 +286,17 @@ export function initAuthModal(onAuthenticated) {
     prepareModalCaptcha().then((captchaEnabled) => {
       if (!captchaEnabled) return null;
       if (amCaptchaToken) return amCaptchaToken;
-      setMsg('正在完成人机验证…', false);
-      return waitForModalCaptcha(6000);
+      if (amCaptchaState === 'verifying') {
+        setMsg('正在完成人机验证…', false);
+        return waitForModalCaptcha(8000);
+      }
+      return null;
     }).then((captchaToken) => {
       const wrap = $('#amCaptchaWrap');
       const needsCaptcha = Boolean(wrap && !wrap.hidden);
       if (needsCaptcha && !captchaToken) {
         if (sendBtn) sendBtn.disabled = false;
-        setMsg('请先勾选上方人机验证框后再获取验证码', true);
+        setMsg('请先勾选上方「我不是机器人」完成人机验证', true);
         return null;
       }
       if (!window.LXR || typeof window.LXR.sendOtp !== 'function') {
@@ -313,7 +307,7 @@ export function initAuthModal(onAuthenticated) {
       if (sendBtn) sendBtn.disabled = false;
       if (!res) return;
       if (!res.ok) {
-        resetModalCaptcha(true);
+        resetModalCaptcha(false);
         setMsg((res.data && res.data.error) || '验证码发送失败，请稍后重试', true);
         return;
       }
@@ -327,7 +321,7 @@ export function initAuthModal(onAuthenticated) {
       startCooldown(60);
     }).catch(() => {
       if (sendBtn) sendBtn.disabled = false;
-      resetModalCaptcha(true);
+      resetModalCaptcha(false);
       setMsg('网络异常，请稍后重试', true);
     });
   };

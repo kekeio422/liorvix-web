@@ -803,8 +803,8 @@
     });
   }
   function ensureCaptcha(){
+    /* 等待用户主动勾选「我不是机器人」，不再自动静默触发验证 */
     if (!captchaOn || !widget || captchaPayload) return;
-    try { widget.reset(); widget.verify(); } catch (e) {}
   }
   function captchaToken(){
     return captchaPayload || null;
@@ -1001,7 +1001,7 @@
   }
   function resetCaptcha(){
     captchaPayload = null;
-    if (captchaOn && widget) { try { widget.reset(); widget.verify(); } catch (e) {} }
+    if (captchaOn && widget) { try { widget.reset(); } catch (e) {} }
   }
 
   function doLogin(mail){
@@ -1169,6 +1169,16 @@
     .then(function(c){
       cfg = c || null;
       captchaOn = !!(c && c.captchaEnabled);
+      if (c && c.providers) {
+        var gBtn = $('googleBtn'), ghBtn = $('githubBtn'), visible = 0;
+        if (gBtn) { gBtn.classList.toggle('hidden', c.providers.google === false); if (c.providers.google !== false) visible++; }
+        if (ghBtn) { ghBtn.classList.toggle('hidden', c.providers.github === false); if (c.providers.github !== false) visible++; }
+        var oauthBox = document.querySelector('.oauth');
+        if (oauthBox) {
+          oauthBox.style.gridTemplateColumns = visible === 1 ? '1fr' : '';
+          if (visible === 0) oauthBox.classList.add('hidden');
+        }
+      }
       syncCaptcha();
     })
     .catch(function(){ /* 配置拿不到就当没有人机验证，提交时后端会拦 */ });
