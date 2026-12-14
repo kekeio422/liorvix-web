@@ -19,6 +19,62 @@ export const VIEW_AUTH_REASONS = {
 let pendingEmail = '';
 let resendTimer = 0;
 let afterLoginHook = null;
+let amCaptchaToken = null;
+let amCaptchaState = 'idle';
+let amCaptchaWaiters = [];
+
+function notifyCaptchaWaiters(token) {
+  const list = amCaptchaWaiters;
+  amCaptchaWaiters = [];
+  list.forEach((fn) => { try { fn(token); } catch (e) {} });
+}
+
+function resetModalCaptcha(autoVerify) {
+  amCaptchaToken = null;
+  amCaptchaState = autoVerify ? 'verifying' : 'idle';
+  const widget = $('#amCaptcha');
+  if (!widget) return;
+  try {
+    if (typeof widget.reset === 'function') widget.reset();
+    if (autoVerify && typeof widget.verify === 'function') widget.verify();
+  } catch (e) { amCaptchaState = 'idle'; }
+}
+
+function prepareModalCaptcha() {
+  const wrap = $('#amCaptchaWrap');
+  const loadCfg = window.LXR && typeof window.LXR.loadAuthConfig === 'function'
+    ? window.LXR.loadAuthConfig()
+    : Promise.resolve(null);
+  return loadCfg.then((cfg) => {
+    const enabled = Boolean(cfg && cfg.captchaEnabled);
+    if (wrap) wrap.hidden = !enabled;
+    if (enabled && !amCaptchaToken && amCaptchaState !== 'verifying') resetModalCaptcha(true);
+    return enabled;
+  }).catch(() => {
+    if (wrap) wrap.hidden = true;
+    return false;
+  });
+}
+
+function waitForModalCaptcha(timeoutMs) {
+  if (amCaptchaToken) return Promise.resolve(amCaptchaToken);
+  const widget = $('#amCaptcha');
+  if (amCaptchaState !== 'verifying' && widget && typeof widget.verify === 'function') {
+    amCaptchaState = 'verifying';
+    try { widget.verify(); } catch (e) { amCaptchaState = 'idle'; }
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (tok) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(tm);
+      resolve(tok || null);
+    };
+    const tm = setTimeout(() => done(null), timeoutMs || 8000);
+    amCaptchaWaiters.push(done);
+  });
+}
 
 function readPendingAction() {
   try {
@@ -144,6 +200,7 @@ export function openAuthModal(reasonText) {
   setStep('email');
   mask.classList.add('on');
   mask.setAttribute('aria-hidden', 'false');
+  prepareModalCaptcha();
 }
 
 export function closeAuthModal(keepPending) {
@@ -205,6 +262,24 @@ export function initAuthModal(onAuthenticated) {
     });
   }
 
+  const widget = $('#amCaptcha');
+  if (widget) {
+    widget.addEventListener('statechange', (e) => {
+      const d = (e && e.detail) || {};
+      if (d.state === 'verifying') {
+        amCaptchaState = 'verifying';
+      } else if (d.state === 'verified' && d.payload) {
+        amCaptchaState = 'verified';
+        amCaptchaToken = d.payload;
+        notifyCaptchaWaiters(amCaptchaToken);
+      } else if (d.state === 'error' || d.state === 'expired' || d.state === 'unverified') {
+        amCaptchaState = d.state;
+        amCaptchaToken = null;
+        if (d.state === 'error') notifyCaptchaWaiters(null);
+      }
+    });
+  }
+
   const sendCode = () => {
     const emailInput = $('#amEmail');
     const mail = String(emailInput ? emailInput.value : '').trim();
@@ -217,28 +292,33 @@ export function initAuthModal(onAuthenticated) {
     if (sendBtn) sendBtn.disabled = true;
     setMsg('', false);
 
-    const checkConfig = window.LXR && typeof window.LXR.loadAuthConfig === 'function'
-      ? window.LXR.loadAuthConfig()
-      : Promise.resolve(null);
-
-    checkConfig.then((cfg) => {
-      if (cfg && cfg.captchaEnabled) {
-        closeAuthModal(true);
-        const next = location.pathname + location.search + location.hash;
-        location.href = '/login?mode=otp&next=' + encodeURIComponent(next);
+    prepareModalCaptcha().then((captchaEnabled) => {
+      if (!captchaEnabled) return null;
+      if (amCaptchaToken) return amCaptchaToken;
+      setMsg('正在完成人机验证…', false);
+      return waitForModalCaptcha(6000);
+    }).then((captchaToken) => {
+      const wrap = $('#amCaptchaWrap');
+      const needsCaptcha = Boolean(wrap && !wrap.hidden);
+      if (needsCaptcha && !captchaToken) {
+        if (sendBtn) sendBtn.disabled = false;
+        setMsg('请先勾选上方人机验证框后再获取验证码', true);
         return null;
       }
       if (!window.LXR || typeof window.LXR.sendOtp !== 'function') {
         throw new Error('验证码接口未就绪');
       }
-      return window.LXR.sendOtp(mail, null);
+      return window.LXR.sendOtp(mail, captchaToken || null);
     }).then((res) => {
       if (sendBtn) sendBtn.disabled = false;
       if (!res) return;
       if (!res.ok) {
+        resetModalCaptcha(true);
         setMsg((res.data && res.data.error) || '验证码发送失败，请稍后重试', true);
         return;
       }
+      amCaptchaToken = null;
+      amCaptchaState = 'idle';
       pendingEmail = mail;
       try { localStorage.setItem(LAST_EMAIL_KEY, mail); } catch (e) {}
       const sentTo = $('#amSentTo');
@@ -247,6 +327,7 @@ export function initAuthModal(onAuthenticated) {
       startCooldown(60);
     }).catch(() => {
       if (sendBtn) sendBtn.disabled = false;
+      resetModalCaptcha(true);
       setMsg('网络异常，请稍后重试', true);
     });
   };

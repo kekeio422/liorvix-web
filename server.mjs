@@ -115,7 +115,11 @@ function isVadAssetPath(pathname) {
 }
 
 function isWsProxyPath(pathname) {
-  return pathname === '/ws/interview/asr' || pathname === '/ws/interview/tts';
+  return (
+    pathname === '/ws/interview/asr' ||
+    pathname === '/ws/interview/tts' ||
+    pathname === '/_next/webpack-hmr'
+  );
 }
 
 // Only these are public. Everything else in this directory (server.mjs,

@@ -8,6 +8,8 @@
 <title>Liorvix · 工作台</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
 <link rel="stylesheet" href="/assets/fonts/fonts.css" />
+<link rel="stylesheet" href="/assets/vendor/altcha.css" />
+<script src="/assets/vendor/altcha.min.js" defer></script>
 <script>
   (function(){
     var t='light';
@@ -750,6 +752,9 @@
       <div class="am-row">
         <input class="am-inp" id="amEmail" type="email" autocomplete="email" placeholder="you@university.edu" aria-label="邮箱地址" />
         <button class="btn-lime" type="submit" id="amSendOtp">获取验证码</button>
+      </div>
+      <div class="am-captcha" id="amCaptchaWrap" hidden>
+        <altcha-widget id="amCaptcha" challenge="/api/auth/captcha" auto="off" type="checkbox" language="zh-cn" configuration='{"hideFooter":true,"hideLogo":true}'></altcha-widget>
       </div>
     </form>
 

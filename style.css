@@ -3065,6 +3065,9 @@
   .am-lnk:disabled{opacity:.55;cursor:default;border-bottom-color:transparent}
   .am-msg{margin-top:10px;font-size:12px;line-height:1.5;color:var(--muted)}
   .am-msg.is-err{color:var(--err-fg)}
+  .am-captcha{margin-top:10px}
+  .am-captcha[hidden]{display:none}
+  .am-captcha altcha-widget{--altcha-max-width:100%;--altcha-border-color:var(--field-line);--altcha-border-radius:10px;--altcha-color-base:var(--sur);width:100%}
   .am-msg[hidden],#amStepEmail[hidden],#amStepCode[hidden],#obStep1[hidden],#obStep2[hidden]{display:none}
   .am-foot{
     margin-top:16px;padding-top:12px;border-top:1px solid var(--line-soft);
