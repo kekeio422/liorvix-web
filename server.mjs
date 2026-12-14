@@ -96,6 +96,10 @@ function isProxyPath(pathname) {
     pathname.startsWith('/api/') ||
     pathname === '/admin' ||
     pathname.startsWith('/admin/') ||
+    // 后台页面是上游的 Next 页面，它按站点根引用自己 public/ 里的品牌图标。
+    // 不反代就会在新前端 origin 上 404（后台左上角空白）。
+    pathname === '/logo.svg' ||
+    pathname === '/favicon.ico' ||
     // OAuth 回跳页仍是上游的 Next 页面；它由浏览器端 supabase-js 写 localStorage，
     // 所以按同源反代过去，登录态才会落在本站 origin 上。
     pathname === '/auth/callback' ||
