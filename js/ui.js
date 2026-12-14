@@ -162,19 +162,31 @@ export function syncSearchUI() {
 
 export function go(v) {
   if (!$('#v-' + v)) v = 'jobs';
+  if (typeof hooks.guardView === 'function' && hooks.guardView(v) === false) {
+    try {
+      const safeView = $('#v-' + state.view) ? state.view : 'jobs';
+      history.replaceState(null, '', safeView === 'jobs' ? hooks.jobsHash() : '#' + safeView);
+    } catch (e) {}
+    return false;
+  }
+  const prevView = state.view;
   hooks.closeFilters();
+  if (prevView === 'mock' && v !== 'mock' && typeof hooks.cleanupMock === 'function') hooks.cleanupMock();
   state.view = v;
   $$('.view').forEach((s) => { s.classList.toggle('on', s.id === 'v-' + v); });
   $$('#snav .nv').forEach((a) => { a.classList.toggle('on', a.dataset.go === v); });
   const su = $('.suser');
   if (su) su.classList.toggle('on', v === 'me');
   if (v === 'ats' || v === 'mock') hooks.renderQueue(v);
+  if (v === 'ats') hooks.renderAtsWorkspace();
+  if (v === 'mock' && typeof hooks.renderMockSetup === 'function') hooks.renderMockSetup();
   if (v === 'match') hooks.renderMatch();
   if (v === 'pts') renderPoints();
   if (v === 'resume') hooks.renderRes();
   try { localStorage.setItem(LAST_VIEW_KEY, v); } catch (e) {}
   try { history.replaceState(null, '', v === 'jobs' ? hooks.jobsHash() : '#' + v); } catch (e) {}
   window.scrollTo(0, 0);
+  return true;
 }
 
 export function applyMini(on) {

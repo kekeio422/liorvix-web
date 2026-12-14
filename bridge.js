@@ -372,6 +372,7 @@
         window.LXR.credits = null;
         window.LXR.creditsReady = false;
         window.LXR.resumeItems = [];
+        window.LXR.resumesById = new Map();
         window.LXR.resumesReady = false;
         window.LXR.favoriteIds = new Set();
         window.LXR.favoritesReady = false;
@@ -406,9 +407,16 @@
           return handle401();
         }
         if (!response.ok) {
-          var error = new Error('HTTP ' + response.status + ' ' + path);
-          error.status = response.status;
-          throw error;
+          return response.json().catch(function () {
+            return null;
+          }).then(function (errData) {
+            var serverMsg = errData && typeof errData.error === 'string' ? errData.error : '';
+            var error = new Error(serverMsg || ('HTTP ' + response.status + ' ' + path));
+            error.status = response.status;
+            if (errData && errData.code) error.code = errData.code;
+            if (serverMsg) error.serverMessage = serverMsg;
+            throw error;
+          });
         }
         return response;
       });
@@ -418,13 +426,27 @@
       var hadSession = Boolean(readSession());
       if (hadSession) {
         removeSession();
-        emit('lxr:auth', { signedIn: false });
+        clearUserState();
+      }
+      if (window.LXR) {
+        window.LXR.authMe = { authenticated: false, user: null, hasResume: false, onboardingCompleted: false };
+      }
+      clearUserSlicesAsGuest();
+      if (hadSession || !optionalAuth) {
+        emit('lxr:auth', { signedIn: false, reason: '401' });
       }
       if (optionalAuth) {
         var unauthError = new Error('未登录');
         unauthError.status = 401;
         unauthError.unauthenticated = true;
         throw unauthError;
+      }
+      if (window.LXR && typeof window.LXR.onAuthRequired === 'function') {
+        window.LXR.onAuthRequired();
+        var authErr = new Error('登录已过期，请重新登录');
+        authErr.status = 401;
+        authErr.unauthenticated = true;
+        throw authErr;
       }
       location.href = loginUrl();
       throw new Error('登录已过期');
@@ -704,11 +726,15 @@
     var segmentation = resume.segmentation && typeof resume.segmentation === 'object' ? resume.segmentation : null;
     var profile = resume.profile && typeof resume.profile === 'object' ? resume.profile : null;
     var intention = (profile && profile.intention) || {};
+    var status = resume.processing_status || 'ready';
+    var confirmed = status === 'ready' && resume.segmentation_confirmed === true;
+    var needsConfirmation = status === 'needs_confirmation' || (status === 'ready' && resume.segmentation_confirmed !== true);
     return {
       id: 'r' + resume.id,
       name: resume.file_name || '简历 #' + resume.id,
       folder: 'f0',
       ver: resume.is_primary ? '主简历' : '原始简历',
+      isPrimary: Boolean(resume.is_primary),
       vnum: 1,
       size: '—',
       upd: upd,
@@ -717,6 +743,11 @@
       job: '通用版',
       accept: null,
       realId: resume.id,
+      processingStatus: status,
+      processingStage: resume.processing_stage || '',
+      processingError: resume.processing_error || '',
+      segmentationConfirmed: resume.segmentation_confirmed === true,
+      needsConfirmation: needsConfirmation,
       // AI 选岗筛选条的默认值：只带和筛选直接相关的小字段，不把整份
       // profile 写进 localStorage（简历页会把 resumeItems 缓存成 resData）。
       match: {
@@ -727,7 +758,7 @@
       },
       // 详情页的匹配分只在「画像已确认」时请求：未确认时接口会 409，
       // 前端应当直接给引导而不是打一次必然失败的请求。
-      confirmed: resume.processing_status === 'ready' && resume.segmentation_confirmed === true,
+      confirmed: confirmed,
     };
   }
 
@@ -827,10 +858,37 @@
       });
   }
 
-  function optimizeResume(payload) {
+  function optimizeResume(payload, options) {
+    var opts = options || {};
     return api('/api/ai/optimize', {
       method: 'POST',
       body: JSON.stringify(payload),
+      signal: opts.signal,
+    }).then(function (response) {
+      return response.json();
+    });
+  }
+
+  function optimizeJobOptions() {
+    return api('/api/optimize/job-options', { optionalAuth: true })
+      .then(function (response) {
+        return response.json();
+      });
+  }
+
+  function searchJobJd(payload) {
+    return api('/api/jobs/search-jd', {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    }).then(function (response) {
+      return response.json();
+    });
+  }
+
+  function scoreOptimization(optimizationId) {
+    return api('/api/ai/optimize/score', {
+      method: 'POST',
+      body: JSON.stringify({ optimizationId: Number(optimizationId) }),
     }).then(function (response) {
       return response.json();
     });
@@ -855,6 +913,51 @@
       })
       .then(function (data) {
         return data.optimizations || [];
+      });
+  }
+
+  function confirmResumeSegmentation(resumeId, body) {
+    return api('/api/resume/' + encodeURIComponent(resumeId), {
+      method: 'PATCH',
+      body: JSON.stringify(body || {}),
+    })
+      .then(function (response) {
+        return response.json();
+      })
+      .then(function (payload) {
+        return loadResumes().then(function () {
+          return payload && payload.resume ? payload.resume : payload;
+        });
+      });
+  }
+
+  function setActiveResume(resumeId) {
+    return api('/api/resume/active', {
+      method: 'PATCH',
+      body: JSON.stringify({ resumeId: Number(resumeId) }),
+    })
+      .then(function (response) {
+        return response.json();
+      })
+      .then(function (payload) {
+        return loadResumes().then(function () {
+          return payload;
+        });
+      });
+  }
+
+  function reparseResume(resumeId) {
+    return api('/api/resume/reparse', {
+      method: 'POST',
+      body: JSON.stringify({ resumeId: Number(resumeId) }),
+    })
+      .then(function (response) {
+        return response.json();
+      })
+      .then(function (payload) {
+        return loadResumes().then(function () {
+          return payload;
+        });
       });
   }
 
@@ -1004,6 +1107,91 @@
     );
   }
 
+  function interviewJobs(company) {
+    var path = company
+      ? '/api/interview/jobs?company=' + encodeURIComponent(String(company).trim())
+      : '/api/interview/jobs';
+    return api(path, { optionalAuth: true }).then(function (r) {
+      return r.json();
+    });
+  }
+
+  function interviewFavorites() {
+    return api('/api/interview/favorites').then(function (r) {
+      return r.json();
+    });
+  }
+
+  function companyDna(name) {
+    return api('/api/company-dna?name=' + encodeURIComponent(String(name || '').trim())).then(function (r) {
+      return r.json();
+    });
+  }
+
+  function interviewRealtimeTicket(sessionId, capability) {
+    return api('/api/interview/realtime-ticket', {
+      method: 'POST',
+      body: JSON.stringify({
+        sessionId: Number(sessionId),
+        capability: capability === 'tts' ? 'tts' : 'asr',
+      }),
+    }).then(function (r) {
+      return r.json();
+    });
+  }
+
+  function interviewTurnPlan(sessionId, revision, answer) {
+    return api('/api/interview/turn-plan', {
+      method: 'POST',
+      body: JSON.stringify({
+        sessionId: Number(sessionId),
+        revision: Number(revision || 0),
+        answer: String(answer || ''),
+      }),
+    }).then(function (r) {
+      return r.json();
+    });
+  }
+
+  function interviewAsrFallback(payload) {
+    return api('/api/interview/asr', {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    }).then(function (r) {
+      return r.json();
+    });
+  }
+
+  function interviewTtsFallback(payload) {
+    return api('/api/interview/tts', {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    }).then(function (r) {
+      return r.arrayBuffer();
+    });
+  }
+
+  function interviewFeedback(payload) {
+    return api('/api/interview/feedback', {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    }).then(function (r) {
+      return r.json();
+    });
+  }
+
+  function dashboardInterviews() {
+    return api('/api/dashboard').then(function (r) {
+      return r.json();
+    });
+  }
+
+  function dashboardInterviewDetail(id) {
+    return api('/api/dashboard/interviews/' + encodeURIComponent(String(id))).then(function (r) {
+      return r.json();
+    });
+  }
+
   /* ---------- AI 选岗：POST /api/ai/match（stream:true）----------
    * 服务端只发 `data:` 帧，事件类型在 payload.type 里：
    * stage / ranked / explanation / done / error。readSse 已经能拆，
@@ -1011,6 +1199,40 @@
    */
   function matchJobs(payload, onEvent, options) {
     return ssePost('/api/ai/match', payload, onEvent, options);
+  }
+
+  function restoreMatchHistory(resumeId, filters) {
+    var params = new URLSearchParams();
+    params.set('resumeId', String(resumeId));
+    if (filters && Array.isArray(filters.regions) && filters.regions.length) {
+      params.set('regions', filters.regions.join(','));
+    }
+    if (filters && Array.isArray(filters.directions) && filters.directions.length) {
+      params.set('directions', filters.directions.join(','));
+    }
+    if (filters && Array.isArray(filters.jobTypes) && filters.jobTypes.length) {
+      params.set('jobTypes', filters.jobTypes.join(','));
+    }
+    if (filters && filters.sponsorship) {
+      params.set('sponsorship', String(filters.sponsorship));
+    }
+    return api('/api/ai/match?' + params.toString(), { optionalAuth: true })
+      .then(function (response) {
+        return response.json();
+      });
+  }
+
+  function submitMatchFeedback(resumeId, jobId, feedback) {
+    return api('/api/ai/match/feedback', {
+      method: 'POST',
+      body: JSON.stringify({
+        resumeId: Number(resumeId),
+        jobId: Number(jobId),
+        feedback: String(feedback),
+      }),
+    }).then(function (response) {
+      return response.json();
+    });
   }
 
   function waitForResume(id, onStatus) {
@@ -1046,6 +1268,7 @@
     window.LXR.credits = null;
     window.LXR.creditsReady = false;
     window.LXR.resumeItems = [];
+    window.LXR.resumesById = new Map();
     window.LXR.resumesReady = false;
     window.LXR.favoriteIds = new Set();
     window.LXR.favoritesReady = true;
@@ -1129,8 +1352,13 @@
       .then(function (data) {
         if (shouldSkipGuestLocalDev()) return [];
         var resumes = data.resumes || [];
+        var byId = new Map();
+        resumes.forEach(function (resume) {
+          if (resume && resume.id != null) byId.set(String(resume.id), resume);
+        });
         var items = resumes.map(mapResume);
         var primary = resumes.filter(function (resume) { return resume.is_primary; })[0] || resumes[0];
+        window.LXR.resumesById = byId;
         window.LXR.resumeItems = items;
         window.LXR.meProfile = primary ? mapMeProfile(primary) : null;
         window.LXR.resumesReady = true;
@@ -1140,6 +1368,7 @@
       .catch(function (error) {
         if (!error || !error.unauthenticated) console.warn('[LXR] resumes unavailable', error);
         window.LXR.resumeItems = [];
+        window.LXR.resumesById = new Map();
         window.LXR.resumesReady = false;
         emit('lxr:resumes', { error: true });
         return [];
@@ -1693,22 +1922,42 @@
       rest = Promise.resolve([]);
     } else {
       rest = loadAuthMe().then(function (me) {
-        if (me && typeof me.authenticated === 'boolean') {
-          if (!me.authenticated) {
-            clearUserSlicesAsGuest();
-            return [];
-          }
+        if (me && me.authenticated === true) {
           return Promise.all([loadFavorites(), loadProfile(), loadCredits(), loadResumes()]);
         }
-        if (readSession()) {
-          return Promise.all([loadFavorites(), loadProfile(), loadCredits(), loadResumes()]);
+        var staleSession = readSession();
+        if (me && me.authenticated === false && staleSession && staleSession.refresh_token) {
+          return refreshSession().then(function (nextToken) {
+            if (!nextToken) {
+              removeSession();
+              clearUserState();
+              clearUserSlicesAsGuest();
+              emit('lxr:auth', { signedIn: false });
+              return [];
+            }
+            return loadAuthMe().then(function (refreshedMe) {
+              if (refreshedMe && refreshedMe.authenticated === true) {
+                return Promise.all([loadFavorites(), loadProfile(), loadCredits(), loadResumes()]);
+              }
+              removeSession();
+              clearUserState();
+              window.LXR.authMe = { authenticated: false, user: null, hasResume: false, onboardingCompleted: false };
+              clearUserSlicesAsGuest();
+              emit('lxr:auth', { signedIn: false });
+              return [];
+            });
+          });
         }
-        return loadProfile().then(function (profile) {
-          if (!profile || (window.LXR && window.LXR._localDevIgnored)) {
-            return [];
-          }
-          return Promise.all([loadFavorites(), loadCredits(), loadResumes()]);
-        });
+        if (staleSession) {
+          removeSession();
+          clearUserState();
+          emit('lxr:auth', { signedIn: false });
+        }
+        if (!me || typeof me.authenticated !== 'boolean') {
+          window.LXR.authMe = { authenticated: false, user: null, hasResume: false, onboardingCompleted: false };
+        }
+        clearUserSlicesAsGuest();
+        return [];
       });
     }
 
@@ -1752,9 +2001,9 @@
     readSession: readSession,
     isSignedIn: function () {
       if (window.LXR && window.LXR.authMe && typeof window.LXR.authMe.authenticated === 'boolean') {
-        return window.LXR.authMe.authenticated || Boolean(readSession());
+        return window.LXR.authMe.authenticated === true;
       }
-      return Boolean(readSession() || (window.LXR && window.LXR.profile));
+      return Boolean(readSession());
     },
     authMe: null,
     loadAuthConfig: loadAuthConfig,
@@ -1779,16 +2028,35 @@
     resumes: loadResumes,
     uploadResume: uploadResume,
     waitForResume: waitForResume,
+    confirmResumeSegmentation: confirmResumeSegmentation,
+    setActiveResume: setActiveResume,
+    reparseResume: reparseResume,
     deleteResume: deleteResume,
     optimizeResume: optimizeResume,
+    optimizeJobOptions: optimizeJobOptions,
+    searchJobJd: searchJobJd,
+    scoreOptimization: scoreOptimization,
     saveOptimization: saveOptimization,
     optimizeHistory: optimizeHistory,
     readSse: readSse,
     interviewChat: interviewChat,
     interviewSummary: interviewSummary,
+    interviewJobs: interviewJobs,
+    interviewFavorites: interviewFavorites,
+    companyDna: companyDna,
+    interviewRealtimeTicket: interviewRealtimeTicket,
+    interviewTurnPlan: interviewTurnPlan,
+    interviewAsrFallback: interviewAsrFallback,
+    interviewTtsFallback: interviewTtsFallback,
+    interviewFeedback: interviewFeedback,
+    dashboardInterviews: dashboardInterviews,
+    dashboardInterviewDetail: dashboardInterviewDetail,
     matchJobs: matchJobs,
+    restoreMatchHistory: restoreMatchHistory,
+    submitMatchFeedback: submitMatchFeedback,
     mapResumeFacts: resumeFacts,
     resumeItems: [],
+    resumesById: new Map(),
     resumesReady: false,
     profile: null,
     meProfile: null,

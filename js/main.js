@@ -3,12 +3,15 @@ import {
   state, hooks, K_ATS, K_MOCK, K_SAVED, K_OPT, K_OFF, K_RES, K_RES_CUR,
   lsGet, lsSet, setJobs, replaceSet, loadVocab, buildDims, applyBridgeFavorites,
   applyCredits, applyBridgeResumes, resetList, loadFilters, hasServerFilterSelection,
-  isGuestSession, guestShuffle,
+  isGuestSession, guestShuffle, resetUserRuntimeState,
 } from './state.js';
 import { $, go, toast, renderPoints, initTheme, initSidebar, initSet, LAST_VIEW_KEY } from './ui.js';
 import { paintBadges, renderQueue, toggleSaved, isDone } from './queue.js';
 import { openAsk } from './queue-modals.js';
-import { initAuthModal, resumePendingAction } from './auth-modal.js';
+import {
+  initAuthModal, openAuthModal, savePendingAction, resumePendingAction,
+  PROTECTED_VIEWS, VIEW_AUTH_REASONS,
+} from './auth-modal.js';
 import { initOnboarding, maybeShowOnboarding } from './onboarding.js';
 import {
   renderFilterBody, syncVisaUI, syncFilterMode, closeFilters, jobsHash,
@@ -17,7 +20,10 @@ import {
 import { renderJobs, scheduleSkeleton, clearSkeleton } from './jobs.js';
 import { initFilterDock } from './filter-dock.js';
 import { startOpt, openRunner } from './ats.js';
-import { renderMockRunner } from './mock.js';
+import { startCustomOpt, openHistoryOpt } from './ats.js';
+import { renderAtsWorkspace, bindAtsWorkspaceInputs } from './ats-workspace.js';
+import { renderMockRunner, startConfiguredMock, openHistoryInterview, closeRealInterview } from './mock.js';
+import { ensureMockSetupLoaded, bindMockSetupInputs, stopPreflightMedia } from './mock-setup.js';
 import { renderRes } from './resume.js';
 import {
   meData, applyBridgeProfile, paintMe, syncMeCard, saveParsedProfile, applyResumeFilters, initMe,
@@ -29,6 +35,16 @@ if (window.LXR) window.LXR._moduleEntry = true;
 
 hooks.toast = toast;
 hooks.go = go;
+hooks.guardView = (v) => {
+  if (!PROTECTED_VIEWS.has(v)) return true;
+  const authMe = window.LXR && window.LXR.authMe;
+  if (authMe && authMe.authenticated === false) {
+    savePendingAction({ type: 'view', view: v });
+    openAuthModal(VIEW_AUTH_REASONS[v]);
+    return false;
+  }
+  return true;
+};
 hooks.renderPoints = renderPoints;
 hooks.renderFilterBody = renderFilterBody;
 hooks.closeFilters = closeFilters;
@@ -40,7 +56,14 @@ hooks.jobsHash = jobsHash;
 hooks.renderJobs = renderJobs;
 hooks.startOpt = startOpt;
 hooks.openRunner = openRunner;
+hooks.renderAtsWorkspace = renderAtsWorkspace;
+hooks.startCustomOpt = startCustomOpt;
+hooks.openHistoryOpt = openHistoryOpt;
 hooks.renderMockEntry = renderMockRunner;
+hooks.renderMockSetup = ensureMockSetupLoaded;
+hooks.startConfiguredMock = startConfiguredMock;
+hooks.openHistoryInterview = openHistoryInterview;
+hooks.cleanupMock = () => { stopPreflightMedia(); closeRealInterview(); };
 hooks.meData = meData;
 hooks.paintMe = paintMe;
 hooks.syncMeCard = syncMeCard;
@@ -51,6 +74,9 @@ initTheme();
 initSidebar();
 initEvents();
 initFilterDock();
+bindAtsWorkspaceInputs();
+bindMockSetupInputs();
+window.addEventListener('beforeunload', () => { stopPreflightMedia(); closeRealInterview(); });
 
 function resumeHandlers() {
   return {
@@ -64,6 +90,11 @@ function resumeHandlers() {
       else openAsk('mock', k);
     },
     startMatch: () => startMatch(),
+    unlockJobs: () => {
+      if (window.LXR && window.LXR.refreshJobs) {
+        window.LXR.refreshJobs().then(() => renderJobs()).catch(() => {});
+      }
+    },
   };
 }
 
@@ -84,6 +115,9 @@ initAuthModal(() => {
   refreshBridgeState('data');
   runPostAuthHooks();
 });
+if (window.LXR) {
+  window.LXR.onAuthRequired = () => openAuthModal('登录状态已过期，请重新登录以继续');
+}
 initOnboarding();
 
 let resumeAutoApplied = false;
@@ -178,8 +212,16 @@ function refreshBridgeState(mode) {
   renderQueue('ats');
   renderQueue('mock');
   renderRes();
+  if (state.view === 'ats') renderAtsWorkspace();
+  if (state.view === 'mock') ensureMockSetupLoaded();
   renderMatchBalance();
   if (state.view === 'match') renderMatch();
+  if (lxr.authMe && lxr.authMe.authenticated === false && PROTECTED_VIEWS.has(state.view)) {
+    const blockedView = state.view;
+    go('jobs');
+    savePendingAction({ type: 'view', view: blockedView });
+    openAuthModal(VIEW_AUTH_REASONS[blockedView]);
+  }
   runPostAuthHooks();
   syncStamp = stampOf();
 }
@@ -197,7 +239,12 @@ function scheduleBridgeRefresh(mode) {
 }
 
 ['lxr:jobs', 'lxr:favorites', 'lxr:profile', 'lxr:credits', 'lxr:resumes', 'lxr:bootstrap', 'lxr:auth'].forEach((name) => {
-  window.addEventListener(name, () => {
+  window.addEventListener(name, (ev) => {
+    if (name === 'lxr:auth' && ev && ev.detail && ev.detail.signedIn === false) {
+      postAuthChecksDone = false;
+      resumeAutoApplied = false;
+      resetUserRuntimeState();
+    }
     scheduleBridgeRefresh(name === 'lxr:jobs' ? 'jobs' : 'data');
   });
 });

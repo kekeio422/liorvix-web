@@ -6,6 +6,16 @@ const PENDING_KEY = 'liorvix.pending_action.v1';
 const LAST_EMAIL_KEY = 'liorvix.auth.last-email.v1';
 const PENDING_TTL_MS = 15 * 60 * 1000;
 
+export const PROTECTED_VIEWS = new Set(['resume', 'match', 'ats', 'mock', 'pts', 'me']);
+export const VIEW_AUTH_REASONS = {
+  resume: '登录后即可上传、解析并管理你的个人简历',
+  match: '登录后即可基于简历画像进行 AI 智能选岗',
+  ats: '登录后即可针对目标岗位进行 ATS 简历优化',
+  mock: '登录后即可进入全真 AI 模拟面试与查看报告',
+  pts: '登录后即可查看你的积分余额与消耗流水',
+  me: '登录后即可查看和编辑个人求职档案',
+};
+
 let pendingEmail = '';
 let resendTimer = 0;
 let afterLoginHook = null;
@@ -60,6 +70,15 @@ export function resumePendingAction(handlers) {
   }
   if (action.type === 'resume') {
     go('resume');
+    return true;
+  }
+  if (action.type === 'view' && action.view) {
+    go(action.view);
+    return true;
+  }
+  if (action.type === 'jobs_more') {
+    if (handlers.unlockJobs) handlers.unlockJobs();
+    toast('已登录，已为你解锁全部岗位');
     return true;
   }
   return false;

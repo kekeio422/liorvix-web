@@ -349,3 +349,112 @@ test('本地 dev 回退（local-dev@localhost）与退出登录后不再自动�
   await settle(page);
   expectCleanConsole(diagnostics);
 });
+
+test('路由守卫：游客直达受保护视图自动回落并弹窗，登录后自动续跑目标视图', async ({ page }) => {
+  let authed = false;
+
+  await page.route('**/api/auth/config', (route) =>
+    route.fulfill({ json: { url: 'https://supabase.test', anonKey: 'anon-test', captchaEnabled: false } })
+  );
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({
+      json: authed
+        ? {
+            authenticated: true,
+            user: { id: 'u-guard', email: 'guard@university.edu', displayName: 'Guard', avatarUrl: null, preferredRegion: 'US' },
+            hasResume: true,
+            onboardingCompleted: true,
+          }
+        : { authenticated: false, user: null, hasResume: false, onboardingCompleted: false },
+    })
+  );
+  await page.route('**/api/auth/otp', (route) => route.fulfill({ json: { success: true } }));
+  await page.route('**/api/auth/otp/verify', (route) => {
+    authed = true;
+    return route.fulfill({
+      json: {
+        session: {
+          access_token: 'guard-tok-1',
+          refresh_token: 'guard-ref-1',
+          expires_at: Math.floor(Date.now() / 1000) + 3600,
+          user: { id: 'u-guard', email: 'guard@university.edu', user_metadata: { username: 'guard' } },
+        },
+      },
+    });
+  });
+
+  // 1) 游客直接访问受保护 hash #ats -> 自动回落到 #jobs 并弹出就地登录框
+  await page.goto(`http://127.0.0.1:${webPort}/app#ats`);
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await expect(page.locator('#v-jobs')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#v-ats')).not.toHaveClass(/\bon\b/);
+  await expect(page.locator('#authMask')).toHaveClass(/\bon\b/);
+
+  // 2) 关闭弹窗后，点侧边栏「简历管理」同样被守卫拦截并打开弹窗
+  await page.locator('#authMask [data-amclose]').first().click();
+  await expect(page.locator('#authMask')).not.toHaveClass(/\bon\b/);
+  await page.locator('.nv[data-go="resume"]').click();
+  await expect(page.locator('#v-jobs')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#v-resume')).not.toHaveClass(/\bon\b/);
+  await expect(page.locator('#authMask')).toHaveClass(/\bon\b/);
+
+  // 3) 弹窗内完成 OTP 登录 -> 自动续跑进入「简历管理」
+  await page.fill('#amEmail', 'guard@university.edu');
+  await page.click('#amSendOtp');
+  await page.fill('#amCode', '654321');
+  await page.click('#amVerify');
+
+  await expect(page.locator('#authMask')).not.toHaveClass(/\bon\b/);
+  await expect(page.locator('#v-resume')).toHaveClass(/\bon\b/);
+});
+
+test('访客 20 条硬边界：底部显示登录解锁卡（1440/390 无溢出），点击解锁弹出登录框', async ({ page }) => {
+  const twentyJobs = Array.from({ length: 20 }, (_, i) => ({
+    id: 9001 + i,
+    title: `Software Engineer ${i + 1}`,
+    company: `GuestCo-${i + 1}`,
+    region: 'San Francisco, CA, US',
+    country_code: 'US',
+    employment_kind: '校招',
+    posted_at: new Date(Date.now() - i * 3600_000).toISOString(),
+    card_v2: {
+      company: { name: `GuestCo-${i + 1}`, industry: 'Software' },
+      location: { label: 'San Francisco, US', workModel: 'onsite' },
+      employment: '校招',
+      sponsorship: { kind: 'unknown' },
+      skills: [{ name: 'TypeScript' }],
+    },
+  }));
+
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({ json: { authenticated: false, user: null, hasResume: false, onboardingCompleted: false } })
+  );
+  await page.route('**/api/jobs?**', (route) =>
+    route.fulfill({
+      json: {
+        jobs: twentyJobs,
+        pagination: { offset: 0, limit: 20, returned: 20, total: 500, total_is_estimate: true, total_is_unknown: false, has_more: false },
+      },
+    })
+  );
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`http://127.0.0.1:${webPort}/app#jobs`);
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await expect(page.locator('#rows .job')).toHaveCount(20);
+  await expect(page.locator('#guestUnlockCard')).toBeVisible();
+  await expect(page.locator('#lxrMore [data-more]')).toHaveCount(0);
+
+  const overflowDesktop = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  expect(overflowDesktop).toBe(false);
+
+  // 390 移动端同样无横向溢出
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('#guestUnlockCard')).toBeVisible();
+  const overflowMobile = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  expect(overflowMobile).toBe(false);
+
+  await page.locator('[data-guest-unlock]').click();
+  await expect(page.locator('#authMask')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#amSub')).toContainText('解锁');
+});

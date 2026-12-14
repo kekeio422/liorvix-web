@@ -252,6 +252,11 @@ function totalInfo(deduped) {
   const lxr = window.LXR, S = state.S;
   const localOnly = S.skills.length || S.payMin || S.payMax;
   const hasMore = !!(lxr && lxr.pagination && lxr.pagination.has_more);
+  const guestPreviewCapped = isGuestSession() && !localOnly && S.tab === 'all'
+    && lxr && ((Number(lxr.total) || 0) > state.jobs.length || lxr.totalUnknown);
+  if (guestPreviewCapped) {
+    return { n: Math.max(deduped.length, Number(lxr.total) || 0), unknown: Boolean(lxr.totalUnknown) };
+  }
   if (lxr && lxr.totalUnknown && hasMore && !localOnly && S.tab === 'all') {
     return { n: Math.max(deduped.length, Number(lxr.total) || 0), unknown: true };
   }
@@ -492,6 +497,8 @@ function wireRowLogos(root) {
   });
 }
 
+const GUEST_PREVIEW_CAP = PER;
+
 export function renderMore(total, loaded, shown, totalUnknown) {
   const pg = $('#pager');
   if (!pg) return;
@@ -502,13 +509,32 @@ export function renderMore(total, loaded, shown, totalUnknown) {
     box.style.cssText = 'display:flex;justify-content:center;padding:14px 0 4px';
     pg.parentNode.insertBefore(box, pg.nextSibling);
   }
+  const visibleShown = Math.min(shown, loaded);
+  const rawTotal = (window.LXR && Number(window.LXR.total)) || total;
+  const guestHasMore = rawTotal > GUEST_PREVIEW_CAP || totalUnknown || (loaded > GUEST_PREVIEW_CAP);
+  if (isGuestSession() && visibleShown >= GUEST_PREVIEW_CAP) {
+    if (guestHasMore) {
+      box.hidden = false;
+      box.innerHTML = '<div class="guest-unlock" id="guestUnlockCard">'
+        + '<div class="gu-copy">'
+        + '<strong>已免费预览前 ' + GUEST_PREVIEW_CAP + ' 条真实岗位</strong>'
+        + '<span>全库还有 ' + rawTotal.toLocaleString() + (totalUnknown ? '+' : '') + ' 个在招岗位，登录或免费注册即可解锁不限量翻页与筛选</span>'
+        + '</div>'
+        + '<button class="btn-lime gu-btn" type="button" data-guest-unlock>登录 / 免费注册解锁全部岗位</button>'
+        + '</div>';
+      return;
+    }
+    box.hidden = true;
+    box.innerHTML = '';
+    return;
+  }
   const hasMorePages = window.LXR && window.LXR.pagination && window.LXR.pagination.has_more;
   const more = shown < loaded || (totalUnknown && hasMorePages)
     || (window.LXR && window.LXR.total && state.jobs.length < window.LXR.total);
   if (more) {
     box.hidden = false;
     box.innerHTML = '<button class="pg pgmore" data-more type="button">加载更多（已显示 '
-      + Math.min(shown, loaded).toLocaleString() + ' / 共 ' + total.toLocaleString()
+      + visibleShown.toLocaleString() + ' / 共 ' + total.toLocaleString()
       + (totalUnknown ? '+' : '') + '）</button>';
   } else {
     box.hidden = true;
@@ -519,6 +545,9 @@ export function renderMore(total, loaded, shown, totalUnknown) {
 export function loadMoreJobs() {
   const S = state.S;
   const l = dedupe(jobFiltered());
+  if (isGuestSession() && Math.min(S.shown, l.length) >= GUEST_PREVIEW_CAP) {
+    return Promise.resolve({ added: 0, guestCapped: true });
+  }
   if (S.shown < l.length) {
     S.shown += PER;
     renderJobs();

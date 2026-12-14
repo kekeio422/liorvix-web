@@ -146,6 +146,7 @@ export function dirFromRoles(roles) {
 export const hooks = {
   toast: () => {},
   go: () => {},
+  guardView: () => true,
   renderJobs: () => {},
   renderFilterBody: () => {},
   renderFilterDock: () => {},
@@ -164,6 +165,9 @@ export const hooks = {
   writeJobsHash: () => {},
   startOpt: () => false,
   openRunner: () => {},
+  renderAtsWorkspace: () => {},
+  startCustomOpt: () => false,
+  openHistoryOpt: () => {},
   renderMockEntry: () => {},
   openJob: () => {},
   upShowDone: () => {},
@@ -445,14 +449,31 @@ export function visibleTotal(fallback) {
 }
 
 export function isGuestSession() {
-  if (!window.LXR) return false;
-  if (typeof window.LXR.isSignedIn === 'function') return !window.LXR.isSignedIn();
-  if (window.LXR.profile) return false;
+  if (window.LXR && typeof window.LXR.isSignedIn === 'function') return !window.LXR.isSignedIn();
+  if (window.LXR && window.LXR.authMe && typeof window.LXR.authMe.authenticated === 'boolean') {
+    return window.LXR.authMe.authenticated !== true;
+  }
   try {
     return !localStorage.getItem('liorvix.auth.session.v1');
   } catch (e) {
     return true;
   }
+}
+
+export function resetUserRuntimeState() {
+  state.que = { ats: [], mock: [] };
+  state.saved.clear();
+  state.opt.clear();
+  state.realAts = {};
+  state.matchCards = {};
+  state.bridgeApplied = { favorites: false, credits: false, resumes: false, profile: false };
+  state.pts = null;
+  state.plog = [];
+  state.pLogPage = 1;
+  state.resData = { folders: [{ id: 'f0', name: '默认' }], items: [] };
+  state.resCur = '';
+  state.meState = null;
+  state.syncStamp = '';
 }
 
 /* 访客只拿到最新一批岗位；用会话级种子做确定性打乱，刷新与翻页顺序保持稳定。 */
