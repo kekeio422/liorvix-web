@@ -1592,6 +1592,30 @@
   .dlg p{margin-top:16px;font-size:12px;line-height:1.7;color:var(--muted)}
   .dlg .btns{display:flex;gap:12px;margin-top:24px}
   .dlg .btns .g,.dlg .btns .p{flex:1;justify-content:center;height:42px}
+  /* ATS 未保存改动确认弹窗：三枚操作按钮等高、等宽、基线一致。
+     旧的 .g/.p 只覆盖首尾两枚，中间的「不保存」会掉回 36px，所以在这里单独收口。 */
+  #dvMask .dv-dlg{width:min(500px,100%);padding:26px}
+  #dvMask .dv-dlg .top{align-items:center}
+  #dvMask .dv-dlg h3{margin-top:14px;font-size:20px;font-weight:600;letter-spacing:-.025em}
+  #dvMask .dv-dlg .jobbox{margin-top:18px;padding:14px;border:1px solid var(--line-soft);background:var(--sur-2)}
+  #dvMask .dv-dlg .jobbox .tile{width:40px;height:40px;border-radius:10px;font-size:13px}
+  #dvMask .dv-dlg .jobbox .a{font-size:13.5px;font-weight:600;line-height:1.4}
+  #dvMask .dv-dlg .jobbox .b{margin-top:3px;font-size:11.5px}
+  #dvMask .dv-dlg .dv-note{
+    margin-top:14px;padding:11px 13px;border-radius:10px;border:1px solid var(--line-soft);
+    background:var(--sur-2);font-size:12.5px;line-height:1.65;color:var(--muted-2);
+  }
+  #dvMask .dv-btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:22px}
+  #dvMask .dv-btns .dv-btn{
+    width:100%;height:44px;min-height:44px;padding:0 12px;border-radius:12px;
+    justify-content:center;font-size:12.5px;font-weight:600;line-height:1;white-space:nowrap;
+  }
+  #dvMask .dv-btns .dv-btn-primary{box-shadow:0 8px 18px -12px rgba(0,29,33,.5),inset 0 1px 0 rgba(255,255,255,.45)}
+  @media (max-width:420px){
+    #dvMask .dv-dlg{padding:20px}
+    #dvMask .dv-btns{gap:8px}
+    #dvMask .dv-btns .dv-btn{height:42px;padding:0 6px;font-size:12px}
+  }
   .dlg .badge#clrBadge{
     height:23px;padding:0 8px;background:#B4453A;color:#fff;
     font-family:inherit;font-weight:600;font-size:11px;letter-spacing:.03em;

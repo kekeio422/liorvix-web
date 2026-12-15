@@ -17,7 +17,7 @@
     document.documentElement.setAttribute('data-theme', t==='dark'?'dark':'light');
   })();
 </script>
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/style.css?v=20261215-unsaved-dialog">
 </head>
 <body>
 
@@ -596,14 +596,14 @@
 </div>
 
 <div class="mask" id="dvMask">
-  <div class="dlg" role="dialog" aria-modal="true">
+  <div class="dlg dv-dlg" role="dialog" aria-modal="true" aria-labelledby="dvTitle">
     <div class="top">
       <span class="badge" id="dvBadge">未保存的改动</span>
       <button class="x" data-dvclose aria-label="关闭">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
-    <h3>这次改动还没保存</h3>
+    <h3 id="dvTitle">这次改动还没保存</h3>
     <div class="jobbox">
       <div class="tile" id="dvTile">V</div>
       <div>
@@ -611,11 +611,11 @@
         <div class="b" id="dvMeta"></div>
       </div>
     </div>
-    <p id="dvNote"></p>
-    <div class="btns">
-      <button class="btn-ghost g" data-dvclose>取消</button>
-      <button class="btn-ghost" data-dvkeep>不保存</button>
-      <button class="btn-lime p" data-dvsave>保存</button>
+    <p class="dv-note" id="dvNote" role="note"></p>
+    <div class="btns dv-btns">
+      <button class="btn-ghost dv-btn" type="button" data-dvclose>取消</button>
+      <button class="btn-ghost dv-btn" type="button" data-dvkeep>不保存</button>
+      <button class="btn-lime dv-btn dv-btn-primary" type="button" data-dvsave>保存</button>
     </div>
   </div>
 </div>
