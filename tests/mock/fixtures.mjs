@@ -552,6 +552,334 @@ export const profile = {
   error: null,
 };
 
+/* ==================================================== ATS 诊断契约 fixture（A5-4）
+   与 docs/ats-diagnose-contract.md §1 同构：6 维恒序、14 个硬技能（8 命中 + 6 缺失）、
+   5 条格式检查、3 条量化 issue。分数只由「引擎」给，前端不重算。 */
+
+const ATS_DIMENSIONS = [
+  { key: 'ats', label: '格式解析', labelEn: 'ATS Formatting', score: 96, weight: 0.2, applied: true, note: '文字可完整提取，单栏结构，无表格' },
+  { key: 'keywords', label: '关键词匹配', labelEn: 'Keyword Match', score: 52, weight: 0.3, applied: true, note: '14 个硬技能命中 8 个' },
+  { key: 'experience', label: '经历相关度', labelEn: 'Experience Relevance', score: 71, weight: 0.2, applied: true, note: '3 段经历与目标岗位方向一致' },
+  { key: 'evidence', label: '成果量化', labelEn: 'Impact Quantification', score: 58, weight: 0.2, applied: true, note: '9 条要点中 4 条带数字结果' },
+  { key: 'region', label: '地区适配', labelEn: 'Region Fit', score: 82, weight: 0.1, applied: true, note: '符合目标地区校招简历惯例' },
+  { key: 'profile_fit', label: '画像契合', labelEn: 'Profile Fit', score: 0, weight: 0, applied: false, note: '缺少岗位职级信息，本维度未参与评分' },
+];
+
+function atsKeyword(name, category, importance, matched, matchKind, matchedText, sections) {
+  return { name, category, importance, matched, matchKind, matchedText, sections };
+}
+
+const ATS_HARD_MATCHED = [
+  atsKeyword('Python', 'tool', 'must_have', true, 'exact', 'Python', ['skills', 'experience']),
+  atsKeyword('PyTorch', 'framework', 'must_have', true, 'exact', 'PyTorch', ['skills', 'projects']),
+  atsKeyword('NLP', 'technical', 'must_have', true, 'alias', 'Natural Language Processing', ['experience']),
+  atsKeyword('Git', 'tool', 'must_have', true, 'exact', 'Git', ['skills']),
+  atsKeyword('Docker', 'tool', 'must_have', true, 'exact', 'Docker', ['skills']),
+  atsKeyword('SQL', 'technical', 'must_have', true, 'exact', 'SQL', ['experience']),
+  atsKeyword('Linux', 'tool', 'must_have', true, 'exact', 'Linux', ['skills']),
+  atsKeyword('REST API', 'technical', 'must_have', true, 'alias', 'RESTful API', ['experience']),
+];
+
+const ATS_HARD_MISSING = [
+  atsKeyword('LLM', 'technical', 'must_have', false, 'none', null, []),
+  atsKeyword('Transformer', 'technical', 'must_have', false, 'none', null, []),
+  atsKeyword('Quantization', 'technical', 'must_have', false, 'none', null, []),
+  atsKeyword('FlashAttention', 'technical', 'must_have', false, 'none', null, []),
+  atsKeyword('DeepSpeed', 'framework', 'must_have', false, 'none', null, []),
+  atsKeyword('RLHF', 'technical', 'must_have', false, 'none', null, []),
+];
+
+export const atsDiagnose = {
+  engine: { name: 'Liorvix ATS', version: '1.0' },
+  target: {
+    jobId: 1003,
+    position: 'Machine Learning Engineer, New Grad',
+    company: 'Meridian AI',
+    region: 'sg',
+    jdChars: 3210,
+    jdKeywordCount: 24,
+  },
+  resume: {
+    id: 9001,
+    name: '示例简历',
+    fileName: 'ATS_Sample_Resume.pdf',
+    fileType: 'pdf',
+    sizeBytes: 2048,
+    pages: 1,
+    language: 'en',
+  },
+  score: {
+    overall: 68,
+    grade: 'risk',
+    label: '待优化',
+    verdict: '被 ATS 初筛淘汰风险较高，主要原因是核心技能缺口。',
+    primaryReason: 'keywords',
+    dimensions: ATS_DIMENSIONS,
+  },
+  keywords: {
+    coverage: 0.57,
+    hard: {
+      total: 14,
+      matchedCount: 8,
+      missingCount: 6,
+      matched: ATS_HARD_MATCHED,
+      missing: ATS_HARD_MISSING,
+    },
+    soft: {
+      total: 4,
+      matchedCount: 3,
+      missingCount: 1,
+      matched: [
+        atsKeyword('Communication', 'soft', 'should_have', true, 'exact', 'Communication', ['experience']),
+        atsKeyword('Ownership', 'soft', 'should_have', true, 'exact', 'ownership', ['experience']),
+        atsKeyword('Collaboration', 'soft', 'should_have', true, 'alias', 'cross-functional', ['experience']),
+      ],
+      missing: [atsKeyword('Mentoring', 'soft', 'nice_to_have', false, 'none', null, [])],
+    },
+  },
+  format: {
+    score: 96,
+    checks: [
+      { key: 'text_extractable', label: '文字可提取率', status: 'pass', detail: '100%' },
+      { key: 'layout_columns', label: '多栏 / 表格', status: 'pass', detail: '单栏，无表格' },
+      { key: 'heading_hierarchy', label: '段落层级', status: 'pass', detail: 'H1 / H2 规整' },
+      { key: 'contact_block', label: '联系方式', status: 'pass', detail: '邮箱与电话在正文区' },
+      { key: 'file_pages', label: '篇幅', status: 'warn', detail: '1 页，校招建议 ≤ 1 页' },
+    ],
+    file: { name: 'ATS_Sample_Resume.pdf', type: 'pdf', sizeBytes: 2048, pages: 1 },
+  },
+  impact: {
+    score: 58,
+    bulletCount: 9,
+    quantifiedCount: 4,
+    strongOpenerCount: 5,
+    issues: [
+      {
+        id: 'impact-1',
+        section: 'experience',
+        entry: 'Meridian AI — Research Intern',
+        text: 'Responsible for training NLP models on research datasets.',
+        kind: 'no_metric',
+        note: '这条要点没有量化结果，ATS 与 HR 都无法判断影响大小',
+      },
+      {
+        id: 'impact-2',
+        section: 'experience',
+        entry: 'Meridian AI — Research Intern',
+        text: 'Worked on retrieval evaluation pipeline with the team.',
+        kind: 'weak_opener',
+        note: '以 Worked on 开头，动词太弱，看不出你具体做了什么',
+      },
+      {
+        id: 'impact-3',
+        section: 'projects',
+        entry: 'Multilingual Retrieval (Course Project)',
+        text: 'Improved model performance and made the service much better.',
+        kind: 'vague',
+        note: '「much better」没有指标口径，无法与 JD 里的评测要求对齐',
+      },
+    ],
+  },
+  jdKeywords: [
+    { name: 'LLM', category: 'technical', importance: 'must_have' },
+    { name: 'PyTorch', category: 'framework', importance: 'must_have' },
+    { name: 'Quantization', category: 'technical', importance: 'must_have' },
+    { name: 'FlashAttention', category: 'technical', importance: 'must_have' },
+    { name: 'DeepSpeed', category: 'framework', importance: 'must_have' },
+    { name: 'RLHF', category: 'technical', importance: 'must_have' },
+  ],
+  suggestions: [
+    '优先补齐 JD 硬技能缺口：LLM、Quantization、FlashAttention',
+    '把「负责训练」改成可验证的量化结果，并保留原始指标出处',
+  ],
+  warnings: [],
+};
+
+const ATS_ORIGINAL_DATA = {
+  name: '示例候选人',
+  contact: { email: 'demo@example.com', phone: '', location: 'Singapore', linkedin: '' },
+  summary: 'CS master student focused on NLP research and retrieval systems.',
+  skills: ['Python', 'PyTorch', 'Git', 'Docker', 'SQL', 'Linux'],
+  experience: [
+    {
+      title: 'Research Intern',
+      company: 'Meridian AI',
+      location: 'Singapore',
+      period: '2026-06 - 2026-09',
+      highlights: [
+        'Responsible for training NLP models on research datasets.',
+        'Worked on retrieval evaluation pipeline with the team.',
+      ],
+    },
+  ],
+  education: [{ degree: 'M.S.', school: '示例大学', major: 'Computer Science', period: '2025 - 2027', gpa: '3.8' }],
+  projects: [
+    {
+      name: 'Multilingual Retrieval',
+      role: 'Lead',
+      period: '2026-02 - 2026-05',
+      description: 'Built a retrieval baseline with PyTorch and FAISS.',
+      highlights: ['Improved model performance and made the service much better.'],
+    },
+  ],
+  certifications: [],
+};
+
+const ATS_RESUME_DATA = {
+  ...ATS_ORIGINAL_DATA,
+  summary: 'CS master student focused on LLM training, quantization and retrieval evaluation.',
+  skills: ['Python', 'PyTorch', 'LLM', 'Quantization', 'FlashAttention', 'DeepSpeed', 'Git', 'Docker', 'SQL', 'Linux'],
+  experience: [
+    {
+      title: 'Research Intern',
+      company: 'Meridian AI',
+      location: 'Singapore',
+      period: '2026-06 - 2026-09',
+      highlights: [
+        'Trained a 7B LLM with LoRA and DeepSpeed on the university cluster, cutting VRAM footprint by 34%.',
+        'Rebuilt the retrieval evaluation pipeline in PyTorch, cutting end-to-end eval time from 42min to 16min.',
+      ],
+    },
+  ],
+  projects: [
+    {
+      name: 'Multilingual Retrieval',
+      role: 'Lead',
+      period: '2026-02 - 2026-05',
+      description: 'Built a retrieval baseline with PyTorch and FAISS, then added FlashAttention kernels.',
+      highlights: ['Raised Recall@10 from 0.62 to 0.74 across 5 languages with a 2-stage reranker.'],
+    },
+  ],
+};
+
+/* 第 2 条改动故意不带 evidence，且被 verification 标记（new_number）：前端默认不勾选。 */
+export const atsOptimize = {
+  optimization_id: 1201,
+  original_data: ATS_ORIGINAL_DATA,
+  resume_data: {
+    ...ATS_RESUME_DATA,
+    experience: [
+      {
+        ...ATS_RESUME_DATA.experience[0],
+        highlights: [
+          ATS_RESUME_DATA.experience[0].highlights[0],
+          ATS_RESUME_DATA.experience[0].highlights[1],
+          'Improved team delivery efficiency by 42% by automating the evaluation loop.',
+        ],
+      },
+    ],
+  },
+  change_items: [
+    {
+      id: 'change-1',
+      section: 'experience',
+      title: '把培训职责改写成可验证的工程结果',
+      before: 'Responsible for training NLP models on research datasets.',
+      after: 'Trained a 7B LLM with LoRA and DeepSpeed on the university cluster, cutting VRAM footprint by 34%.',
+      rationale: '对齐 JD 的 LLM / DeepSpeed 要求，并用原简历已有的 34% 显存数据',
+      evidence: 'reduced VRAM footprint by 34%',
+      jd_keywords: ['LLM', 'DeepSpeed'],
+      status: 'pending',
+    },
+    {
+      id: 'change-2',
+      section: 'experience',
+      title: '补充交付效率提升',
+      before: 'Worked on retrieval evaluation pipeline with the team.',
+      after: 'Improved team delivery efficiency by 42% by automating the evaluation loop.',
+      rationale: '用交付效率量化这条协作经历',
+      evidence: '',
+      jd_keywords: ['NLP'],
+      status: 'pending',
+    },
+    {
+      id: 'change-3',
+      section: 'skills',
+      title: '补进 JD 要求的推理优化技能',
+      before: '',
+      after: 'FlashAttention, Quantization',
+      rationale: 'JD 把推理优化列为 must_have，原简历只有 PyTorch 基础',
+      evidence: 'PyTorch',
+      jd_keywords: ['FlashAttention', 'Quantization'],
+      status: 'pending',
+    },
+  ],
+  diagnosis: {
+    before: {
+      score: { overall: 68, grade: 'risk', label: '待优化', dimensions: ATS_DIMENSIONS },
+      keywords: { coverage: 0.57, hard: { total: 14, matchedCount: 8, missingCount: 6 } },
+      format: { score: 96 },
+      impact: { score: 58, bulletCount: 9, quantifiedCount: 4 },
+    },
+    after: {
+      score: { overall: 84, grade: 'pass', label: '可用', dimensions: ATS_DIMENSIONS.map((d) => ({ ...d })) },
+      keywords: { coverage: 0.79, hard: { total: 14, matchedCount: 11, missingCount: 3 } },
+      format: { score: 96 },
+      impact: { score: 76, bulletCount: 10, quantifiedCount: 7 },
+    },
+  },
+  verification: {
+    flaggedCount: 1,
+    flagged: [
+      {
+        changeId: 'change-2',
+        kind: 'new_number',
+        detail: '「42%」在原简历里找不到出处，默认不勾选',
+      },
+    ],
+    engineVersion: '1.0',
+  },
+};
+
+export const atsExportFileName = 'Meridian-AI-Machine-Learning-Engineer';
+
+export const atsComparison = {
+  original: {
+    match_score: 68,
+    score_breakdown: { ats: 96, keywords: 52, experience: 71, evidence: 58, region: 82, profile_fit: 0 },
+  },
+  optimized: {
+    match_score: 84,
+    score_breakdown: { ats: 96, keywords: 79, experience: 76, evidence: 74, region: 82, profile_fit: 0 },
+  },
+  summary: '关键词覆盖从 8/14 提升到 11/14，量化要点从 4 条增加到 7 条。',
+  key_changes: ['补齐 LLM / FlashAttention / Quantization 三个 JD 硬技能', '把培训职责改写成带指标的交付结果'],
+};
+
+/* 历史回看用：已保存的优化记录（GET /api/ai/optimize）。
+   除最新一条外再多 20 条，用来覆盖默认分页 20 条与「加载更多」的 hasMore 分支。 */
+const ATS_HISTORY_LATEST = {
+  id: 1201,
+  resume_id: 9001,
+  job_id: 1003,
+  target_company: 'Meridian AI',
+  target_position: 'Machine Learning Engineer, New Grad',
+  target_region: 'sg',
+  original_data: ATS_ORIGINAL_DATA,
+  optimized_content: ATS_RESUME_DATA,
+  reviewed_content: ATS_RESUME_DATA,
+  change_items: atsOptimize.change_items.map((item) => ({ ...item, status: 'accepted' })),
+  original_score: 68,
+  optimized_score: 84,
+  score_comparison: atsComparison,
+  created_at: '2026-12-11T02:00:00Z',
+  updated_at: '2026-12-11T04:00:00Z',
+};
+
+export const atsHistory = [
+  ATS_HISTORY_LATEST,
+  ...Array.from({ length: 20 }, (_, i) => ({
+    ...ATS_HISTORY_LATEST,
+    id: 1300 + i,
+    target_company: '历史公司 ' + (i + 1),
+    target_position: '历史岗位 ' + (i + 1),
+    original_score: 60 + (i % 10),
+    optimized_score: 74 + (i % 10),
+    created_at: '2026-12-10T02:' + String(i).padStart(2, '0') + ':00Z',
+    updated_at: '2026-12-10T04:' + String(i).padStart(2, '0') + ':00Z',
+  })),
+];
+
 const BENCHMARK_CURRENCY = {
   CAD: 'CAD',
   USD: 'USD',

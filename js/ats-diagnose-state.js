@@ -1,0 +1,177 @@
+/* ==================================================== ATS 诊断状态
+   唯一持有「当前目标（简历 + 岗位 / 外部 JD）」「诊断响应」「优先覆盖关键词」三份数据。
+   诊断零 LLM、零积分、可复现（契约：docs/ats-diagnose-contract.md §1），所以可以放心
+   在切目标、切简历时重跑；请求带序号，晚到的旧响应直接丢弃，不会覆盖新目标的诊断结果。 */
+import { hooks, lsGet, lsSet } from './state.js';
+
+const K_TARGET = 'lrx_app_atstarget';
+const MAX_JD = 20000;
+
+function normalizeTarget(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const out = {
+    resumeId: raw.resumeId ? String(raw.resumeId) : '',
+    jobId: Number(raw.jobId) || 0,
+    targetPosition: String(raw.targetPosition || ''),
+    targetCompany: String(raw.targetCompany || ''),
+    targetRegion: String(raw.targetRegion || ''),
+    jdContent: String(raw.jdContent || '').slice(0, MAX_JD),
+  };
+  const hasSomething = out.resumeId || out.jobId || out.targetPosition;
+  return hasSomething ? out : null;
+}
+
+const D = {
+  target: normalizeTarget(lsGet(K_TARGET, null)),
+  data: null,
+  error: null,
+  loading: false,
+  seq: 0,
+  focus: [],
+};
+
+export function getTarget() {
+  return D.target ? Object.assign({}, D.target) : null;
+}
+
+export function getDiagnose() {
+  return D.data;
+}
+
+export function getDiagnoseError() {
+  return D.error;
+}
+
+export function isDiagnosing() {
+  return D.loading;
+}
+
+export function getFocusKeywords() {
+  return D.focus.slice();
+}
+
+export function hasFocus(name) {
+  return D.focus.indexOf(String(name || '')) > -1;
+}
+
+export function toggleFocus(name, options) {
+  const key = String(name || '').trim();
+  if (!key) return;
+  const at = D.focus.indexOf(key);
+  if (at > -1) D.focus.splice(at, 1);
+  else D.focus.push(key);
+  /* 诊断台可以用 silent + 局部 DOM 更新来切关键词，避免整块面板重绘后丢掉键盘焦点。 */
+  if (!options || !options.silent) notify();
+}
+
+export function clearFocus() {
+  if (!D.focus.length) return;
+  D.focus = [];
+  notify();
+}
+
+/* 切换目标：jobId 变了就清空关键词选择（那是上一个 JD 的缺口）；resumeId 变了同理。 */
+export function setTarget(patch) {
+  const next = normalizeTarget(Object.assign({}, D.target || {}, patch || {}));
+  const changed = JSON.stringify(next) !== JSON.stringify(D.target);
+  D.target = next;
+  if (!changed) {
+    notify();
+    return getTarget();
+  }
+  D.focus = [];
+  D.data = null;
+  D.error = null;
+  try { lsSet(K_TARGET, next); } catch (e) {}
+  requestDiagnose();
+  return getTarget();
+}
+
+export function setTargetResume(resumeId) {
+  return setTarget({ resumeId: resumeId ? String(resumeId) : '' });
+}
+
+export function clearTarget() {
+  D.seq++;
+  D.target = null;
+  D.data = null;
+  D.error = null;
+  D.loading = false;
+  D.focus = [];
+  try { lsSet(K_TARGET, null); } catch (e) {}
+  notify();
+}
+
+export function refreshDiagnose() {
+  requestDiagnose();
+}
+
+/* 发起优化的请求体：诊断用的同一份目标 + 用户点选的优先覆盖关键词。 */
+export function optimizePayload() {
+  const t = D.target;
+  if (!t || !t.resumeId) return null;
+  const payload = { resumeId: Number(t.resumeId) };
+  if (t.jobId) payload.jobId = Number(t.jobId);
+  if (t.targetPosition) payload.targetPosition = t.targetPosition;
+  if (t.targetCompany) payload.targetCompany = t.targetCompany;
+  if (t.targetRegion) payload.targetRegion = t.targetRegion;
+  if (t.jdContent) payload.jdContent = t.jdContent;
+  if (D.focus.length) payload.focusKeywords = D.focus.slice();
+  return payload;
+}
+
+function diagnosePayload(t) {
+  const payload = { resumeId: Number(t.resumeId) };
+  if (t.jobId) payload.jobId = Number(t.jobId);
+  if (t.targetPosition) payload.targetPosition = t.targetPosition;
+  if (t.targetCompany) payload.targetCompany = t.targetCompany;
+  if (t.targetRegion) payload.targetRegion = t.targetRegion;
+  if (t.jdContent) payload.jdContent = t.jdContent;
+  return payload;
+}
+
+function requestDiagnose() {
+  const t = D.target;
+  if (!t || !t.resumeId) {
+    D.seq++;
+    D.loading = false;
+    D.data = null;
+    D.error = null;
+    notify();
+    return;
+  }
+  if (!window.LXR || typeof window.LXR.diagnoseAts !== 'function') {
+    D.seq++;
+    D.loading = false;
+    D.data = null;
+    D.error = { message: '诊断接口不可用：window.LXR.diagnoseAts 未注册', offline: true };
+    notify();
+    return;
+  }
+  const seq = ++D.seq;
+  D.loading = true;
+  D.error = null;
+  notify();
+  window.LXR.diagnoseAts(diagnosePayload(t)).then((data) => {
+    if (seq !== D.seq) return;
+    D.loading = false;
+    if (data && typeof data === 'object' && data.score) {
+      D.data = data;
+      D.error = null;
+    } else {
+      D.data = null;
+      D.error = { message: '诊断接口返回的结构不是契约格式（缺少 score）' };
+    }
+    notify();
+  }).catch((error) => {
+    if (seq !== D.seq) return;
+    D.loading = false;
+    D.data = null;
+    D.error = error || { message: '诊断失败' };
+    notify();
+  });
+}
+
+function notify() {
+  if (typeof hooks.renderAtsDiag === 'function') hooks.renderAtsDiag();
+}

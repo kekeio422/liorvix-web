@@ -25,6 +25,10 @@ const BASE_URL = process.env.BASE_URL || DEFAULT_BASE_URL;
 const MOCK_BASE_URL = process.env.MOCK_BASE_URL || DEFAULT_MOCK_BASE_URL;
 const MOCK_API_ORIGIN = process.env.MOCK_API_ORIGIN || DEFAULT_MOCK_API_ORIGIN;
 const REAL_API_ORIGIN = process.env.API_ORIGIN || 'http://127.0.0.1:5200';
+/* ats-real：由根仓 scripts/test-env/run-ats-browser-e2e.mjs 编排（起测试栈后端 + 一次性用户，
+   并把 ATS_E2E=1 传进来）。此时不让 Playwright 再拉起 mock / 5300 的 webServer。 */
+const ATS_E2E = process.env.ATS_E2E === '1';
+const ATS_E2E_BASE_URL = process.env.ATS_E2E_BASE_URL || 'http://127.0.0.1:5301';
 
 function portOf(value, fallback) {
   try {
@@ -126,8 +130,13 @@ const config = {
       retries: 1,
       use: { baseURL: BASE_URL },
     },
+    {
+      name: 'ats-real',
+      testDir: './tests/real-session',
+      use: { baseURL: ATS_E2E_BASE_URL },
+    },
   ],
-  webServer: [...mockServers, ...realServers],
+  webServer: ATS_E2E ? [] : [...mockServers, ...realServers],
   metadata: {
     mockApiOrigin: MOCK_API_ORIGIN,
     mockBaseURL: MOCK_BASE_URL,

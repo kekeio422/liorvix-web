@@ -19,6 +19,7 @@
     'lrx_app_opt',
     'lrx_app_matchcards',
     'lrx_app_atsreal',
+    'lrx_app_atstarget',
     'lrx_app_off',
     'lrx_app_filters',
     'lrx_app_me',
@@ -401,10 +402,10 @@
           if (!retried && current && current.refresh_token) {
             return refreshSession().then(function (nextToken) {
               if (nextToken) return sendWithToken(nextToken, true);
-              return handle401();
+              return handleAuthExpired(optionalAuth);
             });
           }
-          return handle401();
+          return handleAuthExpired(optionalAuth);
         }
         if (!response.ok) {
           return response.json().catch(function () {
@@ -422,39 +423,41 @@
       });
     }
 
-    function handle401() {
-      var hadSession = Boolean(readSession());
-      if (hadSession) {
-        removeSession();
-        clearUserState();
-      }
-      if (window.LXR) {
-        window.LXR.authMe = { authenticated: false, user: null, hasResume: false, onboardingCompleted: false };
-      }
-      clearUserSlicesAsGuest();
-      if (hadSession || !optionalAuth) {
-        emit('lxr:auth', { signedIn: false, reason: '401' });
-      }
-      if (optionalAuth) {
-        var unauthError = new Error('未登录');
-        unauthError.status = 401;
-        unauthError.unauthenticated = true;
-        throw unauthError;
-      }
-      if (window.LXR && typeof window.LXR.onAuthRequired === 'function') {
-        window.LXR.onAuthRequired();
-        var authErr = new Error('登录已过期，请重新登录');
-        authErr.status = 401;
-        authErr.unauthenticated = true;
-        throw authErr;
-      }
-      location.href = loginUrl();
-      throw new Error('登录已过期');
-    }
-
     return prepareAccessToken().then(function (accessToken) {
       return sendWithToken(accessToken, false);
     });
+  }
+
+  /* 401 的统一出口：清会话 → 通知页面（就地登录框）或直接跳登录页。
+     `optionalAuth` 的请求只抛「未登录」，不跳转（见 api() / SSE 的用法）。 */
+  function handleAuthExpired(optionalAuth) {
+    var hadSession = Boolean(readSession());
+    if (hadSession) {
+      removeSession();
+      clearUserState();
+    }
+    if (window.LXR) {
+      window.LXR.authMe = { authenticated: false, user: null, hasResume: false, onboardingCompleted: false };
+    }
+    clearUserSlicesAsGuest();
+    if (hadSession || !optionalAuth) {
+      emit('lxr:auth', { signedIn: false, reason: '401' });
+    }
+    if (optionalAuth) {
+      var unauthError = new Error('未登录');
+      unauthError.status = 401;
+      unauthError.unauthenticated = true;
+      throw unauthError;
+    }
+    if (window.LXR && typeof window.LXR.onAuthRequired === 'function') {
+      window.LXR.onAuthRequired();
+      var authErr = new Error('登录已过期，请重新登录');
+      authErr.status = 401;
+      authErr.unauthenticated = true;
+      throw authErr;
+    }
+    location.href = loginUrl();
+    throw new Error('登录已过期');
   }
 
   /* ---------- 岗位的结构字段：只认服务端受控词表 ----------
@@ -903,17 +906,113 @@
     });
   }
 
-  function optimizeHistory(resumeId, jobId) {
+  function optimizeHistory(resumeId, jobId, options) {
+    var opts = options || {};
     var params = new URLSearchParams();
     if (resumeId) params.set('resumeId', String(resumeId));
     if (jobId) params.set('jobId', String(jobId));
+    if (opts.limit) params.set('limit', String(opts.limit));
+    if (opts.offset !== undefined && opts.offset !== null) params.set('offset', String(opts.offset));
     return api('/api/ai/optimize?' + params.toString())
       .then(function (response) {
         return response.json();
       })
       .then(function (data) {
-        return data.optimizations || [];
+        var list = Array.isArray(data) ? data : (Array.isArray(data && data.optimizations) ? data.optimizations : []);
+        return { optimizations: list, hasMore: Boolean(data && data.hasMore) };
       });
+  }
+
+  /* 诊断：零 LLM、零积分、可复现（契约见 docs/ats-diagnose-contract.md §1）。
+     走 api() 所以 401 仍会 refresh 一次再跳登录。 */
+  function diagnoseAts(payload) {
+    return api('/api/ai/optimize/diagnose', {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    }).then(function (response) {
+      return response.json();
+    });
+  }
+
+  /* Content-Disposition: attachment; filename*=UTF-8''<percent-encoded> */
+  function fileNameFromDisposition(header, fallback, format) {
+    var ext = format === 'docx' ? '.docx' : format === 'md' ? '.md' : '.txt';
+    var raw = String(header == null ? '' : header);
+    var name = '';
+    var star = raw.match(/filename\*\s*=\s*(?:UTF-8'')?([^;]+)/i);
+    if (star) {
+      try {
+        name = decodeURIComponent(star[1].trim().replace(/^"|"$/g, ''));
+      } catch (e) {
+        name = star[1].trim().replace(/^"|"$/g, '');
+      }
+    }
+    if (!name) {
+      var plain = raw.match(/filename\s*=\s*"([^"]+)"/i) || raw.match(/filename\s*=\s*([^;]+)/i);
+      if (plain) name = plain[1].trim().replace(/^"|"$/g, '');
+    }
+    if (!name) {
+      var base = String(fallback == null ? '' : fallback).replace(/[^\w\u4e00-\u9fff-]+/g, '_').replace(/^_+|_+$/g, '');
+      name = (base || 'ats-resume') + ext;
+    }
+    return name;
+  }
+
+  /* 导出：要拿二进制 Blob，不能走 api()（它会 response.json()）。
+     鉴权头 / 401 刷新 / 错误信封都与 api() 保持一致。 */
+  function exportOptimization(options) {
+    var o = options || {};
+    var format = o.format === 'md' || o.format === 'txt' ? o.format : 'docx';
+    var body = { format: format };
+    if (o.optimizationId) body.optimizationId = Number(o.optimizationId);
+    if (o.resumeData) body.resumeData = o.resumeData;
+    if (o.fileName) body.fileName = String(o.fileName);
+    var encoded = JSON.stringify(body);
+
+    function send(accessToken, retried) {
+      var headers = new Headers({ 'Content-Type': 'application/json', Accept: '*/*' });
+      if (accessToken) headers.set('Authorization', 'Bearer ' + accessToken);
+      return fetch(apiUrl('/api/ai/optimize/export'), {
+        method: 'POST',
+        headers: headers,
+        body: encoded,
+        credentials: 'same-origin',
+      }).then(function (response) {
+        if (response.status === 401) {
+          var current = readSession();
+          if (!retried && current && current.refresh_token) {
+            return refreshSession().then(function (nextToken) {
+              if (nextToken) return send(nextToken, true);
+              return handleAuthExpired(false);
+            });
+          }
+          return handleAuthExpired(false);
+        }
+        if (!response.ok) {
+          return response.json().catch(function () {
+            return null;
+          }).then(function (errData) {
+            var serverMsg = errData && typeof errData.error === 'string' ? errData.error : '';
+            var error = new Error(serverMsg || ('HTTP ' + response.status + ' /api/ai/optimize/export'));
+            error.status = response.status;
+            if (serverMsg) error.serverMessage = serverMsg;
+            throw error;
+          });
+        }
+        var fileName = fileNameFromDisposition(
+          response.headers.get('content-disposition'),
+          o.fileName,
+          format
+        );
+        return response.blob().then(function (blob) {
+          return { blob: blob, fileName: fileName };
+        });
+      });
+    }
+
+    return prepareAccessToken().then(function (accessToken) {
+      return send(accessToken, false);
+    });
   }
 
   function confirmResumeSegmentation(resumeId, body) {
@@ -2033,6 +2132,8 @@
     reparseResume: reparseResume,
     deleteResume: deleteResume,
     optimizeResume: optimizeResume,
+    diagnoseAts: diagnoseAts,
+    exportOptimization: exportOptimization,
     optimizeJobOptions: optimizeJobOptions,
     searchJobJd: searchJobJd,
     scoreOptimization: scoreOptimization,

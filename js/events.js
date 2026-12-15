@@ -18,13 +18,16 @@ import {
 import { renderJobs, loadMoreJobs, toggleFold } from './jobs.js';
 import { getJobCtx, jdFocusables, openJob, closeJob, reloadJobDetail } from './detail.js';
 import {
-  getAtsOpt, startOpt, saveRealOpt, closeDirty, keepOrigOpt,
-  requestExit, toggleChange, discardOpt, openRunner, cancelRealOpt, runAtsScore, exportCurrentAts,
+  getAtsOpt, startOpt, saveRealOpt, toggleChange, openRunner, cancelRealOpt, runAtsScore, exportCurrentAts,
 } from './ats.js';
+import { closeDirty, keepOrigOpt, requestExit, discardOpt } from './ats-exit.js';
 import { handleAtsWorkspaceClick } from './ats-workspace.js';
+import { handleAtsDashClick } from './ats-dashboard.js';
 import {
   getRealInterview, openRealInterview, closeRealInterview, sendRealAnswer, endRealInterview,
-  commitVoiceAnswer, interruptInterviewer, toggleMockMute, nextGauntletRound,
+  clickAskButton, pressAskButton, releaseAskButton,
+  interruptInterviewer, toggleMockMute, nextGauntletRound,
+  toggleInterviewCam, toggleInterviewPause, skipCurrentQuestion, toggleInterviewChat,
 } from './mock.js';
 import { handleMockSetupClick } from './mock-setup.js';
 import {
@@ -85,6 +88,7 @@ function handleMainClick(e) {
     return;
   }
   if (handleAtsWorkspaceClick(e)) return;
+  if (handleAtsDashClick(e)) return;
   if (handleMockSetupClick(e)) return;
   if (e.target.closest('[data-ats-cancel]')) { cancelRealOpt(); return; }
   if (e.target.closest('[data-ats-score]')) { runAtsScore(); return; }
@@ -557,7 +561,9 @@ export function initEvents() {
       if ($('#clrMask').classList.contains('on')) closeClear();
     }
     if (e.key === '/' && !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) {
-      const el = state.view === 'ats' ? '#atsQ' : state.view === 'mock' ? '#mockQ' : '#q';
+      // ATS 视图没有搜索框（诊断工作台按目标岗位驱动），`/` 只服务岗位与 Mock 列表。
+      const el = state.view === 'ats' ? '' : state.view === 'mock' ? '#mockQ' : '#q';
+      if (!el) return;
       const target = $(el);
       if (target) {
         e.preventDefault();
@@ -652,7 +658,9 @@ export function initEvents() {
     if (Math.abs(v - lo) <= Math.abs(v - hi)) a.value = v; else b.value = v;
     a.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  $('#atsQ').addEventListener('input', () => { qPage.ats = { wait: 1, done: 1, off: 1, all: 1 }; renderQueue('ats'); });
+  // ATS 队列卡已经退出 #v-ats（改成诊断工作台），这两个入口按存在与否绑定。
+  const atsQ = $('#atsQ');
+  if (atsQ) atsQ.addEventListener('input', () => { qPage.ats = { wait: 1, done: 1, off: 1, all: 1 }; renderQueue('ats'); });
   $('#mockQ').addEventListener('input', () => { qPage.mock = { wait: 1, done: 1, off: 1, all: 1 }; renderQueue('mock'); });
 
   $('#resetAll').addEventListener('click', () => { clearFilters(false); });
@@ -673,7 +681,8 @@ export function initEvents() {
     this.setAttribute('aria-expanded', $('#sortPop').classList.contains('on') ? 'true' : 'false');
   });
 
-  $('#atsClear').addEventListener('click', () => { openClear('ats'); });
+  const atsClear = $('#atsClear');
+  if (atsClear) atsClear.addEventListener('click', () => { openClear('ats'); });
   $('#mockClear').addEventListener('click', () => { openClear('mock'); });
   $('#clrOk').addEventListener('click', confirmClear);
   $('#clrMask').addEventListener('click', function (e) { if (e.target === this) closeClear(); });

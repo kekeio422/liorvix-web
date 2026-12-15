@@ -66,9 +66,23 @@ export function mapRealOptimization(data) {
       label: String(item.title || '').slice(0, 40), w: 4,
       serverId: item.id, section: secKey, title: item.title, rationale: item.rationale,
       status: item.status || 'accepted',
+      evidence: String(item.evidence || ''),
+      /* 后端字段是 snake_case 的 jd_keywords（contract §2），内部统一成 jdKeywords 渲染。 */
+      jdKeywords: Array.isArray(item.jd_keywords) ? item.jd_keywords.map(String).filter(Boolean) : [],
     });
   });
   return { sections, changes };
+}
+
+/* verification.flagged → { changeId: detail }。命中的改动前端默认不勾选。 */
+export function verificationFlags(data) {
+  const map = {};
+  const list = (data && data.verification && data.verification.flagged) || [];
+  (Array.isArray(list) ? list : []).forEach((f) => {
+    if (!f || f.changeId == null) return;
+    map[String(f.changeId)] = String(f.detail || '') || '引擎判定这条改动缺少原文依据';
+  });
+  return map;
 }
 
 export function cvLineLeft(c, t) {
@@ -82,6 +96,12 @@ export function cvLineRight(c, t, on) {
     + '<div class="cvtext"><span class="cvnew">' + esc(txt) + '</span>'
     + '<span class="cvkind">' + c.kind + ' · ' + esc(c.label) + (on ? '' : ' · 已跳过') + '</span>'
     + (c.rationale ? '<span class="cvwhy">理由：' + esc(c.rationale) + '</span>' : '')
+    + (c.evidence
+      ? '<span class="cvwhy">依据：' + esc(c.evidence) + '</span>'
+      : '<span class="cvwhy empty">无原文依据 · 默认不勾选</span>')
+    + (c.jdKeywords && c.jdKeywords.length
+      ? '<span class="cvwhy kw">对齐关键词：' + esc(c.jdKeywords.join(' · ')) + '</span>' : '')
+    + (c.flagDetail ? '<span class="cvwhy flag">引擎校验：' + esc(c.flagDetail) + '</span>' : '')
     + '</div>'
     + '<button class="cvtog' + (on ? ' on' : '') + '" data-cvh="' + c.id + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + (on ? '采纳' : '跳过') + '</button>'
     + '</div>';
@@ -162,14 +182,26 @@ export function applyAcceptedResume(data, changes, acc) {
   return out;
 }
 
-export function scoreComparisonHTML(comparison, loading, optimizationId) {
+export function scoreComparisonHTML(comparison, loading, optimizationId, engine, canScore) {
   if (!optimizationId) return '';
+  /* 引擎快照重评（迁移 0193）零积分；旧记录回退 LLM 评分。只在真是引擎时标注。 */
+  const engineLine = engine && engine.mode === 'engine'
+    ? '<em class="ass-engine">引擎重评 · 零积分</em>'
+    : '';
   if (!comparison) {
+    /* 评分接口读的是服务端 reviewed_content。没保存时它还是模型生成的全量版本，
+       不是用户此刻逐条采纳的版本；此时给按钮会算出一个「不是当前版本」的分数。 */
+    if (!canScore) {
+      return '<div class="ats-score-card" id="atsScoreCard">'
+        + '<div class="ass-head"><div><strong>同口径评分对比</strong>'
+        + '<span>先保存当前采纳版，服务端才有同一份版本可按六维重评</span></div></div></div>';
+    }
     return '<div class="ats-score-card" id="atsScoreCard">'
       + '<div class="ass-head"><div><strong>同口径评分对比</strong>'
       + '<span>用完全相同的六维标准对比「优化前原文」与「当前采纳版」</span></div>'
       + '<button class="btn-ghost" type="button" data-ats-score' + (loading ? ' disabled' : '') + '>'
-      + (loading ? '评分对比中…' : '计算优化前后评分') + '</button></div></div>';
+      + (loading ? '评分对比中…' : '计算优化前后评分') + '</button>'
+      + engineLine + '</div></div>';
   }
   const orig = (comparison.original && comparison.original.match_score) || 0;
   const opt = (comparison.optimized && comparison.optimized.match_score) || 0;
@@ -193,7 +225,7 @@ export function scoreComparisonHTML(comparison, loading, optimizationId) {
     + '<span>优化后 <b>' + opt + '</b></span>'
     + '<em class="ass-diff ' + diffCls + '">' + esc(diffText) + ' 分</em>'
     + '<button class="btn-ghost" type="button" data-ats-score' + (loading ? ' disabled' : '') + '>'
-    + (loading ? '重评中…' : '重新评分') + '</button></div></div>'
+    + (loading ? '重评中…' : '重新评分') + '</button>' + engineLine + '</div></div>'
     + '<div class="ass-grid">' + bars + '</div>'
     + (comparison.summary ? '<p class="ass-sum">' + esc(comparison.summary) + '</p>' : '')
     + (changes.length ? '<ul class="ass-list">' + changes.map((c) => '<li>' + esc(c) + '</li>').join('') + '</ul>' : '')
@@ -236,16 +268,21 @@ export function resumeToMarkdown(data) {
   return lines.join('\n').trim() + '\n';
 }
 
+/* 统一的二进制落地：导出接口返回 Blob，文件名来自 Content-Disposition。 */
+export function downloadBlob(blob, fileName) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = fileName || 'ats-resume';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 300);
+}
+
 export function exportAtsResume(kind, data, title) {
   const md = resumeToMarkdown(data);
   if (kind === 'md') {
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = (String(title || 'resume-ats').replace(/[^\w\u4e00-\u9fff-]+/g, '_') || 'resume-ats') + '.md';
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 300);
+    downloadBlob(blob, (String(title || 'resume-ats').replace(/[^\w\u4e00-\u9fff-]+/g, '_') || 'resume-ats') + '.md');
     toast('已导出 Markdown 简历');
     return;
   }
@@ -259,8 +296,11 @@ export function exportAtsResume(kind, data, title) {
     return;
   }
   if (kind === 'pdf') {
-    const win = window.open('', '_blank', 'noopener,noreferrer,width=840,height=920');
+    /* 不要带 noopener：按规范 window.open(..., 'noopener') 会返回 null，
+       这里又是同源、自己写入的空白文档，必须拿到 win 才能 write / print。 */
+    const win = window.open('', '_blank', 'width=840,height=920');
     if (!win) { toast('请允许弹窗后再导出 PDF'); return; }
+    try { win.opener = null; } catch (e) {}
     const htmlBody = md.split('\n').map((line) => {
       if (line.startsWith('# ')) return '<h1>' + esc(line.slice(2)) + '</h1>';
       if (line.startsWith('## ')) return '<h2>' + esc(line.slice(3)) + '</h2>';

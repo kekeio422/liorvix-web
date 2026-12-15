@@ -318,18 +318,47 @@
 
 ### 2.10 `/api/ai/optimize` — ATS 简历优化
 
-- 调用点：`bridge.js:553`（生成）、`bridge.js:562`（保存）、`bridge.js:571`（历史）。
+- 调用点：`bridge.js` 的 `optimizeResume()`（生成）、`saveOptimization()`（保存）、
+  `optimizeHistory()`（历史，签名 `(resumeId, jobId, { limit, offset }?)`，返回
+  `{ optimizations, hasMore }`）；ATS 诊断工作台入口在 `js/ats-dashboard.js` / `js/ats.js`。
 - `POST` body：`{ resumeId, jobId?, targetCompany?, targetPosition?, targetRegion?,
-  suggestions?, jdContent? }`。要求简历 `processing_status === 'ready'` 且
+  suggestions?, jdContent?, focusKeywords? }`。要求简历 `processing_status === 'ready'` 且
   `segmentation_confirmed === true`。
-  200 `{ "optimized_content": { … }, "resume_data": { … }, "change_items": [ … ] }`。
+  200 在原字段上**只增不删**：`{ "optimized_content": { … }, "resume_data": { … },
+  "change_items": [ … ], "optimization_id": 88, "diagnosis": { "before": {…}, "after": {…} },
+  "verification": { "flaggedCount": 1, "flagged": [ … ], "engineVersion": "1.0" },
+  "engine": { "name": "Liorvix ATS", "version": "1.0" } }`。
+  `change_items[]` 带 `evidence` / `jd_keywords`；`verification.flagged` 命中的条目前端默认不勾选。
+  `focusKeywords` 是用户在诊断里点选的「优先覆盖关键词」，会作为硬约束写进提示词。
   错误：`400 目标岗位 ID 无效`、`401`、`404 简历不存在或无权访问` / `目标岗位不存在或已下架`、
   `409 请先完成简历解析并确认求职画像`（画像未确认/版本不完整）、
   `429`（积分不足，`CreditBalanceError`，带 `remaining`）、`502 AI 返回格式无效`、`500`。
-- `GET ?resumeId=&jobId=` → 200 `{ "optimizations": [ … ] }`（最近 20 条；含
-  `score_comparison` / `original_data` 等）。`400` 参数非法、`401`、`500`。
+- `GET ?resumeId=&jobId=&limit=&offset=` → 200 `{ "optimizations": [ … ], "hasMore": false }`。
+  `limit` 默认 20、最大值 20，`offset` ≥ 0；服务端多取一条只用于判定 `hasMore`（不返回）。
+  含 `score_comparison` / `original_data` 等。`400` 参数非法（含 `limit > 20`）、`401`、`500`。
+  前端 `js/ats-workspace.js` 每页请求 20 条并整页渲染，`hasMore` 为真时显示「加载更多」，
+  追加下一页时按 `id` 去重；兼容旧版直接返回数组的 mock。
 - `PATCH` body `{ optimizationId, resumeData, changeItems }` → 200 `{ "optimization": {…} }`；
-  `400`、`500`。**本仓库 `bridge.js` 已封装但页面未接**（当前 ATS 视图只做生成与本地对比）。
+  `400`、`500`。调用点：`bridge.js` 的 `saveOptimization()` → `js/ats.js` 的
+  `saveRealOpt()`（左右对照里点「保存这次优化」，`changeItems[].status` 取 `accepted | skipped`）。
+- `POST /api/ai/optimize/diagnose`（A5-1，诊断）：**字段口径以
+  [`ats-diagnose-contract.md`](./ats-diagnose-contract.md) §1 为准**（该文同时是 mock fixture
+  与前端渲染的唯一来源）。零 LLM、零积分、可复现；调用点 `bridge.js` 的 `diagnoseAts()`
+  → `js/ats-diagnose-state.js`。错误：`400`（`resumeId` 非法 / 既无 `jobId` 又无 `targetPosition`）、
+  `401`、`404`、`409`（画像未确认）、`500`。
+- `POST /api/ai/optimize/score`（A5-2，同口径重评）：body `{ optimizationId }`。记录里带
+  诊断快照时走引擎重评（零积分、毫秒级，返回 `engine.mode = "engine"`），旧记录回退 LLM
+  评分（`engine.mode = "llm"`）；`comparison` 形状不变。调用点：`window.LXR.scoreOptimization()`
+  → `js/ats.js` 的 `runAtsScore()`。该接口读服务端保存的 `reviewed_content`，所以前端
+  **只在保存当前采纳版后调用**（保存成功自动调用一次）；未保存时不给评分按钮，避免用
+  服务端全量生成版冒充用户当前勾选版。
+- `POST /api/ai/optimize/export`（A5-3，导出）：body `{ optimizationId?, format, resumeData?, fileName? }`，
+  `format` 取 `docx | md | txt`；`docx` 返回真 OOXML，其余返回文本，都带
+  `Content-Disposition: attachment; filename*=UTF-8''<encoded>`。前端用 `exportOptimization()`
+  **直接拿 Blob**（`bridge.js` 内用 `fetch` 复制 `api()` 的鉴权与 401 刷新逻辑，不走 `response.json()`）。
+  当前页面用该接口导出 `docx`；`md` / `txt` 页面本地生成，接口本身也支持 `md` / `txt`
+  （留给后续入口与 Agent 调用）。明细见同一份契约文档 §4。PDF 不走服务端：
+  前端用单栏打印视图 + `window.print()`。
 
 ### 2.11 `POST /api/ai/match` — AI 选岗（SSE）
 

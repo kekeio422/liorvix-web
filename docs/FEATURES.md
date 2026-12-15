@@ -36,8 +36,8 @@
 | 岗位详情里的「AI 匹配分」 | `jobs/[id]/page.tsx`、`api/ai/match/route.ts` (GET) | 抽屉内评分 + `app.js:955` | **已接**：只读已存分数；未确认画像时不请求 |
 | AI 选岗 | `ai-match/page.tsx`、`api/ai/match/route.ts` (POST/SSE) | `#v-match` + `bridge.js` `matchJobs()` | **已接**：筛选默认值由画像推导、stage/ranked/explanation/done/error 全接、402/429/409/504 分支、取消不残留加载态 |
 | AI 选岗「补解释」 | `api/ai/match/explain/route.ts` | `app.js` `explainMatchPending()` | **已接**：一次最多 8 条，只补解释不重算分 |
-| ATS 简历优化 | `optimize/page.tsx`（黑盒单页）、`api/ai/optimize/route.ts` | `#v-ats` + `bridge.js` `optimizeResume/saveOptimization/optimizeHistory` | **部分接**：生成 + 左右对比 + 采纳；保存历史已封装但页面未接（PATCH 未使用） |
-| 优化历史 / 版本回看 | `api/ai/optimize` (GET，旧站也只有接口没有独立页面) | `bridge.js` `optimizeHistory()`（无视图） | **未接** |
+| ATS 简历优化 | `optimize/page.tsx`（旧站黑盒单页）、`optimize/diagnose|score|export` | `#v-ats` + `js/ats*.js` + `bridge.js` `diagnoseAts/optimizeResume/saveOptimization/scoreOptimization/exportOptimization/optimizeHistory` | **已接**：双栏诊断工作台、生成、左右逐条对照采纳、保存（PATCH）、保存后同口径引擎重评、DOCX / PDF / MD 导出、历史回看 |
+| 优化历史 / 版本回看 | `api/ai/optimize` (GET，旧站也只有接口没有独立页面) | `js/ats-workspace.js` 历史面板 + `bridge.js` `optimizeHistory()` | **已接**：整页 20 条 + 「加载更多」（GET `limit` / `offset` / `hasMore`），点击恢复左右对照与评分快照 |
 | 模拟面试 | `mock-interview/page.tsx`、`api/interview/chat|summary/route.ts` | `#v-mock` + `bridge.js` `interviewChat/interviewSummary` | **部分接**：真实 SSE 对话 + 结束出报告；语音（ASR/TTS）、多轮 gauntlet、真实度反馈未接 |
 | 面试真实度反馈 | `api/interview/feedback/route.ts` | — | **未接** |
 | 简历管理（上传/解析/分层确认） | `resume/page.tsx`、`api/resume/route.ts`、`lib/resume-processing.ts`、`components/segmentation-card.tsx` | `#v-resume` + `#v-me` + `bridge.js` `uploadResume/waitForResume/deleteResume`、`app.js` §简历解析 | **部分接**：上传（PDF/DOCX/TXT）、轮询解析、文件夹归档、删除；**分层修正/确认（PATCH `/api/resume/[id]`）未接**，只展示 `segmentation` 推导结果 |

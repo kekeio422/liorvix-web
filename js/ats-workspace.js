@@ -1,8 +1,16 @@
-// ATS multi-source context selector (saved/search/paste JD) and server optimization history list.
-import { state, hooks } from './state.js';
+/* ATS 目标来源面板（收藏 / 已投递、站内 JD 搜索、粘贴外部 JD）与优化历史列表。
+   面板只在用户点「换岗位」「优化历史」时展开；选中的目标写进 ats-diagnose-state，
+   由诊断状态模块统一发起 /api/ai/optimize/diagnose。 */
+import { hooks } from './state.js';
 import { $, esc, toast } from './ui.js';
+import { selectHTML } from './select.js';
+import { getTarget, setTarget, setTargetResume } from './ats-diagnose-state.js';
+
+const HISTORY_PAGE = 20;
 
 const WS = {
+  mode: 'target', // 'target' | 'history'
+  open: false,
   tab: 'saved',
   resumeId: '',
   optionsLoaded: false,
@@ -14,19 +22,26 @@ const WS = {
   history: [],
   historyLoaded: false,
   historyLoading: false,
+  historyHasMore: false,
+  historyError: '',
   paste: { targetPosition: '', targetCompany: '', targetRegion: '', jdContent: '' },
 };
 
-function confirmedResumes() {
-  return (state.resData.items || []).filter((it) => it && it.realId && it.confirmed);
+export function confirmedResumes() {
+  return ((window.LXR && window.LXR.resumeItems) || []).filter((it) => it && it.realId && it.confirmed);
 }
 
 function selectedResumeId() {
   const list = confirmedResumes();
   if (!list.length) return '';
   if (WS.resumeId && list.some((it) => String(it.realId) === String(WS.resumeId))) return String(WS.resumeId);
-  const cur = list.find((it) => it.id === state.resCur) || list[0];
-  WS.resumeId = String(cur.realId);
+  const cur = getTarget();
+  if (cur && cur.resumeId && list.some((it) => String(it.realId) === String(cur.resumeId))) {
+    WS.resumeId = String(cur.resumeId);
+    return WS.resumeId;
+  }
+  const first = list[0];
+  WS.resumeId = String(first.realId);
   return WS.resumeId;
 }
 
@@ -34,27 +49,110 @@ export function getSelectedAtsResumeId() {
   return selectedResumeId();
 }
 
-function ensureOptionsLoaded() {
+/* 自动默认目标：最近收藏的第一个岗位。仅在用户还没选过目标时用，避免空着不诊断。 */
+export function firstPickableJob() {
+  const j = WS.favorites[0] || WS.applications[0] || null;
+  if (!j || !j.id) return null;
+  return {
+    jobId: Number(j.id) || 0,
+    targetPosition: String(j.title || ''),
+    targetCompany: String(j.company || ''),
+    targetRegion: String(j.region || ''),
+  };
+}
+
+export function optionsLoaded() {
+  return WS.optionsLoaded;
+}
+
+export function ensureAtsOptions() {
   if (WS.optionsLoaded || !window.LXR || typeof window.LXR.optimizeJobOptions !== 'function') return;
   WS.optionsLoaded = true;
   window.LXR.optimizeJobOptions().then((data) => {
     WS.favorites = Array.isArray(data && data.favorites) ? data.favorites : [];
     WS.applications = Array.isArray(data && data.applications) ? data.applications : [];
-    renderAtsWorkspace();
+    hooks.renderAtsWorkspace();
   }).catch(() => {});
+}
+
+function historyPage(data) {
+  return {
+    items: Array.isArray(data) ? data : (Array.isArray(data && data.optimizations) ? data.optimizations : []),
+    hasMore: Boolean(data && data.hasMore),
+  };
 }
 
 export function refreshAtsHistory() {
   if (WS.historyLoading || !window.LXR || typeof window.LXR.optimizeHistory !== 'function') return;
   WS.historyLoading = true;
-  window.LXR.optimizeHistory().then((data) => {
+  WS.historyError = '';
+  window.LXR.optimizeHistory(null, null, { limit: HISTORY_PAGE, offset: 0 }).then((data) => {
+    const page = historyPage(data);
     WS.historyLoading = false;
     WS.historyLoaded = true;
-    WS.history = Array.isArray(data) ? data : (Array.isArray(data && data.optimizations) ? data.optimizations : []);
+    WS.history = page.items;
+    WS.historyHasMore = page.hasMore;
     renderAtsWorkspace();
   }).catch(() => {
     WS.historyLoading = false;
+    WS.historyLoaded = true;
+    WS.historyError = '历史记录加载失败，请稍后重试';
+    renderAtsWorkspace();
   });
+}
+
+function restoreHistoryFocus(prevCount) {
+  const box = $('#atsWorkspace');
+  if (!box) return;
+  const more = box.querySelector('[data-ats-hist-more]');
+  const rows = box.querySelectorAll('[data-ats-hist]');
+  const target = more || rows[Math.min(prevCount, rows.length - 1)];
+  if (target && typeof target.focus === 'function') {
+    try { target.focus({ preventScroll: true }); } catch (e) {}
+  }
+}
+
+function loadMoreAtsHistory() {
+  if (WS.historyLoading || !WS.historyHasMore) return;
+  if (!window.LXR || typeof window.LXR.optimizeHistory !== 'function') return;
+  const prevCount = WS.history.length;
+  WS.historyLoading = true;
+  renderAtsWorkspace();
+  window.LXR.optimizeHistory(null, null, { limit: HISTORY_PAGE, offset: prevCount }).then((data) => {
+    const page = historyPage(data);
+    const seen = new Set(WS.history.map((item) => String(item && item.id)));
+    WS.history = WS.history.concat(page.items.filter((item) => item && !seen.has(String(item.id))));
+    WS.historyHasMore = page.hasMore;
+    WS.historyLoading = false;
+    WS.historyLoaded = true;
+    renderAtsWorkspace();
+    restoreHistoryFocus(prevCount);
+  }).catch(() => {
+    WS.historyLoading = false;
+    renderAtsWorkspace();
+    toast('加载更多历史失败，请重试');
+    restoreHistoryFocus(prevCount);
+  });
+}
+
+export function openAtsPanel(mode) {
+  WS.mode = mode === 'history' ? 'history' : 'target';
+  WS.open = true;
+  renderAtsWorkspace();
+  if (WS.mode === 'history' && !WS.historyLoaded) refreshAtsHistory();
+  const box = $('#atsWorkspace');
+  if (box && box.scrollIntoView) {
+    try { box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
+  }
+}
+
+export function closeAtsPanel() {
+  WS.open = false;
+  renderAtsWorkspace();
+}
+
+export function isAtsPanelOpen() {
+  return WS.open;
 }
 
 function sourcePanelHTML() {
@@ -78,12 +176,12 @@ function sourcePanelHTML() {
       ? '<div class="ats-empty">正在检索站内岗位 JD…</div>'
       : WS.searchResults.length
         ? '<div class="ats-picks">' + WS.searchResults.map((j) => (
-            '<button type="button" class="ats-pick" data-ats-pick-job="' + esc(j.id) + '" data-ats-title="' + esc(j.title) + '"'
-            + ' data-ats-company="' + esc(j.company) + '" data-ats-region="' + esc(j.region || '') + '">'
-            + '<span class="ap-tag">站内 JD</span>'
-            + '<b>' + esc(j.title) + '</b><em>' + esc(j.company) + (j.region ? ' · ' + esc(j.region) : '') + '</em></button>'
-          )).join('') + '</div>'
-        : '<div class="ats-empty">输入公司或岗位关键词（如 Stripe / Backend Engineer），检索站内真实 JD 一键发起优化。</div>';
+          '<button type="button" class="ats-pick" data-ats-pick-job="' + esc(j.id) + '" data-ats-title="' + esc(j.title) + '"'
+          + ' data-ats-company="' + esc(j.company) + '" data-ats-region="' + esc(j.region || '') + '">'
+          + '<span class="ap-tag">站内 JD</span>'
+          + '<b>' + esc(j.title) + '</b><em>' + esc(j.company) + (j.region ? ' · ' + esc(j.region) : '') + '</em></button>'
+        )).join('') + '</div>'
+        : '<div class="ats-empty">输入公司或岗位关键词（如 Stripe / Backend Engineer），检索站内真实 JD 后自动诊断。</div>';
     return '<div class="ats-sbar">'
       + '<input id="atsJdQuery" class="seg-input" type="search" value="' + esc(WS.searchQuery) + '" placeholder="输入岗位名称或公司名…">'
       + '<button type="button" class="btn-lime" data-ats-search>搜索 JD</button></div>' + listHTML;
@@ -94,17 +192,17 @@ function sourcePanelHTML() {
     + '<input id="atsPasteCo" class="seg-input" type="text" value="' + esc(WS.paste.targetCompany) + '" placeholder="目标公司（可选）">'
     + '<input id="atsPasteReg" class="seg-input" type="text" value="' + esc(WS.paste.targetRegion) + '" placeholder="目标地区（如 us / uk / cn）">'
     + '</div>'
-    + '<textarea id="atsPasteJd" class="ats-jd-area" rows="4" placeholder="粘贴完整 JD（职责与任职要求），AI 将严格对照原文润色对齐关键词…">' + esc(WS.paste.jdContent) + '</textarea>'
-    + '<div class="ats-paste-foot"><span>严格只润色现有经历，绝不编造虚构内容</span>'
-    + '<button type="button" class="btn-lime" data-ats-run-custom>开始 ATS 优化</button></div></div>';
+    + '<textarea id="atsPasteJd" class="ats-jd-area" rows="4" placeholder="粘贴完整 JD（职责与任职要求），引擎会严格对照原文诊断关键词缺口…">' + esc(WS.paste.jdContent) + '</textarea>'
+    + '<div class="ats-paste-foot"><span>诊断零积分 · 只对照原文与 JD，不生成内容</span>'
+    + '<button type="button" class="btn-lime" data-ats-run-custom>用这份 JD 诊断</button></div></div>';
 }
 
 function historyPanelHTML() {
-  if (!WS.historyLoaded && !WS.history.length) return '';
   if (!WS.history.length) {
-    return '<div class="ats-hist"><div class="ah-head"><strong>服务端优化历史</strong><span>暂无历史记录</span></div></div>';
+    return '<div class="ats-hist" id="atsHistoryList"><div class="ah-head"><strong>服务端优化历史</strong>'
+      + '<span>' + esc(WS.historyError || (WS.historyLoaded ? '暂无历史记录' : '正在加载…')) + '</span></div></div>';
   }
-  const rows = WS.history.slice(0, 8).map((item) => {
+  const rows = WS.history.map((item) => {
     const scoreBadge = item.original_score != null && item.optimized_score != null
       ? '<span class="ah-score">' + item.original_score + ' → <b>' + item.optimized_score + '</b></span>'
       : '';
@@ -115,43 +213,75 @@ function historyPanelHTML() {
       + '<span>' + esc(item.target_company || '自定义 JD') + (dt ? ' · ' + esc(dt) : '') + '</span></div>'
       + scoreBadge + '<span class="ah-go">查看对照</span></button>';
   }).join('');
+  const more = WS.historyHasMore
+    ? '<div class="ah-more"><button type="button" class="btn-ghost" data-ats-hist-more'
+      + (WS.historyLoading ? ' disabled' : '') + '>'
+      + (WS.historyLoading ? '正在加载…' : '加载更多') + '</button></div>'
+    : '';
   return '<div class="ats-hist" id="atsHistoryList"><div class="ah-head"><strong>服务端优化历史</strong>'
-    + '<span>点击任意版本可直接恢复左右对照与评分</span></div><div class="ah-rows">' + rows + '</div></div>';
+    + '<span>已显示 ' + WS.history.length + ' 条' + (WS.historyHasMore ? ' · 还有更多' : '')
+    + '</span></div><div class="ah-rows">' + rows + '</div>' + more + '</div>';
 }
 
-export function renderAtsWorkspace() {
-  const box = $('#atsWorkspace');
-  if (!box) return;
-  const list = confirmedResumes();
-  if (!list.length) {
-    box.innerHTML = '<div class="card ats-ws-card"><div class="ats-gate">'
-      + '<div><strong>先上传并确认一份求职画像简历</strong>'
-      + '<p>ATS 优化需要基于已确认的简历画像与地区规则进行改写，先去简历管理确认后再回来。</p></div>'
-      + '<button type="button" class="btn-lime" data-go="resume">去简历页确认</button></div></div>';
-    return;
-  }
-  ensureOptionsLoaded();
-  if (!WS.historyLoaded && !WS.historyLoading) refreshAtsHistory();
-
+function targetPanelHTML(list) {
   const rid = selectedResumeId();
-  const resOpts = list.map((it) => (
-    '<option value="' + esc(it.realId) + '"' + (String(it.realId) === rid ? ' selected' : '') + '>' + esc(it.name) + '</option>'
-  )).join('');
-
-  box.innerHTML = '<div class="card ats-ws-card">'
-    + '<div class="ats-ws-top"><div class="ats-res-pick"><label for="atsResPick">优化使用简历</label>'
-    + '<select id="atsResPick" class="seg-input">' + resOpts + '</select></div>'
+  const resOptions = list.map((it) => ({ value: String(it.realId), text: it.name }));
+  return '<div class="card ats-ws-card">'
+    + '<div class="ats-ws-top"><div class="ats-res-pick"><label for="atsResPick">诊断使用简历</label>'
+    + selectHTML({
+      id: 'atsResPick', label: '诊断使用简历', value: rid, options: resOptions,
+      placeholder: '暂无已确认简历',
+    }) + '</div>'
     + '<div class="ats-tabs">'
     + '<button type="button" class="seg-chip' + (WS.tab === 'saved' ? ' on' : '') + '" data-ats-src="saved">收藏 / 已投递</button>'
     + '<button type="button" class="seg-chip' + (WS.tab === 'search' ? ' on' : '') + '" data-ats-src="search">搜索站内 JD</button>'
     + '<button type="button" class="seg-chip' + (WS.tab === 'paste' ? ' on' : '') + '" data-ats-src="paste">粘贴外部 JD</button>'
     + '</div></div>'
     + sourcePanelHTML()
-    + historyPanelHTML()
+    + '<div class="ats-ws-foot"><span>换岗位后会自动重跑诊断，不消耗积分</span>'
+    + '<button type="button" class="btn-ghost" data-atsd-panel-close>收起面板</button></div>'
     + '</div>';
 }
 
+export function renderAtsWorkspace() {
+  const box = $('#atsWorkspace');
+  if (!box) return;
+  if (!WS.open) {
+    box.hidden = true;
+    box.innerHTML = '';
+    box.removeAttribute('data-mode');
+    return;
+  }
+  // 用户正在面板里打字时，credits / resumes 事件触发的重绘不要抢走输入内容。
+  const active = document.activeElement;
+  if (active && box.contains(active) && /^(INPUT|TEXTAREA)$/.test(active.tagName)
+    && box.getAttribute('data-mode') === WS.mode && box.getAttribute('data-tab') === WS.tab) {
+    return;
+  }
+  const list = confirmedResumes();
+  if (!list.length) {
+    box.hidden = false;
+    box.innerHTML = '<div class="card ats-ws-card"><div class="ats-gate">'
+      + '<div><strong>先上传并确认一份求职画像简历</strong>'
+      + '<p>ATS 诊断需要基于已确认的简历画像与地区规则进行比对，先去简历管理确认后再回来。</p></div>'
+      + '<button type="button" class="btn-lime" data-go="resume">去简历页确认</button></div></div>';
+    return;
+  }
+  ensureAtsOptions();
+  box.hidden = false;
+  box.setAttribute('data-mode', WS.mode);
+  box.setAttribute('data-tab', WS.tab);
+  box.innerHTML = WS.mode === 'history' ? '<div class="card ats-ws-card">' + historyPanelHTML()
+    + '<div class="ats-ws-foot"><span>历史记录来自服务端，可随时恢复左右对照</span>'
+    + '<button type="button" class="btn-ghost" data-atsd-panel-close>收起面板</button></div></div>'
+    : targetPanelHTML(list);
+}
+
 export function handleAtsWorkspaceClick(e) {
+  if (e.target.closest('[data-atsd-panel-close]')) {
+    closeAtsPanel();
+    return true;
+  }
   const srcBtn = e.target.closest('[data-ats-src]');
   if (srcBtn) {
     WS.tab = srcBtn.dataset.atsSrc;
@@ -182,13 +312,15 @@ export function handleAtsWorkspaceClick(e) {
   if (pickBtn) {
     const rid = selectedResumeId();
     if (!rid) { toast('请先确认一份简历'); return true; }
-    hooks.startCustomOpt({
-      resumeId: Number(rid),
-      jobId: Number(pickBtn.dataset.atsPickJob),
+    setTarget({
+      resumeId: rid,
+      jobId: Number(pickBtn.dataset.atsPickJob) || 0,
       targetPosition: pickBtn.dataset.atsTitle || '',
       targetCompany: pickBtn.dataset.atsCompany || '',
       targetRegion: pickBtn.dataset.atsRegion || '',
+      jdContent: '',
     });
+    closeAtsPanel();
     return true;
   }
   if (e.target.closest('[data-ats-run-custom]')) {
@@ -201,14 +333,24 @@ export function handleAtsWorkspaceClick(e) {
     WS.paste = { targetPosition: pos, targetCompany: co, targetRegion: reg, jdContent: jd };
     if (!pos) { toast('请填写目标岗位名称'); return true; }
     if (jd.length < 20) { toast('请粘贴至少 20 字的完整 JD 内容'); return true; }
-    hooks.startCustomOpt({ resumeId: Number(rid), targetPosition: pos, targetCompany: co, targetRegion: reg, jdContent: jd });
+    setTarget({
+      resumeId: rid, jobId: 0, targetPosition: pos, targetCompany: co, targetRegion: reg, jdContent: jd,
+    });
+    closeAtsPanel();
+    return true;
+  }
+  if (e.target.closest('[data-ats-hist-more]')) {
+    loadMoreAtsHistory();
     return true;
   }
   const histBtn = e.target.closest('[data-ats-hist]');
   if (histBtn) {
     const id = String(histBtn.dataset.atsHist);
     const rec = WS.history.find((item) => String(item.id) === id);
-    if (rec && hooks.openHistoryOpt) hooks.openHistoryOpt(rec);
+    if (rec && hooks.openHistoryOpt) {
+      closeAtsPanel();
+      hooks.openHistoryOpt(rec);
+    }
     return true;
   }
   return false;
@@ -218,6 +360,7 @@ export function bindAtsWorkspaceInputs() {
   document.addEventListener('change', (e) => {
     if (e.target && e.target.id === 'atsResPick') {
       WS.resumeId = String(e.target.value || '');
+      setTargetResume(WS.resumeId);
     }
   });
 }

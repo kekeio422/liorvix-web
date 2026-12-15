@@ -53,6 +53,21 @@ node server.mjs      :5310    PORT=5310 API_ORIGIN=http://127.0.0.1:5410
 config.js / app.js / index.html。real project 的 `webServer` 设置
 `reuseExistingServer: true`，5300 已经在跑就直接复用，不会重启它。
 
+## 真实登录会话 E2E（ats-real）
+
+`tests/real-session/ats-real-session.spec.ts` 不打 mock：真实 `/login` 邮箱密码登录 +
+测试栈后端 + 真实 `diagnose`。由根仓脚本一键编排（起 5201 / 5301、建一次性用户与已确认
+简历，结束时清理）：
+
+```powershell
+# 在根仓执行；要求 test-env.mjs up 已起栈，且 5201 / 5301 空闲
+pnpm test:ats-browser-e2e
+```
+
+Playwright 项目名 `ats-real`，脚本会注入 `ATS_E2E=1`、`ATS_E2E_BASE_URL`、
+`ATS_E2E_EMAIL`、`ATS_E2E_PASSWORD`；单独运行 `playwright test --project=ats-real`
+而缺这些变量时用例会自动 skip。它不在默认 `--project=mock` 里。
+
 ## 另一条接法：注入 WORKSPACE_CONFIG
 
 如果以后要把前端指向一个**跨源** mock（例如静态托管 + 独立 mock），不必改

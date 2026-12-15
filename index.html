@@ -247,61 +247,28 @@
 
     <!-- ATS 优化 -->
     <section class="view" id="v-ats">
-      <div class="vhead">
+      <div class="atsd-head">
         <div>
-          <h1>ATS 优化</h1>
-          <div class="sub">按 JD 对齐关键词，改完再投；系统只推荐你能写出来的内容</div>
-        </div>
-        <div class="vactions">
-          <span class="today">队列内 <b id="atsCnt">0</b> 份</span>
-          <button class="btn-ghost" id="atsClear">清除全部</button>
-        </div>
-      </div>
-
-      <div class="ats-ws" id="atsWorkspace"></div>
-
-      <div class="card" id="atsBox">
-        <div class="tbar">
-          <label class="search">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input id="atsQ" type="search" placeholder="搜索已放入的岗位、公司或城市" autocomplete="off" />
-          </label>
-        </div>
-        <div class="qseg" id="atsSeg"></div>
-        <div class="qscroll" id="atsScroll">
-        <div id="atsList"></div>
-        <div class="dsec" id="atsDsec" data-open="1" hidden>
-          <button class="dhead" type="button" data-dtoggle="ats">
-            <span class="seic done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg></span>
-            <span class="secl">已完成 <b id="atsDoneN">0</b> 份</span><span class="dline"></span>
-            <span class="dtg"><span id="atsDoneT">收起</span>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-            </span>
-          </button>
-          <div class="dbody" id="atsDoneBody"></div>
-        </div>
-        <div class="dsec offsec" id="atsOffSec" data-open="1" hidden>
-          <button class="dhead" type="button" data-otoggle="ats">
-            <span class="seic off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M6.6 17.4 17.4 6.6"/></svg></span>
-            <span class="secl off">已下线 <b id="atsOffN">0</b> 份</span><span class="dline"></span>
-            <span class="sechint">不再接受投递</span>
-            <span class="dtg"><span id="atsOffT">收起</span>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-            </span>
-          </button>
-          <div class="dbody" id="atsOffBody"></div>
-        </div>
-        <div class="empty" id="atsEmpty" hidden>
-          <div class="ic">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 15h6"/></svg>
+          <div class="atsd-crumb">工作空间 <i>/</i> ATS 优化</div>
+          <div class="atsd-titleline">
+            <h1>ATS 简历优化</h1>
+            <span class="atsd-engine" id="atsEngineBadge" hidden></span>
           </div>
-          <h3 id="atsEmptyT">暂时还没有需要优化的岗位</h3>
-          <p id="atsEmptyP">在岗位搜索里点「ATS 优化」，选「稍后优化」就会出现在这里。</p>
-          <button class="btn-lime" data-go="jobs">去看岗位</button>
+          <div class="sub">引擎按目标 JD 诊断解析兼容性、关键词覆盖与经历相关度；诊断零积分、同一份简历同一口径</div>
         </div>
+        <div class="atsd-hacts">
+          <span class="atsd-bal"><i aria-hidden="true"></i><span id="atsBalTxt">剩余积分 —</span></span>
+          <button class="btn-ghost" type="button" data-atsd-hist>优化历史</button>
+          <button class="btn-ghost" type="button" data-atsd-reupload>重新上传简历</button>
         </div>
-        <div class="qpg" id="atsPager" hidden></div>
       </div>
+
+      <div class="atsd-dash" id="atsDash">
+        <div class="atsd-col" id="atsDashL"></div>
+        <div class="atsd-col atsd-col-r" id="atsDashR"></div>
+      </div>
+
+      <div class="ats-ws" id="atsWorkspace" hidden></div>
 
       <div class="card runner" id="atsRunner" hidden></div>
     </section>

@@ -21,7 +21,8 @@ import { renderJobs, scheduleSkeleton, clearSkeleton } from './jobs.js';
 import { initFilterDock } from './filter-dock.js';
 import { startOpt, openRunner } from './ats.js';
 import { startCustomOpt, openHistoryOpt } from './ats.js';
-import { renderAtsWorkspace, bindAtsWorkspaceInputs } from './ats-workspace.js';
+import { bindAtsWorkspaceInputs } from './ats-workspace.js';
+import { renderAtsView } from './ats-dashboard.js';
 import { renderMockRunner, startConfiguredMock, openHistoryInterview, closeRealInterview } from './mock.js';
 import { ensureMockSetupLoaded, bindMockSetupInputs, stopPreflightMedia } from './mock-setup.js';
 import { renderRes } from './resume.js';
@@ -30,6 +31,7 @@ import {
 } from './me.js';
 import { startMatch, renderMatch, renderMatchBalance } from './match.js';
 import { initEvents } from './events.js';
+import { initSelects } from './select.js';
 
 if (window.LXR) window.LXR._moduleEntry = true;
 
@@ -56,7 +58,8 @@ hooks.jobsHash = jobsHash;
 hooks.renderJobs = renderJobs;
 hooks.startOpt = startOpt;
 hooks.openRunner = openRunner;
-hooks.renderAtsWorkspace = renderAtsWorkspace;
+hooks.renderAtsWorkspace = renderAtsView;
+hooks.renderAtsDiag = renderAtsView;
 hooks.startCustomOpt = startCustomOpt;
 hooks.openHistoryOpt = openHistoryOpt;
 hooks.renderMockEntry = renderMockRunner;
@@ -74,6 +77,7 @@ initTheme();
 initSidebar();
 initEvents();
 initFilterDock();
+initSelects();
 bindAtsWorkspaceInputs();
 bindMockSetupInputs();
 window.addEventListener('beforeunload', () => { stopPreflightMedia(); closeRealInterview(); });
@@ -212,7 +216,7 @@ function refreshBridgeState(mode) {
   renderQueue('ats');
   renderQueue('mock');
   renderRes();
-  if (state.view === 'ats') renderAtsWorkspace();
+  if (state.view === 'ats') renderAtsView();
   if (state.view === 'mock') ensureMockSetupLoaded();
   renderMatchBalance();
   if (state.view === 'match') renderMatch();

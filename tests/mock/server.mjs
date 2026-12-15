@@ -22,7 +22,9 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 
-import { credits, profile, resume } from './fixtures.mjs';
+import {
+  atsComparison, atsDiagnose, atsExportFileName, atsHistory, atsOptimize, credits, profile, resume,
+} from './fixtures.mjs';
 import * as baseDataset from './fixtures.mjs';
 import * as bulkDataset from './jobs-bulk.mjs';
 
@@ -330,6 +332,74 @@ function readBody(req) {
     req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
     req.on('error', () => resolve(''));
   });
+}
+
+function parseJsonBody(raw) {
+  try {
+    return JSON.parse(String(raw || '{}'));
+  } catch {
+    return {};
+  }
+}
+
+/* 诊断响应 = 契约 fixture + 请求里的目标 / 简历回显（同一份 fixture，不临时编数据）。 */
+function diagnosePayload(resumeId, parsed, job) {
+  const out = structuredClone(atsDiagnose);
+  const jd = String(parsed.jdContent || '');
+  out.target.jobId = parsed.jobId ? Number(parsed.jobId) : null;
+  out.target.position = String(parsed.targetPosition || (job && job.title) || out.target.position);
+  out.target.company = String(parsed.targetCompany || (job && job.company) || out.target.company);
+  out.target.region = String(parsed.targetRegion || out.target.region || '').toLowerCase();
+  out.target.jdChars = jd ? jd.length : out.target.jdChars;
+  out.target.jdKeywordCount = jd ? out.jdKeywords.length + 18 : out.target.jdKeywordCount;
+  out.resume.id = resumeId;
+  out.resume.fileName = resume.file_name;
+  out.resume.name = (resume.user_info && resume.user_info.name) || out.resume.name;
+  out.format.file = { ...out.format.file, name: resume.file_name };
+  return out;
+}
+
+/* 导出：docx 给一段带 ZIP 头的最小二进制，md / txt 给文本；都带 Content-Disposition。 */
+function sendExport(req, res, format, parsed) {
+  const base = String(parsed.fileName || atsExportFileName)
+    .replace(/[^\w\u4e00-\u9fff-]+/g, '-')
+    .replace(/^-+|-+$/g, '') || atsExportFileName;
+  const ext = format === 'docx' ? '.docx' : format === 'md' ? '.md' : '.txt';
+  const name = base + ext;
+  const headers = baseHeaders({
+    'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(name),
+    ...corsHeaders(req),
+  });
+  if (format === 'docx') {
+    const buf = Buffer.concat([
+      Buffer.from([0x50, 0x4b, 0x03, 0x04]),
+      Buffer.from('\nmock ooxml payload for the ATS export e2e\n', 'utf8'),
+    ]);
+    res.writeHead(200, {
+      ...headers,
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'Content-Length': String(buf.length),
+    });
+    res.end(buf);
+    return;
+  }
+  const data = parsed.resumeData || {};
+  const lines = [String(data.name || 'Resume'), ''];
+  if (data.summary) lines.push(String(data.summary), '');
+  (Array.isArray(data.skills) ? data.skills : []).forEach((s) => lines.push('- ' + String(s)));
+  if (Array.isArray(data.experience)) {
+    data.experience.forEach((e) => {
+      lines.push('', '## ' + [e.title, e.company].filter(Boolean).join(' · '));
+      (e.highlights || []).forEach((h) => lines.push('- ' + String(h)));
+    });
+  }
+  const buf = Buffer.from(lines.join('\n') + '\n', 'utf8');
+  res.writeHead(200, {
+    ...headers,
+    'Content-Type': format === 'md' ? 'text/markdown; charset=utf-8' : 'text/plain; charset=utf-8',
+    'Content-Length': String(buf.length),
+  });
+  res.end(buf);
 }
 
 function sseStart(req, res) {
@@ -815,7 +885,25 @@ async function handle(req, res) {
   }
 
   if (pathname === '/api/optimize/job-options' && method === 'GET') {
-    sendJson(req, res, 200, { favorites: [], applications: [] });
+    /* ATS 诊断要一个真实目标：默认拿收藏夹里最新的岗位。 */
+    const fav = findJob(1003) || jobs[0] || null;
+    const app = findJob(1001) || null;
+    sendJson(req, res, 200, {
+      favorites: fav ? [{
+        id: Number(fav.id),
+        title: fav.title,
+        company: fav.company,
+        region: fav.region,
+        source: 'favorite',
+      }] : [],
+      applications: app ? [{
+        id: Number(app.id),
+        title: app.title,
+        company: app.company,
+        region: app.region,
+        source: 'application',
+      }] : [],
+    });
     return;
   }
   if (pathname === '/api/jobs/search-jd' && method === 'POST') {
@@ -824,23 +912,78 @@ async function handle(req, res) {
     return;
   }
   if (pathname === '/api/ai/optimize' && method === 'GET') {
-    sendJson(req, res, 200, { optimizations: [] });
+    const rawLimit = Number(url.searchParams.get('limit'));
+    const rawOffset = Number(url.searchParams.get('offset'));
+    const limit = Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 20) : 20;
+    const offset = Number.isInteger(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
+    const page = atsHistory.slice(offset, offset + limit + 1);
+    sendJson(req, res, 200, { optimizations: page.slice(0, limit), hasMore: page.length > limit });
     return;
   }
-  if (pathname === '/api/ai/optimize') {
-    sendJson(req, res, 501, { error: 'not_implemented_in_mock', message: 'mock 不覆盖 ATS 优化，测试用不到。' });
+  if (pathname === '/api/ai/optimize/diagnose' && method === 'POST') {
+    const parsed = parseJsonBody(await readBody(req));
+    const resumeId = Number(parsed.resumeId);
+    if (!Number.isFinite(resumeId) || resumeId <= 0) {
+      sendJson(req, res, 400, { error: 'resumeId 非法' });
+      return;
+    }
+    const job = parsed.jobId ? findJob(parsed.jobId) : null;
+    if (parsed.jobId && !job) {
+      sendJson(req, res, 404, { error: '目标岗位不存在或已下架' });
+      return;
+    }
+    if (!job && !String(parsed.jdContent || '').trim()) {
+      /* 契约允许「只传 targetPosition、不带 JD」，但那样关键词维度不可评；
+         mock 不模拟这一支，直接说清楚，避免给出与契约不同构的响应。 */
+      sendJson(req, res, 400, { error: 'mock 需要 jobId 或 jdContent 才能给出同构诊断' });
+      return;
+    }
+    sendJson(req, res, 200, diagnosePayload(resumeId, parsed, job));
+    return;
+  }
+  if (pathname === '/api/ai/optimize/export' && method === 'POST') {
+    const parsed = parseJsonBody(await readBody(req));
+    const format = String(parsed.format || '');
+    if (format !== 'docx' && format !== 'md' && format !== 'txt') {
+      sendJson(req, res, 400, { error: 'format 只支持 docx / md / txt' });
+      return;
+    }
+    if (!parsed.optimizationId && !parsed.resumeData) {
+      sendJson(req, res, 400, { error: 'optimizationId 与 resumeData 至少传一个' });
+      return;
+    }
+    sendExport(req, res, format, parsed);
+    return;
+  }
+  if (pathname === '/api/ai/optimize' && method === 'POST') {
+    const parsed = parseJsonBody(await readBody(req));
+    if (!Number(parsed.resumeId)) {
+      sendJson(req, res, 400, { error: 'resumeId 必填' });
+      return;
+    }
+    const out = structuredClone(atsOptimize);
+    const focus = Array.isArray(parsed.focusKeywords) ? parsed.focusKeywords.map(String).filter(Boolean) : [];
+    if (focus.length) {
+      /* 用户点选的「优先覆盖」会带进第一条改动的 jd_keywords，断言用得上。 */
+      out.change_items[0].jd_keywords = Array.from(new Set([...focus, ...(out.change_items[0].jd_keywords || [])]));
+      out.focusKeywords = focus;
+    }
+    sendJson(req, res, 200, out, { 'x-ats-engine': '1.0' });
+    return;
+  }
+  if (pathname === '/api/ai/optimize' && method === 'PATCH') {
+    const parsed = parseJsonBody(await readBody(req));
+    sendJson(req, res, 200, {
+      optimization: { id: Number(parsed.optimizationId) || 1201, reviewed: true },
+    });
     return;
   }
   if (pathname === '/api/ai/optimize/score' && method === 'POST') {
     await readBody(req);
     sendJson(req, res, 200, {
       optimization_id: 1,
-      comparison: {
-        original: { match_score: 72, score_breakdown: { ats: 70, keywords: 68, experience: 75, evidence: 72, region: 80, profile_fit: 74 } },
-        optimized: { match_score: 86, score_breakdown: { ats: 88, keywords: 89, experience: 84, evidence: 86, region: 85, profile_fit: 86 } },
-        summary: '关键词对齐度与量化表达显著提升。',
-        key_changes: ['补充 Go 与分布式任务关键词', '量化 p99 延迟优化幅度'],
-      },
+      engine: { name: 'Liorvix ATS', version: '1.0', mode: 'engine' },
+      comparison: atsComparison,
     });
     return;
   }

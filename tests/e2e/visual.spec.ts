@@ -26,8 +26,14 @@ const SIZES = [
 const THEMES = ['light', 'dark'] as const;
 
 test.beforeAll(() => {
-  fs.rmSync(BASELINE_DIR, { recursive: true, force: true });
   fs.mkdirSync(BASELINE_DIR, { recursive: true });
+  // 只清「视图基线」这一批；atsd-*.png 是 ATS 诊断工作台的独立基线
+  // （tests/e2e/ats-dashboard.spec.ts 生成），不能跟着一起删。
+  for (const name of fs.readdirSync(BASELINE_DIR)) {
+    if (name === 'manifest.json' || (name.endsWith('.png') && !name.startsWith('atsd-'))) {
+      fs.rmSync(path.join(BASELINE_DIR, name), { force: true });
+    }
+  }
 });
 
 for (const view of VIEWS) {
@@ -91,10 +97,12 @@ for (const view of VIEWS) {
 }
 
 test('视觉基线清单：数量与宽高全部正确', async () => {
-  const files = fs
+  const all = fs
     .readdirSync(BASELINE_DIR)
     .filter((name) => name.endsWith('.png'))
     .sort();
+  const files = all.filter((name) => !name.startsWith('atsd-'));
+  const atsdFiles = all.filter((name) => name.startsWith('atsd-'));
 
   expect(files, '基线 PNG 数量').toHaveLength(VIEWS.length * SIZES.length * THEMES.length);
 
@@ -105,6 +113,10 @@ test('视觉基线清单：数量与宽高全部正确', async () => {
       ...size,
     };
   });
+  const atsdEntries = atsdFiles.map((name) => ({
+    file: `tests/screenshots/baseline/${name}`,
+    ...pngSize(path.join(BASELINE_DIR, name)),
+  }));
 
   expect(entries.filter((entry) => entry.width === 1440), '1440 宽基线').toHaveLength(
     VIEWS.length * THEMES.length
@@ -119,7 +131,8 @@ test('视觉基线清单：数量与宽高全部正确', async () => {
     theme: ['light', 'dark'],
     sizes: SIZES.map((size) => `${size.width}x${size.height}`),
     views: VIEWS.map((view) => view.id),
-    entries,
+    entries: [...entries, ...atsdEntries],
+    atsDashboard: atsdEntries.map((entry) => entry.file).sort(),
   };
   fs.writeFileSync(
     path.join(BASELINE_DIR, 'manifest.json'),
