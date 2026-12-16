@@ -1029,7 +1029,7 @@
       verifyKind = 'signup';
       $('codeSent').textContent = '验证码已发到 ' + mail;
       setMode('verify');
-      startResendCooldown(60);
+      startResendCooldown(30);
       say('验证码已发送，去邮箱收一下');
     }).catch(function(){ busy(false); say('网络异常，请稍后重试'); });
   }
@@ -1044,7 +1044,7 @@
         verifyKind = 'otp';
         $('codeSent').textContent = '验证码已发到 ' + mail;
         setMode('verify');
-        startResendCooldown(60);
+        startResendCooldown(30);
         say('验证码已发送，去邮箱收一下');
       })
       .catch(function(){ busy(false); say('网络异常，请稍后重试'); });
@@ -1118,7 +1118,7 @@
     pendingEmail = mail;
     if (verifyKind === 'otp') doSendOtp(mail);
     else api('/api/auth/resend', { email: mail, captchaToken: captchaToken() })
-      .then(function(r){ if (r.ok) { startResendCooldown(60); say('验证码已重新发送'); resetCaptcha(); } else fail(r, '发送失败'); })
+      .then(function(r){ if (r.ok) { startResendCooldown(30); say('验证码已重新发送'); resetCaptcha(); } else fail(r, '发送失败'); })
       .catch(function(){ say('网络异常'); });
   });
 

@@ -100,7 +100,7 @@ curl -fsS -o /dev/null -w '/logo.svg -> %{http_code}\n' "$APP/logo.svg"
 | 白名单外文件 | 404 |
 | HTML 响应头 | `Cache-Control: no-store`；assets 为 `public, max-age=3600` |
 | `/_next/*` | 回跳页 / 后台的 JS/CSS 200，没有 404 |
-| 注册 → 收信 → 点链接 | 链接域名是 `https://app.liorvix.com`，回跳后落在 `/login?verify=1` 或 `/auth/callback`，不是旧域 |
+| 注册 → 收信 → 填 6 位码 | 邮件正文只有验证码、没有确认链接（链接域名也不该出现在正文里）；验证码在 `/login` 提交后直接进工作台 |
 | 登录后刷新 | 仍是登录态（同域 localStorage），不跳登录 |
 | 岗位板 → 详情 → 收藏 | 数据来自生产接口，没有前端假数据兜底 |
 | AI 选岗 / 面试 | 文字逐字出现（SSE 未被缓冲）；超时/断流表现为可读错误，不是空白 |

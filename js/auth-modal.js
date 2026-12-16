@@ -317,7 +317,7 @@ export function initAuthModal(onAuthenticated) {
       const sentTo = $('#amSentTo');
       if (sentTo) sentTo.textContent = mail;
       setStep('code');
-      startCooldown(60);
+      startCooldown(30);
     }).catch(() => {
       if (sendBtn) sendBtn.disabled = false;
       resetModalCaptcha(false);
