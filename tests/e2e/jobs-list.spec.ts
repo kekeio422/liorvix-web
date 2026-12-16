@@ -4,7 +4,7 @@ import { test, expect, expectCleanConsole, settle } from '../helpers/diagnostics
 import { getFreePort, startMockApi, startWorkspace, stopProcess, waitForHttp } from '../helpers/stack';
 
 /**
- * 岗位列表 v2（P1-01/02/04）验收：20 条/批、去重、同公司 cap=2 + 折叠、交替多样性、
+ * 岗位列表 v2（P1-01/02/04）验收：20 条/页、去重、同公司 cap=2 + 折叠、交替多样性、
  * 缺字段诚实标注、390 无横向溢出。
  *
  * 数据：`tests/mock/jobs-bulk.mjs`（62 条 / 15 家公司 / 4 条完全重复），
@@ -53,7 +53,7 @@ async function cardKeys(page: import('@playwright/test').Page): Promise<string[]
   return page.locator('#rows .job').evaluateAll((els) =>
     els.map((el) => {
       const title = el.querySelector('.jt')?.textContent?.trim() || '';
-      const line = el.querySelector('.jline')?.textContent?.trim() || '';
+      const line = el.querySelector('.jmeta')?.textContent?.trim() || '';
       return `${el.getAttribute('data-co')}|${title}|${line}`;
     })
   );
@@ -93,32 +93,34 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     expect(maxPerCompany(companies), '首屏同公司最多条数').toBeLessThanOrEqual(2);
     expect(longestRun(companies), '首屏最长连续同公司段').toBeLessThanOrEqual(3);
 
-    // 默认排序是「推荐」，旧 #sortMatch 已移除
-    await expect(page.locator('#sortLabel'), '默认排序').toHaveText('推荐');
-    await expect(page.locator('#sortPop [data-sort="rec"]'), '推荐菜单项').toHaveCount(1);
+    // 默认排序是「综合推荐」，旧 #sortMatch 已移除
+    await expect(page.locator('#sortLabel'), '默认排序').toHaveText('综合推荐');
+    await expect(page.locator('#sortPop [data-sort="rec"]'), '综合推荐菜单项').toHaveText('综合推荐');
     await expect(page.locator('#sortMatch'), '旧匹配度排序已移除').toHaveCount(0);
 
     await settle(page);
     expectCleanConsole(diagnostics);
   });
 
-  test('加载更多：追加 20 条、不重复、计数同步', async ({ page, diagnostics }) => {
+  test('分页：第 2 页替换为本页岗位、不重复、计数同步', async ({ page, diagnostics }) => {
     await openJobs(page);
     await expect(page.locator('#rows .job')).toHaveCount(FIRST_SCREEN);
+    const firstKeys = await cardKeys(page);
 
-    const more = page.locator('#lxrMore [data-more]');
-    await expect(more, '加载更多按钮').toBeVisible();
-    await more.click();
+    await expect(page.locator('#pager'), '底部分页').toContainText('共 66 个岗位');
+    await page.locator('#pager [data-pg="2"]').click();
+    await expect(page.locator('#pager .pg.on'), '当前页码').toHaveText('2');
 
     const cards = page.locator('#rows .job');
-    await expect(cards, '加载更多后卡片数').toHaveCount(FIRST_SCREEN * 2);
+    await expect(cards.first(), '第 2 页有岗位卡').toBeVisible();
     await expect(page.locator('#cShown')).toHaveText(
       new RegExp(`已展示 ${FIRST_SCREEN * 2} / 共 ${BULK_SERVER_TOTAL} 条`)
     );
 
     const keys = await cardKeys(page);
-    expect(keys.length, '卡片数').toBe(FIRST_SCREEN * 2);
+    expect(keys.length, '第 2 页卡片数').toBeGreaterThan(0);
     expect(new Set(keys).size, '重复行（公司+标题+地点）').toBe(keys.length);
+    expect(keys.filter((k) => firstKeys.includes(k)), '第 2 页与第 1 页不重复').toEqual([]);
 
     await settle(page);
     expectCleanConsole(diagnostics);
@@ -173,12 +175,15 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     await expect(full, '截止日期').toContainText(/截止 (?:2027-)?01-15/);
     await expect(full.locator('.jspn'), 'Sponsor 明确').toContainText('Sponsor 明确');
 
-    // 标题/公司/地点顺序：标题在第一行、地点在第三行
+    // 标题/公司/地点顺序：标题 → 公司 →（可选简介）→ 地点与决策信息 → 技能与操作
     const order = await full.evaluate((el) => {
       const kids = Array.from(el.querySelectorAll('.jt, .jsub, .jline, .jmeta, .jsk'));
       return kids.map((node) => node.className.split(' ')[0]);
     });
-    expect(order.slice(0, 4), '卡片行序').toEqual(['jt', 'jsub', 'jline', 'jmeta']);
+    expect(order, '旧的 .jline 行已移除').not.toContain('jline');
+    expect(order.slice(0, 2), '标题与公司在最前').toEqual(['jt', 'jsub']);
+    expect(order.indexOf('jmeta'), '地点信息在技能之前').toBeGreaterThan(1);
+    expect(order.indexOf('jsk'), '技能在 meta 之后').toBeGreaterThan(order.indexOf('jmeta'));
 
     await settle(page);
     expectCleanConsole(diagnostics);

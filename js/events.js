@@ -12,8 +12,8 @@ import {
   onAskNow, onAskLater, openClear, closeClear, confirmClear, startMockJob,
 } from './queue-modals.js';
 import {
-  jobFiltered, setVisa, syncRange, renderFilterBody, toggleFilter,
-  openFilters, closeFilters, clearFilters, getPopFor, setPopFor, applyServerFilters,
+  jobFiltered, setVisa, toggleFilter,
+  clearFilters, applyServerFilters,
 } from './filters.js';
 import { renderJobs, loadMoreJobs, toggleFold } from './jobs.js';
 import { getJobCtx, jdFocusables, openJob, closeJob, reloadJobDetail } from './detail.js';
@@ -40,10 +40,8 @@ import { upRun } from './me.js';
 import { handleRecClick, closeRecommendations } from './jobs-recommend.js';
 
 function closeFloating() {
-  const pop = $('#pop'), sp = $('#sortPop');
-  if (pop && pop.classList.contains('on')) pop.classList.remove('on');
+  const sp = $('#sortPop');
   if (sp && sp.classList.contains('on')) sp.classList.remove('on');
-  setPopFor(null);
 }
 
 function handleMainClick(e) {
@@ -56,23 +54,16 @@ function handleMainClick(e) {
     if (sc) sc.scrollTop = 0;
     return;
   }
-  if (e.target.closest('#visaFriendly')) { setVisa(S.sponsor !== 'yes'); return; }
-  if (e.target.closest('#fEdit')) { openFilters(); return; }
   if (e.target.closest('#fMore')) { S.chipsAll = !S.chipsAll; renderJobs(); return; }
-  if (e.target.closest('[data-morecountry]')) { S.moreCountry = !S.moreCountry; renderFilterBody(); return; }
   if (e.target.closest('#autoEdit')) {
     const btn = document.querySelector('[data-fd="function"]');
-    if (btn) btn.click(); else openFilters();
+    if (btn) btn.click();
     return;
   }
   if (e.target.closest('#autoClear')) { clearFilters(); toast('已清空筛选，回到全部岗位'); return; }
   const frmChip = e.target.closest('[data-frm]');
   if (frmChip) { toggleFilter(frmChip.dataset.frm, frmChip.dataset.fv); return; }
-  const fOpt = e.target.closest('[data-fs]');
-  if (fOpt) { if (!fOpt.disabled) toggleFilter(fOpt.dataset.fs, fOpt.dataset.fv); return; }
   if (e.target.closest('[data-loose]')) { toggleFilter('loose'); return; }
-  if (e.target.closest('#fDone')) { closeFilters(); return; }
-  if (e.target.closest('[data-fclose]')) { closeFilters(); return; }
   if (e.target.closest('#fClear')) { clearFilters(true); return; }
   const qpg = e.target.closest('[data-qpage]');
   if (qpg) {
@@ -281,29 +272,69 @@ function handleMainClick(e) {
     openJob(openCard.dataset.open, openCard);
     return;
   }
+  const viewBtn = e.target.closest('[data-view]');
+  if (viewBtn) {
+    openJob(viewBtn.dataset.view, viewBtn);
+    return;
+  }
 
   const pgBtn = e.target.closest('#pager [data-pg]');
   if (pgBtn && !pgBtn.disabled) {
     const pv = pgBtn.dataset.pg;
-    const totalP = Math.max(1, Math.ceil(jobFiltered().length / PER));
-    if (pv === 'prev') S.page = Math.max(1, S.page - 1);
-    else if (pv === 'next') S.page = Math.min(totalP, S.page + 1);
-    else S.page = Math.max(1, Math.min(totalP, parseInt(pv, 10) || 1));
+    const totalP = Math.max(1, state.pagerPages || 1);
+    let target = pv === 'prev' ? S.page - 1 : pv === 'next' ? S.page + 1 : (parseInt(pv, 10) || 1);
+    target = Math.max(1, Math.min(totalP, target));
+    if (target === S.page) return;
+    if (isGuestSession() && S.tab === 'all' && target > 1) {
+      requireAuth({ type: 'jobs_more' }, '登录后即可浏览全部在招岗位，解锁不限量翻页与精准筛选');
+      return;
+    }
+    S.page = target;
+    S.foldOpen = {};
     renderJobs();
     const vj = $('#v-jobs');
     if (vj) window.scrollTo({ top: vj.offsetTop - 24, behavior: 'smooth' });
     return;
   }
+  const pgGo = e.target.closest('#pgGo');
+  if (pgGo) {
+    const inp = $('#pgJump');
+    const totalP = Math.max(1, state.pagerPages || 1);
+    const raw = inp ? parseInt(inp.value, 10) : NaN;
+    if (!Number.isFinite(raw)) { toast('请输入页码'); return; }
+    const target = Math.max(1, Math.min(totalP, raw));
+    if (isGuestSession() && S.tab === 'all' && target > 1) {
+      requireAuth({ type: 'jobs_more' }, '登录后即可浏览全部在招岗位，解锁不限量翻页与精准筛选');
+      return;
+    }
+    if (inp) inp.value = String(target);
+    if (target === S.page) return;
+    S.page = target;
+    S.foldOpen = {};
+    renderJobs();
+    const vj2 = $('#v-jobs');
+    if (vj2) window.scrollTo({ top: vj2.offsetTop - 24, behavior: 'smooth' });
+    return;
+  }
 
-  const seg = e.target.closest('#seg button');
-  if (seg) {
-    const nextTab = seg.dataset.tab;
-    if (nextTab !== 'all' && isGuestSession()) {
+  const tabAll = e.target.closest('#tabAll');
+  if (tabAll) {
+    closeRecommendations(true);
+    if (S.tab !== 'all') { S.tab = 'all'; S.page = 1; }
+    renderJobs();
+    return;
+  }
+
+  const favorites = e.target.closest('#btnFavorites');
+  if (favorites) {
+    const nextTab = S.tab === 'saved' ? 'all' : 'saved';
+    if (nextTab === 'saved' && isGuestSession()) {
       requireAuth({ type: 'view', view: 'jobs' }, '登录后即可查看你的收藏与已优化岗位');
       return;
     }
     closeRecommendations(true);
     S.tab = nextTab;
+    S.page = 1;
     renderJobs();
     return;
   }
@@ -404,17 +435,8 @@ function handleMainClick(e) {
   }
 
   const sortB = e.target.closest('#sortPop button[data-sort]');
-  if (sortB) { S.sort = sortB.dataset.sort; $('#sortPop').classList.remove('on'); renderJobs(); return; }
+  if (sortB) { S.sort = sortB.dataset.sort; S.page = 1; S.foldOpen = {}; $('#sortPop').classList.remove('on'); renderJobs(); return; }
 
-  const optBtn = e.target.closest('#pop button[data-opt]');
-  if (optBtn) {
-    S[getPopFor()] = optBtn.dataset.opt || null;
-    $('#pop').classList.remove('on');
-    renderJobs();
-    return;
-  }
-
-  if (!e.target.closest('#pop')) $('#pop').classList.remove('on');
   if (!e.target.closest('#sortPop') && !e.target.closest('#sortBtn')) $('#sortPop').classList.remove('on');
 }
 
@@ -534,7 +556,7 @@ export function initEvents() {
 
   window.addEventListener('scroll', (e) => {
     const t = e.target;
-    if (t && t.nodeType === 1 && t.closest && t.closest('#pop, #sortPop')) return;
+    if (t && t.nodeType === 1 && t.closest && t.closest('#sortPop')) return;
     closeFloating();
   }, { passive: true, capture: true });
   window.addEventListener('resize', closeFloating);
@@ -546,9 +568,7 @@ export function initEvents() {
       if ($('#authMask')?.classList.contains('on')) closeAuthModal(false);
       if (getJobCtx()) closeJob();
       closeAsk();
-      $('#pop').classList.remove('on');
       $('#sortPop').classList.remove('on');
-      if ($('#fdrawer').classList.contains('on')) closeFilters();
       if ($('#clrMask').classList.contains('on')) closeClear();
     }
     if (e.key === '/' && !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) {
@@ -632,23 +652,6 @@ export function initEvents() {
     });
   }
   syncSearchUI();
-  document.addEventListener('input', (e) => {
-    const el = e.target;
-    if (!el || !el.classList || !el.classList.contains('frin')) return;
-    syncRange(el.dataset.rng, el.closest('[data-frtrack]'));
-  });
-  document.addEventListener('click', (e) => {
-    const box = e.target && e.target.closest ? e.target.closest('[data-frtrack]') : null;
-    if (!box || (e.target.classList && e.target.classList.contains('frin'))) return;
-    const a = box.querySelector('[data-part="lo"]'), b = box.querySelector('[data-part="hi"]');
-    if (!a || !b) return;
-    const r = box.getBoundingClientRect(); if (!r.width) return;
-    const max = Number(a.max), step = Number(a.step) || 1;
-    const v = Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * max / step) * step;
-    const lo = Number(a.value), hi = Number(b.value);
-    if (Math.abs(v - lo) <= Math.abs(v - hi)) a.value = v; else b.value = v;
-    a.dispatchEvent(new Event('input', { bubbles: true }));
-  });
   // ATS 队列卡已经退出 #v-ats（改成诊断工作台），这两个入口按存在与否绑定。
   const atsQ = $('#atsQ');
   if (atsQ) atsQ.addEventListener('input', () => { qPage.ats = { wait: 1, done: 1, off: 1, all: 1 }; renderQueue('ats'); });

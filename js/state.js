@@ -75,7 +75,7 @@ export const ALLOWED = {
 
 export const LABEL = {
   kind: { '实习': '实习', '校招': '校招', '社招': '社招', '兼职': '兼职', '合同': '合同', unknown: '未注明' },
-  mode: { remote: '远程', hybrid: '混合办公', onsite: '坐班', unknown: '未标注' },
+  mode: { remote: '远程 (Remote)', hybrid: '混合办公 (Hybrid)', onsite: '线下办公 (On-site)', unknown: '未标注' },
   band: { '0-1': '0–1 年', '2': '2 年', '3-4': '3–4 年', '5-7': '5–7 年', '8+': '8 年以上', unknown: '未标注' },
   func: {
     engineering: '软件工程', data: '数据与 AI', product_design: '产品与设计', marketing: '市场与增长', sales: '销售与客户成功',
@@ -108,7 +108,7 @@ export const COUNTRY_ZH = {
 };
 
 export const SORTS = [
-  { k: 'rec', t: '推荐' },
+  { k: 'rec', t: '综合推荐' },
   { k: 'match', t: '匹配度优先' },
   { k: 'new', t: '最新发布' },
   { k: 'fresh', t: '今日新增优先' },
@@ -148,7 +148,6 @@ export const hooks = {
   go: () => {},
   guardView: () => true,
   renderJobs: () => {},
-  renderFilterBody: () => {},
   renderFilterDock: () => {},
   renderPoints: () => {},
   renderQueue: () => {},
@@ -158,8 +157,6 @@ export const hooks = {
   markPrefillTouched: () => {},
   syncRecVisibility: () => {},
   syncVisaUI: () => {},
-  syncFilterMode: () => {},
-  closeFilters: () => {},
   applyServerFilters: () => {},
   jobsHash: () => '#jobs',
   writeJobsHash: () => {},
@@ -247,8 +244,6 @@ export function loadVocab() {
   window.LXR.vocab().then((v) => {
     state.vocab = v || null;
     state.vocabLoading = false;
-    const fd = document.getElementById('fdrawer');
-    if (fd && fd.classList.contains('on')) hooks.renderFilterBody();
     hooks.renderFilterDock();
   }).catch(() => {
     state.vocabLoading = false;

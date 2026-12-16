@@ -330,8 +330,10 @@ test('签证四态徽标、supported 筛选、详情溯源卡与国内岗降噪'
   await expect(page.locator('#jobDlg .jdvisa-card')).toHaveCount(0);
   await page.locator('#jobDlg [data-jdclose]').click();
 
-  // 6) 开启「签证友好」-> 发 sponsorship=supported 并只保留高置信支持岗（含 NL，排除 limited）
-  await page.click('#visaFriendly');
+  // 6) 筛选坞「签证支持」选 supported -> 发 sponsorship=supported 并只保留高置信支持岗（含 NL，排除 limited）
+  await page.click('[data-fd="sponsor"]');
+  await page.click('#fdPop [data-fdo="supported"]');
+  await page.click('#fdPop [data-fddone]');
   await expect(page.locator('#rows .job')).toHaveCount(3);
   expect(seenUrls.some((u) => u.includes('sponsorship=supported'))).toBe(true);
 

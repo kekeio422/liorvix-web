@@ -2,7 +2,7 @@ import { test, expect, expectCleanConsole, settle } from '../helpers/diagnostics
 import { getFreePort, startMockApi, startWorkspace, stopProcess, waitForHttp } from '../helpers/stack';
 
 /**
- * 岗位筛选坞（地区 → 州/省、岗位类型、经验、工作类型、更新时间）交互验收。
+ * 岗位筛选坞（地区 → 州/省、岗位类型、经验、工作形式、薪资、签证支持）交互验收。
  * 词表与列表都来自 mock 后端；这里验证弹层、选择、chip 与清空，不验证真实计数。
  */
 
@@ -25,13 +25,13 @@ test.afterAll(async () => {
   await stopProcess(apiProc);
 });
 
-test('筛选坞：五个入口、地区两级、chip 与清空', async ({ page, diagnostics }) => {
+test('筛选坞：六个入口、地区两级、chip 与清空', async ({ page, diagnostics }) => {
   await page.goto(`http://127.0.0.1:${webPort}/app#jobs`);
   await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
   await page.waitForFunction(() => Boolean((window as any).LXR?.jobsReady));
   await expect(page.locator('#rows .job').first()).toBeVisible();
 
-  await expect(page.locator('#fdockRow .fdbtn'), '五个主筛选项').toHaveCount(5);
+  await expect(page.locator('#fdockRow .fdbtn'), '六个主筛选项').toHaveCount(6);
 
   // 地区：国家 → 州/省
   await page.locator('[data-fd="location"]').click();
@@ -55,21 +55,28 @@ test('筛选坞：五个入口、地区两级、chip 与清空', async ({ page, 
   await expect(page.locator('#fchips'), '经验 chip').toContainText('0–1 年');
   await page.locator('#fdPop [data-fddone]').click();
 
-  // 工作类型
-  await page.locator('[data-fd="kind"]').click();
-  await page.locator('#fdPop [data-fdo="实习"]').click();
-  await expect(page.locator('#fchips'), '工作类型 chip').toContainText('实习');
+  // 工作形式
+  await page.locator('[data-fd="mode"]').click();
+  await page.locator('#fdPop [data-fdo="hybrid"]').click();
+  await expect(page.locator('#fchips'), '工作形式 chip').toContainText('混合办公');
   await page.locator('#fdPop [data-fddone]').click();
 
-  // 更新时间
-  await page.locator('[data-fd="posted"]').click();
-  await page.locator('#fdPop [data-fdo="3d"]').click();
-  await expect(page.locator('[data-fd="posted"] b'), '更新时间入口摘要').toContainText('过去 3 天');
+  // 薪资范围（本地筛选）
+  await page.locator('[data-fd="pay"]').click();
+  await page.locator('#fdPop [data-fdo="100"]').click();
+  await expect(page.locator('[data-fd="pay"] b'), '薪资入口摘要').toContainText('≥ $100K');
   await page.locator('#fdPop [data-fddone]').click();
-  // 超过 4 个 chip 时展开，确保更新时间 chip 可见
+
+  // 签证支持（服务端筛选）
+  await page.locator('[data-fd="sponsor"]').click();
+  await page.locator('#fdPop [data-fdo="supported"]').click();
+  await expect(page.locator('[data-fd="sponsor"] b'), '签证入口摘要').toContainText('支持 Sponsor');
+  await page.locator('#fdPop [data-fddone]').click();
+  // 超过 4 个 chip 时展开，确保后面的条件 chip 可见
   if (await page.locator('#fMore').count()) {
     await page.locator('#fMore').click();
-    await expect(page.locator('#fchips'), '更新时间 chip').toContainText('过去 3 天');
+    await expect(page.locator('#fchips'), '薪资 chip').toContainText('≥ $100K');
+    await expect(page.locator('#fchips'), '签证支持 chip').toContainText('支持 Sponsor');
   }
 
   // 清空

@@ -113,11 +113,12 @@
           <div class="sub">按服务端校验结果标注 · 过期即下线 · 只收录 New Grad / Entry 与国际生可投</div>
         </div>
         <div class="vactions">
-          <span class="today">今日新增 <b id="todayN">0</b> 个</span>
+          <span class="today">今日新增：+<b id="todayN">0</b> 岗位</span>
           <button class="btn-ghost" id="btnRefresh">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
             刷新
           </button>
+          <span class="lastup" id="lastUp">最后更新：刚刚</span>
         </div>
       </div>
 
@@ -126,59 +127,45 @@
         <div class="tbar">
           <div class="search search-main" role="search">
             <svg class="search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input id="q" type="search" placeholder="搜索岗位、公司、城市或技能" autocomplete="off" aria-label="搜索岗位" />
+            <input id="q" type="search" placeholder="搜索岗位、公司、城市、技能或关键字..." autocomplete="off" aria-label="搜索岗位" />
             <button class="search-clr" id="qClear" type="button" hidden aria-label="清空搜索" title="清空搜索">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
-            <kbd id="qKbd" aria-hidden="true">/</kbd>
             <button class="search-go" id="qGo" type="button">搜索</button>
           </div>
-          <div class="tgroup">
-            <div class="seg" id="seg">
-              <button data-tab="all" class="on">相关岗位 <b>0</b></button>
-              <button data-tab="saved">收藏 <b>0</b></button>
-            </div>
-            <button class="rec-btn" id="btnForYou" type="button" data-rec-open aria-pressed="false" title="按简历全市场估算 Top30，不受当前筛选影响">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 3.2 12.4 8l4.8 1.8-4.8 1.8-1.8 4.8-1.8-4.8L4 9.8 8.8 8Z"/></svg>
-              <span>为你推荐</span>
-            </button>
-            <button class="vf" id="visaFriendly" type="button" aria-pressed="false" aria-label="只看签证友好岗位" title="只看支持或历史支持签证赞助的岗位">
-              <span>签证友好</span><span class="sw" aria-hidden="true"></span>
-            </button>
-          </div>
-          <div class="sortwrap">
-            <button class="sortbtn" id="sortBtn" aria-expanded="false">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
-              <span id="sortLabel">推荐</span>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-            </button>
-            <div class="pop" id="sortPop" style="position:absolute;left:auto;right:0;top:calc(100% + 7px)">
-              <button data-sort="rec" class="on">推荐</button>
-              <button data-sort="new">最新发布</button>
-              <button data-sort="fresh">今日新增优先</button>
-              <button data-sort="pay">薪资从高到低</button>
-            </div>
+          <div class="jptabs" role="tablist" aria-label="岗位视图">
+            <button class="jptab on" id="tabAll" type="button" role="tab" aria-selected="true" data-job-tab="all">全部岗位</button>
+            <button class="jptab" id="btnForYou" type="button" role="tab" aria-selected="false" aria-pressed="false" data-rec-open title="按简历全市场估算 Top30，不受当前筛选影响">为你推荐</button>
+            <button class="jptab" id="btnFavorites" type="button" role="tab" aria-selected="false" aria-pressed="false">我的收藏</button>
           </div>
         </div>
 
-        <!-- 五个主筛选项：点开就是独立弹层，选项与计数来自服务端词表 -->
+        <!-- 常用筛选项：点开独立弹层，选项与计数来自服务端词表 -->
         <div class="fdock" id="fdock">
           <div class="fdock-row" id="fdockRow" role="group" aria-label="岗位筛选"></div>
-          <button class="fdock-more" id="fEdit" type="button" aria-haspopup="dialog">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M5 6h14M5 18h9"/></svg>
-            <span>更多筛选</span>
-            <span class="cnt" id="fCnt" hidden>0</span>
-          </button>
+          <button class="fdreset" id="fdReset" type="button">重置</button>
           <div class="fdpop" id="fdPop" role="dialog" aria-label="筛选岗位" hidden></div>
         </div>
 
         <div class="fbar" id="frow">
           <span class="flbl">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
-            <span>已选</span>
+            <span>已选条件：</span>
           </span>
           <div id="fchips"></div>
-          <button class="freset" id="resetAll" hidden>清空</button>
+          <button class="freset" id="resetAll" hidden>清空全部</button>
+          <div class="sortwrap">
+            <button class="sortbtn" id="sortBtn" type="button" aria-expanded="false">
+              <span id="sortLabel">综合推荐</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="pop" id="sortPop" style="position:absolute;left:auto;right:0;top:calc(100% + 7px)">
+              <button data-sort="rec" class="on">综合推荐</button>
+              <button data-sort="new">最新发布</button>
+              <button data-sort="fresh">今日新增优先</button>
+              <button data-sort="pay">薪资从高到低</button>
+            </div>
+          </div>
         </div>
 
         <div class="autobar" id="autoBar" hidden>
@@ -222,10 +209,8 @@
         </div>
 
         <div class="bfoot">
-          <span>共 <b id="cTot">0</b> 个岗位</span>
-          <span class="cshown" id="cShown">已展示 0 / 共 0 条</span>
-          <span class="bfoot-note">数据来自服务端岗位库</span>
-          <div class="pager" id="pager" hidden></div>
+          <span class="bfoot-sr">共 <b id="cTot">0</b> 个岗位 · <span class="cshown" id="cShown">已展示 0 / 共 0 条</span></span>
+          <div class="pager" id="pager"></div>
         </div>
       </div>
       </div>
@@ -519,25 +504,6 @@
   </div>
 </main>
 
-<!-- 筛选面板：放在 main 外，避免被页面入场动画的 transform 影响 fixed 定位 -->
-<div class="fdrawer" id="fdrawer" aria-hidden="true">
-  <div class="fscrim" data-fclose></div>
-  <aside class="fpanel" role="dialog" aria-modal="true" aria-label="筛选岗位">
-    <div class="fpanel-h">
-      <div>
-        <h3>筛选岗位</h3>
-        <div class="sub">FILTERS · 条件实时生效</div>
-      </div>
-      <button class="x" data-fclose aria-label="关闭筛选">×</button>
-    </div>
-    <div class="fpanel-b" id="fBody"></div>
-    <div class="fpanel-f">
-      <button class="btn-ghost" id="fClear">清空条件</button>
-      <button class="btn-lime" id="fDone">查看 <b id="fCount">0</b> 个岗位</button>
-    </div>
-  </aside>
-</div>
-
 <!-- 岗位详情抽屉：≥1024px 右侧 720px，<1024px 全屏 sheet；内容全部由 app.js 渲染 -->
 <div class="mask jobmask" id="jobMask" aria-hidden="true">
   <article class="dlg jobdlg" id="jobDlg" role="dialog" aria-modal="true" aria-labelledby="jobDlgTitle" tabindex="-1">
@@ -677,7 +643,6 @@
   </div>
 </div>
 
-<div class="pop" id="pop"></div>
 
 <!-- ==================================================== 就地登录 / 注册弹层 -->
 <div class="mask" id="authMask" aria-hidden="true">

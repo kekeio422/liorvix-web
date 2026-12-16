@@ -1,7 +1,7 @@
 // Job card markup, diversity/dedup window, load-more, deferred skeleton, and list rendering.
 import {
   state, hooks, PER, SORTS,
-  countryLabel, filterSig, saveFilters, jobIdOf, setJobs, isGuestSession,
+  countryLabel, dimText, DIM_BY_ST, filterSig, saveFilters, jobIdOf, setJobs, isGuestSession,
 } from './state.js';
 import { $, $$, key, esc, IC, ago, syncSearchUI, companyMonogram, companyTone } from './ui.js';
 import { inQueue, isSaved, isOpt, paintBadges } from './queue.js';
@@ -25,6 +25,10 @@ export function clearSkeleton() {
 
 const MODE_TEXT = { remote: '远程', hybrid: '混合办公', onsite: '坐班' };
 const KIND_TEXT = { '实习': '实习', '校招': '校招', '社招': '社招', '兼职': '兼职', '合同': '合同' };
+const MODE_LONG = { remote: '远程 (Remote)', hybrid: '混合办公 (Hybrid)', onsite: '线下办公 (On-site)' };
+
+const SP_CHECK = '<svg class="jspn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.6 4.4 4.4L19 6.8"/></svg>';
+const SP_WARN = '<svg class="jspn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6 2.7 20h18.6L12 3.6Z"/><path d="M12 9.5v4.4M12 17.2h.01"/></svg>';
 
 function dayText(iso) {
   if (!iso) return '';
@@ -98,15 +102,47 @@ function sponsorText(j) {
   return null;
 }
 
+function kindBadgeHTML(j) {
+  const k = j.kind;
+  if (k === '实习') return '<span class="jbadge b-blue">实习 · Intern</span>';
+  if (k === '校招') return '<span class="jbadge b-blue">校招 · New Grad</span>';
+  if (k === '社招') return '<span class="jbadge b-green">全职 · Full-time</span>';
+  if (k === '合同') return '<span class="jbadge b-gray">合同 · Contract</span>';
+  if (k === '兼职') return '<span class="jbadge b-gray">兼职 · Part-time</span>';
+  return '';
+}
+
+function levelBadgeHTML(j) {
+  const map = { Intern: 'Intern', Entry: 'Entry-Level', Mid: 'Mid-Level', Senior: 'Senior', Lead: 'Lead' };
+  const lv = map[j.level];
+  if (lv && !(j.level === 'Intern' && j.kind === '实习')) {
+    return '<span class="jbadge b-yellow">' + esc(lv) + '</span>';
+  }
+  if (lv) return '';
+  const dir = dimText(DIM_BY_ST.dir, j.dir || '');
+  if (!dir || dir.length > 18) return '';
+  return '<span class="jbadge b-yellow">' + esc(dir) + '</span>';
+}
+
 function metaHTML(j) {
   const bits = [];
-  const deadline = dayText(j.deadline);
-  if (deadline) {
-    bits.push('<span class="jdl">截止 ' + esc(deadline) + '</span>');
+  const loc = (j.city && j.city !== '—') ? j.city : countryLabel(j.cc);
+  const modeTxt = j.mode ? (MODE_LONG[j.mode] || MODE_TEXT[j.mode] || '') : '';
+  const locParts = [loc, modeTxt].filter(Boolean);
+  if (locParts.length) {
+    bits.push('<span class="jloc">' + IC.pin + esc(locParts.join(' · ')) + '</span>');
   }
   const sp = sponsorText(j);
   if (sp) {
-    bits.push('<span class="jspn ' + sp.cls + '"' + (sp.title ? ' title="' + esc(sp.title) + '"' : '') + '>' + esc(sp.t) + '</span>');
+    bits.push('<span class="jspn ' + sp.cls + '"' + (sp.title ? ' title="' + esc(sp.title) + '"' : '') + '>'
+      + ((sp.cls === 'is-no' || sp.cls === 'is-limited') ? SP_WARN : SP_CHECK) + esc(sp.t) + '</span>');
+  }
+  if (j.ago > 0) {
+    bits.push('<span class="jtime">' + IC.clock + esc(ago(j.ago)) + '发布</span>');
+  }
+  const deadline = dayText(j.deadline);
+  if (deadline) {
+    bits.push('<span class="jdl">截止 ' + esc(deadline) + '</span>');
   }
   return bits.length ? '<div class="jmeta">' + bits.join('') + '</div>' : '';
 }
@@ -134,7 +170,7 @@ export function jobHTML(j) {
   let qm = null;
   for (let qj = 0; qj < QUE.mock.length; qj++) { if (QUE.mock[qj].k === k) { qm = QUE.mock[qj]; break; } }
   const mst = qm ? (qm.s === 'wait' ? 'wait' : 'done') : '';
-  const mockLbl = mst === 'done' ? '已模拟' : mst === 'wait' ? '待模拟' : 'AI Mock';
+  const mockLbl = mst === 'done' ? '已模拟' : mst === 'wait' ? '待模拟' : 'AI Mock 面试';
 
   const plat = String(j.ind || '').replace(/\s*·\s*官网直采\s*$/, '');
   const regTxt = countryLabel(j.cc);
@@ -156,15 +192,6 @@ export function jobHTML(j) {
     ? '<div class="jone" title="' + esc(oneLiner) + '">' + esc(oneLiner) + '</div>'
     : '';
 
-  const lineBits = [];
-  if (j.city && j.city !== '—') lineBits.push('<span class="jloc">' + esc(j.city) + '</span>');
-  if (j.mode) lineBits.push('<span class="jmode">' + esc(MODE_TEXT[j.mode] || j.mode) + '</span>');
-  if (j.kind) lineBits.push('<span class="jkind">' + esc(KIND_TEXT[j.kind] || j.kind) + '</span>');
-  if (j.level) lineBits.push('<span class="jlevel">' + esc(j.level) + '</span>');
-  const jline = lineBits.length
-    ? '<div class="jline">' + lineBits.join('<span class="jsep">·</span>') + '</div>'
-    : '';
-
   const skAll = (j.skills || []).filter(Boolean);
   const skShow = skAll.slice(0, 4), skRest = skAll.length - skShow.length;
   // 没返回技能就不占位：技能是加分信息，缺了写「未标注」只会把每张卡都拉长一行。
@@ -178,25 +205,29 @@ export function jobHTML(j) {
   const payHTML = (j.pay > 0 && j.payText && j.payText !== '面议')
     ? '<span class="jpay">' + esc(j.payText) + '</span>'
     : '';
+  const badges = kindBadgeHTML(j) + levelBadgeHTML(j);
+  const viewBtn = jid
+    ? '<button class="act view" type="button" data-view="' + esc(jid) + '"><span>查看详情</span>'
+      + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>'
+    : '';
 
   return '<div class="job' + (off ? ' off' : '') + '" data-co="' + esc(j.c) + '"' + openAttr + '>'
     + logoHTML(j)
     + '<div class="jmain">'
-    + '<div class="jt"><div class="jt-left"><span>' + esc(j.title) + '</span>'
-    + (j.fresh ? '<span class="jnew">今日新上线</span>' : '')
+    + '<div class="jt"><div class="jt-left"><span class="jtitle">' + esc(j.title) + '</span>'
+    + badges
     + (off ? '<span class="jofftag">已下线</span>' : '')
     + '</div>' + payHTML + '</div>'
     + '<div class="jsub">' + companyLine + '</div>'
     + oneLineHTML
-    + jline
     + metaHTML(j)
-    + skillsHTML
     + '<div class="jfoot">'
-    + '<div class="jtagline"><span class="ago">' + ago(j.ago) + '</span></div>'
+    + (skillsHTML || '<div class="jsk jsk-none" aria-hidden="true"></div>')
     + '<div class="acts">'
-    + '<button class="ico ' + (sv ? 'on' : '') + '" data-save="' + esc(k) + '" aria-label="收藏">' + IC.heart + '</button>'
+    + '<button class="ico ' + (sv ? 'on' : '') + '" type="button" data-save="' + esc(k) + '" aria-label="收藏" title="收藏">' + IC.heart + '</button>'
     + '<button class="act ats ' + st + '" data-ats="' + esc(k) + '"' + ((off && st !== 'done') ? ' disabled' : '') + '><i class="ichip">' + IC.spark + '</i>' + atsLbl + '</button>'
     + '<button class="act mock ' + mst + '" data-mock="' + esc(k) + '"' + ((off && mst !== 'done') ? ' disabled' : '') + '><i class="ichip">' + IC.chat + '</i>' + mockLbl + '</button>'
+    + viewBtn
     + '</div>'
     + '</div>'
     + '</div>'
@@ -373,6 +404,28 @@ function renderJobsSkeleton() {
   const pager = $('#pager'); if (pager) pager.hidden = true;
 }
 
+let pageFetching = false;
+
+function fetchPageFor(page) {
+  pageFetching = true;
+  renderJobsSkeleton();
+  window.LXR.loadMore().then((res) => {
+    setJobs(Array.isArray(window.LXR.jobs) ? window.LXR.jobs.slice() : state.jobs);
+    pageFetching = false;
+    if (!res || !res.added) {
+      const S = state.S;
+      const maxPage = Math.max(1, Math.ceil(dedupe(jobFiltered()).length / PER));
+      if (S.page > maxPage) S.page = maxPage;
+    }
+    renderJobs();
+  }).catch(() => {
+    pageFetching = false;
+    toast('加载失败，请重试');
+    renderJobs();
+  });
+  return page;
+}
+
 export function renderJobs() {
   if (isJobsPending()) {
     if (skeletonDue) renderJobsSkeleton();
@@ -386,17 +439,40 @@ export function renderJobs() {
   const sig = filterSig();
   if (sig !== state.lastSig) {
     state.lastSig = sig;
-    S.shown = PER;
+    S.page = 1;
     S.foldOpen = {};
   }
   const ordered = orderedJobs(deduped);
   const totalMeta = totalInfo(deduped);
   const total = totalMeta.n;
   const totalLabel = totalMeta.unknown ? total.toLocaleString() + '+' : total.toLocaleString();
-  const shown = Math.max(PER, Math.min(S.shown || PER, ordered.length || PER));
-  S.shown = shown;
+  const totalPages = Math.max(1, Math.ceil(total / PER));
+  if (S.page > totalPages) S.page = totalPages;
+  if (S.page < 1) S.page = 1;
+  const localOnly = Boolean(S.skills.length || S.payMin || S.payMax);
+  if (isGuestSession() && S.tab === 'all' && !localOnly) {
+    const guestPages = Math.max(1, Math.ceil(GUEST_PREVIEW_CAP / PER));
+    if (S.page > guestPages) S.page = guestPages;
+  }
+  const canFetch = !localOnly && S.tab === 'all' && !isGuestSession()
+    && window.LXR && typeof window.LXR.loadMore === 'function'
+    && window.LXR.pagination && window.LXR.pagination.has_more;
+  let pageEnd = Math.min(S.page * PER, total);
+  if (ordered.length < pageEnd && canFetch) {
+    if (!pageFetching) fetchPageFor(S.page);
+    return;
+  }
+  if (ordered.length < pageEnd && !canFetch) {
+    const maxPage = Math.max(1, Math.ceil(ordered.length / PER));
+    if (S.page > maxPage) S.page = maxPage;
+    pageEnd = Math.min(S.page * PER, total);
+  }
+  const shown = Math.max(0, Math.min(pageEnd, ordered.length));
+  S.shown = S.page * PER;
   syncSearchUI();
-  const nextHTML = ordered.length ? batchRows(ordered, shown) : '';
+  const pageStart = (S.page - 1) * PER;
+  const pageList = ordered.slice(pageStart, shown);
+  const nextHTML = ordered.length ? batchRows(pageList, pageList.length) : '';
   const hasSkeleton = Boolean(rowsEl && rowsEl.querySelector('#jobsSkeleton'));
   if (rowsEl && (hasSkeleton || nextHTML !== lastRowsHTML)) {
     rowsEl.innerHTML = nextHTML;
@@ -431,7 +507,7 @@ export function renderJobs() {
     else { eb.hidden = true; }
   }
   $('#cTot').textContent = totalLabel;
-  const shownCount = Math.min(shown, ordered.length);
+  const shownCount = Math.min(S.page * PER, ordered.length);
   const cShown = $('#cShown');
   if (cShown) cShown.textContent = '已展示 ' + shownCount.toLocaleString() + ' / 共 ' + totalLabel + ' 条';
   // 州/省级筛选（region 文本匹配）服务端给不出精确总数：标明这是「已加载去重条数」，
@@ -442,23 +518,19 @@ export function renderJobs() {
   const cTotEl = $('#cTot');
   if (cTotEl) { cTotEl.title = unknownHint; cTotEl.setAttribute('aria-label', unknownHint || ('共 ' + totalLabel + ' 个岗位')); }
   if (cShown) cShown.title = unknownHint;
-  $$('#seg button').forEach((b) => {
-    const t = b.dataset.tab;
-    let n;
-    if (t === S.tab) n = (t === 'all') ? totalLabel : deduped.length;
-    else if (t === 'all' && window.LXR && window.LXR.total) n = totalLabel;
-    else {
-      const keep = S.tab; S.tab = t; n = dedupe(jobFiltered()).length; S.tab = keep;
-    }
-    b.classList.toggle('on', t === S.tab);
-    b.innerHTML = (t === 'all' ? '相关岗位' : t === 'saved' ? '收藏' : '已优化') + ' <b>' + n + '</b>';
-  });
+  const favoritesBtn = $('#btnFavorites');
+  if (favoritesBtn) {
+    favoritesBtn.classList.toggle('on', S.tab === 'saved');
+    favoritesBtn.setAttribute('aria-pressed', S.tab === 'saved' ? 'true' : 'false');
+    favoritesBtn.setAttribute('aria-selected', S.tab === 'saved' ? 'true' : 'false');
+  }
+  const tabAll = $('#tabAll');
+  if (tabAll) tabAll.classList.toggle('on', S.tab === 'all');
   renderFilterBar(total);
   renderAutoBar();
   saveFilters();
-  renderMore(total, ordered.length, shown, totalMeta.unknown);
-  const fc = $('#fCount'); if (fc) fc.textContent = total;
-  $('#sortLabel').textContent = (SORTS.filter((s) => s.k === S.sort)[0] || { t: '推荐' }).t;
+  renderPager(total, totalPages, totalMeta.unknown, ordered.length, shown);
+  $('#sortLabel').textContent = (SORTS.filter((s) => s.k === S.sort)[0] || { t: '综合推荐' }).t;
   const fr = deduped.filter((j) => j.fresh).length;
   $('#todayN').textContent = fr;
   if ($('#freshCount')) $('#freshCount').textContent = fr;
@@ -494,14 +566,56 @@ function wireRowLogos(root) {
 
 const GUEST_PREVIEW_CAP = PER;
 
-export function renderMore(total, loaded, shown, totalUnknown) {
+function pageItems(totalPages, cur) {
+  if (totalPages <= 7) {
+    const all = [];
+    for (let i = 1; i <= totalPages; i++) all.push(i);
+    return all;
+  }
+  const pages = new Set([1, totalPages, cur - 1, cur, cur + 1]);
+  if (cur <= 3) { pages.add(2); pages.add(3); pages.add(4); }
+  if (cur >= totalPages - 2) { pages.add(totalPages - 1); pages.add(totalPages - 2); pages.add(totalPages - 3); }
+  const sorted = Array.from(pages).filter((n) => n >= 1 && n <= totalPages).sort((a, b) => a - b);
+  const out = [];
+  sorted.forEach((n, i) => {
+    if (i && n - sorted[i - 1] > 1) out.push('…');
+    out.push(n);
+  });
+  return out;
+}
+
+function renderPager(total, totalPages, totalUnknown, loaded, shown) {
   const pg = $('#pager');
   if (!pg) return;
+  const S = state.S;
+  state.pagerPages = totalPages;
+  const totalLabel = total.toLocaleString() + (totalUnknown ? '+' : '');
+  let html = '';
+  if (totalPages > 1) {
+    html += '<button class="pg pg-nav" type="button" data-pg="prev" aria-label="上一页"' + (S.page <= 1 ? ' disabled' : '') + '>'
+      + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>';
+    pageItems(totalPages, S.page).forEach((it) => {
+      if (it === '…') { html += '<span class="pgd" aria-hidden="true">…</span>'; return; }
+      html += '<button class="pg' + (it === S.page ? ' on' : '') + '" type="button" data-pg="' + it + '"'
+        + (it === S.page ? ' aria-current="page"' : '') + '>' + it + '</button>';
+    });
+    html += '<button class="pg pg-nav" type="button" data-pg="next" aria-label="下一页"' + (S.page >= totalPages ? ' disabled' : '') + '>'
+      + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>';
+  }
+  html += '<span class="pgtxt">共 ' + totalLabel + ' 个岗位</span>';
+  if (totalPages > 1) {
+    html += '<span class="pgjump">，前往第 <input id="pgJump" class="pgjump-in" type="number" inputmode="numeric" min="1" max="' + totalPages + '" value="' + S.page + '" aria-label="跳转到页码"> 页'
+      + ' <button class="pgjump-go" id="pgGo" type="button">确定</button></span>';
+  }
+  pg.hidden = !(total > 0);
+  pg.classList.toggle('has-pages', totalPages > 1);
+  pg.innerHTML = html;
+
   let box = $('#lxrMore');
   if (!box) {
     box = document.createElement('div');
     box.id = 'lxrMore';
-    box.style.cssText = 'display:flex;justify-content:center;padding:14px 0 4px';
+    box.className = 'lxrmore';
     pg.parentNode.insertBefore(box, pg.nextSibling);
   }
   const visibleShown = Math.min(shown, loaded);
@@ -519,22 +633,12 @@ export function renderMore(total, loaded, shown, totalUnknown) {
         + '</div>';
       return;
     }
-    box.hidden = true;
+      box.hidden = true;
     box.innerHTML = '';
     return;
   }
-  const hasMorePages = window.LXR && window.LXR.pagination && window.LXR.pagination.has_more;
-  const more = shown < loaded || (totalUnknown && hasMorePages)
-    || (window.LXR && window.LXR.total && state.jobs.length < window.LXR.total);
-  if (more) {
-    box.hidden = false;
-    box.innerHTML = '<button class="pg pgmore" data-more type="button">加载更多（已显示 '
-      + visibleShown.toLocaleString() + ' / 共 ' + total.toLocaleString()
-      + (totalUnknown ? '+' : '') + '）</button>';
-  } else {
-    box.hidden = true;
-    box.innerHTML = '';
-  }
+  box.hidden = true;
+  box.innerHTML = '';
 }
 
 export function loadMoreJobs() {

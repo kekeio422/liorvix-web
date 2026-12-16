@@ -170,7 +170,6 @@ export function go(v) {
     return false;
   }
   const prevView = state.view;
-  hooks.closeFilters();
   if (prevView === 'mock' && v !== 'mock' && typeof hooks.cleanupMock === 'function') hooks.cleanupMock();
   state.view = v;
   $$('.view').forEach((s) => { s.classList.toggle('on', s.id === 'v-' + v); });

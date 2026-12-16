@@ -45,6 +45,8 @@ export function syncRecVisibility() {
   const more = $('#lxrMore');
   const foot = document.querySelector('#v-jobs .bfoot');
   const btn = $('#btnForYou');
+  const tabAll = $('#tabAll');
+  const fav = $('#btnFavorites');
 
   if (panel) panel.hidden = !recOpen;
   if (rows) rows.hidden = recOpen;
@@ -57,6 +59,18 @@ export function syncRecVisibility() {
   if (btn) {
     btn.classList.toggle('on', recOpen);
     btn.setAttribute('aria-pressed', recOpen ? 'true' : 'false');
+    btn.setAttribute('aria-selected', recOpen ? 'true' : 'false');
+  }
+  if (tabAll) {
+    const on = !recOpen && state.S.tab === 'all';
+    tabAll.classList.toggle('on', on);
+    tabAll.setAttribute('aria-selected', on ? 'true' : 'false');
+  }
+  if (fav) {
+    const on = !recOpen && state.S.tab === 'saved';
+    fav.classList.toggle('on', on);
+    fav.setAttribute('aria-pressed', on ? 'true' : 'false');
+    fav.setAttribute('aria-selected', on ? 'true' : 'false');
   }
 }
 

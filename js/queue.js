@@ -231,6 +231,8 @@ export function dItemHTML(type, it, plain) {
 }
 
 export function fitQueueHeight(type) {
+  // Mock 历史卡按文档流完整展开，不设内嵌滚动；只有 ATS 队列需要限高。
+  if (type !== 'ats') return;
   const sc = document.getElementById(type === 'ats' ? 'atsScroll' : 'mockScroll');
   if (!sc || !sc.offsetParent) return;
   sc.style.maxHeight = '';

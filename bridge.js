@@ -494,14 +494,14 @@
     var pay = Math.round(yearlyMin / 1000);
     var text;
     if (salary.interval === 'hour') {
-      text = salary.currency + ' ' + min + (max == null ? '' : '–' + max) + ' / hr';
+      text = salary.currency + ' ' + min + (max == null ? '' : ' - ' + max) + ' / hr';
     } else {
       text =
         salary.currency +
         ' ' +
         Math.round(yearlyMin / 1000) +
         'K' +
-        (yearlyMax == null ? '' : '–' + Math.round(yearlyMax / 1000) + 'K') +
+        (yearlyMax == null ? '' : ' - ' + Math.round(yearlyMax / 1000) + 'K') +
         ' / yr';
     }
     return { pay: pay, payText: text };

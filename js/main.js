@@ -14,7 +14,7 @@ import {
 } from './auth-modal.js';
 import { initOnboarding, maybeShowOnboarding } from './onboarding.js';
 import {
-  renderFilterBody, syncVisaUI, syncFilterMode, closeFilters, jobsHash,
+  syncVisaUI, jobsHash,
   parseJobsHash, applyHashFilters, applyServerFilters, activeFilters,
 } from './filters.js';
 import { renderJobs, scheduleSkeleton, clearSkeleton } from './jobs.js';
@@ -52,8 +52,6 @@ hooks.guardView = (v) => {
   return true;
 };
 hooks.renderPoints = renderPoints;
-hooks.renderFilterBody = renderFilterBody;
-hooks.closeFilters = closeFilters;
 hooks.renderQueue = renderQueue;
 hooks.renderRes = renderRes;
 hooks.jobsHash = jobsHash;
@@ -276,10 +274,6 @@ const hashLink = parseJobsHash();
 if (hashLink) applyHashFilters(hashLink);
 else loadFilters();
 syncVisaUI();
-syncFilterMode();
-
-const fEntry = $('#fEdit');
-if (fEntry) fEntry.setAttribute('data-fopen', '');
 if (state.S.sort === 'match') state.S.sort = 'new';
 
 renderPoints();
@@ -344,7 +338,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) sync
 let dockTimer = 0;
 window.addEventListener('resize', () => {
   clearTimeout(dockTimer);
-  dockTimer = setTimeout(() => { syncFilterMode(); renderJobs(); }, 160);
+  dockTimer = setTimeout(() => { renderJobs(); }, 160);
 });
 
 window.addEventListener('hashchange', () => {

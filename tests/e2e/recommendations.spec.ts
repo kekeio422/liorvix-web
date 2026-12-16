@@ -106,8 +106,10 @@ test.describe('R-3a / R-3b / R-3c 相关岗位预填与为你推荐', () => {
     await page.goto(`${baseURL}/app#jobs`);
     await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
 
-    // 原「推荐」tab 已改名「相关岗位」，旧 #sortMatch 与 #v-match 已移除
-    await expect(page.locator('#seg button[data-tab="all"]')).toContainText('相关岗位');
+    // 岗位 tabs 与「全部岗位 / 为你推荐 / 我的收藏」对齐，旧 #sortMatch 与 #v-match 已移除
+    await expect(page.locator('#tabAll')).toHaveText('全部岗位');
+    await expect(page.locator('#btnForYou')).toContainText('为你推荐');
+    await expect(page.locator('#btnFavorites')).toContainText('我的收藏');
     await expect(page.locator('#sortMatch')).toHaveCount(0);
     await expect(page.locator('#v-match')).toHaveCount(0);
 

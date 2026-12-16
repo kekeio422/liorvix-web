@@ -95,7 +95,7 @@ function gapsOf(d) {
 }
 
 export function meData() {
-  const ms = state.meState;
+  const ms = state.meState || {};
   const d = {};
   for (const k in ME_EMPTY) { if (Object.prototype.hasOwnProperty.call(ME_EMPTY, k)) d[k] = ME_EMPTY[k]; }
   if (ms.roles && ms.roles.length) d.roles = ms.roles.slice();
