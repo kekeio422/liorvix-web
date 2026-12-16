@@ -32,19 +32,28 @@ export function numOrNull(value) {
 
 export function scoreState(st) {
   const d = (st && st.diagnosis) || {};
-  const db = (d.before && d.before.score) || {};
-  const da = (d.after && d.after.score) || {};
+  const db = diagSide(d.before) || {};
+  const da = diagSide(d.after) || {};
   const cmp = (st && st.comparison) || {};
-  let before = numOrNull(db.overall);
+  const cmpBefore = numOrNull(cmp.original && cmp.original.match_score);
+  const cmpAfter = numOrNull(cmp.optimized && cmp.optimized.match_score);
+  let before = null;
   let after = null;
   let afterSource = '';
-  const cmpAfter = numOrNull(cmp.optimized && cmp.optimized.match_score);
-  if (cmpAfter != null) { after = cmpAfter; afterSource = 'comparison'; }
-  if (after == null) {
-    const daNum = numOrNull(da.overall);
-    if (daNum != null) { after = daNum; afterSource = 'diagnosis'; }
+  /* 同口径重评存在时，before/after 成对从 comparison 取值，保证页头与评分卡完全一致。 */
+  if (cmpBefore != null && cmpAfter != null) {
+    before = cmpBefore;
+    after = cmpAfter;
+    afterSource = 'comparison';
+  } else {
+    before = numOrNull(db.overall);
+    if (cmpAfter != null) { after = cmpAfter; afterSource = 'comparison'; }
+    if (after == null) {
+      const daNum = numOrNull(da.overall);
+      if (daNum != null) { after = daNum; afterSource = 'diagnosis'; }
+    }
+    if (before == null) before = cmpBefore;
   }
-  if (before == null) before = numOrNull(cmp.original && cmp.original.match_score);
   if (before == null) before = numOrNull(st && st.originalScore);
   if (after == null) after = numOrNull(st && st.optimizedScore);
   return {

@@ -2834,11 +2834,13 @@
   .ass-diff.up{background:var(--pay-bg);color:var(--pay-fg)}
   .ass-diff.down{background:rgba(158,59,49,.12);color:var(--err-fg)}
   .ass-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}
-  .ass-row{display:grid;grid-template-columns:86px 64px 1fr;align-items:center;gap:8px;font-size:12px}
-  .ass-k{color:var(--muted)}
-  .ass-vals{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+  .ass-row{display:grid;grid-template-columns:78px minmax(78px,auto) 1fr;align-items:center;gap:8px;font-size:12px}
+  .ass-k{color:var(--muted);white-space:nowrap}
+  .ass-vals{font-family:var(--mono);font-size:11.5px;color:var(--muted);white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
   .ass-vals i{font-style:normal}
   .ass-vals b{color:var(--ink)}
+  .ass-vals b.up{color:var(--pay-fg)}
+  .ass-vals b.down{color:var(--err-fg)}
   .ass-track{height:6px;border-radius:999px;background:var(--track);overflow:hidden}
   .ass-track i{display:block;height:100%;background:var(--ink)}
   .ass-sum{margin:0;font-size:12.5px;color:var(--ink);line-height:1.55}

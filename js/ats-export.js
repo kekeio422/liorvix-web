@@ -204,8 +204,9 @@ export function scoreComparisonHTML(comparison, loading, optimizationId, engine,
   const bars = SCORE_DIMS.map((d) => {
     const v0 = Number(bOrig[d.k]) || 0;
     const v1 = Number(bOpt[d.k]) || 0;
+    const cls = v1 > v0 ? ' class="up"' : v1 < v0 ? ' class="down"' : '';
     return '<div class="ass-row"><span class="ass-k">' + esc(d.t) + '</span>'
-      + '<span class="ass-vals"><i>' + v0 + '</i> → <b>' + v1 + '</b></span>'
+      + '<span class="ass-vals"><i>' + v0 + '</i> → <b' + cls + '>' + v1 + '</b></span>'
       + '<span class="ass-track"><i style="width:' + Math.max(0, Math.min(100, v1)) + '%"></i></span></div>';
   }).join('');
   const changes = Array.isArray(comparison.key_changes) ? comparison.key_changes : [];
