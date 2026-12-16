@@ -142,7 +142,7 @@
     font-family:var(--font);color:var(--ink);
     background-color:var(--paper);
     background-image:radial-gradient(960px 420px at 56% -120px,rgba(228,242,34,.07),transparent 65%);
-    background-attachment:fixed;
+    background-repeat:no-repeat;
     -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:hidden;
     transition:background-color 0.28s var(--ease),color 0.28s var(--ease);
   }
@@ -164,25 +164,30 @@
   /* ==================================================== 侧边栏 */
   .side{
     position:fixed;inset:0 auto 0 0;width:var(--side);z-index:41;
-    display:flex;flex-direction:column;padding:22px 14px 20px;color:var(--off);
+    display:flex;flex-direction:column;padding:20px 12px 18px;color:var(--off);
     background:
       radial-gradient(140% 55% at 104% -10%,rgba(228,242,34,.08),transparent 58%),
       linear-gradient(180deg,#080B0D 0%,#101418 52%,#07090B 100%);
     border-right:1px solid rgba(249,249,247,.08);
     box-shadow:1px 0 0 rgba(0,0,0,.22);
-    transition:width var(--t-panel) var(--ease-panel),padding var(--t-panel) var(--ease-panel);
+    contain:layout style paint;
+    transition:width 180ms var(--ease-panel);
     overflow:hidden;
   }
-  .side-top{display:flex;align-items:center;gap:6px}
-  .brand{display:flex;align-items:center;gap:9px;padding:0 2px;color:var(--off);min-width:0;margin-right:auto}
+  .side-top{display:flex;align-items:center;gap:6px;min-height:32px;flex-shrink:0}
+  .brand{
+    display:flex;align-items:center;gap:10px;padding:0 4px;color:var(--off);
+    min-width:0;margin-right:auto;white-space:nowrap;overflow:hidden;
+  }
   .side-toggle,.side-theme{
     margin-left:0;width:28px;height:28px;border-radius:7px;flex:0 0 28px;
-    display:grid;place-items:center;color:rgba(249,249,247,.50);
+    display:grid;place-items:center;color:rgba(249,249,247,.58);
     border:1px solid rgba(249,249,247,.12);background:rgba(255,255,255,.045);
-    transition:color var(--t-hover),border-color var(--t-hover),background var(--t-hover),transform var(--t-panel) var(--ease-panel);
+    transition:color var(--t-hover),border-color var(--t-hover),background-color var(--t-hover);
   }
   .side-toggle:hover,.side-theme:hover{color:var(--lime);border-color:rgba(228,242,34,.52);background:rgba(228,242,34,.11)}
-  .side-toggle svg,.side-theme svg{width:13px;height:13px}
+  .side-toggle svg,.side-theme svg{width:14px;height:14px}
+  .side-toggle svg{transition:transform 180ms var(--ease-out)}
   .side-theme .i-sun{display:none}
   html[data-theme="dark"] .side-theme .i-moon{display:none}
   html[data-theme="dark"] .side-theme .i-sun{display:block}
@@ -196,45 +201,58 @@
   }
   .langbtn:hover{color:var(--lime);border-color:rgba(228,242,34,.5);background:rgba(228,242,34,.1)}
   .langbtn[data-lang="en"]{color:var(--lime);border-color:rgba(228,242,34,.45);background:rgba(228,242,34,.12)}
-  /* 收起态：68px 轨道，按钮统一 40×40 居中 */
-  body.mini .side{width:68px;padding:16px 14px}
-  body.mini .side-top{flex-direction:column;gap:8px;justify-content:flex-start;align-items:center}
-  body.mini .brand{display:flex;justify-content:center;padding:0;width:40px;height:40px;min-width:40px;flex:0 0 40px;margin-right:0}
-  body.mini .brand .mark,body.mini .brand .mark svg{width:28px;height:28px}
-  body.mini .brand .word{display:none}
-  body.mini .side-theme,body.mini .side-toggle{
-    margin:0;width:40px;height:40px;min-width:40px;flex:0 0 40px;border-radius:10px;
-    display:grid;place-items:center;
+  /* 桌面收起态：仅作用于 >=901px，68px 轨道，内宽 44px；13px + 18px + 13px = 44px，图标零位移不抖动 */
+  @media (min-width:901px){
+    html.side-mini .side{width:68px;padding:18px 12px}
+    html.side-mini .side-top{
+      flex-direction:column;gap:8px;justify-content:flex-start;align-items:center;
+      padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid rgba(249,249,247,.08);
+    }
+    html.side-mini .brand{
+      justify-content:center;padding:0;width:44px;height:34px;min-width:44px;flex:0 0 34px;margin-right:0;
+    }
+    html.side-mini .brand .mark{width:28px;height:28px;flex:0 0 28px}
+    html.side-mini .brand .mark svg{width:28px;height:14px}
+    html.side-mini .brand .word{display:none}
+    html.side-mini .side-theme,html.side-mini .side-toggle{
+      margin:0;width:40px;height:34px;min-width:40px;flex:0 0 34px;border-radius:9px;
+      display:grid;place-items:center;
+    }
+    html.side-mini .side-theme svg,html.side-mini .side-toggle svg{width:15px;height:15px}
+    html.side-mini .side-toggle svg{transform:rotate(180deg)}
+    html.side-mini .side .hint{display:none}
+    html.side-mini .snav .nv{width:44px;padding:0 13px;justify-content:flex-start}
+    html.side-mini .snav .nv span{opacity:0;pointer-events:none}
+    html.side-mini .snav .nv.on::before{left:0;top:9px;bottom:9px;width:3px;border-radius:0 4px 4px 0}
+    html.side-mini .nb.on{
+      position:absolute;top:3px;right:3px;margin:0;min-width:15px;height:15px;padding:0 4px;font-size:9px;
+    }
+    html.side-mini .suser{
+      justify-content:flex-start;padding:5px;background:transparent;border-color:transparent;
+      width:44px;height:44px;margin:auto 0 0;border-radius:12px;
+    }
+    html.side-mini .suser:hover{background:rgba(255,255,255,.07)}
+    html.side-mini .suser.on{background:rgba(228,242,34,.14);border-color:rgba(228,242,34,.32)}
+    html.side-mini .suser .txt,html.side-mini .suser .go{display:none}
+    html.side-mini .main{margin-left:68px}
   }
-  body.mini .side-theme svg,body.mini .side-toggle svg{width:16px;height:16px}
-  body.mini .side-toggle{transform:rotate(180deg)}
-  body.mini .side .hint{display:none}
-  body.mini .snav .nv{justify-content:center;height:40px;padding:0;border-radius:10px}
-  body.mini .snav .nv svg{width:18px;height:18px;flex-basis:18px}
-  body.mini .snav .nv span{display:none}
-  body.mini .snav .nv.on::before{left:0;top:8px;bottom:8px;width:3px;border-radius:0 4px 4px 0}
-  body.mini .nb{display:none}
-  body.mini .suser{justify-content:center;padding:6px;background:none;border-color:transparent;width:40px;height:40px;margin:auto auto 0;border-radius:12px}
-  body.mini .suser:hover{background:rgba(255,255,255,.07)}
-  body.mini .suser.on{background:rgba(228,242,34,.14);border-color:rgba(228,242,34,.32)}
-  body.mini .suser .txt,body.mini .suser .go{display:none}
-  body.mini .main{margin-left:68px}
-  .brand .mark{width:24px;height:24px;display:grid;place-items:center}
-  .brand .mark svg{width:24px;height:24px}
-  .brand .word{font-size:16px;font-weight:600;letter-spacing:-.025em}
+  .brand .mark{width:26px;height:26px;flex:0 0 26px;display:grid;place-items:center;color:#FFFFFF}
+  .brand .mark svg{width:26px;height:13px}
+  .brand .word{font-size:16px;font-weight:600;letter-spacing:-.025em;white-space:nowrap}
   .side .hint{
-    margin:22px 6px 8px;font-family:var(--mono);font-size:9px;letter-spacing:.18em;
-    text-transform:uppercase;color:rgba(249,249,247,.46);
+    margin:20px 8px 8px;font-family:var(--mono);font-size:9px;letter-spacing:.18em;
+    text-transform:uppercase;color:rgba(249,249,247,.46);white-space:nowrap;flex-shrink:0;
   }
   .snav{display:flex;flex-direction:column;gap:4px}
   .snav .nv{
-    position:relative;display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:10px;
-    font-size:13px;font-weight:450;color:rgba(249,249,247,.64);
-    transition:background var(--t-hover) var(--ease-out),color var(--t-hover) var(--ease-out),box-shadow var(--t-hover) var(--ease-out);
+    position:relative;display:flex;align-items:center;gap:12px;height:40px;padding:0 13px;border-radius:10px;
+    font-size:13px;font-weight:450;color:rgba(249,249,247,.64);white-space:nowrap;overflow:hidden;flex-shrink:0;
+    transition:background-color var(--t-hover) var(--ease-out),color var(--t-hover) var(--ease-out),box-shadow var(--t-hover) var(--ease-out);
   }
-  .snav .nv svg{width:17px;height:17px;opacity:.82;flex:0 0 17px;transition:transform var(--t-hover) var(--ease-out),opacity var(--t-hover)}
+  .snav .nv span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity 110ms ease}
+  .snav .nv svg{width:18px;height:18px;opacity:.82;flex:0 0 18px;transition:transform var(--t-hover) var(--ease-out),opacity var(--t-hover)}
   .snav .nv:hover{background:rgba(255,255,255,.065);color:#fff}
-  .snav .nv:hover svg{opacity:1;transform:translateX(1px)}
+  .snav .nv:hover svg{opacity:1}
   .snav .nv.on{
     background:rgba(228,242,34,.115);color:#F3F886;font-weight:500;
     box-shadow:inset 0 0 0 1px rgba(228,242,34,.18);
@@ -243,27 +261,27 @@
   .snav .nv::before{
     content:"";position:absolute;left:0;top:10px;bottom:10px;width:2.5px;border-radius:0 4px 4px 0;
     background:var(--lime);transform:scaleY(0);opacity:0;
-    transition:transform 200ms var(--ease-spring),opacity 160ms var(--ease-out);
+    transition:transform 180ms var(--ease-spring),opacity 140ms var(--ease-out);
   }
   .snav .nv.on::before{transform:scaleY(1);opacity:1}
   .nb{
     margin-left:auto;min-width:20px;height:18px;padding:0 6px;border-radius:9999px;
     display:none;place-items:center;font-family:var(--mono);font-size:10px;font-weight:600;
-    background:var(--lime);color:#0A1207;
+    background:var(--lime);color:#0A1207;flex-shrink:0;
   }
   .nb.on{display:grid}
 
   .brand .word{transition:color var(--t-hover)}
   .brand .mark{transition:opacity var(--t-hover),transform var(--t-hover)}
-  .brand:hover .word,.brand:focus-visible .word{color:var(--lime)}
+  .brand:hover .word,.brand:focus-visible .word{color:#FFFFFF}
   .brand:hover .mark{opacity:.9;transform:translateY(-1px)}
 
   .suser{
-    margin-top:auto;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;
+    margin-top:auto;display:flex;align-items:center;gap:11px;height:54px;padding:9px 10px;border-radius:14px;
     background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.09);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
-    text-decoration:none;cursor:pointer;color:inherit;
-    transition:background var(--t-hover),border-color var(--t-hover),transform 120ms var(--ease-out);
+    text-decoration:none;cursor:pointer;color:inherit;white-space:nowrap;overflow:hidden;flex-shrink:0;
+    transition:background-color var(--t-hover),border-color var(--t-hover),transform 120ms var(--ease-out);
   }
   .suser:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.16)}
   .suser:active{transform:scale(.99)}
@@ -283,7 +301,7 @@
   .suser:hover .go,.suser.on .go{color:var(--lime);background:rgba(255,255,255,.08);transform:translateX(2px)}
 
   /* ==================================================== 主区域 */
-  .main{margin-left:var(--side);min-height:100vh;padding:30px 28px 68px;transition:margin-left var(--t-panel) var(--ease-panel)}
+  .main{margin-left:var(--side);min-height:100vh;padding:30px 28px 68px}
   .wrap{max-width:1240px;margin:0 auto}
   .view{display:none}
   @keyframes viewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -903,11 +921,11 @@
   .dscore .bg i{font-style:normal;font-size:10px;color:var(--muted-2);margin-left:2px}
   .dscore .bbar{width:52px;height:2px;border-radius:4px;background:var(--line);overflow:hidden}
   .dscore .bbar em{display:block;height:100%;border-radius:4px;background:var(--ink)}
-  .mini{
+  button.mini{
     height:26px;padding:0 8px;border-radius:8px;border:1px solid var(--line);
     font-size:11px;color:var(--muted);transition:color 0.11s,border-color 0.11s;
   }
-  .mini:hover{color:var(--ink);border-color:var(--ink)}
+  button.mini:hover{color:var(--ink);border-color:var(--ink)}
   /* ---------- 岗位已下线 ---------- */
   .job.off,.qit.off{background:var(--sur-gh)}
   .job.off:hover,.qit.off:hover{background:var(--sur-gh)}
@@ -1687,13 +1705,6 @@
     }
     .side .hint,.suser .txt,.suser .go{display:none}
     .side-toggle{display:none}
-    body.mini .side{width:auto;padding:12px 16px}
-    body.mini .brand{display:flex}
-    body.mini .snav .nv{justify-content:flex-start;padding:8px 12px}
-    body.mini .snav .nb{display:none}
-    body.mini .main{margin-left:0}
-    body.mini .suser{padding:0;background:none;border:none}
-    body.mini .suser .av{width:30px;height:30px}
     .side .brand{padding:0}
     .snav{flex-direction:row;gap:4px;overflow-x:auto;padding-bottom:2px;margin:0;flex:1}
     .snav::-webkit-scrollbar{height:0}
@@ -2906,7 +2917,7 @@
   .navbtn{display:none}
   .navdrawer-h{display:none}
   .navmask{display:none}
-  body:not(.ready) .side,body:not(.ready) .main{transition:none!important}
+  html.no-side-anim .side,html.no-side-anim .side *{transition:none!important}
 
   @media (max-width:900px){
     .side{z-index:60}
@@ -2971,7 +2982,7 @@
   @media (hover:hover) and (pointer:fine){
     :is(.btn-ghost,.btn-dark,.btn-lime,.pg,.mini,.lnkbtn,.fchip,.fedit,.freset,.seg button,.qseg button,
         .qpg button,.sortbtn,.vf,.cvtog,.pvhi,.swl,.qs,.mchip,.fopt,.dlg .x,.pop button,.jdbtn,.jdsim,
-        .navbtn,.navx,.side-theme,.side-toggle,.act,.ico):hover:not(.on):not([disabled]){
+        .navbtn,.navx,.act,.ico):hover:not(.on):not([disabled]){
       background-image:linear-gradient(var(--hover-wash),var(--hover-wash));
     }
   }

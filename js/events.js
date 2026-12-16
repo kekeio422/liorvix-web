@@ -2,7 +2,7 @@
 import {
   state, K_SET, K_REAL_ATS, K_RES_CUR, PER, PPL, lsGet, lsSet, resById, isGuestSession,
 } from './state.js';
-import { $, $$, go, toast, renderPoints, applyMini, syncSearchUI } from './ui.js';
+import { $, $$, go, toast, renderPoints, syncSearchUI } from './ui.js';
 import { requireAuth, openAuthModal, closeAuthModal } from './auth-modal.js';
 import {
   dOpen, dAll, oOpen, qTab, qPage, isDone, qItemOf, persist, toggleSaved, renderQueue,
@@ -722,6 +722,5 @@ export function initEvents() {
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && getPvCtx()) { closePv(); return; }
-    if (e.key === 'Escape' && document.body.classList.contains('mini')) applyMini(false);
   });
 }

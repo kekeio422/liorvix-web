@@ -188,23 +188,31 @@ export function go(v) {
 }
 
 export function applyMini(on) {
-  document.body.classList.toggle('mini', on);
+  const collapsed = Boolean(on);
+  document.documentElement.classList.toggle('side-mini', collapsed);
+  document.body.classList.toggle('side-mini', collapsed);
+  document.body.classList.remove('mini');
   const b = $('#sideToggle');
   if (!b) return;
-  b.setAttribute('aria-expanded', on ? 'false' : 'true');
-  b.setAttribute('aria-label', on ? '展开侧边栏' : '收起侧边栏');
+  b.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  const label = collapsed ? '展开侧边栏' : '收起侧边栏';
+  b.setAttribute('aria-label', label);
+  b.setAttribute('title', label);
 }
 
 export function initSidebar() {
   const toggle = $('#sideToggle');
   if (toggle) {
     toggle.addEventListener('click', () => {
-      const on = !document.body.classList.contains('mini');
+      const on = !document.documentElement.classList.contains('side-mini');
       applyMini(on);
       lsSet(K_MINI, on);
     });
   }
   applyMini(lsGet(K_MINI, false));
+  requestAnimationFrame(() => {
+    document.documentElement.classList.remove('no-side-anim');
+  });
 }
 
 export function initSet() {
