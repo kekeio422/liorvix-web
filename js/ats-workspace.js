@@ -5,6 +5,7 @@ import { hooks } from './state.js';
 import { $, esc, toast } from './ui.js';
 import { selectHTML } from './select.js';
 import { getTarget, setTarget, setTargetResume } from './ats-diagnose-state.js';
+import { targetFromHistoryRecord } from './ats-history-target.js';
 
 const HISTORY_PAGE = 20;
 
@@ -24,6 +25,7 @@ const WS = {
   historyLoading: false,
   historyHasMore: false,
   historyError: '',
+  optionsSettled: false,
   paste: { targetPosition: '', targetCompany: '', targetRegion: '', jdContent: '' },
 };
 
@@ -34,12 +36,12 @@ export function confirmedResumes() {
 function selectedResumeId() {
   const list = confirmedResumes();
   if (!list.length) return '';
-  if (WS.resumeId && list.some((it) => String(it.realId) === String(WS.resumeId))) return String(WS.resumeId);
   const cur = getTarget();
   if (cur && cur.resumeId && list.some((it) => String(it.realId) === String(cur.resumeId))) {
     WS.resumeId = String(cur.resumeId);
     return WS.resumeId;
   }
+  if (WS.resumeId && list.some((it) => String(it.realId) === String(WS.resumeId))) return String(WS.resumeId);
   const first = list[0];
   WS.resumeId = String(first.realId);
   return WS.resumeId;
@@ -65,14 +67,22 @@ export function optionsLoaded() {
   return WS.optionsLoaded;
 }
 
+export function optionsSettled() {
+  return WS.optionsSettled;
+}
+
 export function ensureAtsOptions() {
   if (WS.optionsLoaded || !window.LXR || typeof window.LXR.optimizeJobOptions !== 'function') return;
   WS.optionsLoaded = true;
   window.LXR.optimizeJobOptions().then((data) => {
     WS.favorites = Array.isArray(data && data.favorites) ? data.favorites : [];
     WS.applications = Array.isArray(data && data.applications) ? data.applications : [];
+    WS.optionsSettled = true;
     hooks.renderAtsWorkspace();
-  }).catch(() => {});
+  }).catch(() => {
+    WS.optionsSettled = true;
+    hooks.renderAtsWorkspace();
+  });
 }
 
 function historyPage(data) {
@@ -83,21 +93,23 @@ function historyPage(data) {
 }
 
 export function refreshAtsHistory() {
-  if (WS.historyLoading || !window.LXR || typeof window.LXR.optimizeHistory !== 'function') return;
+  if (WS.historyLoading || !window.LXR || typeof window.LXR.optimizeHistory !== 'function') return null;
   WS.historyLoading = true;
   WS.historyError = '';
-  window.LXR.optimizeHistory(null, null, { limit: HISTORY_PAGE, offset: 0 }).then((data) => {
+  return window.LXR.optimizeHistory(null, null, { limit: HISTORY_PAGE, offset: 0 }).then((data) => {
     const page = historyPage(data);
     WS.historyLoading = false;
     WS.historyLoaded = true;
     WS.history = page.items;
     WS.historyHasMore = page.hasMore;
     renderAtsWorkspace();
+    hooks.renderAtsRunner();
   }).catch(() => {
     WS.historyLoading = false;
     WS.historyLoaded = true;
     WS.historyError = '历史记录加载失败，请稍后重试';
     renderAtsWorkspace();
+    hooks.renderAtsRunner();
   });
 }
 
@@ -126,13 +138,26 @@ function loadMoreAtsHistory() {
     WS.historyLoading = false;
     WS.historyLoaded = true;
     renderAtsWorkspace();
+    hooks.renderAtsRunner();
     restoreHistoryFocus(prevCount);
   }).catch(() => {
     WS.historyLoading = false;
     renderAtsWorkspace();
+    hooks.renderAtsRunner();
     toast('加载更多历史失败，请重试');
     restoreHistoryFocus(prevCount);
   });
+}
+
+/* 对照页「历史版本」标签页直接读这份状态，和右侧面板的历史列表共用同一份分页数据。 */
+export function getAtsHistoryState() {
+  return {
+    items: WS.history,
+    loaded: WS.historyLoaded,
+    loading: WS.historyLoading,
+    hasMore: WS.historyHasMore,
+    error: WS.historyError,
+  };
 }
 
 export function openAtsPanel(mode) {
@@ -223,23 +248,25 @@ function historyPanelHTML() {
     + '</span></div><div class="ah-rows">' + rows + '</div>' + more + '</div>';
 }
 
-function targetPanelHTML(list) {
-  const rid = selectedResumeId();
-  const resOptions = list.map((it) => ({ value: String(it.realId), text: it.name }));
-  return '<div class="card ats-ws-card">'
-    + '<div class="ats-ws-top"><div class="ats-res-pick"><label for="atsResPick">诊断使用简历</label>'
+/* pre：还没有已确认简历的「预选」模式——不出简历选择器，选中的岗位先暂存。 */
+function targetPanelHTML(list, pre) {
+  const rid = pre ? '' : selectedResumeId();
+  const pick = pre ? '' : '<div class="ats-res-pick"><label for="atsResPick">诊断使用简历</label>'
     + selectHTML({
-      id: 'atsResPick', label: '诊断使用简历', value: rid, options: resOptions,
+      id: 'atsResPick', label: '诊断使用简历', value: rid, options: list.map((it) => ({ value: String(it.realId), text: it.name })),
       placeholder: '暂无已确认简历',
-    }) + '</div>'
+    }) + '</div>';
+  return '<div class="card ats-ws-card">'
+    + '<div class="ats-ws-top">' + pick
     + '<div class="ats-tabs">'
     + '<button type="button" class="seg-chip' + (WS.tab === 'saved' ? ' on' : '') + '" data-ats-src="saved">收藏 / 已投递</button>'
     + '<button type="button" class="seg-chip' + (WS.tab === 'search' ? ' on' : '') + '" data-ats-src="search">搜索站内 JD</button>'
     + '<button type="button" class="seg-chip' + (WS.tab === 'paste' ? ' on' : '') + '" data-ats-src="paste">粘贴外部 JD</button>'
     + '</div></div>'
     + sourcePanelHTML()
-    + '<div class="ats-ws-foot"><span>换岗位后会自动重跑诊断，不消耗积分</span>'
-    + '<button type="button" class="btn-ghost" data-atsd-panel-close>收起面板</button></div>'
+    + '<div class="ats-ws-foot"><span>'
+    + (pre ? '先预选岗位，简历确认后自动按它诊断，不消耗积分' : '换岗位后会自动重跑诊断，不消耗积分')
+    + '</span><button type="button" class="btn-ghost" data-atsd-panel-close>收起面板</button></div>'
     + '</div>';
 }
 
@@ -259,22 +286,24 @@ export function renderAtsWorkspace() {
     return;
   }
   const list = confirmedResumes();
-  if (!list.length) {
-    box.hidden = false;
-    box.innerHTML = '<div class="card ats-ws-card"><div class="ats-gate">'
-      + '<div><strong>先上传并确认一份求职画像简历</strong>'
-      + '<p>ATS 诊断需要基于已确认的简历画像与地区规则进行比对，先去简历管理确认后再回来。</p></div>'
-      + '<button type="button" class="btn-lime" data-go="resume">去简历页确认</button></div></div>';
-    return;
-  }
-  ensureAtsOptions();
+  // 没有已确认简历：优化历史照常可看；目标来源面板进「预选」模式，不再退回引导卡。
+  const pre = !list.length;
+  if (!pre || WS.mode !== 'history') ensureAtsOptions();
   box.hidden = false;
   box.setAttribute('data-mode', WS.mode);
   box.setAttribute('data-tab', WS.tab);
   box.innerHTML = WS.mode === 'history' ? '<div class="card ats-ws-card">' + historyPanelHTML()
     + '<div class="ats-ws-foot"><span>历史记录来自服务端，可随时恢复左右对照</span>'
     + '<button type="button" class="btn-ghost" data-atsd-panel-close>收起面板</button></div></div>'
-    : targetPanelHTML(list);
+    : targetPanelHTML(list, pre);
+}
+
+/* 选定目标：有已确认简历就直接换目标重诊；还没有就只存岗位（不带简历），简历确认后由
+   诊断台的 ensureDefaultTarget 把简历接上。没有已确认简历时 resumeId 必须显式清空。 */
+function applyPick(target) {
+  setTarget(Object.assign({ resumeId: selectedResumeId() }, target));
+  if (!confirmedResumes().length) toast('已预选目标岗位，确认简历后自动诊断');
+  closeAtsPanel();
 }
 
 export function handleAtsWorkspaceClick(e) {
@@ -310,22 +339,16 @@ export function handleAtsWorkspaceClick(e) {
   }
   const pickBtn = e.target.closest('[data-ats-pick-job]');
   if (pickBtn) {
-    const rid = selectedResumeId();
-    if (!rid) { toast('请先确认一份简历'); return true; }
-    setTarget({
-      resumeId: rid,
+    applyPick({
       jobId: Number(pickBtn.dataset.atsPickJob) || 0,
       targetPosition: pickBtn.dataset.atsTitle || '',
       targetCompany: pickBtn.dataset.atsCompany || '',
       targetRegion: pickBtn.dataset.atsRegion || '',
       jdContent: '',
     });
-    closeAtsPanel();
     return true;
   }
   if (e.target.closest('[data-ats-run-custom]')) {
-    const rid = selectedResumeId();
-    if (!rid) { toast('请先确认一份简历'); return true; }
     const pos = ($('#atsPastePos') && $('#atsPastePos').value.trim()) || '';
     const co = ($('#atsPasteCo') && $('#atsPasteCo').value.trim()) || '';
     const reg = ($('#atsPasteReg') && $('#atsPasteReg').value.trim()) || '';
@@ -333,10 +356,7 @@ export function handleAtsWorkspaceClick(e) {
     WS.paste = { targetPosition: pos, targetCompany: co, targetRegion: reg, jdContent: jd };
     if (!pos) { toast('请填写目标岗位名称'); return true; }
     if (jd.length < 20) { toast('请粘贴至少 20 字的完整 JD 内容'); return true; }
-    setTarget({
-      resumeId: rid, jobId: 0, targetPosition: pos, targetCompany: co, targetRegion: reg, jdContent: jd,
-    });
-    closeAtsPanel();
+    applyPick({ jobId: 0, targetPosition: pos, targetCompany: co, targetRegion: reg, jdContent: jd });
     return true;
   }
   if (e.target.closest('[data-ats-hist-more]')) {
@@ -348,6 +368,8 @@ export function handleAtsWorkspaceClick(e) {
     const id = String(histBtn.dataset.atsHist);
     const rec = WS.history.find((item) => String(item.id) === id);
     if (rec && hooks.openHistoryOpt) {
+      const restored = targetFromHistoryRecord(rec, confirmedResumes(), getSelectedAtsResumeId());
+      if (restored) setTarget(restored);
       closeAtsPanel();
       hooks.openHistoryOpt(rec);
     }

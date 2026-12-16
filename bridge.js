@@ -730,8 +730,8 @@
     var profile = resume.profile && typeof resume.profile === 'object' ? resume.profile : null;
     var intention = (profile && profile.intention) || {};
     var status = resume.processing_status || 'ready';
-    var confirmed = status === 'ready' && resume.segmentation_confirmed === true;
-    var needsConfirmation = status === 'needs_confirmation' || (status === 'ready' && resume.segmentation_confirmed !== true);
+    var confirmed = (status === 'ready' || status === 'needs_confirmation') && resume.segmentation_confirmed === true;
+    var needsConfirmation = !confirmed && (status === 'needs_confirmation' || status === 'ready');
     return {
       id: 'r' + resume.id,
       name: resume.file_name || '简历 #' + resume.id,
@@ -861,13 +861,62 @@
       });
   }
 
+  function optimizeStreamError(event) {
+    var message = (event && typeof event.error === 'string' && event.error)
+      || '优化失败，请稍后重试';
+    var error = new Error(message);
+    error.serverMessage = message;
+    if (event && event.status != null) error.status = event.status;
+    if (event && event.code) error.code = event.code;
+    return error;
+  }
+
+  // Reads one optimize stream. `result` resolves with its data; an `error`
+  // event rejects with the server's human message / status / code. Only
+  // stage/progress events are forwarded to options.onEvent.
+  function readOptimizeStream(response, onEvent) {
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      function settle(fn, value) {
+        if (settled) return;
+        settled = true;
+        fn(value);
+      }
+      readSse(response, function (event) {
+        if (!event || settled) return;
+        if (event.type === 'stage' || event.type === 'progress') {
+          if (typeof onEvent !== 'function') return;
+          try { onEvent(event); } catch (e) {}
+          return;
+        }
+        if (event.type === 'result') {
+          settle(resolve, event.data);
+          return;
+        }
+        if (event.type === 'error') settle(reject, optimizeStreamError(event));
+      }).then(function () {
+        if (!settled) settle(reject, new Error('优化流已结束，但没有返回结果'));
+      }, function (error) {
+        settle(reject, error);
+      });
+    });
+  }
+
+  /* ATS 优化：带 stream:true 走 SSE，旧后端回退普通 JSON。
+     api() 复用 token / 401 refresh / AbortController；AbortError 原样抛出。 */
   function optimizeResume(payload, options) {
     var opts = options || {};
+    var body = Object.assign({}, payload || {}, { stream: true });
     return api('/api/ai/optimize', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      headers: { Accept: 'text/event-stream' },
+      body: JSON.stringify(body),
       signal: opts.signal,
     }).then(function (response) {
+      var contentType = String(response.headers.get('content-type') || '').toLowerCase();
+      if (contentType.indexOf('text/event-stream') >= 0) {
+        return readOptimizeStream(response, opts.onEvent);
+      }
       return response.json();
     });
   }

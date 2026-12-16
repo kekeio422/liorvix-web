@@ -15,6 +15,7 @@
  * Endpoints: /api/jobs (paged fixtures), /api/jobs/:id, /api/jobs/:id/similar,
  * /api/jobs/:id/verify, /api/favorites, /api/credits, /api/resume,
  * /api/account/profile, /api/ai/match (SSE + JSON), /api/ai/match/explain,
+ * /api/ai/optimize (SSE + JSON),
  * /api/interview/chat (SSE), /api/interview/summary (SSE).
  *
  * All data is synthetic. No database, no auth, no network.
@@ -420,15 +421,53 @@ function sseData(res, payload) {
   res.write(`data: ${JSON.stringify(payload)}\n\n`);
 }
 
-async function sseStream(req, res, frames, { closeDelayMs = 40 } = {}) {
+async function sseStream(req, res, frames, { closeDelayMs = 40, delayMs = 8 } = {}) {
   sseStart(req, res);
   for (const frame of frames) {
     if (res.writableEnded) return;
     sseData(res, frame);
-    await new Promise((resolve) => setTimeout(resolve, 8));
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
   }
   await new Promise((resolve) => setTimeout(resolve, closeDelayMs));
   if (!res.writableEnded) res.end();
+}
+
+const ATS_SSE_DELAY_MS = (() => {
+  const value = Number(process.env.MOCK_ATS_SSE_DELAY_MS);
+  return Number.isFinite(value) && value >= 0 ? value : 45;
+})();
+
+/* 优化流的事件序列：stage → generate/真实累计字数 → verify/score/save → result。
+   测试可通过 x-mock-ats-error 让开流后返回 error 事件，x-mock-ats-delay 控制帧间隔。 */
+function atsOptimizeFrames(out, { error = '' } = {}) {
+  const resumeText = JSON.stringify((out && out.resume_data) || {});
+  const expectedChars = Math.max(1, resumeText.length);
+  const progress = (ratio) => ({
+    type: 'progress',
+    stage: 'generate',
+    chars: Math.round(expectedChars * ratio),
+  });
+  const frames = [
+    { type: 'stage', stage: 'precheck' },
+    { type: 'stage', stage: 'diagnose' },
+    { type: 'stage', stage: 'generate', expectedChars },
+    progress(0.2),
+    progress(0.45),
+  ];
+  if (error) {
+    frames.push({ type: 'error', error, status: 502, code: 'MOCK_OPTIMIZE_FAILED' });
+    return frames;
+  }
+  frames.push(
+    progress(0.7),
+    progress(0.9),
+    progress(1),
+    { type: 'stage', stage: 'verify' },
+    { type: 'stage', stage: 'score' },
+    { type: 'stage', stage: 'save' },
+    { type: 'result', data: out }
+  );
+  return frames;
 }
 
 function filterJobs(query) {
@@ -1023,6 +1062,20 @@ async function handle(req, res) {
       /* 用户点选的「优先覆盖」会带进第一条改动的 jd_keywords，断言用得上。 */
       out.change_items[0].jd_keywords = Array.from(new Set([...focus, ...(out.change_items[0].jd_keywords || [])]));
       out.focusKeywords = focus;
+    }
+    const accept = String(req.headers.accept || '');
+    const wantsSse = parsed.stream === true || accept.includes('text/event-stream');
+    if (wantsSse) {
+      const requestedDelay = Number(req.headers['x-mock-ats-delay']);
+      const delayMs = Number.isFinite(requestedDelay) && requestedDelay >= 0
+        ? Math.min(requestedDelay, 5000)
+        : ATS_SSE_DELAY_MS;
+      const fail = Boolean(req.headers['x-mock-ats-error']);
+      const frames = atsOptimizeFrames(out, {
+        error: fail ? 'AI 优化暂时失败，请稍后重试（mock）' : '',
+      });
+      await sseStream(req, res, frames, { delayMs, closeDelayMs: 20 });
+      return;
     }
     sendJson(req, res, 200, out, { 'x-ats-engine': '1.0' });
     return;

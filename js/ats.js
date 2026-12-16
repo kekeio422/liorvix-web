@@ -6,73 +6,61 @@ import { $, toast } from './ui.js';
 import { isDone, qItemOf, markJobDone, persist, renderQueue } from './queue.js';
 import {
   applyAcceptedResume, exportAtsResume, downloadBlob, mapRealOptimization,
-  verificationFlags, OPT_STEPS, optStageHTML, atsGuideHTML,
+  verificationFlags, atsGuideHTML,
 } from './ats-export.js';
+import {
+  optStageHTML, resetOptProgress, applyOptEvent, finishOptProgress, stopOptProgress,
+} from './ats-progress.js';
 import { cmpHTML, buildRunnerHead } from './ats-runner-view.js';
-import { getSelectedAtsResumeId, refreshAtsHistory, closeAtsPanel } from './ats-workspace.js';
+import {
+  getSelectedAtsResumeId, refreshAtsHistory, closeAtsPanel, getAtsHistoryState,
+} from './ats-workspace.js';
 import { optimizePayload, getTarget } from './ats-diagnose-state.js';
 
 let atsOpt = null;
-let optTimer = null;
 /* 最近一次「有内容」的优化版本：返回诊断台之后它还在，右栏助理卡的导出就靠它。
    （closeRunner 会把 atsOpt 置空，但已生成的采纳版本不该跟着消失。） */
 let lastVersion = null;
 
+function resumeNameOf(resumeId) {
+  const hit = ((window.LXR && window.LXR.resumeItems) || []).find((it) => String(it.realId) === String(resumeId));
+  return hit ? String(hit.name || hit.fileName || '') : '';
+}
+
 export function getAtsOpt() { return atsOpt; }
+export function getAtsVersion() { return (atsOpt && atsOpt.resumeData) ? atsOpt : lastVersion; }
+function rememberVersion() { if (atsOpt && atsOpt.resumeData && atsOpt.changes && atsOpt.changes.length) lastVersion = atsOpt; }
 
-export function getAtsVersion() {
-  if (atsOpt && atsOpt.resumeData) return atsOpt;
-  return lastVersion;
-}
-
-function rememberVersion() {
-  if (atsOpt && atsOpt.resumeData && atsOpt.changes && atsOpt.changes.length) lastVersion = atsOpt;
-}
-
-/* 诊断卡的主 CTA：用诊断时的同一份目标 + 优先覆盖关键词发起优化。 */
 export function startAtsOptimize() {
-  if (atsOpt && atsOpt.abort) {
-    toast('上一次优化还在进行中，请稍候');
-    return false;
-  }
+  if (atsOpt && atsOpt.abort) { toast('上一次优化还在进行中，请稍候'); return false; }
   if (atsOpt && atsOpt.changes && atsOpt.changes.length && !atsOpt.saved) {
     toast('当前的对照结果还没保存，先保存或放弃再重新优化');
     return false;
   }
   const payload = optimizePayload();
   const t = getTarget();
-  if (!payload || !t || !t.resumeId) {
-    toast('先确认一份简历并选好目标岗位');
-    return false;
-  }
+  if (!payload || !t || !t.resumeId) { toast('先确认一份简历并选好目标岗位'); return false; }
   return startCustomOpt(payload);
 }
 
-function showRunner(html) {
+function showRunner(html, scroll) {
   const box = $('#atsRunner');
   if (!box) return;
   box.innerHTML = html;
   box.hidden = false;
-  if (box.scrollIntoView) {
-    try { box.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {}
-  }
+  box.classList.toggle('atsx-shell', html.indexOf('class="atsx"') > -1);
+  if (scroll !== false && box.scrollIntoView) { try { box.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {} }
 }
 
 function animateOptReal(payload) {
-  clearTimeout(optTimer);
-  let i = 0;
-  function tick() {
-    const el = $('#os' + i); if (el) el.classList.add('on');
-    i++;
-    const fill = $('#optFill'); if (fill) fill.style.width = Math.round(i / OPT_STEPS.length * 100) + '%';
-    if (i < OPT_STEPS.length) optTimer = setTimeout(tick, 400);
-  }
-  tick();
   const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
   atsOpt.abort = ctrl;
-  window.LXR.optimizeResume(payload, ctrl ? { signal: ctrl.signal } : {}).then((data) => {
-    if (!atsOpt) return;
-    clearTimeout(optTimer);
+  const opts = ctrl ? { signal: ctrl.signal } : {};
+  /* 服务端 stage/progress 事件一到就推进界面；旧 JSON 回退时不会触发这些事件。 */
+  opts.onEvent = (event) => { if (atsOpt) applyOptEvent(event); };
+  window.LXR.optimizeResume(payload, opts).then((data) => {
+    if (!atsOpt) { stopOptProgress(); return; }
+    finishOptProgress();
     const mapped = mapRealOptimization(data);
     const flags = verificationFlags(data);
     atsOpt.abort = null;
@@ -102,14 +90,14 @@ function animateOptReal(payload) {
       markJobDone('ats', atsOpt.k, '优化结果已保存');
       hooks.renderJobs();
     }
-    showRunner(atsOpt.head + cmpHTML(atsOpt));
+    showRunner(cmpHTML(atsOpt));
     const pil = $('#atsRunner .pil');
     if (pil) { pil.className = 'pil done'; pil.innerHTML = '<i></i>已优化'; }
     refreshAtsHistory();
     if (window.LXR.refreshCredits) window.LXR.refreshCredits().then((c) => { applyCredits(c); }).catch(() => {});
     toast('优化完成：逐条采纳后可保存或导出');
   }).catch((error) => {
-    clearTimeout(optTimer);
+    stopOptProgress();
     if (!atsOpt) return;
     atsOpt.abort = null;
     const failedK = atsOpt.k;
@@ -129,37 +117,31 @@ function animateOptReal(payload) {
 }
 
 export function cancelRealOpt() {
-  if (!atsOpt || !atsOpt.abort) return;
-  try { atsOpt.abort.abort(); } catch (e) {}
+  if (atsOpt && atsOpt.abort) { try { atsOpt.abort.abort(); } catch (e) {} }
 }
 
 export function runAtsScore() {
-  if (!atsOpt || !atsOpt.optimizationId || atsOpt.scoring) return;
-  if (!window.LXR || typeof window.LXR.scoreOptimization !== 'function') return;
+  if (!atsOpt || !atsOpt.optimizationId || atsOpt.scoring || !window.LXR || typeof window.LXR.scoreOptimization !== 'function') return;
   atsOpt.scoring = true;
-  showRunner(atsOpt.head + cmpHTML(atsOpt));
+  showRunner(cmpHTML(atsOpt));
   window.LXR.scoreOptimization(atsOpt.optimizationId).then((res) => {
     if (!atsOpt) return;
     atsOpt.scoring = false;
-    /* 评分请求发出后又改过采纳项：服务端返回的是旧保存版，不能挂到当前勾选版上。 */
-    if (atsOpt.dirty) {
-      showRunner(atsOpt.head + cmpHTML(atsOpt));
-      return;
-    }
+    if (atsOpt.dirty) { showRunner(cmpHTML(atsOpt)); return; }
     atsOpt.comparison = res && res.comparison ? res.comparison : null;
     if (res && res.engine) atsOpt.engine = res.engine;
     if (atsOpt.k && state.realAts[atsOpt.k]) {
       state.realAts[atsOpt.k].comparison = atsOpt.comparison;
       lsSet(K_REAL_ATS, state.realAts);
     }
-    showRunner(atsOpt.head + cmpHTML(atsOpt));
+    showRunner(cmpHTML(atsOpt));
     refreshAtsHistory();
     hooks.renderAtsWorkspace();
     toast('同口径评分对比已更新');
   }).catch((error) => {
     if (!atsOpt) return;
     atsOpt.scoring = false;
-    showRunner(atsOpt.head + cmpHTML(atsOpt));
+    showRunner(cmpHTML(atsOpt));
     toast((error && (error.serverMessage || error.message)) || '评分对比失败，请重试');
   });
 }
@@ -170,22 +152,14 @@ export function exportCurrentAts(kind) {
   const finalData = applyAcceptedResume(st.resumeData, st.changes, st.acc);
   const title = [st.j && st.j.c, st.j && st.j.title].filter(Boolean).join('-') || 'ATS-Resume';
   if (kind === 'docx') {
-    if (!window.LXR || typeof window.LXR.exportOptimization !== 'function') {
-      toast('导出接口不可用，请稍后重试');
-      return;
-    }
-    window.LXR.exportOptimization({
-      optimizationId: st.optimizationId || undefined,
-      format: 'docx',
-      resumeData: finalData,
-      fileName: title,
-    }).then((res) => {
-      if (!res || !res.blob) { toast('导出接口没有返回文件'); return; }
-      downloadBlob(res.blob, res.fileName || (title + '.docx'));
-      toast('已导出 Word 简历（ATS 可解析）');
-    }).catch((error) => {
-      toast((error && (error.serverMessage || error.message)) || '导出失败，请重试');
-    });
+    if (!window.LXR || typeof window.LXR.exportOptimization !== 'function') { toast('导出接口不可用，请稍后重试'); return; }
+    window.LXR.exportOptimization({ optimizationId: st.optimizationId || undefined, format: 'docx', resumeData: finalData, fileName: title })
+      .then((res) => {
+        if (!res || !res.blob) { toast('导出接口没有返回文件'); return; }
+        downloadBlob(res.blob, res.fileName || (title + '.docx'));
+        toast('已导出 Word 简历（ATS 可解析）');
+      })
+      .catch((error) => { toast((error && (error.serverMessage || error.message)) || '导出失败，请重试'); });
     return;
   }
   exportAtsResume(kind, finalData, title);
@@ -207,9 +181,13 @@ export function startCustomOpt(payload) {
     payText: '',
   };
   const head = buildRunnerHead(j, '优化中', false);
-  atsOpt = { j, k: '', head, changes: [], acc: {}, saved: null, real: true, comparison: null, scoring: false };
+  atsOpt = {
+    j, k: '', head, changes: [], acc: {}, saved: null, real: true, comparison: null, scoring: false,
+    resumeId: payload.resumeId, resumeName: resumeNameOf(payload.resumeId),
+  };
   showRunner(head + optStageHTML(j.title));
   closeAtsPanel();
+  resetOptProgress();
   animateOptReal(payload);
   return true;
 }
@@ -245,10 +223,13 @@ export function openHistoryOpt(record) {
     sections: mapped.sections, changes: mapped.changes, acc,
     saved: { real: true, name: '优化版本 #' + record.id },
     comparison: record.score_comparison || null, scoring: false,
+    diagnosis: record.diagnosis || null,
+    originalScore: record.original_score, optimizedScore: record.optimized_score,
+    resumeId: record.resume_id, resumeName: resumeNameOf(record.resume_id),
     verification: record.verification || null, engine: record.engine || null,
   };
   rememberVersion();
-  showRunner(head + cmpHTML(atsOpt));
+  showRunner(cmpHTML(atsOpt));
   closeAtsPanel();
 }
 
@@ -260,15 +241,18 @@ function renderAts(j, k, head) {
       realData: stored.data, resumeData: stored.data.resume_data, optimizationId: stored.data.optimization_id,
       sections: stored.sections || [], changes: stored.changes || [], acc: stored.acc || {}, saved: stored.saved || null,
       comparison: stored.comparison || null, scoring: false,
+      diagnosis: stored.data.diagnosis || null,
+      resumeId: getSelectedAtsResumeId(), resumeName: resumeNameOf(getSelectedAtsResumeId()),
       verification: stored.data.verification || null, engine: stored.data.engine || null,
     };
-    showRunner(head + cmpHTML(atsOpt));
+    showRunner(cmpHTML(atsOpt));
     return;
   }
   const resumeId = getSelectedAtsResumeId() || confirmedResumeId() || realResumeId();
   if (resumeId && window.LXR && window.LXR.optimizeResume && !isDone('ats', k)) {
     atsOpt = { j, k, head, changes: [], acc: {}, saved: null, real: true, comparison: null, scoring: false };
     showRunner(head + optStageHTML(j.title));
+    resetOptProgress();
     animateOptReal({
       resumeId: Number(resumeId),
       jobId: Number(j.id),
@@ -315,7 +299,7 @@ export function saveRealOpt() {
       state.realAts[atsOpt.k].acc = atsOpt.acc;
       lsSet(K_REAL_ATS, state.realAts);
     }
-    showRunner(atsOpt.head + cmpHTML(atsOpt));
+    showRunner(cmpHTML(atsOpt));
     refreshAtsHistory();
     hooks.renderAtsWorkspace();
     toast('已保存这次优化');
@@ -326,14 +310,52 @@ export function saveRealOpt() {
   });
 }
 
-export function toggleChange(id) {
+function acceptanceChanged() {
   if (!atsOpt) return;
-  atsOpt.acc[id] = atsOpt.acc[id] ? 0 : 1;
   if (atsOpt.saved) atsOpt.dirty = true;
   /* 当前采纳版已经变了，旧对比分不再对应当前勾选状态；保存后会自动重评。 */
   if (atsOpt.comparison) atsOpt.comparison = null;
-  showRunner(atsOpt.head + cmpHTML(atsOpt));
+  showRunner(cmpHTML(atsOpt), false);
   hooks.renderJobs();
+}
+
+export function toggleChange(id) {
+  if (!atsOpt) return;
+  atsOpt.acc[id] = atsOpt.acc[id] ? 0 : 1;
+  acceptanceChanged();
+}
+
+/* 模块级确认：状态仍从逐条 acc 派生，保存时照旧逐条写 accepted / skipped。
+   「采纳本模块」不自动勾选引擎标记的待复核条目，避免整块操作绕过原文溯源校验。 */
+export function setModuleAcceptance(sec, mode) {
+  if (!atsOpt) return;
+  let changed = false;
+  atsOpt.changes.forEach((c) => {
+    if (c.sec !== sec) return;
+    if (mode === 'accept') {
+      if (!c.flagDetail && !atsOpt.acc[c.id]) { atsOpt.acc[c.id] = 1; changed = true; }
+    } else if (mode === 'skip') {
+      if (atsOpt.acc[c.id]) { atsOpt.acc[c.id] = 0; changed = true; }
+    }
+  });
+  if (changed) acceptanceChanged();
+}
+
+const COMPARE_TABS = ['compare', 'report', 'keywords', 'history'];
+
+/* 标签页状态放在 atsOpt 上：逐条/模块采纳会整块重绘 runner，但不会把用户弹回第一页。 */
+export function setCompareTab(tab) {
+  if (!atsOpt) return;
+  const next = COMPARE_TABS.indexOf(tab) > -1 ? tab : 'compare';
+  atsOpt.tab = next;
+  if (next === 'history' && !getAtsHistoryState().loaded) refreshAtsHistory();
+  showRunner(cmpHTML(atsOpt), false);
+}
+
+/* 历史分页/刷新完成后由 ats-workspace 回调，只重绘对照页，不重新拉历史。 */
+export function refreshAtsCompareView() {
+  if (!atsOpt || !atsOpt.resumeData) return;
+  showRunner(cmpHTML(atsOpt), false);
 }
 
 export function openRunner(type, k) {
@@ -357,7 +379,7 @@ export function closeRunner(type) {
   if (type === 'ats') {
     if (atsOpt && atsOpt.abort) { try { atsOpt.abort.abort(); } catch (e) {} }
     atsOpt = null;
-    clearTimeout(optTimer);
+    stopOptProgress();
     const runner = $('#atsRunner'); if (runner) runner.hidden = true;
     hooks.renderAtsWorkspace();
   } else {

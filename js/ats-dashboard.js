@@ -1,6 +1,7 @@
 /* ATS 诊断工作台（`#v-ats` 左栏 + 视图编排）：
    页面头积分、上下文条（简历 / 目标岗位 / 换岗位）、左侧诊断卡（三个 Tab、优先覆盖关键词、
    量化与格式诊断、一键优化 CTA），右栏交给 ats-report.js。
+   没有已确认简历时整屏交给 ats-empty.js（上传 / 导入卡 + 能力卡）。
    这里只渲染诊断结果，请求与缓存都在 ats-diagnose-state.js。 */
 import { hooks } from './state.js';
 import { $, esc, toast } from './ui.js';
@@ -10,10 +11,12 @@ import {
 } from './ats-diagnose-state.js';
 import {
   confirmedResumes, getSelectedAtsResumeId, renderAtsWorkspace, openAtsPanel, firstPickableJob,
-  ensureAtsOptions,
+  ensureAtsOptions, optionsSettled,
 } from './ats-workspace.js';
-import { renderAtsReport } from './ats-report.js';
+import { renderAtsReport, renderAtsAssistant } from './ats-report.js';
 import { startAtsOptimize } from './ats.js';
+import { restoreTargetFromHistory } from './ats-history-target.js';
+import { paintAtsEmpty, setAtsEmptyMode, handleAtsEmptyClick } from './ats-empty.js';
 
 const DASH = { tab: 'skills' };
 let busy = false;
@@ -35,6 +38,13 @@ const ICON = {
   spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 3.2 12.4 8l4.8 1.8-4.8 1.8-1.8 4.8-1.8-4.8L4 9.8 8.8 8Z"/><path d="m17.8 14.4.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9Z"/></svg>',
   bulb: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 17.4h5.2M10.2 20.4h3.6"/><path d="M12 3.4a5.8 5.8 0 0 0-3.4 10.5v3h6.8v-3A5.8 5.8 0 0 0 12 3.4Z"/></svg>',
 };
+
+function paintAssistant(html) {
+  const A = $('#atsDashA');
+  if (!A) return;
+  A.innerHTML = html || '';
+  A.hidden = !html;
+}
 
 /* 关键词选择只影响 chip 的选中态与「带进优化」按钮的文案，不需要整块诊断卡重绘；
    局部更新可以保住键盘焦点（Enter / Space 切换后焦点仍留在原 chip 上）。 */
@@ -76,15 +86,6 @@ function paintEngine(data) {
 }
 
 /* ---------- 各种状态 ---------- */
-
-function gateHTML() {
-  return '<div class="atsd-card atsd-state">'
-    + '<h2>先上传并确认一份求职画像简历</h2>'
-    + '<p>ATS 诊断要拿真实简历文本与目标 JD 逐条比对，没有已确认的简历无法给分。'
-    + '先去简历页上传、解析并确认求职画像，再回来诊断。</p>'
-    + '<div class="atsd-state-acts"><button type="button" class="btn-lime" data-go="resume">去简历页确认</button></div>'
-    + '</div>';
-}
 
 function pickPromptHTML() {
   return '<div class="atsd-card atsd-state">'
@@ -257,15 +258,21 @@ function ensureDefaultTarget() {
   const rid = getSelectedAtsResumeId();
   if (!rid) return;
   const t = getTarget();
-  if (t && String(t.resumeId || '') === String(rid)) return;
+  const resumes = confirmedResumes();
+  if (t && t.resumeId && resumes.some((it) => String(it.realId) === String(t.resumeId))) return;
+  // 走到这里的目标可能是空状态里预选的岗位（没有简历），或简历已不可用的旧目标：接上当前简历。
   if (t) {
     setTarget({ resumeId: rid });
     return;
   }
   ensureAtsOptions(); // 收藏 / 投递列表还没到，回来之后 hooks.renderAtsWorkspace 会再渲染一次
   const auto = firstPickableJob();
-  if (!auto) return; // 选项还在加载，ensureOptionsLoaded 的回调会再触发一次渲染
-  setTarget(Object.assign({ resumeId: rid }, auto));
+  if (auto) {
+    setTarget(Object.assign({ resumeId: rid }, auto));
+  } else if (optionsSettled()) {
+    // 收藏 / 投递为空：用最近一条优化历史的目标恢复诊断工作台，避免停在选岗空态。
+    restoreTargetFromHistory({ resumes, selectedResumeId: rid });
+  }
 }
 
 export function renderAtsView() {
@@ -276,8 +283,10 @@ export function renderAtsView() {
     paintEngine(getDiagnose());
     const L = $('#atsDashL'), R = $('#atsDashR');
     if (!L || !R) return;
-    if (!confirmedResumes().length) {
-      L.innerHTML = gateHTML();
+    const empty = !confirmedResumes().length;
+    setAtsEmptyMode(empty);
+    if (empty) {
+      paintAtsEmpty(L);
       R.innerHTML = '';
       paintEngine(null);
       renderAtsWorkspace();
@@ -292,18 +301,22 @@ export function renderAtsView() {
     if (!t) {
       L.innerHTML = pickPromptHTML();
       R.innerHTML = '';
+      paintAssistant('');
       paintEngine(null);
     } else if (err) {
       L.innerHTML = errorHTML(err);
       R.innerHTML = '';
+      paintAssistant('');
       paintEngine(null);
     } else if (!data) {
       L.innerHTML = loadingHTML(t);
       R.innerHTML = '';
+      paintAssistant('');
       paintEngine(null);
     } else {
       L.innerHTML = ctxHTML(data) + cardHTML(data);
       R.innerHTML = renderAtsReport(data);
+      paintAssistant(renderAtsAssistant());
       paintEngine(data);
     }
     renderAtsWorkspace();
@@ -313,6 +326,7 @@ export function renderAtsView() {
 }
 
 export function handleAtsDashClick(e) {
+  if (handleAtsEmptyClick(e)) return true;
   const tab = e.target.closest('[data-atsd-tab]');
   if (tab) {
     DASH.tab = tab.dataset.atsdTab || 'skills';

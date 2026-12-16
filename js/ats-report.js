@@ -150,9 +150,14 @@ function assistantCardHTML() {
     + '</section>';
 }
 
+/* 评分 + 关键词覆盖留在右栏；助理卡由 ats-dashboard 放到左栏 CTA 下方，
+   避免右栏越拉越长、左栏 CTA 下面空出一大块。 */
 export function renderAtsReport(data) {
   const d = data || {};
   return scoreCardHTML(d.score, (d.score && d.score.dimensions) || [])
-    + keywordsCardHTML(d.keywords)
-    + assistantCardHTML();
+    + keywordsCardHTML(d.keywords);
+}
+
+export function renderAtsAssistant() {
+  return assistantCardHTML();
 }

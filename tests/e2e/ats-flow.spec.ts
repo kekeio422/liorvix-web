@@ -330,15 +330,18 @@ test('ATS 服务端历史版本回看：从「优化历史」恢复完整 Diff �
   );
   await page.route('**/api/resume', (route) => route.fulfill({ json: { resumes: [confirmedResume] } }));
   await page.route('**/api/optimize/job-options', (route) => route.fulfill({ json: { favorites: [], applications: [] } }));
-  await page.route('**/api/ai/optimize**', (route) =>
-    route.fulfill({ json: { optimizations: [historyRecord] } })
-  );
+  await page.route('**/api/ai/optimize**', (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname.endsWith('/diagnose')) return route.fulfill({ json: diagnoseResponse });
+    return route.fulfill({ json: { optimizations: [historyRecord] } });
+  });
 
   await page.goto(`http://127.0.0.1:${webPort}/app#ats`);
   await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
 
-  // 没有收藏 / 投递时落在「选一个目标岗位」态，历史入口仍然可用
-  await expect(page.locator('#atsDashL')).toContainText('选一个目标岗位开始诊断');
+  // 没有收藏 / 投递，但服务端有优化历史：用最近一条历史的目标恢复诊断工作台
+  await expect(page.locator('.atsd-ring-v b')).toHaveText('71');
+  await expect(page.locator('#atsDashL .atsd-ctx')).toContainText('Stripe — Backend Engineer');
   await page.locator('[data-atsd-hist]').first().click();
   await expect(page.locator('#atsHistoryList')).toContainText('Backend Engineer');
   await expect(page.locator('#atsHistoryList')).toContainText('74 → 89');

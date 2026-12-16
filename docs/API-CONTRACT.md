@@ -333,6 +333,25 @@
   错误：`400 目标岗位 ID 无效`、`401`、`404 简历不存在或无权访问` / `目标岗位不存在或已下架`、
   `409 请先完成简历解析并确认求职画像`（画像未确认/版本不完整）、
   `429`（积分不足，`CreditBalanceError`，带 `remaining`）、`502 AI 返回格式无效`、`500`。
+- **流式模式**：`POST` body 在原 payload 上额外带 `stream: true`，请求头
+  `Accept: text/event-stream`（`bridge.js` 的 `optimizeResume(payload, { signal, onEvent })`
+  默认走流式；不带 `stream` 时后端返回与旧版完全相同的 JSON，旧后端/回退响应仍按 JSON 解析）。
+  响应 `Content-Type: text/event-stream; charset=utf-8`，每个事件为 `data: {json}\n\n`：
+  - `{"type":"stage","stage":"precheck"}` → `diagnose` → `generate`（带
+    `expectedChars`）→ `verify` → `score` → `save`，顺序固定；前端据此高亮阶段并推进进度条。
+  - `{"type":"progress","stage":"generate","chars":<int>}`：生成期间约每 200ms 一次，
+    `chars` 是真实累计字数；前端按 `chars / expectedChars` 只在 generate 阶段内推进，
+    未收到 result 前不会到 100%。
+  - 成功：`{"type":"result","data":<与旧 JSON 响应体完全相同的对象>}`。
+  - 失败（HTTP 仍是 200）：`{"type":"error","error":"人话消息","status":<int>,"code":<可选>}`；
+    前端将其转成带 `.serverMessage` / `.status` / `.code` 的 Error 走现有失败处理。
+  - 鉴权/校验类失败（`400/401/404/409/429` 等）仍是开流前的普通 HTTP JSON 错误；
+    流在既无 result 也无 error 的情况下结束，前端按明确错误处理。
+  - 取消：`AbortController` 的 `signal` 传入 fetch，取消时 rejection 的 `name` 为
+    `AbortError`；前端显示「已取消本次 ATS 优化」。
+  - mock（`tests/mock/server.mjs`）在 `stream: true` 或 Accept 含 `text/event-stream` 时
+    返回同样的 SSE 序列；测试用 `x-mock-ats-delay`（毫秒）控制帧间隔、`x-mock-ats-error`
+    注入流内 error 事件。
 - `GET ?resumeId=&jobId=&limit=&offset=` → 200 `{ "optimizations": [ … ], "hasMore": false }`。
   `limit` 默认 20、最大值 20，`offset` ≥ 0；服务端多取一条只用于判定 `hasMore`（不返回）。
   含 `score_comparison` / `original_data` 等。`400` 参数非法（含 `limit > 20`）、`401`、`500`。
@@ -438,7 +457,7 @@
 | `POST /api/auth/otp/verify` | `{ email, token }` | `{ session, user }` | 验证码登录换会话 |
 | `POST /api/auth/signup/verify` | `{ email, token }` | `{ session, user }` | 注册邮箱验证换会话 |
 | `POST /api/auth/reset` | `{ email, captchaToken }` | `{ success }` | 发密码重置邮件 |
-| `POST /api/auth/resend` | `{ email, captchaToken }` | `{ success }` | 重发注册确认邮件 |
+| `POST /api/auth/resend` | `{ email, captchaToken }` | `{ success }` | 重发注册验证码邮件（只发 6 位码，不含确认链接；GoTrue 60 秒发信冷却内返回 429 与「请等 N 秒后再试」） |
 
 页面另外直连 Supabase（不经本仓库）：`GET <url>/auth/v1/authorize?provider=google|github&redirect_to=…`
 负责 OAuth；`PUT <url>/auth/v1/user`（`apikey` + `Authorization: Bearer <access_token>`）负责

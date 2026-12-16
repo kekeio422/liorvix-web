@@ -9,30 +9,41 @@ const REAL_SECTION_LABEL = {
 export function sectionsFromOriginal(od) {
   od = od || {};
   const sections = [];
-  function push(k, h, lines) {
-    lines = (lines || []).filter((x) => String(x || '').trim());
-    if (lines.length) sections.push({ key: k, h, lines: lines.map(String) });
+  function push(k, h, lines, roles) {
+    const clean = [];
+    const cleanRoles = [];
+    (lines || []).forEach((x, idx) => {
+      const s = String(x || '').trim();
+      if (!s) return;
+      clean.push(s);
+      cleanRoles.push((roles && roles[idx]) || 'plain');
+    });
+    if (clean.length) sections.push({ key: k, h, lines: clean, roles: cleanRoles });
   }
-  push('summary', '个人简介', [od.summary]);
-  push('skills', '技能', (od.skills || []).map(String));
-  const exp = [];
-  (od.experience || []).forEach((e) => {
-    exp.push([e.title, e.company, e.location, e.period].filter(Boolean).join(' · '));
-    (e.highlights || []).forEach((x) => { exp.push(String(x)); });
-  });
-  push('experience', '经历', exp);
   const edu = [];
   (od.education || []).forEach((e) => {
-    edu.push([e.degree, e.school, e.major, e.period, e.gpa].filter(Boolean).join(' · '));
+    edu.push([e.school, e.degree, e.major, e.period, e.gpa ? 'GPA: ' + e.gpa : ''].filter(Boolean).join(' — '));
   });
-  push('education', '教育', edu);
+  push('education', '教育', edu, edu.map(() => 'plain'));
   const proj = [];
+  const projRoles = [];
   (od.projects || []).forEach((p) => {
-    proj.push([p.name, p.role, p.period].filter(Boolean).join(' · '));
-    if (p.description) proj.push(String(p.description));
-    (p.highlights || []).forEach((x) => { proj.push(String(x)); });
+    const head = [p.name, p.role, p.period].filter(Boolean).join(' · ');
+    if (head) { proj.push(head); projRoles.push('head'); }
+    if (p.description) { proj.push(String(p.description)); projRoles.push('bullet'); }
+    (p.highlights || []).forEach((x) => { proj.push(String(x)); projRoles.push('bullet'); });
   });
-  push('projects', '项目', proj);
+  push('projects', '项目', proj, projRoles);
+  const exp = [];
+  const expRoles = [];
+  (od.experience || []).forEach((e) => {
+    const head = [e.title, e.company, e.location, e.period].filter(Boolean).join(' — ');
+    if (head) { exp.push(head); expRoles.push('head'); }
+    (e.highlights || []).forEach((x) => { exp.push(String(x)); expRoles.push('bullet'); });
+  });
+  push('experience', '经历', exp, expRoles);
+  push('skills', '技能', (od.skills || []).map(String));
+  push('summary', '个人简介', [od.summary]);
   push('certifications', '证书', (od.certifications || []).map(String));
   return sections;
 }
@@ -85,25 +96,62 @@ export function verificationFlags(data) {
   return map;
 }
 
+/* 接口只给 before / after / evidence / jd_keywords / verification，没有改动类型字段。
+   这里的「新增 / 强化 / 替换」是展示层按这些真实字段推导的，不写回服务端。 */
+function hasNumber(value) {
+  return /\d/.test(String(value || ''));
+}
+
+export function changeType(c) {
+  if (c.add) return { key: 'add', text: '新增', issue: '缺失' };
+  const strengthened = Boolean(c.evidence) || (hasNumber(c.after) && !hasNumber(c.before));
+  if (strengthened) return { key: 'up', text: '强化', issue: '待强化' };
+  return { key: 'replace', text: '替换', issue: '待替换' };
+}
+
 export function cvLineLeft(c, t) {
-  return '<div class="cvline old"><b class="cnum">' + (c.id + 1) + '</b><span>' + esc(t) + '</span></div>';
+  const issue = c.label || c.title || '';
+  const kind = changeType(c);
+  return '<div class="cvline old">'
+    + '<b class="cnum">' + (c.id + 1) + '</b>'
+    + '<div class="cvtext"><span class="cvold">' + esc(t) + '</span>'
+    + (issue
+      ? '<span class="cvissue" title="' + esc(c.title || issue) + '"><b>⚠ ' + esc(kind.issue)
+        + '</b>' + esc(issue) + '</span>'
+      : '')
+    + '</div></div>';
 }
 
 export function cvLineRight(c, t, on) {
   const txt = on ? c.after : (t || '（不新增这一行）');
+  const tags = [];
+  const kind = changeType(c);
+  tags.push('<span class="cvtype ' + kind.key + '">' + kind.text + '</span>');
+  if (c.title || c.label) {
+    tags.push('<span class="cvkind">' + (on ? '✓ ' : '↺ ') + esc(c.title || c.label) + '</span>');
+  }
+  if (c.jdKeywords && c.jdKeywords.length) {
+    tags.push('<span class="cvtag kw">' + (on ? '补齐关键词：' : '跳过关键词：')
+      + esc(c.jdKeywords.join(' · ')) + '</span>');
+  }
+  if (c.flagDetail) tags.push('<span class="cvtag flag">⚠ 需复核</span>');
+  const why = [];
+  if (c.rationale) why.push('<span class="cvwhy">理由：' + esc(c.rationale) + '</span>');
+  if (c.evidence) why.push('<span class="cvwhy">依据：' + esc(c.evidence) + '</span>');
+  else if (c.flagDetail) why.push('<span class="cvwhy empty">无原文依据 · 引擎已标记，默认不勾选</span>');
+  else why.push('<span class="cvwhy empty">接口未提供原文依据，采纳前请自行核对</span>');
+  if (c.jdKeywords && c.jdKeywords.length) {
+    why.push('<span class="cvwhy kw">对齐关键词：' + esc(c.jdKeywords.join(' · ')) + '</span>');
+  }
+  if (c.flagDetail) why.push('<span class="cvwhy flag">引擎校验：' + esc(c.flagDetail) + '</span>');
   return '<div class="cvline mod' + (on ? '' : ' skip') + '">'
     + '<b class="cnum">' + (c.id + 1) + '</b>'
     + '<div class="cvtext"><span class="cvnew">' + esc(txt) + '</span>'
-    + '<span class="cvkind">' + c.kind + ' · ' + esc(c.label) + (on ? '' : ' · 已跳过') + '</span>'
-    + (c.rationale ? '<span class="cvwhy">理由：' + esc(c.rationale) + '</span>' : '')
-    + (c.evidence
-      ? '<span class="cvwhy">依据：' + esc(c.evidence) + '</span>'
-      : '<span class="cvwhy empty">无原文依据 · 默认不勾选</span>')
-    + (c.jdKeywords && c.jdKeywords.length
-      ? '<span class="cvwhy kw">对齐关键词：' + esc(c.jdKeywords.join(' · ')) + '</span>' : '')
-    + (c.flagDetail ? '<span class="cvwhy flag">引擎校验：' + esc(c.flagDetail) + '</span>' : '')
+    + (tags.length ? '<div class="cvtags">' + tags.join('') + '</div>' : '')
+    + '<details class="cvmore"><summary>改动依据</summary>' + why.join('') + '</details>'
     + '</div>'
-    + '<button class="cvtog' + (on ? ' on' : '') + '" data-cvh="' + c.id + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + (on ? '采纳' : '跳过') + '</button>'
+    + '<button class="cvtog' + (on ? ' on' : '') + '" type="button" data-cvh="' + c.id + '" aria-pressed="'
+    + (on ? 'true' : 'false') + '">' + (on ? '已采纳' : '已跳过') + '</button>'
     + '</div>';
 }
 
@@ -315,19 +363,6 @@ export function exportAtsResume(kind, data, title) {
     win.focus();
     setTimeout(() => { try { win.print(); } catch (e) {} }, 250);
   }
-}
-
-export const OPT_STEPS = ['解析 JD 里的关键词', '对齐你的经历与项目条目', '把要点改写成结果导向', '按 ATS 规则校验排版', '生成左右对比版本'];
-
-export function optStageHTML(jobTitle) {
-  return '<div class="optwrap">'
-    + '<div class="optbig">正在按「' + esc(jobTitle) + '」改写简历…</div>'
-    + '<div class="optsub">只改这个岗位在意的部分，原文不动，改完给你左右对照</div>'
-    + '<div class="optbar"><i id="optFill"></i></div>'
-    + '<ul class="optsteps">' + OPT_STEPS.map((t, i) => (
-      '<li class="ostep" id="os' + i + '"><span class="ok">✓</span><span>' + t + '</span></li>'
-    )).join('') + '</ul>'
-    + '<div class="ractions"><button type="button" class="btn-ghost" data-ats-cancel>取消优化</button></div></div>';
 }
 
 export function atsGuideHTML(hasResume, done, k) {

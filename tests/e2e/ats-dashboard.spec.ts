@@ -126,7 +126,7 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
   await expect(page.locator('.atsd-kwg').nth(0).locator('.atsd-tag.ok')).toHaveCount(8);
   await expect(page.locator('.atsd-tag.miss')).toHaveCount(6);
   // 还没优化过 → 导出动作不可点，不做假数据兜底
-  await expect(page.locator('#atsDashR [data-ats-export="docx"]')).toBeDisabled();
+  await expect(page.locator('#atsDashA [data-ats-export="docx"]')).toBeDisabled();
 
   // 7) 点选优先覆盖关键词 → CTA 发起优化（focusKeywords 真的进了请求体）
   await page.locator('[data-atsd-kw="LLM"]').click();
@@ -136,7 +136,7 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
 
   await expect(page.locator('#atsRunner .cmp')).toBeVisible();
   await expect.poll(() => Boolean(optimizeBody)).toBe(true);
-  expect(optimizeBody).toMatchObject({ resumeId: 711, jobId: 1003, focusKeywords: ['LLM'] });
+  expect(optimizeBody).toMatchObject({ resumeId: 711, jobId: 1003, focusKeywords: ['LLM'], stream: true });
 
   // 8) 左右对照：3 处改动，flagged 的默认不勾选（2/3 已采纳）
   await expect(page.locator('#atsRunner .cvline.mod')).toHaveCount(3);
@@ -146,7 +146,49 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
   await expect(page.locator('#atsRunner .cvline.mod.skip')).toContainText('无原文依据');
   await expect(page.locator('#atsRunner')).toContainText('对齐关键词：LLM');
   await expect(page.locator('#atsRunner')).toContainText('依据：reduced VRAM footprint by 34%');
-  await expect(page.locator('.cmpafter')).toContainText('全部采纳后得分（引擎实算）84');
+  await expect(page.locator('.cmpafter')).toContainText('68');
+  await expect(page.locator('.cmpafter')).toContainText('84');
+  await expect(page.locator('.cmpafter')).toHaveAttribute('title', '全部采纳后的引擎实算得分');
+  // 改动类型是展示层按 before / after / evidence / jd_keywords 推导的标签
+  await expect(page.locator('#atsRunner .cvtype.add')).toHaveCount(1);
+  await expect(page.locator('#atsRunner .cvtype.add')).toContainText('新增');
+  await expect(page.locator('#atsRunner .cvtype.up')).toHaveCount(2);
+  await expect(page.locator('#atsRunner .cvtype.up').first()).toContainText('强化');
+  await expect(page.locator('#atsRunner .cvtag.flag')).toHaveCount(1);
+  // 模块级确认：经历模块默认只采纳了 1/2；整块采纳不会绕过 flagged 的逐条确认
+  const expMod = page.locator('#atsRunner .atsx-mod').filter({ hasText: '工作经历 / Work Experience' });
+  await expect(expMod.locator('.atsx-modstate')).toContainText('部分采纳 1/2');
+  await expMod.locator('[data-cvmodmode="skip"]').click();
+  await expect(page.locator('.cmpstat')).toContainText('已采纳 1 处');
+  await expect(expMod.locator('.atsx-modstate')).toContainText('已跳过');
+  await expMod.locator('[data-cvmodmode="accept"]').click();
+  await expect(page.locator('.cmpstat')).toContainText('已采纳 2 处');
+  await expect(expMod.locator('.atsx-modstate')).toContainText('部分采纳 1/2');
+  await expect(page.locator('#atsRunner [data-cvh="1"]')).toHaveAttribute('aria-pressed', 'false');
+
+  // 8b) 标签页：完整诊断报告 / 关键词覆盖雷达 / 历史版本，全部只读服务端数据
+  await expect(page.locator('#atsRunner [data-atsx-tab]')).toHaveCount(4);
+  await page.locator('#atsRunner [data-atsx-tab="report"]').click();
+  await expect(page.locator('#atsRunner .atsx-repsum')).toContainText('68');
+  await expect(page.locator('#atsRunner .atsx-repsum')).toContainText('84');
+  await expect(page.locator('#atsRunner .atsx-repgrid')).toContainText('六维评分变化');
+  const metricCard = page.locator('#atsRunner .atsx-repcard').filter({ hasText: '关键词与量化' });
+  await expect(metricCard).toContainText('硬技能命中 8/14');
+  await expect(metricCard).toContainText('硬技能命中 11/14');
+  await expect(page.locator('#atsRunner .atsx-flags')).toContainText('42%');
+  await page.locator('#atsRunner [data-atsx-tab="keywords"]').click();
+  await expect(page.locator('#atsRunner .atsx-kwside')).toHaveCount(2);
+  await expect(page.locator('#atsRunner .atsx-kwside').first()).toContainText('命中 8/14');
+  await expect(page.locator('#atsRunner .atsx-kwside').nth(1)).toContainText('命中 11/14');
+  await expect(page.locator('#atsRunner .atsx-kwchip').filter({ hasText: 'LLM' })).toContainText('已采纳 1/1 处');
+  await page.locator('#atsRunner [data-atsx-tab="history"]').click();
+  await expect(page.locator('#atsRunner .atsx-histrows .ah-item').first()).toBeVisible();
+  await expect(page.locator('#atsRunner .atsx-histrows .ah-item')).toHaveCount(20);
+  await expect(page.locator('#atsRunner')).toContainText('服务端优化历史');
+  await page.locator('#atsRunner [data-atsx-tab="compare"]').click();
+  await expect(page.locator('#atsRunner .cmp')).toBeVisible();
+  await expect(page.locator('.cmpstat')).toContainText('已采纳 2 处');
+
   // 未保存前不能评分：评分接口读的是服务端 reviewed_content，不是当前勾选版
   await expect(page.locator('#atsScoreCard')).toContainText('先保存当前采纳版');
   await expect(page.locator('#atsScoreCard [data-ats-score]')).toHaveCount(0);
@@ -318,6 +360,89 @@ test('一键优化防重复提交：请求在飞时第二次点击不会再发�
   await expect(page.locator('#atsRunner .cmp')).toBeVisible();
 
   expect(diagnostics.pageErrors, '页面抛出未捕获异常').toEqual([]);
+});
+
+test('流式进度：stage / progress 事件驱动进度条与阶段高亮，result 到达后才出现对照', async ({ page, diagnostics }) => {
+  await seedSession(page);
+  const optimizeBodies: any[] = [];
+  await page.route('**/api/ai/optimize', async (route: any) => {
+    const req = route.request();
+    if (req.method() === 'POST' && new URL(req.url()).pathname === '/api/ai/optimize') {
+      try { optimizeBodies.push(req.postDataJSON()); } catch { /* ignore */ }
+      await route.continue({ headers: { ...req.headers(), 'x-mock-ats-delay': '400' } });
+      return;
+    }
+    await route.continue();
+  });
+
+  await openDashboard(page);
+  await page.locator('[data-atsd-go]').click();
+
+  // 服务端进到 generate 阶段：前两阶段已完成，当前阶段高亮（aria-current + .on）
+  await expect(page.locator('#atsRunner .ostep.on')).toContainText('AI 改写简历条目');
+  await expect(page.locator('#atsRunner .ostep[aria-current="step"]')).toContainText('AI 改写简历条目');
+  await expect(page.locator('#atsRunner .ostep.done')).toHaveCount(2);
+
+  // 真实 progress 事件：副文案带已生成字数（>0），进度条停在 generate 区间（30%~92%），绝不是 100%
+  const sub = page.locator('#atsRunner #optSub');
+  await expect(sub).toContainText(/AI 正在生成… 已生成 [1-9]\d* 字/);
+  const width = await page.locator('#optFill').evaluate((el: HTMLElement) => parseFloat(el.style.width));
+  expect(width).toBeGreaterThan(30);
+  expect(width).toBeLessThan(92);
+  expect(width).toBeLessThan(100);
+  const ariaNow = Number(await page.locator('#optBar').getAttribute('aria-valuenow'));
+  expect(ariaNow).toBeGreaterThan(30);
+  expect(ariaNow).toBeLessThan(92);
+
+  // result 尚未到达：左右对照不能提前出现
+  await expect(page.locator('#atsRunner .cmp')).toHaveCount(0);
+
+  // 后续 progress 事件的 chars 递增
+  const firstChars = Number((await sub.innerText()).match(/已生成 (\d+) 字/)?.[1] || 0);
+  expect(firstChars).toBeGreaterThan(0);
+  await expect.poll(async () => {
+    const match = (await sub.innerText()).match(/已生成 (\d+) 字/);
+    return match ? Number(match[1]) : 0;
+  }, { timeout: 5000 }).toBeGreaterThan(firstChars);
+
+  // result 到达后才渲染左右对照，进度骨架被替换
+  await expect(page.locator('#atsRunner .cmp')).toBeVisible();
+  await expect(page.locator('#atsRunner .optsteps')).toHaveCount(0);
+  expect(optimizeBodies[0]).toMatchObject({ resumeId: 711, jobId: 1003, stream: true });
+
+  await expectCleanConsole(diagnostics);
+});
+
+test('流式 error 事件：显示服务端人话错误并可重试，不卡在进度条', async ({ page, diagnostics }) => {
+  await seedSession(page);
+  let optimizeCalls = 0;
+  await page.route('**/api/ai/optimize', async (route: any) => {
+    const req = route.request();
+    if (req.method() === 'POST' && new URL(req.url()).pathname === '/api/ai/optimize') {
+      optimizeCalls += 1;
+      const headers: Record<string, string> = { ...req.headers(), 'x-mock-ats-delay': '80' };
+      if (optimizeCalls === 1) headers['x-mock-ats-error'] = '1';
+      await route.continue({ headers });
+      return;
+    }
+    await route.continue();
+  });
+
+  await openDashboard(page);
+  await page.locator('[data-atsd-go]').click();
+
+  // 流内 error 事件走现有失败处理：toast 显示服务端消息，页面回到引导态而不是卡在进度条
+  await expect(page.locator('#toastMsg')).toContainText('AI 优化暂时失败，请稍后重试（mock）');
+  await expect(page.locator('#atsRunner .optsteps')).toHaveCount(0);
+  await expect(page.locator('#atsRunner .rsec')).toContainText('暂时不能开始 ATS 优化');
+  await expect(page.locator('#atsRunner .cmp')).toHaveCount(0);
+
+  // 重试：第二次请求走完整 SSE 流，正常出现左右对照
+  await page.locator('[data-atsd-go]').click();
+  await expect(page.locator('#atsRunner .cmp')).toBeVisible();
+  expect(optimizeCalls).toBe(2);
+
+  await expectCleanConsole(diagnostics);
 });
 
 test('ATS 诊断工作台视觉基线：1440/390 × 亮/暗（atsd-*.png）', async ({ page, diagnostics }) => {

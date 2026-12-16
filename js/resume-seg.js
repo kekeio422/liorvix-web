@@ -32,6 +32,7 @@ const REGION_LABEL = Object.fromEntries(REGION_OPTIONS.map((o) => [o.v, o.label]
 let segDraft = null;
 let segDismissedId = null;
 let segBusy = false;
+let segView = 'resume'; // 草稿画在哪个视图：resume（简历页，默认）| ats（ATS 空状态的上传卡内）
 
 function rawResumeOf(realId) {
   const map = window.LXR && window.LXR.resumesById;
@@ -75,24 +76,37 @@ function initDraftFrom(realId) {
   };
 }
 
+/* 确认面板默认画在简历页；在 ATS 空状态里点开的，就地画在上传卡内（#atsSegPanel）。
+   人离开 ATS 后草稿跟着回到简历页，两边共用同一份 segDraft。 */
+function segHost() {
+  if (segView === 'ats' && state.view !== 'ats') segView = 'resume';
+  return segView === 'ats' ? $('#atsSegPanel') : $('#resSegPanel');
+}
+
 export function openSegPanel(realId) {
   if (!realId) return;
   segDismissedId = null;
+  segView = state.view === 'ats' && $('#atsSegPanel') ? 'ats' : 'resume';
   initDraftFrom(realId);
   renderSegPanel();
-  const box = $('#resSegPanel');
+  const box = segHost();
   if (box) try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
 }
 
 export function closeSegPanel() {
   if (segDraft) segDismissedId = segDraft.realId;
   segDraft = null;
-  const box = $('#resSegPanel');
+  const box = segHost();
   if (box) { box.hidden = true; box.innerHTML = ''; }
 }
 
+/* ATS 空状态每次重绘都会换一个新的 #atsSegPanel 节点：确认面板还开着就把它画回去。 */
+export function restoreSegPanel() {
+  if (segDraft && segView === 'ats' && state.view === 'ats') renderSegPanel();
+}
+
 export function renderSegPanel() {
-  const box = $('#resSegPanel');
+  const box = segHost();
   if (!box) return;
   const items = state.resData.items || [];
   const pendingItem = items.find((it) => it && it.realId && it.needsConfirmation);
@@ -100,7 +114,8 @@ export function renderSegPanel() {
   if (segDraft && !items.some((it) => String(it.realId) === String(segDraft.realId))) {
     segDraft = null;
   }
-  if (!segDraft && pendingItem && String(pendingItem.realId) !== String(segDismissedId)) {
+  /* ATS 空状态只在用户主动点开时展开确认面板，不跟简历页的「待确认自动展开」走。 */
+  if (!segDraft && segView !== 'ats' && pendingItem && String(pendingItem.realId) !== String(segDismissedId)) {
     initDraftFrom(pendingItem.realId);
   }
   if (!segDraft) {
@@ -108,6 +123,10 @@ export function renderSegPanel() {
     box.innerHTML = '';
     return;
   }
+  /* ATS 上传卡会被 bridge 事件整块重绘：重绘前先留住正在输入的岗位方向和焦点。 */
+  const rolesEl = segView === 'ats' ? box.querySelector('#segRolesInput') : null;
+  const keepFocus = Boolean(rolesEl && document.activeElement === rolesEl);
+  if (rolesEl) segDraft.rolesText = rolesEl.value;
 
   const d = segDraft;
   const chipGroup = (field, options, activeVal, isMulti) => options.map((opt) => {
@@ -134,6 +153,13 @@ export function renderSegPanel() {
     + '<div class="seg-foot"><span class="seg-hint" id="segError"></span>'
     + '<button type="button" class="btn-lime" id="segConfirmBtn" data-seg-submit' + (segBusy ? ' disabled' : '') + '>'
     + (segBusy ? '确认中…' : (d.confirmed ? '保存修正并重新确认' : '确认画像并解锁 AI 功能')) + '</button></div>';
+  if (keepFocus) {
+    const next = box.querySelector('#segRolesInput');
+    if (next) {
+      next.focus();
+      try { next.setSelectionRange(next.value.length, next.value.length); } catch (e) {}
+    }
+  }
 }
 
 export function handleSegPanelClick(e) {
@@ -193,6 +219,7 @@ function submitSegPanel() {
     lsSet(K_RES_CUR, state.resCur);
     hooks.renderRes();
     hooks.paintMe();
+    if (state.view === 'ats' && hooks.renderAtsWorkspace) hooks.renderAtsWorkspace();
     toast('求职画像已确认，已解锁 AI 选岗 / ATS / Mock');
   }).catch((error) => {
     segBusy = false;
