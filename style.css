@@ -3530,3 +3530,45 @@ html[data-theme="dark"] .atsd-verdict.g-risk .ic{color:#F0B24C}
   .atsd-bars{flex:1 1 100%}
   .atsd-sug-btn{width:100%;justify-content:center}
 }
+
+/* R-3b · 「为你推荐」按钮与结果面板（亮/暗双主题 · 1440/390 零溢出） */
+.rec-btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line-strong);background:var(--sur-2);color:var(--ink);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
+.rec-btn:hover{border-color:var(--accent);background:var(--sur-h)}
+.rec-btn.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#0b0f0a)}
+.rec-panel{padding:16px 18px 20px;border-top:1px solid var(--line-soft)}
+.rec-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.rec-headline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rec-head h3{margin:0;font-size:16px;font-weight:700;color:var(--ink)}
+.rec-sub{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
+.rec-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:var(--sur-2);border:1px solid var(--line-soft);color:var(--muted)}
+.rec-hacts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rec-list{display:flex;flex-direction:column;gap:10px}
+.rec-card{padding:14px 16px;border-radius:12px;border:1px solid var(--line-soft);background:var(--sur-1);cursor:pointer;transition:border-color .15s,background .15s}
+.rec-card:hover{border-color:var(--line-strong);background:var(--sur-h)}
+.rec-top{display:flex;align-items:flex-start;gap:12px}
+.rec-main{flex:1 1 auto;min-width:0}
+.rec-titleline{display:flex;align-items:baseline;gap:8px;min-width:0}
+.rec-rank{font-size:12px;font-weight:700;color:var(--muted);flex-shrink:0}
+.rec-title{margin:0;font-size:15px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rec-co{margin-top:3px;font-size:13px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rec-co span{color:var(--muted)}
+.rec-score{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:58px;padding:6px 10px;border-radius:10px;background:var(--sur-2);border:1px solid var(--line-strong);flex-shrink:0}
+.rec-score b{font-size:18px;line-height:1.1;color:var(--ink)}
+.rec-score span{font-size:10.5px;color:var(--muted);margin-top:2px}
+.rec-reasons{margin:10px 0 0;padding-left:18px;font-size:13px;color:var(--ink-2);display:flex;flex-direction:column;gap:3px}
+.rec-gap{margin-top:8px;padding:6px 10px;border-radius:8px;background:var(--sur-2);font-size:12.5px;color:var(--muted)}
+.rec-gap span{font-weight:600;color:var(--ink-2)}
+.rec-acts{margin-top:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rec-empty{padding:36px 16px;text-align:center}
+.rec-empty h4{margin:0 0 6px;font-size:16px;color:var(--ink)}
+.rec-empty p{margin:0 auto 14px;max-width:460px;font-size:13px;color:var(--muted)}
+.rec-empty-acts{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.rec-skel{padding:16px;border-radius:12px;border:1px solid var(--line-soft);background:var(--sur-1);display:flex;flex-direction:column;gap:8px}
+.rec-skel-bar{height:12px;border-radius:6px;background:var(--sur-2)}
+.rec-skel-bar.w1{width:52%}.rec-skel-bar.w2{width:76%}.rec-skel-bar.w3{width:38%}
+@media (max-width:640px){
+  .rec-panel{padding:12px}
+  .rec-card{padding:12px}
+  .rec-title{white-space:normal}
+  .rec-co{white-space:normal}
+}

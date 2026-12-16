@@ -819,14 +819,20 @@ function jdMatchEmptyHTML() {
 }
 
 function jdMatchScoreHTML(match, profileVersion) {
+  const version = match && (match.resume_profile_version || profileVersion);
+  if (match && match.eligibility === 'blocked') {
+    return '<div class="jdmatch-line"><b>硬条件不匹配</b>'
+      + '<span>' + esc(match.match_reason || '该岗位与当前简历的地区、职级或经验硬条件不符。') + '</span></div>'
+      + '<span class="jdmsrc">基于简历 v' + esc(String(version || '?')) + ' · 按简历硬条件估算，非录用概率</span>';
+  }
   const score = Number(match && match.match_score);
   if (!Number.isFinite(score)) return jdMatchEmptyHTML();
   const label = JD_RECOMMEND_LABELS[match.recommendation_type] || '';
-  const version = match.resume_profile_version || profileVersion;
-  return '<div class="jdmscore"><b>' + Math.round(score) + '</b><span>服务端匹配分</span>'
+  const disclaimer = (match && match.disclaimer) || '按简历硬条件估算，非录用概率';
+  return '<div class="jdmscore"><b>' + Math.round(score) + '</b><span>推荐分</span>'
     + (label ? '<i>' + esc(label) + '</i>' : '') + '</div>'
     + (match.match_reason ? '<p class="jdmreason">' + esc(match.match_reason) + '</p>' : '')
-    + '<span class="jdmsrc">基于简历 v' + esc(String(version || '?')) + ' · 同简历版本内可比</span>';
+    + '<span class="jdmsrc">基于简历 v' + esc(String(version || '?')) + ' · ' + esc(disclaimer) + '</span>';
 }
 
 function loadJobMatch(detail, seq) {

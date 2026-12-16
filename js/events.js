@@ -36,11 +36,7 @@ import {
 } from './resume.js';
 import { openSegPanel, handleSegPanelClick } from './resume-seg.js';
 import { upRun } from './me.js';
-import {
-  startMatch, cancelMatch, explainMatchPending, toggleMatchFilter,
-  toggleMatchBreakdown, setMatchLimit, matchToggleSave, matchQueue,
-  toggleMatchSelect, clearMatchSelection, startBatchMatch, submitMatchFeedback,
-} from './match.js';
+import { handleRecClick, closeRecommendations } from './jobs-recommend.js';
 
 function closeFloating() {
   const pop = $('#pop'), sp = $('#sortPop');
@@ -90,6 +86,7 @@ function handleMainClick(e) {
   if (handleAtsWorkspaceClick(e)) return;
   if (handleAtsDashClick(e)) return;
   if (handleMockSetupClick(e)) return;
+  if (handleRecClick(e)) return;
   if (e.target.closest('[data-ats-cancel]')) { cancelRealOpt(); return; }
   if (e.target.closest('[data-ats-score]')) { runAtsScore(); return; }
   const atsExp = e.target.closest('[data-ats-export]');
@@ -103,40 +100,6 @@ function handleMainClick(e) {
   if (e.target.closest('[data-cvsave]')) { if (getAtsOpt() && getAtsOpt().real) saveRealOpt(); return; }
   const t = e.target.closest('[data-go]');
   if (t) { e.preventDefault(); go(t.dataset.go); return; }
-
-  const mstart = e.target.closest('[data-mstart]');
-  if (mstart) {
-    if (!mstart.disabled) {
-      requireAuth({ type: 'match' }, '登录后即可根据你的简历与求职意向进行 AI 选岗', () => {
-        startMatch();
-      });
-    }
-    return;
-  }
-  if (e.target.closest('[data-mcancel]')) { cancelMatch(); return; }
-  const mexpl = e.target.closest('[data-mexplain]');
-  if (mexpl) { if (!mexpl.disabled) explainMatchPending(); return; }
-  if (e.target.closest('[data-mretry]')) { startMatch({ refresh: true }); return; }
-  const mf = e.target.closest('[data-mf]');
-  if (mf) { toggleMatchFilter(mf.dataset.mf, mf.dataset.mv); return; }
-  const mbrk = e.target.closest('[data-mbrk]');
-  if (mbrk) { toggleMatchBreakdown(mbrk.dataset.mbrk); return; }
-  const mfav = e.target.closest('[data-mfav]');
-  if (mfav) { matchToggleSave(mfav); return; }
-  const mats = e.target.closest('[data-mats]');
-  if (mats) { matchQueue('ats', mats); return; }
-  const mgoAts = e.target.closest('[data-mgo-ats]');
-  if (mgoAts) { matchQueue('ats', mgoAts, true); return; }
-  const mmock = e.target.closest('[data-mmock]');
-  if (mmock) { matchQueue('mock', mmock); return; }
-  const mopen = e.target.closest('[data-mopen]');
-  if (mopen) { openJob(mopen.dataset.mopen, mopen); return; }
-  const mfb = e.target.closest('[data-mfb]');
-  if (mfb) { submitMatchFeedback(mfb); return; }
-  if (e.target.closest('[data-mbatch-clear]')) { clearMatchSelection(); return; }
-  if (e.target.closest('[data-mbatch-run]')) { startBatchMatch(); return; }
-  const msel = e.target.closest('[data-msel]');
-  if (msel) { toggleMatchSelect(msel.dataset.msel); return; }
 
   const guestUnlock = e.target.closest('[data-guest-unlock]');
   if (guestUnlock) {
@@ -320,6 +283,7 @@ function handleMainClick(e) {
       requireAuth({ type: 'view', view: 'jobs' }, '登录后即可查看你的收藏与已优化岗位');
       return;
     }
+    closeRecommendations(true);
     S.tab = nextTab;
     renderJobs();
     return;
@@ -525,11 +489,6 @@ export function initEvents() {
   $('#fmMask').addEventListener('click', (e) => { if (e.target === $('#fmMask')) closeFm(); });
   $('#dvMask').addEventListener('click', (e) => { if (e.target === $('#dvMask')) closeDirty(); });
   $('#riMask').addEventListener('click', (e) => { if (e.target === $('#riMask')) closeRealInterview(); });
-
-  document.addEventListener('change', (e) => {
-    const el = e.target;
-    if (el && el.id === 'matchLimit') setMatchLimit(el.value);
-  });
 
   const riBox = $('#riText');
   if (riBox) {

@@ -59,10 +59,6 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <span>岗位搜索</span>
     </a>
-    <a class="nv" href="#match" data-go="match" aria-label="AI 选岗" title="AI 选岗">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 3.2 12.4 8l4.8 1.8-4.8 1.8-1.8 4.8-1.8-4.8L4 9.8 8.8 8Z"/><path d="m17.8 14.4.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9Z"/></svg>
-      <span>AI 选岗</span>
-    </a>
     <a class="nv" href="#ats" data-go="ats" aria-label="ATS 优化" title="ATS 优化">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="m9.5 15 1.8 1.8 3.2-3.6"/></svg>
       <span>ATS 优化</span>
@@ -139,9 +135,13 @@
           </div>
           <div class="tgroup">
             <div class="seg" id="seg">
-              <button data-tab="all" class="on">推荐 <b>0</b></button>
+              <button data-tab="all" class="on">相关岗位 <b>0</b></button>
               <button data-tab="saved">收藏 <b>0</b></button>
             </div>
+            <button class="rec-btn" id="btnForYou" type="button" data-rec-open aria-pressed="false" title="按简历全市场估算 Top30，不受当前筛选影响">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 3.2 12.4 8l4.8 1.8-4.8 1.8-1.8 4.8-1.8-4.8L4 9.8 8.8 8Z"/></svg>
+              <span>为你推荐</span>
+            </button>
             <button class="vf" id="visaFriendly" type="button" aria-pressed="false" aria-label="只看签证友好岗位" title="只看支持或历史支持签证赞助的岗位">
               <span>签证友好</span><span class="sw" aria-hidden="true"></span>
             </button>
@@ -154,7 +154,6 @@
             </button>
             <div class="pop" id="sortPop" style="position:absolute;left:auto;right:0;top:calc(100% + 7px)">
               <button data-sort="rec" class="on">推荐</button>
-              <button data-sort="match" id="sortMatch" disabled aria-disabled="true" title="列表不再本地计算匹配分，请到「AI 选岗」查看服务端结果">匹配度优先<span class="sortnote">需 AI 选岗</span></button>
               <button data-sort="new">最新发布</button>
               <button data-sort="fresh">今日新增优先</button>
               <button data-sort="pay">薪资从高到低</button>
@@ -187,7 +186,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M4.2 7.5l2.6 1.5M17.2 15l2.6 1.5M4.2 16.5l2.6-1.5M17.2 9l2.6-1.5"/><circle cx="12" cy="12" r="3.4"/></svg>
           </span>
           <div class="abtx">
-            <b id="autoTxt">已按简历自动筛选</b>
+            <b id="autoTxt">已按简历预填，可修改/清除</b>
             <span class="absub" id="autoSub"></span>
           </div>
           <button type="button" class="lnkbtn" id="autoEdit">调整</button>
@@ -199,6 +198,8 @@
           <p id="guestTxt"><b>未登录</b> · 先随机看最新岗位；登录并上传简历后，会按你的求职方向直接匹配。</p>
           <button type="button" class="lnkbtn" id="guestLogin">登录 / 上传简历</button>
         </div>
+
+        <div id="recPanel" class="rec-panel" hidden></div>
 
         <div class="rows" id="rows"></div>
 
@@ -228,21 +229,6 @@
         </div>
       </div>
       </div>
-    </section>
-
-    <!-- AI 选岗 -->
-    <section class="view" id="v-match">
-      <div class="vhead">
-        <div>
-          <h1>AI 选岗</h1>
-          <div class="sub">分数由服务端确定性评分给出，模型只写理由 · 同简历版本内可比</div>
-        </div>
-        <div class="vactions">
-          <span class="today" id="matchBal">积分 —</span>
-          <button class="btn-ghost" type="button" data-go="pts">积分流水</button>
-        </div>
-      </div>
-      <div id="matchBody"></div>
     </section>
 
     <!-- ATS 优化 -->

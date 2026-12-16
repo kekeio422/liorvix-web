@@ -1291,47 +1291,40 @@
     });
   }
 
-  /* ---------- AI 选岗：POST /api/ai/match（stream:true）----------
-   * 服务端只发 `data:` 帧，事件类型在 payload.type 里：
-   * stage / ranked / explanation / done / error。readSse 已经能拆，
-   * 这里只做一次语义化的包装，选项透传 AbortController.signal。
-   */
-  function matchJobs(payload, onEvent, options) {
-    return ssePost('/api/ai/match', payload, onEvent, options);
-  }
-
-  function restoreMatchHistory(resumeId, filters) {
-    var params = new URLSearchParams();
-    params.set('resumeId', String(resumeId));
-    if (filters && Array.isArray(filters.regions) && filters.regions.length) {
-      params.set('regions', filters.regions.join(','));
-    }
-    if (filters && Array.isArray(filters.directions) && filters.directions.length) {
-      params.set('directions', filters.directions.join(','));
-    }
-    if (filters && Array.isArray(filters.jobTypes) && filters.jobTypes.length) {
-      params.set('jobTypes', filters.jobTypes.join(','));
-    }
-    if (filters && filters.sponsorship) {
-      params.set('sponsorship', String(filters.sponsorship));
-    }
-    return api('/api/ai/match?' + params.toString(), { optionalAuth: true })
+  function recommendationContext(resumeId) {
+    var qs = resumeId ? '?resumeId=' + encodeURIComponent(String(resumeId)) : '';
+    return api('/api/jobs/recommendation-context' + qs)
       .then(function (response) {
         return response.json();
       });
   }
 
-  function submitMatchFeedback(resumeId, jobId, feedback) {
-    return api('/api/ai/match/feedback', {
-      method: 'POST',
-      body: JSON.stringify({
-        resumeId: Number(resumeId),
-        jobId: Number(jobId),
-        feedback: String(feedback),
-      }),
-    }).then(function (response) {
-      return response.json();
-    });
+  function jobRecommendations(resumeId, options) {
+    var params = new URLSearchParams();
+    if (resumeId) params.set('resumeId', String(resumeId));
+    if (options && options.refresh) params.set('refresh', '1');
+    var qs = params.toString() ? '?' + params.toString() : '';
+    var reqOpts = options && options.signal ? { signal: options.signal } : {};
+    return api('/api/jobs/recommendations' + qs, reqOpts)
+      .then(function (response) {
+        return response.json();
+      })
+      .then(function (data) {
+        if (!data || !Array.isArray(data.items)) return data;
+        var mapped = data.items
+          .map(function (row) {
+            var card = mapJob(row);
+            if (!card) return null;
+            card.rec = row.recommendation || null;
+            return card;
+          })
+          .filter(Boolean);
+        return {
+          status: data.status || 'ready',
+          items: mapped,
+          meta: data.meta || {},
+        };
+      });
   }
 
   function waitForResume(id, onStatus) {
@@ -2152,9 +2145,8 @@
     interviewFeedback: interviewFeedback,
     dashboardInterviews: dashboardInterviews,
     dashboardInterviewDetail: dashboardInterviewDetail,
-    matchJobs: matchJobs,
-    restoreMatchHistory: restoreMatchHistory,
-    submitMatchFeedback: submitMatchFeedback,
+    recommendationContext: recommendationContext,
+    jobRecommendations: jobRecommendations,
     mapResumeFacts: resumeFacts,
     resumeItems: [],
     resumesById: new Map(),

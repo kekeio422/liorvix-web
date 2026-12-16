@@ -180,7 +180,6 @@ export function go(v) {
   if (v === 'ats' || v === 'mock') hooks.renderQueue(v);
   if (v === 'ats') hooks.renderAtsWorkspace();
   if (v === 'mock' && typeof hooks.renderMockSetup === 'function') hooks.renderMockSetup();
-  if (v === 'match') hooks.renderMatch();
   if (v === 'pts') renderPoints();
   if (v === 'resume') hooks.renderRes();
   try { localStorage.setItem(LAST_VIEW_KEY, v); } catch (e) {}

@@ -82,6 +82,7 @@ export function renderRes() {
     const cur = state.resCur === it.id;
     const needConfirm = Boolean(it.realId && it.needsConfirmation);
     const confirmLabel = needConfirm ? '确认画像' : '修正画像';
+    const canViewJobs = Boolean(it.realId && (it.processingStatus === 'ready' || it.confirmed));
     return '<div class="rit">'
       + '<div class="rfile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/></svg></div>'
       + '<div><div class="rname pvlink" data-pv="' + it.id + '" title="预览这份简历">' + esc(it.name)
@@ -98,7 +99,8 @@ export function renderRes() {
       + '<span>·</span><span>更新于 ' + esc(it.upd) + '</span>'
       + '</div></div>'
       + '<div class="racts">'
-      + (it.realId ? '<button class="' + (needConfirm ? 'btn-lime' : 'btn-ghost') + ' rsa" data-rconfirm="' + it.realId + '">' + confirmLabel + '</button>' : '')
+      + (canViewJobs ? '<button class="btn-lime rsa" data-rjobs="' + it.realId + '">查看相关岗位</button>' : '')
+      + (it.realId ? '<button class="' + (needConfirm && !canViewJobs ? 'btn-lime' : 'btn-ghost') + ' rsa" data-rconfirm="' + it.realId + '">' + confirmLabel + '</button>' : '')
       + (it.realId ? '<button class="btn-ghost rsa" data-rreparse="' + it.realId + '">重解析</button>' : '')
       + '<button class="btn-ghost rsa" data-pv="' + it.id + '">预览</button>'
       + (cur ? '' : '<button class="btn-ghost rsa" data-ruse="' + it.id + '">设为使用</button>')

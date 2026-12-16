@@ -92,7 +92,7 @@ export function renderAutoBar() {
   bar.hidden = !S.auto;
   if (!S.auto) return;
   const n = visibleTotal(l.length);
-  $('#autoTxt').textContent = '已按简历自动筛选 · 命中 ' + n + ' 个岗位';
+  $('#autoTxt').textContent = '已按简历预填，可修改/清除 · 命中 ' + n + ' 个岗位';
   const parts = [];
   DIMS.forEach((d) => {
     selectedOf(d).forEach((v) => { parts.push(dimText(d, v)); });
@@ -134,6 +134,7 @@ export function setVisa(on) {
   const S = state.S;
   S.sponsor = on ? 'supported' : '';
   S.auto = false;
+  if (hooks.markPrefillTouched) hooks.markPrefillTouched();
   S.page = 1;
   syncVisaUI();
   if (window.LXR && window.LXR.filterJobs) applyServerFilters();
@@ -262,6 +263,7 @@ export function renderFilterBody() {
 export function toggleFilter(field, raw) {
   const S = state.S;
   S.auto = false;
+  if (hooks.markPrefillTouched) hooks.markPrefillTouched();
   if (field === 'loose') {
     S.loose = !S.loose;
     hooks.renderJobs();
@@ -326,6 +328,7 @@ export function clearFilters(keepQuery) {
   const S = state.S;
   DIMS.forEach((d) => { S[d.st] = d.multi ? [] : ''; });
   S.payMin = 0; S.payMax = 0; S.auto = false; S.countryLoose = false;
+  if (hooks.markPrefillTouched) hooks.markPrefillTouched();
   S.shown = 20; S.foldOpen = {};
   syncVisaUI();
   if (!keepQuery) { S.q = ''; const qi = $('#q'); if (qi) qi.value = ''; }

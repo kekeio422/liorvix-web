@@ -6,10 +6,9 @@ const PENDING_KEY = 'liorvix.pending_action.v1';
 const LAST_EMAIL_KEY = 'liorvix.auth.last-email.v1';
 const PENDING_TTL_MS = 15 * 60 * 1000;
 
-export const PROTECTED_VIEWS = new Set(['resume', 'match', 'ats', 'mock', 'pts', 'me']);
+export const PROTECTED_VIEWS = new Set(['resume', 'ats', 'mock', 'pts', 'me']);
 export const VIEW_AUTH_REASONS = {
   resume: '登录后即可上传、解析并管理你的个人简历',
-  match: '登录后即可基于简历画像进行 AI 智能选岗',
   ats: '登录后即可针对目标岗位进行 ATS 简历优化',
   mock: '登录后即可进入全真 AI 模拟面试与查看报告',
   pts: '登录后即可查看你的积分余额与消耗流水',
@@ -124,7 +123,7 @@ export function resumePendingAction(handlers) {
   if (action.type === 'save' && action.k && handlers.toggleSaved) { handlers.toggleSaved(action.k, action.id); toast('已登录，已为你自动收藏该岗位'); return true; }
   if (action.type === 'ats' && action.k && handlers.openAts) { handlers.openAts(action.k); return true; }
   if (action.type === 'mock' && action.k && handlers.openMock) { handlers.openMock(action.k); return true; }
-  if (action.type === 'match') { go('match'); if (handlers.startMatch) handlers.startMatch(); return true; }
+  if (action.type === 'recommendations') { go('jobs'); if (handlers.openRecommendations) handlers.openRecommendations(); return true; }
   if (action.type === 'resume') { go('resume'); return true; }
   if (action.type === 'view' && action.view) { go(action.view); return true; }
   if (action.type === 'jobs_more') { if (handlers.unlockJobs) handlers.unlockJobs(); toast('已登录，已为你解锁全部岗位'); return true; }

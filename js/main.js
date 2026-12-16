@@ -29,7 +29,10 @@ import { renderRes } from './resume.js';
 import {
   meData, applyBridgeProfile, paintMe, syncMeCard, saveParsedProfile, applyResumeFilters, initMe,
 } from './me.js';
-import { startMatch, renderMatch, renderMatchBalance } from './match.js';
+import {
+  maybeAutoPrefillFromResume, openRecommendations, markPrefillTouched,
+  resetPrefillRuntime, syncRecVisibility,
+} from './jobs-recommend.js';
 import { initEvents } from './events.js';
 import { initSelects } from './select.js';
 
@@ -51,11 +54,11 @@ hooks.renderPoints = renderPoints;
 hooks.renderFilterBody = renderFilterBody;
 hooks.closeFilters = closeFilters;
 hooks.renderQueue = renderQueue;
-hooks.renderMatch = renderMatch;
-hooks.renderMatchBalance = renderMatchBalance;
 hooks.renderRes = renderRes;
 hooks.jobsHash = jobsHash;
 hooks.renderJobs = renderJobs;
+hooks.markPrefillTouched = markPrefillTouched;
+hooks.syncRecVisibility = syncRecVisibility;
 hooks.startOpt = startOpt;
 hooks.openRunner = openRunner;
 hooks.renderAtsWorkspace = renderAtsView;
@@ -93,7 +96,7 @@ function resumeHandlers() {
       if (isDone('mock', k)) { go('mock'); openRunner('mock', k); }
       else openAsk('mock', k);
     },
-    startMatch: () => startMatch(),
+    openRecommendations: () => openRecommendations(),
     unlockJobs: () => {
       if (window.LXR && window.LXR.refreshJobs) {
         window.LXR.refreshJobs().then(() => renderJobs()).catch(() => {});
@@ -186,7 +189,9 @@ function refreshBridgeState(mode) {
     state.bridgeApplied.profile = applyBridgeProfile() || state.bridgeApplied.profile;
   }
   let resumeAutoTriggered = false;
-  if (shouldAutoResume()) {
+  if (lxr.resumesReady && !isGuestSession() && state.view === 'jobs') {
+    maybeAutoPrefillFromResume();
+  } else if (shouldAutoResume()) {
     resumeAutoApplied = true;
     resumeAutoTriggered = true;
     applyResumeFilters(meData(), true);
@@ -218,8 +223,6 @@ function refreshBridgeState(mode) {
   renderRes();
   if (state.view === 'ats') renderAtsView();
   if (state.view === 'mock') ensureMockSetupLoaded();
-  renderMatchBalance();
-  if (state.view === 'match') renderMatch();
   if (lxr.authMe && lxr.authMe.authenticated === false && PROTECTED_VIEWS.has(state.view)) {
     const blockedView = state.view;
     go('jobs');
@@ -247,6 +250,7 @@ function scheduleBridgeRefresh(mode) {
     if (name === 'lxr:auth' && ev && ev.detail && ev.detail.signedIn === false) {
       postAuthChecksDone = false;
       resumeAutoApplied = false;
+      resetPrefillRuntime();
       resetUserRuntimeState();
     }
     scheduleBridgeRefresh(name === 'lxr:jobs' ? 'jobs' : 'data');
@@ -281,6 +285,7 @@ initSet();
 
 const hv = location.hash.replace('#', '');
 if (hashLink) go('jobs');
+else if (hv === 'match') go('jobs');
 else if (hv && $('#v-' + hv)) go(hv);
 else {
   let savedView = '';

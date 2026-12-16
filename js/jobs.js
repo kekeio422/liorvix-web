@@ -451,19 +451,13 @@ export function renderJobs() {
       const keep = S.tab; S.tab = t; n = dedupe(jobFiltered()).length; S.tab = keep;
     }
     b.classList.toggle('on', t === S.tab);
-    b.innerHTML = (t === 'all' ? '推荐' : t === 'saved' ? '收藏' : '已优化') + ' <b>' + n + '</b>';
+    b.innerHTML = (t === 'all' ? '相关岗位' : t === 'saved' ? '收藏' : '已优化') + ' <b>' + n + '</b>';
   });
   renderFilterBar(total);
   renderAutoBar();
   saveFilters();
   renderMore(total, ordered.length, shown, totalMeta.unknown);
   const fc = $('#fCount'); if (fc) fc.textContent = total;
-  const smBtn = $('#sortMatch');
-  if (smBtn) {
-    smBtn.disabled = true;
-    smBtn.setAttribute('aria-disabled', 'true');
-    smBtn.title = '列表不再本地计算匹配分，请到「AI 选岗」查看服务端结果';
-  }
   $('#sortLabel').textContent = (SORTS.filter((s) => s.k === S.sort)[0] || { t: '推荐' }).t;
   const fr = deduped.filter((j) => j.fresh).length;
   $('#todayN').textContent = fr;
@@ -474,6 +468,7 @@ export function renderJobs() {
   hooks.renderFilterDock();
   const guestBar = $('#guestBar');
   if (guestBar) guestBar.hidden = !isGuestSession();
+  if (hooks.syncRecVisibility) hooks.syncRecVisibility();
 }
 
 function wireRowLogos(root) {
