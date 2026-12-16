@@ -9,7 +9,7 @@ import {
 } from './queue.js';
 import {
   openAsk, closeAsk, openDel, closeDel, confirmDel, doRemove,
-  onAskNow, onAskLater, openClear, closeClear, confirmClear,
+  onAskNow, onAskLater, openClear, closeClear, confirmClear, startMockJob,
 } from './queue-modals.js';
 import {
   jobFiltered, setVisa, syncRange, renderFilterBody, toggleFilter,
@@ -18,7 +18,8 @@ import {
 import { renderJobs, loadMoreJobs, toggleFold } from './jobs.js';
 import { getJobCtx, jdFocusables, openJob, closeJob, reloadJobDetail } from './detail.js';
 import {
-  getAtsOpt, startOpt, saveRealOpt, toggleChange, openRunner, cancelRealOpt, runAtsScore, exportCurrentAts,
+  getAtsOpt, startOpt, saveRealOpt, toggleChange, setModuleAcceptance, setCompareTab,
+  openRunner, cancelRealOpt, runAtsScore, exportCurrentAts,
 } from './ats.js';
 import { closeDirty, keepOrigOpt, requestExit, discardOpt } from './ats-exit.js';
 import { handleAtsWorkspaceClick } from './ats-workspace.js';
@@ -91,6 +92,17 @@ function handleMainClick(e) {
   if (e.target.closest('[data-ats-score]')) { runAtsScore(); return; }
   const atsExp = e.target.closest('[data-ats-export]');
   if (atsExp) { exportCurrentAts(atsExp.dataset.atsExport); return; }
+  const cvtTab = e.target.closest('[data-atsx-tab]');
+  if (cvtTab) {
+    setCompareTab(cvtTab.dataset.atsxTab);
+    return;
+  }
+  const cvmod = e.target.closest('[data-cvmod]');
+  if (cvmod) {
+    if (cvmod.disabled) return;
+    setModuleAcceptance(parseInt(cvmod.dataset.cvmod, 10), cvmod.dataset.cvmodmode);
+    return;
+  }
   const cvt = e.target.closest('[data-cvh]');
   if (cvt) { toggleChange(parseInt(cvt.dataset.cvh, 10)); return; }
   if (e.target.closest('[data-dvclose]')) { closeDirty(); return; }
@@ -165,7 +177,7 @@ function handleMainClick(e) {
     const mk = mck.dataset.mock;
     if (offJobs.has(mk) && !isDone('mock', mk)) { toast('该岗位已下线，不能再做 AI Mock'); return; }
     requireAuth({ type: 'mock', k: mk }, '登录后即可开始该岗位的 AI 模拟面试', () => {
-      if (isDone('mock', mk)) { go('mock'); openRunner('mock', mk); }
+      if (isDone('mock', mk)) { startMockJob(mk); }
       else openAsk('mock', mk);
     });
     return;
@@ -213,7 +225,7 @@ function handleMainClick(e) {
     const jdMockK = ctxM.k;
     closeJob();
     requireAuth({ type: 'mock', k: jdMockK }, '登录后即可开始该岗位的 AI 模拟面试', () => {
-      if (isDone('mock', jdMockK)) { go('mock'); openRunner('mock', jdMockK); }
+      if (isDone('mock', jdMockK)) { startMockJob(jdMockK); }
       else openAsk('mock', jdMockK);
     });
     return;
@@ -297,7 +309,7 @@ function handleMainClick(e) {
       if (isDone('ats', rk)) { go('ats'); openRunner('ats', rk); }
       else startOpt(rk);
     } else {
-      go('mock'); openRunner('mock', rk);
+      startMockJob(rk);
     }
     renderJobs();
     return;
@@ -322,7 +334,7 @@ function handleMainClick(e) {
   if (rr) {
     const rrT = rr.dataset.rerun, rrK = rr.dataset.k;
     if (offJobs.has(rrK)) { toast('该岗位已下线，不能再重跑'); return; }
-    if (rrT === 'mock') { go('mock'); openRunner('mock', rrK); return; }
+    if (rrT === 'mock') { startMockJob(rrK); return; }
     if (rrT === 'ats') {
       if (state.realAts[rrK]) { delete state.realAts[rrK]; lsSet(K_REAL_ATS, state.realAts); }
       const qa = qItemOf('ats', rrK); if (qa) qa.s = 'wait';
@@ -360,9 +372,13 @@ function handleMainClick(e) {
     return;
   }
   if (e.target.closest('#riSend')) { sendRealAnswer(); return; }
-  if (e.target.closest('[data-ri-commit]')) { commitVoiceAnswer(); return; }
+  if (e.target.closest('[data-ri-commit]')) { clickAskButton(); return; }
   if (e.target.closest('[data-ri-interrupt]')) { interruptInterviewer(); return; }
   if (e.target.closest('[data-ri-mute]')) { toggleMockMute(); return; }
+  if (e.target.closest('[data-ri-cam]')) { toggleInterviewCam(); return; }
+  if (e.target.closest('[data-ri-pause]')) { toggleInterviewPause(); return; }
+  if (e.target.closest('[data-ri-skip]')) { skipCurrentQuestion(); return; }
+  if (e.target.closest('[data-ri-chat]')) { toggleInterviewChat(); return; }
   if (e.target.closest('[data-ri-nextround]')) { nextGauntletRound(); return; }
   if (e.target.closest('[data-riend]')) { endRealInterview(); return; }
 
@@ -495,6 +511,15 @@ export function initEvents() {
     riBox.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); sendRealAnswer(); }
     });
+  }
+
+  // 「我要回答」支持按住说话：按下开录，松手（≥450ms）自动提交；短按则进入持续收音，再点一次提交。
+  const askBtn = $('#riVoiceCommit');
+  if (askBtn) {
+    askBtn.addEventListener('pointerdown', (e) => { if (e.button === 0 || e.pointerType !== 'mouse') pressAskButton(); });
+    askBtn.addEventListener('pointerup', () => releaseAskButton());
+    askBtn.addEventListener('pointercancel', () => releaseAskButton());
+    askBtn.addEventListener('pointerleave', () => releaseAskButton());
   }
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && getRealInterview()) closeRealInterview();

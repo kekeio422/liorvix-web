@@ -17,7 +17,7 @@
     document.documentElement.setAttribute('data-theme', t==='dark'?'dark':'light');
   })();
 </script>
-<link rel="stylesheet" href="/style.css?v=20261215-unsaved-dialog">
+<link rel="stylesheet" href="/style.css?v=20261216-mock-theme">
 </head>
 <body>
 
@@ -250,37 +250,45 @@
       </div>
 
       <div class="atsd-dash" id="atsDash">
-        <div class="atsd-col" id="atsDashL"></div>
+        <div class="atsd-col atsd-col-l" id="atsDashL"></div>
+        <!-- 目标来源 / 历史面板是 dash 的直接子项：诊断台时排在两栏下方整行，空状态时紧跟上传卡 -->
+        <div class="ats-ws" id="atsWorkspace" hidden></div>
         <div class="atsd-col atsd-col-r" id="atsDashR"></div>
+        <div class="atsd-col atsd-col-a" id="atsDashA" hidden></div>
       </div>
-
-      <div class="ats-ws" id="atsWorkspace" hidden></div>
 
       <div class="card runner" id="atsRunner" hidden></div>
     </section>
 
     <!-- AI Mock -->
     <section class="view" id="v-mock">
-      <div class="vhead">
-        <div>
-          <h1>AI Mock</h1>
-          <div class="sub">真实 AI 面试官按岗位与简历提问，结束后出报告</div>
+      <div class="ms-top">
+        <div class="ms-top-main">
+          <div class="ms-crumb">工作空间 <i>/</i> AI Mock</div>
+          <h1>AI Mock 面试台</h1>
+          <p class="ms-top-sub">全真视听 AI 模拟面试官 · 实时双工语音交互与视频自适应评估</p>
         </div>
-        <div class="vactions">
-          <span class="today">队列内 <b id="mockCnt">0</b> 份</span>
-          <button class="btn-ghost" id="mockClear">清除全部</button>
+        <div class="ms-status">
+          <span class="ms-st" id="mockQueuePill"><i></i>队列空闲 · 随时开始</span>
+          <span class="ms-st" id="mockDevicePill"><i></i>设备自检：待检测</span>
+          <span class="ms-st" id="mockCreditPill">剩余积分 —</span>
         </div>
       </div>
 
       <div id="mockSetup"></div>
-      <div class="card" id="mockBox">
-        <div class="tbar">
+      <div class="card ms-hist" id="mockBox">
+        <div class="ms-hist-head">
+          <h2>历史模拟记录回顾</h2>
+          <button class="ms-clear" id="mockClear" type="button">清除全部</button>
+        </div>
+        <div class="ms-hist-tools">
           <label class="search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input id="mockQ" type="search" placeholder="搜索已放入的岗位、公司或城市" autocomplete="off" />
           </label>
+          <span class="ms-tool-div" aria-hidden="true"></span>
+          <div class="qseg ms-seg" id="mockSeg"></div>
         </div>
-        <div class="qseg" id="mockSeg"></div>
         <div class="qscroll" id="mockScroll">
         <div id="mockList"></div>
         <div class="dsec" id="mockDsec" data-open="1" hidden>
@@ -304,13 +312,15 @@
           </button>
           <div class="dbody" id="mockOffBody"></div>
         </div>
-        <div class="empty" id="mockEmpty" hidden>
+        <div class="ms-reports" id="msReports" hidden></div>
+        <div class="ms-empty" id="mockEmpty" hidden>
           <div class="ic">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.2 3.2H7.4a2.2 2.2 0 0 0-2.2 2.2v13.2a2.2 2.2 0 0 0 2.2 2.2h9.2a2.2 2.2 0 0 0 2.2-2.2V8.6Z"/><path d="M14.2 3.2v5.4h4.6"/><path d="M9.2 12.6h5.6M9.2 16h3.6"/></svg>
+            <span class="ic-mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9.4" y="3.4" width="5.2" height="8.6" rx="2.6"/><path d="M6.8 11.2a5.2 5.2 0 0 0 10.4 0"/><path d="M12 16.4v3.2M9.6 19.6h4.8"/></svg></span>
           </div>
-          <h3>暂时还没有模拟面试的岗位</h3>
-          <p>在岗位搜索里点「AI Mock」，选「稍后优化」就会出现在这里。</p>
-          <button class="btn-lime" data-go="jobs">去看岗位</button>
+          <h3>暂无历史面试记录</h3>
+          <p>在「岗位搜索」中找到心仪岗位，点击「AI Mock」或「模拟岗位」，即可开始在这里。</p>
+          <button class="ms-empty-btn" data-go="jobs">去看看岗位 <span aria-hidden="true">→</span></button>
         </div>
         </div>
         <div class="qpg" id="mockPager" hidden></div>
@@ -803,54 +813,173 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"><i></i><span id="toastMsg"></span></div>
 
-<!-- ==================================================== 真实 AI 面试（SSE 流式对话 + 报告） -->
-<div class="mask" id="riMask">
-  <div class="ridlg" id="riDlg" role="dialog" aria-modal="true" aria-labelledby="riTitle">
-    <div class="ritop">
-      <span class="ribadge">REAL AI INTERVIEW</span>
-      <span class="ripill" id="riPill">连接中</span>
-      <button class="rix" type="button" data-riclose aria-label="关闭真实面试">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      </button>
-    </div>
-    <header class="rihead">
-      <div class="tile" id="riTile">V</div>
-      <div class="rimeta">
-        <b id="riTitle">Software Engineer</b>
-        <span id="riSub">公司 · 城市</span>
+<!-- ==================================================== 真实 AI 面试间（二级界面）
+     打开面试后进入：顶栏（岗位/轮次/连接/计时/退出）+ 主舞台（AI 官球体 + 字幕 + 摄像头 PiP）
+     + 右侧进程与评估面板 + 底部控制坞。报告仍挂在 #riRep 里（.ridlg.reported 时只留报告）。 -->
+<div class="mask rir-mask" id="riMask">
+  <div class="ridlg rir" id="riDlg" role="dialog" aria-modal="true" aria-labelledby="riTitle">
+
+    <header class="rir-top">
+      <div class="rir-brand">
+        <span class="rir-logo" id="riTile" aria-hidden="true">L</span>
+        <div class="rir-brandtx">
+          <div class="rir-brandline">
+            <b>Liorvix AI Mock · 全真视听面试</b>
+            <span class="ripill" id="riPill">连接中</span>
+          </div>
+          <div class="rir-brandsub">
+            <span id="riRoundPill">第 1/1 轮</span><i>·</i>
+            <span id="rirStageLine">综合能力考查</span>
+          </div>
+        </div>
+      </div>
+      <div class="rir-metabar">
+        <span class="rir-conn" id="rirConn"><i></i><span id="riVoicePill">实时双工语音</span></span>
+        <span class="rir-clock">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 9.4V13l2.4 1.5"/><path d="M9.4 3.2h5.2"/></svg>
+          <span>面试时长 <b id="rirTimer">00:00</b></span>
+          <em>建议 15:00</em>
+        </span>
+        <button class="rir-exit" type="button" data-riclose>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4.5H6.5A1.9 1.9 0 0 0 4.6 6.4v11.2a1.9 1.9 0 0 0 1.9 1.9h8"/><path d="M16.4 8.4 20 12l-3.6 3.6"/><path d="M10.4 12H20"/></svg>
+          退出面试
+        </button>
       </div>
     </header>
-    <div class="rishot">
-      <span id="riRoundPill">第 1/1 轮</span>
-      <span id="riVoicePill">实时双工语音</span>
-      <span id="riSession">会话未建立</span>
+
+    <div class="rir-subbar">
+      <span class="rir-k">当前岗位</span><b id="riTitle">—</b><b class="rir-company" id="riSub">—</b>
+      <i class="rir-sep" aria-hidden="true">·</i>
+      <span class="rir-k">面试简历</span><b id="rirResumeName">—</b>
+      <i class="rir-sep" aria-hidden="true">·</i>
+      <span class="rir-k" id="riSession">会话未建立</span>
     </div>
-    <div class="ri-stage-bar">
-      <div class="ri-asr-live" id="riAsrLive">正在初始化语音通道…</div>
-      <div class="ri-meter"><i id="riMicBar"></i></div>
-      <div class="ri-cam-wrap" id="riCamWrap" hidden>
-        <video id="riCamVideo" autoplay muted playsinline></video>
-        <span>本地预览</span>
+
+    <div class="rir-body">
+      <section class="rir-left">
+        <header class="rir-lefthead">
+          <h2>AI 面试官 · Liorvix AI-01 智能语音交互引擎</h2>
+          <button class="rir-chatbtn" type="button" data-ri-chat aria-expanded="false" aria-controls="rirChatDrawer">
+            对话记录 <b id="rirChatN">0</b>
+          </button>
+        </header>
+
+        <div class="rir-stage">
+          <div class="rir-stagebar">
+            <span class="rir-core">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.8" width="6" height="10.4" rx="3"/><path d="M6 11.2a6 6 0 0 0 12 0"/><path d="M12 17.2v3.4M9 20.6h6"/></svg>
+              AI 面试核心 · Liorvix AI-01（智能声控评估）
+            </span>
+            <span class="rir-tech">
+              <b><i></i>AI AGENT ACTIVE · VOICE INTERACTION</b>
+              <em>SPEECH SYNTHESIS: <span id="rirTtsState">ON</span> · 双工实时采音</em>
+            </span>
+          </div>
+
+          <div class="rir-canvas">
+            <div class="rir-orb" aria-hidden="true">
+              <span class="rir-globe"></span>
+              <span class="rir-ring r1"></span>
+              <span class="rir-ring r2"></span>
+              <span class="rir-ring r3"></span>
+              <svg class="rir-wave" viewBox="0 0 900 120" preserveAspectRatio="none">
+                <path class="w1" d="M0 60Q22 50 44 60Q66 70 88 60Q110 50 132 60Q154 70 176 60Q198 50 220 60Q242 70 264 60Q286 50 308 60Q330 70 352 60Q374 50 396 60Q418 70 440 60Q462 50 484 60Q506 70 528 60Q550 50 572 60Q594 70 616 60Q638 50 660 60Q682 70 704 60Q726 50 748 60Q770 70 792 60Q814 50 836 60Q858 70 880 60Q900 54 900 60"/>
+                <path class="w2" d="M0 60Q20 40 40 60Q60 80 80 60Q100 40 120 60Q140 80 160 60Q180 40 200 60Q220 80 240 60Q260 40 280 60Q300 80 320 60Q340 40 360 60Q380 80 400 60Q420 40 440 60Q460 80 480 60Q500 40 520 60Q540 80 560 60Q580 40 600 60Q620 80 640 60Q660 40 680 60Q700 80 720 60Q740 40 760 60Q780 80 800 60Q820 40 840 60Q860 80 880 60Q900 46 900 60"/>
+                <path class="w3" d="M0 60Q14 26 28 60Q42 94 56 60Q70 26 84 60Q98 94 112 60Q126 26 140 60Q154 94 168 60Q182 26 196 60Q210 94 224 60Q238 26 252 60Q266 94 280 60Q294 26 308 60Q322 94 336 60Q350 26 364 60Q378 94 392 60Q406 26 420 60Q434 94 448 60Q462 26 476 60Q490 94 504 60Q518 26 532 60Q546 94 560 60Q574 26 588 60Q602 94 616 60Q630 26 644 60Q658 94 672 60Q686 26 700 60Q714 94 728 60Q742 26 756 60Q770 94 784 60Q798 26 812 60Q826 94 840 60Q854 26 868 60Q882 88 900 62"/>
+              </svg>
+              <span class="rir-db"><em>-dB</em><em>-dB</em><em>-dB</em><em>-dB</em><em>%</em></span>
+            </div>
+
+            <div class="rir-cam" id="riCamWrap" hidden>
+              <video id="riCamVideo" autoplay muted playsinline></video>
+              <span class="rir-camdot" aria-hidden="true"></span>
+              <span class="rir-camtag">摄像头开启</span>
+              <span class="rir-camfoot">您 (Candidate) · 音频已开启</span>
+            </div>
+
+            <div class="rir-transcript" id="riQBox">
+              <span class="rir-who">Liorvix AI-01</span>
+              <p id="riQ">正在联系面试官…</p>
+              <p class="rir-live" id="riAsrLive">正在初始化语音通道…</p>
+            </div>
+
+            <div class="rir-drawer" id="rirChatDrawer" hidden>
+              <div class="richat" id="riChat" role="log" aria-live="polite" aria-label="面试对话"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ristatus" id="riStatus" role="status" aria-live="polite">正在建立会话…</div>
+      </section>
+
+      <aside class="rir-right" aria-label="面试进程与评估">
+        <h2>面试进程与评估</h2>
+        <div class="rir-prog">
+        <div class="rir-progtop"><span>面试进度</span><b id="rirPct">0%</b></div>
+        <div class="rir-progbar"><i id="rirProgFill" style="width:0%"></i></div>
+        <p class="rir-prognote" id="rirProgNote">第 1/1 轮 · 已回答 0 题</p>
+        <ol class="rir-rounds" id="rirRounds"></ol>
+        </div>
+        <section class="rir-sec">
+          <h3>当前考察维度</h3>
+          <ul class="rir-dims" id="rirDims"></ul>
+        </section>
+        <section class="rir-sec">
+          <h3>简历关键提取</h3>
+          <div class="rir-tags" id="rirTags"></div>
+        </section>
+        <section class="rir-sec">
+          <h3>AI 面试官状态</h3>
+          <p class="rir-agent"><span id="rirAgent">正在连接…</span><i class="rir-agentwave" aria-hidden="true"><b></b><b></b><b></b><b></b></i></p>
+        </section>
+        <section class="rir-sec rir-tipsec">
+          <h3>实时贴士</h3>
+          <p class="rir-tip" id="rirTip">准备一个 90 秒的自我介绍：背景 → 一个项目 → 与岗位的匹配点。</p>
+        </section>
+        <section class="rir-sec rir-cfgsec">
+          <h3>本场配置</h3>
+          <p class="rir-cfg" id="rirConfig">—</p>
+        </section>
+      </aside>
+    </div>
+
+    <div class="rir-dock">
+      <div class="rir-dockbtns">
+        <button class="rir-btn" type="button" data-ri-mute id="riMuteBtn" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.8" width="6" height="10.4" rx="3"/><path d="M6 11.2a6 6 0 0 0 12 0"/><path d="M12 17.2v3.4M9 20.6h6"/></svg>
+          <span>静音</span>
+        </button>
+        <button class="rir-btn" type="button" data-ri-cam id="rirCamBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.2" y="6.4" width="12.2" height="11.2" rx="2.4"/><path d="m15.4 11.2 5-2.8v7.2l-5-2.8Z"/></svg>
+          <span id="rirCamLabel">开启摄像头</span>
+        </button>
+        <button class="rir-btn" type="button" data-ri-pause id="rirPauseBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 5.4v13.2M15 5.4v13.2"/></svg>
+          <span id="rirPauseLabel">暂停面试</span>
+        </button>
+        <button class="rir-btn" type="button" data-ri-skip id="rirSkipBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5.6l8 6.4-8 6.4Z"/><path d="M18 5.4v13.2"/></svg>
+          <span>跳过此问</span>
+        </button>
+        <button class="rir-ask" type="button" data-ri-commit id="riVoiceCommit" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.8" width="6" height="10.4" rx="3"/><path d="M6 11.2a6 6 0 0 0 12 0"/><path d="M12 17.2v3.4M9 20.6h6"/></svg>
+          <span id="rirAskLabel">我要回答（按住或点击开始发言）</span>
+        </button>
+        <button class="rir-btn rir-next" type="button" data-ri-nextround id="riNextRound" hidden>进入下一轮</button>
+        <button class="rir-btn rir-interrupt" type="button" data-ri-interrupt id="riInterrupt" hidden>打断面试官</button>
+        <button class="rir-btn rir-endbtn" type="button" data-riend id="riEnd">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6 17.6 17.4 4.8l1.8 1.8L6.4 19.4Z"/><path d="M14.4 4.2h5.4v5.4"/><path d="M12.6 15.4l3.6 3.6"/></svg>
+          <span>结束面试并生成报告</span>
+        </button>
+        <span class="rir-mic" aria-hidden="true"><i id="riMicBar"></i></span>
+      </div>
+      <div class="rir-answerrow">
+        <textarea id="riText" rows="1" placeholder="也可以打字作答…" aria-label="文字作答"></textarea>
+        <button class="rir-send" type="button" id="riSend" disabled>发送</button>
+        <span class="rihint" id="riHint">支持随时打断 · 实时字幕同步</span>
       </div>
     </div>
-    <div class="richat" id="riChat" role="log" aria-live="polite" aria-label="面试对话"></div>
-    <div class="riq" id="riQBox">
-      <span class="riqlabel">当前问题</span>
-      <p id="riQ">正在联系面试官…</p>
-    </div>
-    <div class="rianswer" id="riAnsBox">
-      <textarea id="riText" rows="2" placeholder="直接语音回答，或在此补充/修改文字后发送…（Ctrl + Enter）" aria-label="你的回答"></textarea>
-      <div class="ribtns">
-        <span class="rihint" id="riHint">支持随时打断 · 实时字幕 80ms 同步</span>
-        <button class="btn-ghost" type="button" data-ri-interrupt id="riInterrupt" hidden>打断面试官</button>
-        <button class="btn-ghost" type="button" data-ri-mute id="riMuteBtn" disabled>静音</button>
-        <button class="btn-lime" type="button" data-ri-commit id="riVoiceCommit" disabled>提交语音回答</button>
-        <button class="btn-lime" type="button" data-ri-nextround id="riNextRound" hidden>进入下一轮</button>
-        <button class="btn-ghost" type="button" data-riend id="riEnd">结束面试</button>
-        <button class="btn-dark" type="button" id="riSend" disabled>发送文字</button>
-      </div>
-    </div>
-    <div class="ristatus" id="riStatus" role="status" aria-live="polite">正在建立会话…</div>
+
     <div class="rirep" id="riRep" hidden></div>
   </div>
 </div>

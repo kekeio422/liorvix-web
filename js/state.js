@@ -167,6 +167,7 @@ export const hooks = {
   openRunner: () => {},
   renderAtsWorkspace: () => {},
   renderAtsDiag: () => {},
+  renderAtsRunner: () => {},
   startCustomOpt: () => false,
   openHistoryOpt: () => {},
   renderMockEntry: () => {},

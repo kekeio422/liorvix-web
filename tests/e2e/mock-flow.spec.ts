@@ -157,7 +157,7 @@ test('AI Mock 备场与全真语音面试闭环：企业基因预览 -> 拒权�
   await page.goto(`http://127.0.0.1:${webPort}/app#mock`);
   await settle(page);
 
-  await expect(page.locator('#mockSetup .ms-dna')).toContainText('重视高并发工程落地');
+  await expect(page.locator('#mockSetup .ms-hint')).toContainText('重视高并发工程落地');
   await expect(page.locator('[data-mock-start-configured]')).toBeDisabled();
 
   // Mic denied blocks start with explicit warning
@@ -168,7 +168,7 @@ test('AI Mock 备场与全真语音面试闭环：企业基因预览 -> 拒权�
   // Allow mic & pass preflight
   await page.evaluate(() => { (window as any).__mockAllowMic = true; });
   await page.click('[data-mock-mic-test]');
-  await expect(page.locator('.ms-pill')).toContainText('设备就绪');
+  await expect(page.locator('#mockDevicePill')).toContainText('设备自检：良好');
   await expect(page.locator('[data-mock-start-configured]')).toBeEnabled();
 
   // Enter room & receive opening question
@@ -224,12 +224,158 @@ test('历史全真面试报告回看：从服务端列表加载完整 SVG 雷达
   await page.goto(`http://127.0.0.1:${webPort}/app#mock`);
   await settle(page);
 
-  await expect(page.locator('.ms-hist-row')).toContainText('Northwind Cloud');
+  await expect(page.locator('.ms-rep-row')).toContainText('Northwind Cloud');
   await page.click('[data-mock-history-id="901"]');
   await expect(page.locator('#riMask')).toHaveClass(/\bon\b/);
   await expect(page.locator('#riRep .ri-radar-svg')).toBeVisible();
   await expect(page.locator('#riRep')).toContainText('结构清晰、指标意识强');
   await expect(page.locator('.ri-tr-details')).toContainText('展开完整对话记录（2 条）');
+
+  await expectCleanConsole(diagnostics);
+});
+
+test('面试间二级界面：顶栏进程/考察维度/暂停与跳过/对话抽屉，1440+390 无横向溢出', async ({ page, diagnostics }) => {
+  let timeoutCalls = 0;
+
+  await seedSession(page);
+  await seedMediaMock(page);
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user: { id: 'u-mock', email: 'david@university.edu', displayName: 'David', avatarUrl: null, preferredRegion: 'us' },
+        hasResume: true,
+        onboardingCompleted: true,
+      },
+    }));
+  await page.route('**/api/resume', (route) => route.fulfill({ json: { resumes: [confirmedResume] } }));
+  await page.route('**/api/interview/chat', async (route) => {
+    const body = route.request().postDataJSON() || {};
+    if (body.timeout) {
+      timeoutCalls += 1;
+      await route.fulfill({
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+        body: sseResponse([
+          { type: 'turn.started', round: 1, interviewer: { name: 'Tech Lead' }, revision: 2 },
+          { type: 'interviewer.delta', content: '如果 QPS 再翻三倍，你的缓存方案先从哪里崩？' },
+          { type: 'turn.completed', revision: 2 },
+        ]),
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+      body: sseResponse([
+        { type: 'session.ready', sessionId: 501, revision: 1 },
+        { type: 'turn.started', round: 1, interviewer: { name: 'Tech Lead' }, revision: 1 },
+        { type: 'interviewer.delta', content: '聊聊你在长文本微调里怎么优化注意力机制与显存限制。' },
+        { type: 'turn.completed', revision: 1 },
+      ]),
+    });
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`http://127.0.0.1:${webPort}/app#mock`);
+  await settle(page);
+  await page.evaluate(() => { (window as any).__mockAllowMic = true; });
+  await page.click('[data-mock-mic-test]');
+  await expect(page.locator('#mockDevicePill')).toContainText('设备自检：良好');
+  await page.click('[data-mock-start-configured]');
+  await expect(page.locator('#riMask')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#riQ')).toContainText('注意力机制');
+
+  // 二级界面骨架：顶栏（岗位/简历/计时/连接）+ 右侧进程 + 控制坞
+  await expect(page.locator('#riTitle')).toContainText('Machine Learning Engineer');
+  await expect(page.locator('#rirResumeName')).toContainText('Mock_Ready_Resume.pdf');
+  await expect(page.locator('#rirTimer')).toHaveText(/^\d{2}:\d{2}$/);
+  await expect(page.locator('#riVoicePill')).toContainText('实时连接');
+  await expect(page.locator('#rirRounds li')).toHaveCount(1);
+  await expect(page.locator('#rirPct')).toHaveText('0%');
+  await expect(page.locator('#rirDims li')).toHaveCount(3);
+  await expect(page.locator('#rirTags')).toContainText('Backend Engineer');
+  await expect(page.locator('#rirAgent')).toContainText(/等待你的回答|正在听你作答/);
+  await expect(page.locator('#rirConfig')).toContainText('单轮专项');
+  await expect(page.locator('#riNextRound')).toBeHidden();
+  await expect(page.locator('#riInterrupt')).toBeHidden();
+
+  // 暂停：计时冻结、作答入口禁用、状态与文案同步；继续后恢复
+  await page.click('[data-ri-pause]');
+  await expect(page.locator('#rirPauseLabel')).toHaveText('继续面试');
+  await expect(page.locator('#rirAgent')).toContainText('面试已暂停');
+  await expect(page.locator('#riVoicePill')).toContainText('已暂停');
+  await expect(page.locator('#riSend')).toBeDisabled();
+  const frozenA = await page.locator('#rirTimer').textContent();
+  await page.waitForTimeout(1500);
+  await expect(page.locator('#rirTimer')).toHaveText(frozenA || '');
+  await page.click('[data-ri-pause]');
+  await expect(page.locator('#rirPauseLabel')).toHaveText('暂停面试');
+  await expect(page.locator('#riSend')).toBeEnabled();
+
+  // 跳过此问：走 /api/interview/chat 的 timeout 推进，而不是本地假装换题
+  await page.click('[data-ri-skip]');
+  await expect(page.locator('#riQ')).toContainText('QPS');
+  expect(timeoutCalls).toBe(1);
+  await expect(page.locator('#rirChatN')).toHaveText(/^[1-9]\d*$/);
+
+  // 对话记录抽屉开合
+  await page.click('[data-ri-chat]');
+  await expect(page.locator('#rirChatDrawer')).toBeVisible();
+  await page.click('[data-ri-chat]');
+  await expect(page.locator('#rirChatDrawer')).toBeHidden();
+
+  const deskOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(deskOverflow).toBeLessThanOrEqual(1);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await settle(page);
+  const mobOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(mobOverflow).toBeLessThanOrEqual(1);
+  await expect(page.locator('#rirPct')).toBeVisible();
+
+  await expectCleanConsole(diagnostics);
+});
+
+test('Mock 统一入口：队列「开始模拟」落到面试台并预选该岗位，不再弹老的 runner 卡片', async ({ page, diagnostics }) => {
+  await seedSession(page);
+  await seedMediaMock(page);
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user: { id: 'u-mock', email: 'david@university.edu', displayName: 'David', avatarUrl: null, preferredRegion: 'us' },
+        hasResume: true,
+        onboardingCompleted: true,
+      },
+    }));
+  await page.route('**/api/resume', (route) => route.fulfill({ json: { resumes: [confirmedResume] } }));
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`http://127.0.0.1:${webPort}/app#jobs`);
+  await settle(page);
+
+  // 收藏一个岗位 → 同时进入 Mock 队列
+  const card = page.locator('#rows .job').first();
+  const jobTitle = (await card.locator('.jt').first().textContent()) || '';
+  await card.locator('[data-save]').click();
+  await expect(page.locator('#rows .job [data-save].on').first()).toBeVisible();
+
+  await page.goto(`http://127.0.0.1:${webPort}/app#mock`);
+  await settle(page);
+  const runBtn = page.locator('#mockList [data-run="mock"]').first();
+  await expect(runBtn).toBeVisible();
+  await runBtn.click();
+  await settle(page);
+
+  // 落到新面试台：老 runner 卡片保持隐藏，岗位已被预选
+  await expect(page.locator('#mockRunner')).toBeHidden();
+  await expect(page.locator('#mockSetup')).toBeVisible();
+  // 目标岗位下拉是自绘 listbox：隐藏 input 存值，可见文案在 combobox 上
+  await expect(page.locator('#msJobSel')).toHaveValue(/\d+/);
+  await expect(page.getByRole('combobox', { name: /选择目标岗位/ }))
+    .toContainText(jobTitle.trim().slice(0, 12));
+  await expect(page.locator('[data-mock-start-configured]')).toBeVisible();
 
   await expectCleanConsole(diagnostics);
 });

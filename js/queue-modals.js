@@ -67,9 +67,19 @@ export function onAskNow() {
   const type = askCtx.type, k = askCtx.k;
   closeAsk();
   if (type === 'ats') { hooks.startOpt(k); return; }
-  go('mock');
-  hooks.openRunner('mock', k);
+  startMockJob(k);
   hooks.renderJobs();
+}
+
+/**
+ * Mock 的唯一入口：进面试台并把该岗位预选好（设备自检仍是硬门槛）。
+ * 只有面试台不可用时才回退到老的 runner 卡片，避免两套开始面试的体验并存。
+ */
+export function startMockJob(k) {
+  go('mock');
+  if (typeof hooks.selectMockJob === 'function' && hooks.selectMockJob(k)) return true;
+  hooks.openRunner('mock', k);
+  return false;
 }
 
 export function onAskLater() {

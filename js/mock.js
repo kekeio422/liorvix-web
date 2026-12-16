@@ -9,6 +9,7 @@ import { refreshMockHistory, stopPreflightMedia } from './mock-setup.js';
 
 let ri = null;
 let riSeq = 0;
+let roomTimer = 0;
 
 export function getRealInterview() { return ri; }
 function riAlive(run) { return !!ri && !!run && ri.id === run.id && !run.closed; }
@@ -19,6 +20,177 @@ function riHint(t) { const el = $('#riHint'); if (el) el.textContent = t; }
 function riQuestion(t) { const el = $('#riQ'); if (el) el.textContent = t || '正在联系面试官…'; }
 function riScroll() { const b = $('#riChat'); if (b) b.scrollTop = b.scrollHeight; }
 function riSetStatusSafe(run, text, tone) { if (riAlive(run)) riStatus(text, tone); }
+
+/* ---------------------------------------------------------------- 面试间（二级界面）静态文案 */
+
+const TYPE_LABEL = { mixed: '综合能力考查', technical: '技术深挖', behavioral: '行为面（BQ）', hr: 'HR 终面' };
+const DIM_PRESET = {
+  mixed: [['结构化表达', 'Structure'], ['项目实证', 'Evidence'], ['岗位匹配', 'Fit']],
+  technical: [['技术深度', 'Depth'], ['系统设计', 'Architecture'], ['工程实践', 'Optimization']],
+  behavioral: [['行为结构', 'STAR'], ['协作影响', 'Impact'], ['复盘反思', 'Reflection']],
+  hr: [['动机匹配', 'Motivation'], ['稳定性', 'Stability'], ['沟通表达', 'Communication']],
+};
+const REGION_LABEL = { us: '美国', uk: '英国', sg: '新加坡', cn: '国内', ca: '加拿大', au: '澳洲', hk: '香港' };
+
+function fmtClock(ms) {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  return ('0' + Math.floor(sec / 60)).slice(-2) + ':' + ('0' + (sec % 60)).slice(-2);
+}
+
+function roomElapsed(run) {
+  return (run.elapsedBase || 0) + (run.timerResumedAt ? Date.now() - run.timerResumedAt : 0);
+}
+
+function paintRoomClock(run) {
+  const el = $('#rirTimer');
+  if (el) el.textContent = fmtClock(roomElapsed(run));
+}
+
+function startRoomClock(run) {
+  stopRoomClock();
+  run.elapsedBase = 0;
+  run.timerResumedAt = Date.now();
+  paintRoomClock(run);
+  roomTimer = window.setInterval(() => { if (ri && !ri.closed && !ri.paused) paintRoomClock(ri); }, 1000);
+}
+
+function stopRoomClock() {
+  if (roomTimer) { window.clearInterval(roomTimer); roomTimer = 0; }
+}
+
+function resumeLabelOf(run) {
+  const items = (window.LXR && Array.isArray(window.LXR.resumeItems)) ? window.LXR.resumeItems : [];
+  const hit = items.find((it) => it && String(it.realId) === String(run.resumeId));
+  if (hit) return hit.name || hit.file_name || ('简历 #' + run.resumeId);
+  return run.resumeName || ('简历 #' + run.resumeId);
+}
+
+function focusDimsOf(run) {
+  const dna = Array.isArray(run.focusAreas) ? run.focusAreas.filter(Boolean) : [];
+  if (dna.length) return dna.slice(0, 4).map((name) => ({ name: String(name), hint: '' }));
+  const preset = DIM_PRESET[run.interviewType] || DIM_PRESET.mixed;
+  return preset.map(([name, hint]) => ({ name, hint }));
+}
+
+function resumeTagsOf(run) {
+  const items = (window.LXR && Array.isArray(window.LXR.resumeItems)) ? window.LXR.resumeItems : [];
+  const hit = items.find((it) => it && String(it.realId) === String(run.resumeId));
+  const tags = [];
+  const match = (hit && hit.match) || {};
+  (Array.isArray(match.roles) ? match.roles : []).slice(0, 2).forEach((r) => { if (r) tags.push(String(r)); });
+  const regions = (Array.isArray(match.regions) ? match.regions : []).slice(0, 2)
+    .map((code) => REGION_LABEL[String(code || '').toLowerCase()] || String(code || ''))
+    .filter(Boolean);
+  if (regions.length) tags.push(regions.join(' / '));
+  return tags;
+}
+
+function roomAgentText(run) {
+  if (run.paused) return '面试已暂停';
+  if (run.summaryRequested) return '正在生成评估报告…';
+  if (run.completed || run.ended) return '面试已结束';
+  if (!run.sessionId) return '正在连接 AI 面试官…';
+  if (run.speaking) return '正在提问中…';
+  if (run.busy) return '正在分析你的回答…';
+  if (run.ready) return run.listening ? '正在听你作答…' : '等待你的回答…';
+  return '正在准备下一个问题…';
+}
+
+function roomTipText(run) {
+  if (run.paused) return '已暂停：计时停止、麦克风不再上传。点「继续面试」回到刚才那一题。';
+  if (run.summaryRequested) return '报告生成中：可以先去积分页看看本场消耗，报告出来会直接跳到评估页。';
+  if (run.completed || run.ended) return '面试已结束：报告里的六维雷达和复盘建议，建议针对最低的两项各补练 1 题。';
+  if (!run.sessionId) return '正在建立全真会话：首次进入需要几秒，麦克风与语音通道会同时初始化。';
+  if (run.speaking) return '面试官正在读题：想补充可以直接点「打断面试官」，或等读完再答。';
+  if (run.busy) return '回答已提交：补充量化指标（时延、成本、准确率）能让追问更聚焦在你的强项。';
+  if (run.listening) return '正在收音：说完后点「提交语音回答」，或按 Ctrl + Enter 用文字发送。';
+  if (run.ready) return '建议先给结论，再用一个项目举证，最后说清取舍与结果——结构清晰比细节多更得分。';
+  return '准备一个 90 秒自我介绍：背景 → 一个项目 → 与岗位的匹配点。';
+}
+
+function roomProgress(run) {
+  const total = Math.max(1, Number(run.totalRounds) || 1);
+  if (run.completed || run.ended || run.summaryRequested) return 100;
+  const round = Math.min(Math.max(1, Number(run.currentRound) || 1), total);
+  const within = run.answeredInRound ? 0.5 : 0;
+  return Math.max(0, Math.min(100, Math.round(((round - 1 + within) / total) * 100)));
+}
+
+function paintRoomRounds(run) {
+  const box = $('#rirRounds');
+  if (!box) return;
+  const total = Math.max(1, Number(run.totalRounds) || 1);
+  const round = Math.min(Math.max(1, Number(run.currentRound) || 1), total);
+  const finished = Boolean(run.completed || run.ended || run.summaryRequested);
+  const rows = [];
+  for (let i = 1; i <= total; i += 1) {
+    const who = run.roundNames && run.roundNames[i] ? String(run.roundNames[i]) : '';
+    const label = total === 1 ? (TYPE_LABEL[run.interviewType] || '单轮专项面试')
+      : ('第 ' + i + ' 轮' + (who ? ' · ' + who : ''));
+    const done = finished || i < round;
+    const on = !done && i === round;
+    let st = '待开始';
+    if (done) st = '已完成';
+    else if (on) st = run.speaking ? '正在提问' : run.ready ? '等待作答' : run.paused ? '已暂停' : '进行中';
+    rows.push('<li class="' + (done ? 'done' : on ? 'on' : '') + '"><span class="n">' + i + '.</span>'
+      + '<b>' + esc(label) + '</b><span class="st">' + esc(st) + '</span></li>');
+  }
+  box.innerHTML = rows.join('');
+}
+
+function paintRoomStatic(run) {
+  const roundLine = $('#rirStageLine');
+  if (roundLine) roundLine.textContent = TYPE_LABEL[run.interviewType] || '综合能力考查';
+  const resumeEl = $('#rirResumeName');
+  if (resumeEl) resumeEl.textContent = resumeLabelOf(run);
+  const cfgEl = $('#rirConfig');
+  if (cfgEl) {
+    cfgEl.textContent = [
+      run.mode === 'gauntlet' ? (Math.max(2, Number(run.totalRounds) || 2) + ' 轮 Gauntlet') : '单轮专项',
+      run.language === 'en' ? 'English' : '中文（普通话）',
+      TYPE_LABEL[run.interviewType] || '综合能力考查',
+    ].join(' · ');
+  }
+  const dims = $('#rirDims');
+  if (dims) {
+    dims.innerHTML = focusDimsOf(run).map((d) => (
+      '<li><b>' + esc(d.name) + '</b>' + (d.hint ? '<em>（' + esc(d.hint) + '）</em>' : '') + '</li>'
+    )).join('');
+  }
+  const tags = $('#rirTags');
+  if (tags) {
+    const list = resumeTagsOf(run);
+    tags.innerHTML = list.length
+      ? list.map((t) => '<span>' + esc(t) + '</span>').join('')
+      : '<span class="rir-tagempty">简历画像未提供意向岗位/地区</span>';
+  }
+}
+
+function paintRoom(run) {
+  if (!run) return;
+  const pct = roomProgress(run);
+  const pctEl = $('#rirPct'); if (pctEl) pctEl.textContent = pct + '%';
+  const fill = $('#rirProgFill'); if (fill) fill.style.width = pct + '%';
+  const noteEl = $('#rirProgNote');
+  if (noteEl) {
+    const total = Math.max(1, Number(run.totalRounds) || 1);
+    const round = Math.min(Math.max(1, Number(run.currentRound) || 1), total);
+    const answered = (Array.isArray(run.messages) ? run.messages : [])
+      .filter((m) => m && (m.role === 'candidate' || m.role === 'user')).length;
+    noteEl.textContent = '第 ' + round + '/' + total + ' 轮 · 已回答 ' + answered + ' 题';
+  }
+  paintRoomRounds(run);
+  const agent = $('#rirAgent'); if (agent) agent.textContent = roomAgentText(run);
+  const agentRow = agent && agent.parentElement ? agent.parentElement : null;
+  if (agentRow) agentRow.classList.toggle('paused', Boolean(run.paused));
+  const tip = $('#rirTip'); if (tip) tip.textContent = roomTipText(run);
+  const tts = $('#rirTtsState');
+  if (tts) tts.textContent = run.speaking ? 'SPEAKING' : run.audioReady ? 'ON' : 'OFF';
+  const chatN = $('#rirChatN');
+  const chat = $('#riChat');
+  if (chatN && chat) chatN.textContent = String(chat.children.length);
+  paintRoomClock(run);
+}
 
 function riMsg(role, text, who) {
   const box = $('#riChat'); if (!box) return null;
@@ -37,7 +209,7 @@ function riSync() {
   if (!ri) return;
   const run = ri;
   const active = !run.ended && !run.completed && !run.summaryRequested && !!run.sessionId;
-  const canAnswer = !!(run.ready && !run.busy && active && !run.awaitingNextRound);
+  const canAnswer = !!(run.ready && !run.busy && active && !run.awaitingNextRound && !run.paused);
   const send = $('#riSend'), text = $('#riText'), end = $('#riEnd');
   const commit = $('#riVoiceCommit'), intr = $('#riInterrupt'), mute = $('#riMuteBtn'), nxt = $('#riNextRound');
   if (send) send.disabled = !canAnswer;
@@ -49,8 +221,50 @@ function riSync() {
   if (nxt) nxt.hidden = !run.awaitingNextRound;
   const rndEl = $('#riRoundPill');
   if (rndEl) rndEl.textContent = '第 ' + (run.currentRound || 1) + '/' + (run.totalRounds || 1) + ' 轮';
+
   const modeEl = $('#riVoicePill');
-  if (modeEl) modeEl.textContent = run.audioReady ? (run.voiceMode === 'asr_fallback' ? '标准语音降级' : '实时双工语音') : '文字模式';
+  if (modeEl) {
+    modeEl.textContent = !run.sessionId ? '正在建立会话'
+      : run.paused ? '实时连接 · 已暂停'
+        : run.audioReady ? '实时连接 · ' + (run.voiceMode === 'asr_fallback' ? '标准语音' : '双工语音')
+          : '实时连接 · 文字模式';
+  }
+  const conn = $('#rirConn');
+  if (conn) {
+    conn.classList.toggle('wait', !run.sessionId || Boolean(run.paused));
+    conn.classList.toggle('err', Boolean(run.error));
+  }
+
+  const skip = $('#rirSkipBtn');
+  if (skip) skip.disabled = !(canAnswer && run.sessionId);
+
+  const pauseBtn = $('#rirPauseBtn');
+  if (pauseBtn) {
+    pauseBtn.classList.toggle('on', Boolean(run.paused));
+    pauseBtn.setAttribute('aria-pressed', run.paused ? 'true' : 'false');
+    const label = $('#rirPauseLabel');
+    if (label) label.textContent = run.paused ? '继续面试' : '暂停面试';
+  }
+
+  const camBtn = $('#rirCamBtn');
+  if (camBtn) {
+    const label = $('#rirCamLabel');
+    if (label) label.textContent = run.camOn ? '关闭摄像头' : '开启摄像头';
+    camBtn.classList.toggle('on', Boolean(run.camOn));
+    camBtn.setAttribute('aria-pressed', run.camOn ? 'true' : 'false');
+  }
+
+  if (commit) {
+    commit.classList.toggle('listening', Boolean(run.listening));
+    const askLabel = $('#rirAskLabel');
+    if (askLabel) {
+      askLabel.textContent = !run.audioReady ? '语音通道未就绪 · 可文字作答'
+        : run.listening ? '回答中 · 点此提交语音回答'
+          : '我要回答（按住或点击开始发言）';
+    }
+  }
+
+  paintRoom(run);
 }
 
 function updateLiveSubtitle(confirmed, draft) {
@@ -98,7 +312,12 @@ function maybeInitRoomAudio(run) {
   run.audioInited = true;
   if (run.camEnabled) {
     const vid = $('#riCamVideo'), wrap = $('#riCamWrap');
-    run.audio.startCamera(vid).then((ok) => { if (wrap) wrap.hidden = !ok; }).catch(() => { if (wrap) wrap.hidden = true; });
+    run.audio.startCamera(vid).then((ok) => {
+      if (!riAlive(run)) return;
+      run.camOn = Boolean(ok);
+      if (wrap) wrap.hidden = !ok;
+      riSync();
+    }).catch(() => { if (wrap) wrap.hidden = true; });
   }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { run.audioReady = false; riSync(); return; }
   run.audio.initAsr({ sid: run.sessionId, lang: run.language || 'zh' }).then((mode) => {
@@ -122,6 +341,9 @@ function riOnEvent(run, ev) {
     if (ev.round) run.currentRound = Number(ev.round);
     run.interviewer = ev.interviewer || {};
     run.interviewerName = run.interviewer.name ? String(run.interviewer.name) : '面试官';
+    run.roundNames = run.roundNames || {};
+    if (ev.round && run.interviewerName) run.roundNames[Number(ev.round)] = run.interviewerName;
+    run.answeredInRound = false; run.error = null;
     run.streamP = riMsg('ai', '', run.interviewerName);
     riQuestion('面试官正在提问…'); riPill('提问中', ''); riSetStatusSafe(run, run.interviewerName + ' 正在提问…'); riSync(); return;
   }
@@ -145,8 +367,11 @@ function riOnEvent(run, ev) {
         run.audio.speakTts({
           sid: run.sessionId, text: run.qText, lang: run.language || 'zh',
           speaker: run.interviewer && run.interviewer.voiceSpeaker, speechRate: run.interviewer && run.interviewer.speechRate,
-        }).then(() => { if (riAlive(run) && run.ready && run.audioReady) run.audio.startListening(); });
-      } else if (run.audioReady) run.audio.startListening();
+        }).then(() => {
+          if (!riAlive(run) || run.paused || !run.ready || !run.audioReady) return;
+          run.listening = true; run.audio.startListening(); riSync();
+        });
+      } else if (run.audioReady && !run.paused) { run.listening = true; run.audio.startListening(); riSync(); }
     }
     return;
   }
@@ -162,7 +387,7 @@ function riOnEvent(run, ev) {
     riPill('已结束', 'done'); riSetStatusSafe(run, '面试已结束，正在整理最终评估…'); riEnsureSummary(run); return;
   }
   if (type === 'error') {
-    run.busy = false; run.ready = false; riSync();
+    run.busy = false; run.ready = false; run.error = true; run.listening = false; riSync();
     const message = (typeof ev.error === 'string' && ev.error ? ev.error : '面试服务返回错误') + (ev.code ? '（' + ev.code + '）' : '');
     riPill('出错', 'err'); riSetStatusSafe(run, message, 'err'); riMsg('sys', message);
   }
@@ -197,10 +422,15 @@ function launchRoom(cfg) {
     totalRounds: cfg.mode === 'gauntlet' ? Math.max(2, Number(cfg.totalRounds) || 2) : 1,
     currentRound: 1, language: cfg.language === 'en' ? 'en' : 'zh',
     interviewType: cfg.interviewType || 'mixed', camEnabled: Boolean(cfg.camEnabled),
+    focusAreas: Array.isArray(cfg.focusAreas) ? cfg.focusAreas.slice(0, 4) : [],
+    resumeName: cfg.resumeName ? String(cfg.resumeName) : '',
     sessionId: null, revision: 0, ready: false, busy: false, speaking: false,
     audioReady: false, audioInited: false, voiceMode: 'realtime',
     awaitingNextRound: false, ended: false, completed: false, summaryRequested: false,
     closed: false, reportDone: false, qText: '', streamP: null, aborts: [], messages: [],
+    // 面试间（二级界面）状态：暂停、收音、摄像头、计时、本轮是否已作答、按轮记录面试官
+    paused: false, listening: false, camOn: false, error: null, roundNames: {},
+    answeredInRound: false, elapsedBase: 0, timerResumedAt: 0, askHeldAt: 0, askSkipClick: false,
   };
   run.audio = createAudioController({
     onSubtitle: updateLiveSubtitle,
@@ -218,8 +448,15 @@ function launchRoom(cfg) {
   $('#riDlg').classList.remove('reported');
   $('#riSession').textContent = '会话未建立';
   const wrap = $('#riCamWrap'); if (wrap) wrap.hidden = !run.camEnabled;
+  const drawer = $('#rirChatDrawer');
+  if (drawer) drawer.hidden = true;
+  const chatBtn = $('[data-ri-chat]');
+  if (chatBtn) chatBtn.setAttribute('aria-expanded', 'false');
   updateLiveSubtitle('', ''); riQuestion('正在联系面试官…'); riPill('连接中', '');
-  riStatus('正在建立全真面试会话…'); riSync();
+  riStatus('正在建立全真面试会话…');
+  paintRoomStatic(run);
+  startRoomClock(run);
+  riSync();
   $('#riMask').classList.add('on');
   document.body.style.overflow = 'hidden';
 
@@ -274,11 +511,13 @@ export function openHistoryInterview(id) {
 export function closeRealInterview() {
   if (!ri) return;
   const run = ri; ri = null; run.closed = true;
+  stopRoomClock();
   if (run.audio) try { run.audio.dispose(); } catch (e) {}
   (run.aborts || []).forEach((c) => { try { c.abort(); } catch (e) {} });
   const mask = $('#riMask'); if (mask) mask.classList.remove('on');
   const dlg = $('#riDlg'); if (dlg) dlg.classList.remove('reported');
   const rep = $('#riRep'); if (rep) { rep.hidden = true; rep.innerHTML = ''; }
+  const drawer = $('#rirChatDrawer'); if (drawer) drawer.hidden = true;
   document.body.style.overflow = '';
 }
 
@@ -286,6 +525,7 @@ export async function sendRealAnswer(overrideText, overrideSource) {
   if (!ri || !riAlive(ri)) return;
   const run = ri;
   if (run.busy || !run.sessionId || !run.ready || run.ended || run.completed || run.summaryRequested) return;
+  if (run.paused) { toast('面试已暂停，继续后再作答'); return; }
   const box = $('#riText');
   let answer = String(overrideText !== undefined ? overrideText : (box ? box.value : '')).trim();
   if (!answer) { toast('请先开口或输入一点回答内容'); return; }
@@ -293,7 +533,7 @@ export async function sendRealAnswer(overrideText, overrideSource) {
   if (run.audio) run.audio.cancelTts();
   riMsg('me', answer); run.messages.push({ role: 'candidate', content: answer });
   if (box) box.value = ''; updateLiveSubtitle('', '');
-  run.ready = false; run.busy = true; riSync();
+  run.ready = false; run.busy = true; run.listening = false; run.answeredInRound = true; riSync();
 
   let plan = null, planToken = null;
   if (window.LXR && typeof window.LXR.interviewTurnPlan === 'function') {
@@ -313,26 +553,35 @@ export async function sendRealAnswer(overrideText, overrideSource) {
 
 export async function commitVoiceAnswer() {
   if (!ri || !riAlive(ri) || !ri.audio) return;
+  ri.listening = false;
   try {
     const res = await ri.audio.finishListeningAndCollect();
     const tb = $('#riText');
     const txt = (res && res.text) || (tb ? String(tb.value || '').trim() : '');
-    if (!txt) { toast('没有识别到有效语音，可再说一遍或改用文字提交'); ri.audio.startListening(); return; }
+    if (!txt) {
+      toast('没有识别到有效语音，可再说一遍或改用文字提交');
+      if (riAlive(ri) && !ri.paused) { ri.listening = true; ri.audio.startListening(); }
+      riSync();
+      return;
+    }
     await sendRealAnswer(txt, (res && res.source) || 'asr');
-  } catch (err) { toast(riErrorText(err)); }
+  } catch (err) { riSync(); toast(riErrorText(err)); }
+  riSync();
 }
 
 export function interruptInterviewer() {
   if (!ri || !riAlive(ri) || !ri.audio) return;
   ri.audio.cancelTts(); ri.speaking = false;
-  if (ri.ready && ri.audioReady) ri.audio.startListening();
+  if (ri.ready && ri.audioReady && !ri.paused) { ri.listening = true; ri.audio.startListening(); }
   riSync(); toast('已打断面试官，现在可以作答');
 }
 
 export function toggleMockMute() {
   if (!ri || !riAlive(ri) || !ri.audio) return;
   const muted = ri.audio.toggleMute(), btn = $('#riMuteBtn');
-  if (btn) btn.textContent = muted ? '恢复麦克风' : '静音';
+  const label = btn && btn.querySelector('span');
+  if (label) label.textContent = muted ? '恢复麦克风' : '静音';
+  if (btn) btn.classList.toggle('on', muted);
 }
 
 export function nextGauntletRound() {
@@ -358,4 +607,126 @@ export function endRealInterview() {
     clientRequestId: riRand(), jobId: run.jobId, resumeId: run.resumeId,
     language: run.language, mode: run.mode, totalRounds: run.totalRounds, endInterview: true,
   });
+}
+
+/* ---------------------------------------------------------------- 面试间二级交互 */
+
+// 摄像头：只在本地预览，画面永不上传（与备场指示灯一致）。开启失败要有交代，不静默降级。
+export async function toggleInterviewCam() {
+  const run = ri;
+  if (!run || !riAlive(run) || !run.audio) return;
+  const wrap = $('#riCamWrap'), vid = $('#riCamVideo');
+  if (run.camOn) {
+    try { run.audio.stopCamera(); } catch (e) {}
+    run.camOn = false;
+    if (vid) vid.srcObject = null;
+    if (wrap) wrap.hidden = true;
+    riSync();
+    return;
+  }
+  try {
+    const ok = await run.audio.startCamera(vid);
+    if (!riAlive(run)) return;
+    run.camOn = Boolean(ok);
+    if (wrap) wrap.hidden = !ok;
+    if (!ok) toast('摄像头不可用，可仅用语音完成整场面试');
+  } catch (err) {
+    if (!riAlive(run)) return;
+    run.camOn = false;
+    if (wrap) wrap.hidden = true;
+    toast('摄像头未授权或不可用（可继续用语音完成面试）');
+  }
+  riSync();
+}
+
+// 暂停：停掉 TTS 与收音、冻结计时；不向服务端发任何状态变更，恢复后回到同一题继续作答。
+export function toggleInterviewPause() {
+  const run = ri;
+  if (!run || !riAlive(run)) return;
+  if (run.paused) {
+    run.paused = false;
+    run.timerResumedAt = Date.now();
+    if (run.ready && run.audioReady && run.audio) { run.listening = true; run.audio.startListening(); }
+    toast('面试已继续');
+  } else {
+    run.paused = true;
+    run.listening = false;
+    if (run.audio) {
+      run.audio.cancelTts();
+      if (typeof run.audio.stopListening === 'function') run.audio.stopListening();
+    }
+    run.speaking = false;
+    if (run.timerResumedAt) { run.elapsedBase = roomElapsed(run); run.timerResumedAt = 0; }
+    riStatus('面试已暂停 · 点「继续面试」回到刚才那一题');
+  }
+  riSync();
+}
+
+// 跳过此问：走接口的 timeout 推进（契约 §2.14「超时推进用 timeout:true」），不是本地假装换题。
+export function skipCurrentQuestion() {
+  const run = ri;
+  if (!run || !riAlive(run)) return;
+  if (!run.sessionId) { toast('会话还没建立，稍等再试'); return; }
+  if (run.busy) { toast('等面试官这一轮说完再跳过'); return; }
+  if (!run.ready) { toast('面试官还没问完，无法跳过'); return; }
+  if (run.paused) { toast('面试已暂停，继续后再跳过'); return; }
+  if (run.ended || run.completed || run.summaryRequested) return;
+  if (run.audio) run.audio.cancelTts();
+  run.listening = false;
+  run.answeredInRound = true;
+  riMsg('sys', '（已跳过此问，等待下一个问题）');
+  riStartChat(run, 'skip', {
+    sessionId: run.sessionId, revision: run.revision, inputSource: 'system',
+    clientRequestId: riRand(), jobId: run.jobId, resumeId: run.resumeId,
+    language: run.language, mode: run.mode, totalRounds: run.totalRounds, timeout: true,
+  });
+}
+
+export function toggleInterviewChat() {
+  const run = ri;
+  if (!run) return;
+  const drawer = $('#rirChatDrawer');
+  const btn = $('[data-ri-chat]');
+  if (!drawer) return;
+  const open = drawer.hidden;
+  drawer.hidden = !open;
+  if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) riScroll();
+}
+
+// 「我要回答」：按住说话（松手提交），或点一下开始、再点一下提交。
+export function pressAskButton() {
+  const run = ri;
+  if (!run || !riAlive(run)) return;
+  run.askHeldAt = Date.now();
+  if (run.listening || run.paused || !run.audioReady || !run.ready || run.busy) return;
+  if (run.audio) run.audio.cancelTts();
+  run.listening = true;
+  if (run.audio) run.audio.startListening();
+  riSync();
+}
+
+export function releaseAskButton() {
+  const run = ri;
+  if (!run || !riAlive(run) || !run.askHeldAt) return;
+  const held = Date.now() - run.askHeldAt;
+  run.askHeldAt = 0;
+  if (held >= 450 && run.listening) {
+    run.askSkipClick = true;
+    commitVoiceAnswer();
+  }
+}
+
+export function clickAskButton() {
+  const run = ri;
+  if (!run || !riAlive(run)) return;
+  if (run.askSkipClick) { run.askSkipClick = false; return; }
+  if (run.listening) { commitVoiceAnswer(); return; }
+  if (run.paused) { toast('面试已暂停，继续后再回答'); return; }
+  if (!run.audioReady) { toast('语音通道还没就绪：可以先用下方文字作答'); return; }
+  if (!run.ready) { toast('等面试官问完这一题再开始回答'); return; }
+  run.audio.cancelTts();
+  run.listening = true;
+  run.audio.startListening();
+  riSync();
 }

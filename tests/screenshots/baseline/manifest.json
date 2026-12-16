@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T02:25:48.713Z",
+  "generatedAt": "2026-12-16T03:35:20.310Z",
   "referenceTime": "2026-12-08T03:00:00Z",
   "theme": [
     "light",
@@ -181,22 +181,22 @@
       "height": 844
     },
     {
-      "file": "tests/screenshots/baseline/atsd-1440-dark.png",
-      "width": 1440,
-      "height": 900
-    },
-    {
       "file": "tests/screenshots/baseline/atsd-1440-light.png",
       "width": 1440,
       "height": 900
     },
     {
-      "file": "tests/screenshots/baseline/atsd-390-dark.png",
+      "file": "tests/screenshots/baseline/atsd-1440-dark.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "tests/screenshots/baseline/atsd-390-light.png",
       "width": 390,
       "height": 844
     },
     {
-      "file": "tests/screenshots/baseline/atsd-390-light.png",
+      "file": "tests/screenshots/baseline/atsd-390-dark.png",
       "width": 390,
       "height": 844
     }

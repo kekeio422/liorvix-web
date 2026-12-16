@@ -4,7 +4,7 @@ import { $, esc, IC, jobMetaLine, toast } from './ui.js';
 export const dOpen = { ats: true, mock: true };
 export const dAll = { ats: false, mock: false };
 export const oOpen = { ats: true, mock: true };
-export const qTab = { ats: 'wait', mock: 'wait' };
+export const qTab = { ats: 'wait', mock: 'all' };
 export const qPage = { ats: { wait: 1, done: 1, off: 1, all: 1 }, mock: { wait: 1, done: 1, off: 1, all: 1 } };
 
 let fitT = null;
@@ -220,7 +220,8 @@ export function dItemHTML(type, it, plain) {
     + '</div>'
     + '<div class="dside">'
     + '<div class="dacts">'
-    + '<button class="act ' + (type === 'ats' ? 'ats' : 'mock') + ' done" data-run="' + type + '" data-k="' + esc(it.k) + '">查看结果</button>'
+    + '<button class="act ' + (type === 'ats' ? 'ats' : 'mock') + ' done" data-run="' + type + '" data-k="' + esc(it.k) + '">'
+    + (type === 'ats' ? '查看结果' : '再面一次') + '</button>'
     + (off ? '' : '<button class="mini" data-rerun="' + type + '" data-k="' + esc(it.k) + '">重跑</button>')
     + '<button class="ico" data-del="' + type + '" data-k="' + esc(it.k) + '" aria-label="移除">' + IC.trash + '</button>'
     + '</div>'
@@ -304,7 +305,8 @@ export function renderQueue(type) {
         + '<div class="dbody">' + pending.slice(0, QPER).map((it) => qItemHTML(type, it)).join('') + '</div>'
         + (pending.length > QPER ? '<div class="dmore">还有 ' + (pending.length - QPER) + ' 条，切到「' + (type === 'ats' ? '待优化' : '待模拟') + '」翻页查看</div>' : '')
         + '</div>'
-      : ((live.length || offShown.length) ? '' : '<div class="pend-empty">待处理已清空，下面的「已完成」里都是跑过的岗位。</div>');
+      // Mock 页的空态由 #mockEmpty（「暂无历史面试记录」引导卡）负责，这里不再叠一句重复提示。
+      : (type === 'mock' || live.length || offShown.length ? '' : '<div class="pend-empty">待处理已清空，下面的「已完成」里都是跑过的岗位。</div>');
   }
   if (note) {
     listEl.hidden = false;
@@ -355,10 +357,19 @@ export function renderQueue(type) {
 
   const clr = $(type === 'ats' ? '#atsClear' : '#mockClear');
   if (clr) clr.style.display = all.length ? '' : 'none';
+  // Mock 卡里同时挂着「历史面试报告」：只要有报告，就不该再提示「暂无历史面试记录」。
+  const repBox = type === 'mock' ? document.getElementById('msReports') : null;
+  const hasReports = Boolean(repBox && !repBox.hidden && String(repBox.innerHTML || '').trim());
   if (all.length === 0) {
-    emptyEl.hidden = false;
-    $(type === 'ats' ? '#atsEmptyT' : '#mockEmpty h3').textContent = '暂时还没有' + (type === 'ats' ? '需要优化的岗位' : '模拟面试的岗位');
-    $(type === 'ats' ? '#atsEmptyP' : '#mockEmpty p').textContent = '在岗位搜索里收藏岗位，或点「' + (type === 'ats' ? 'ATS 优化' : 'AI Mock') + '」选「稍后优化」，就会出现在这里。';
+    if (hasReports) {
+      emptyEl.hidden = true;
+    } else {
+      emptyEl.hidden = false;
+      $(type === 'ats' ? '#atsEmptyT' : '#mockEmpty h3').textContent = type === 'ats' ? '暂时还没有需要优化的岗位' : '暂无历史面试记录';
+      $(type === 'ats' ? '#atsEmptyP' : '#mockEmpty p').textContent = type === 'ats'
+        ? '在岗位搜索里收藏岗位，或点「ATS 优化」选「稍后优化」，就会出现在这里。'
+        : '在「岗位搜索」中找到心仪岗位，点击「AI Mock」或「模拟岗位」，即可开始在这里。';
+    }
   } else if (pending.length === 0 && done.length === 0 && offShown.length === 0 && !note) {
     emptyEl.hidden = false;
     $(type === 'ats' ? '#atsEmptyT' : '#mockEmpty h3').textContent = '没有匹配的岗位';

@@ -171,6 +171,13 @@ export function createAudioController(callbacks = {}) {
     if (neuralVad && typeof neuralVad.start === 'function') neuralVad.start().catch(() => {});
   }
 
+  // 暂停面试用：只停止"继续收音/上传"，不清空已识别的字幕，恢复后 startListening() 接着录。
+  function stopListening() {
+    listening = false; vadActive = false; prebuffer = [];
+    if (vadEndTimer) { clearTimeout(vadEndTimer); vadEndTimer = 0; }
+    if (neuralVad && typeof neuralVad.pause === 'function') neuralVad.pause().catch(() => {});
+  }
+
   async function finishListeningAndCollect() {
     listening = false;
     if (neuralVad && typeof neuralVad.pause === 'function') await neuralVad.pause().catch(() => {});
@@ -292,5 +299,5 @@ export function createAudioController(callbacks = {}) {
     stopCamera();
   }
 
-  return { initAsr, startListening, finishListeningAndCollect, speakTts, cancelTts, startCamera, stopCamera, toggleMute, setSubtitleText, dispose };
+  return { initAsr, startListening, stopListening, finishListeningAndCollect, speakTts, cancelTts, startCamera, stopCamera, toggleMute, setSubtitleText, dispose };
 }

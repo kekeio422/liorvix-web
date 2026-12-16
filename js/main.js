@@ -7,7 +7,7 @@ import {
 } from './state.js';
 import { $, go, toast, renderPoints, initTheme, initSidebar, initSet, LAST_VIEW_KEY } from './ui.js';
 import { paintBadges, renderQueue, toggleSaved, isDone } from './queue.js';
-import { openAsk } from './queue-modals.js';
+import { openAsk, startMockJob } from './queue-modals.js';
 import {
   initAuthModal, openAuthModal, savePendingAction, resumePendingAction,
   PROTECTED_VIEWS, VIEW_AUTH_REASONS,
@@ -20,11 +20,12 @@ import {
 import { renderJobs, scheduleSkeleton, clearSkeleton } from './jobs.js';
 import { initFilterDock } from './filter-dock.js';
 import { startOpt, openRunner } from './ats.js';
-import { startCustomOpt, openHistoryOpt } from './ats.js';
+import { startCustomOpt, openHistoryOpt, refreshAtsCompareView } from './ats.js';
 import { bindAtsWorkspaceInputs } from './ats-workspace.js';
 import { renderAtsView } from './ats-dashboard.js';
+import { bindAtsEmpty } from './ats-empty.js';
 import { renderMockRunner, startConfiguredMock, openHistoryInterview, closeRealInterview } from './mock.js';
-import { ensureMockSetupLoaded, bindMockSetupInputs, stopPreflightMedia } from './mock-setup.js';
+import { ensureMockSetupLoaded, bindMockSetupInputs, stopPreflightMedia, selectMockJob } from './mock-setup.js';
 import { renderRes } from './resume.js';
 import {
   meData, applyBridgeProfile, paintMe, syncMeCard, saveParsedProfile, applyResumeFilters, initMe,
@@ -65,8 +66,10 @@ hooks.renderAtsWorkspace = renderAtsView;
 hooks.renderAtsDiag = renderAtsView;
 hooks.startCustomOpt = startCustomOpt;
 hooks.openHistoryOpt = openHistoryOpt;
+hooks.renderAtsRunner = refreshAtsCompareView;
 hooks.renderMockEntry = renderMockRunner;
 hooks.renderMockSetup = ensureMockSetupLoaded;
+hooks.selectMockJob = selectMockJob;
 hooks.startConfiguredMock = startConfiguredMock;
 hooks.openHistoryInterview = openHistoryInterview;
 hooks.cleanupMock = () => { stopPreflightMedia(); closeRealInterview(); };
@@ -79,9 +82,10 @@ hooks.applyResumeFilters = applyResumeFilters;
 initTheme();
 initSidebar();
 initEvents();
-initFilterDock();
 initSelects();
+initFilterDock();
 bindAtsWorkspaceInputs();
+bindAtsEmpty();
 bindMockSetupInputs();
 window.addEventListener('beforeunload', () => { stopPreflightMedia(); closeRealInterview(); });
 
@@ -93,7 +97,7 @@ function resumeHandlers() {
       else openAsk('ats', k);
     },
     openMock: (k) => {
-      if (isDone('mock', k)) { go('mock'); openRunner('mock', k); }
+      if (isDone('mock', k)) { startMockJob(k); }
       else openAsk('mock', k);
     },
     openRecommendations: () => openRecommendations(),
