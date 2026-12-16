@@ -18,8 +18,8 @@ import {
 import { renderJobs, loadMoreJobs, toggleFold } from './jobs.js';
 import { getJobCtx, jdFocusables, openJob, closeJob, reloadJobDetail } from './detail.js';
 import {
-  getAtsOpt, startOpt, saveRealOpt, toggleChange, setModuleAcceptance, setCompareTab,
-  openRunner, cancelRealOpt, runAtsScore, exportCurrentAts,
+  getAtsOpt, startOpt, saveRealOpt, toggleChange, setChangeAcceptance, setModuleAcceptance,
+  setCompareTab, setCompareScope, setCompareSection, openRunner, cancelRealOpt, runAtsScore, exportCurrentAts,
 } from './ats.js';
 import { closeDirty, keepOrigOpt, requestExit, discardOpt } from './ats-exit.js';
 import { handleAtsWorkspaceClick } from './ats-workspace.js';
@@ -93,14 +93,21 @@ function handleMainClick(e) {
   const atsExp = e.target.closest('[data-ats-export]');
   if (atsExp) { exportCurrentAts(atsExp.dataset.atsExport); return; }
   const cvtTab = e.target.closest('[data-atsx-tab]');
-  if (cvtTab) {
-    setCompareTab(cvtTab.dataset.atsxTab);
-    return;
-  }
+  if (cvtTab) { setCompareTab(cvtTab.dataset.atsxTab); return; }
+  const cvtScope = e.target.closest('[data-atsx-scope]');
+  if (cvtScope) { setCompareScope(cvtScope.dataset.atsxScope); return; }
+  const cvtSec = e.target.closest('[data-atsx-sec]');
+  if (cvtSec) { setCompareSection(cvtSec.dataset.atsxSec); return; }
   const cvmod = e.target.closest('[data-cvmod]');
   if (cvmod) {
     if (cvmod.disabled) return;
     setModuleAcceptance(parseInt(cvmod.dataset.cvmod, 10), cvmod.dataset.cvmodmode);
+    return;
+  }
+  const cvSet = e.target.closest('[data-cvh-set]');
+  if (cvSet) {
+    const rawId = cvSet.dataset.cvhId != null ? cvSet.dataset.cvhId : cvSet.dataset.cvh;
+    setChangeAcceptance(parseInt(rawId, 10), cvSet.dataset.cvhSet === 'accept');
     return;
   }
   const cvt = e.target.closest('[data-cvh]');

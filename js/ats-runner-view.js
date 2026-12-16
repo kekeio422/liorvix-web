@@ -1,8 +1,9 @@
-/* ATS runner 视图（纯拼装，不碰状态，≤400 行）：
-   完整简历左右双栏对照（教育/项目/工作/技能全板块还原 + 高亮标注）、
-   逐条/模块采纳、引擎溯源校验、同口径评分对比、总结条与导出。 */
+/* ATS 专注对比工作台视图（纯拼装，不碰状态，≤400 行）：
+   单屏专注模式（隐藏诊断台）、顶部合并导航与上下文、板块快速筛选与「仅看改动 / 完整简历」切换、
+   统一「✓ 采纳 / ✕ 跳过」双态模块头与单条控制、底部吸底保存与导出操作坞。 */
 import { esc, jobMetaLine } from './ui.js';
-import { cvLineLeft, cvLineRight, scoreComparisonHTML } from './ats-export.js';
+import { cvLineLeft, cvLineRight } from './ats-diff-render.js';
+import { scoreComparisonHTML } from './ats-export.js';
 import {
   scoreState, flaggedList, diagSide, numOrNull,
   tabOf, tabsHTML, reportTabHTML, keywordsTabHTML, historyTabHTML,
@@ -18,7 +19,16 @@ const SECTION_HEAD = {
   contact: '联系方式 / Contact',
 };
 
-/* 按标准英文/中文简历阅读顺序排列板块，让左右对照一眼像两份完整简历。 */
+const SECTION_SHORT = {
+  education: '教育背景',
+  projects: '项目经历',
+  experience: '工作经历',
+  skills: '技能清单',
+  summary: '个人简介',
+  certifications: '证书资质',
+  contact: '联系方式',
+};
+
 const SECTION_ORDER = ['education', 'projects', 'experience', 'skills', 'summary', 'certifications', 'contact'];
 
 const TREND_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 16 5-5 4 3 7-8"/><path d="M16 6h5v5"/></svg>';
@@ -74,6 +84,12 @@ function compareHeadHTML(st) {
   const target = targetLabel(st);
   const status = statusOf(st);
   const canExport = Boolean(st.resumeData);
+  const metaHTML = (target || resume)
+    ? '<div class="atsx-meta">'
+      + (target ? '<span class="atsx-chip" title="' + esc(target) + '"><i>目标</i>' + esc(target) + '</span>' : '')
+      + (resume ? '<span class="atsx-chip" title="' + esc(resume) + '"><i>简历</i>' + esc(resume) + '</span>' : '')
+      + '</div>'
+    : '';
   return '<header class="atsx-head">'
     + '<div class="atsx-headmain">'
     + '<div class="atsx-crumbrow">'
@@ -82,37 +98,17 @@ function compareHeadHTML(st) {
     + '<span class="pil ' + (status.done ? 'done' : 'run') + '"><i></i>' + esc(status.text) + '</span>'
     + '</div>'
     + '<h2>ATS 简历优化 · 左右对比修改</h2>'
-    + '<p class="atsx-sub">智能润色前后对比 · 核心关键词补齐、经历量化重构与文本差异对比（Diff View）</p>'
     + '</div>'
     + '<div class="atsx-actions">'
     + scoreChipHTML(sc)
     + '<button class="btn-ghost atsx-regen" type="button" data-atsd-go title="按当前目标重新优化，会消耗积分">'
     + REGEN_ICON + '重新生成</button>'
     + (canExport
-      ? '<button class="btn-ghost atsx-exp" type="button" data-ats-export="pdf">' + DOWNLOAD_ICON + '导出 PDF</button>'
-        + '<button class="btn-lime atsx-exp" type="button" data-ats-export="docx">' + DOWNLOAD_ICON + '导出优化后简历 (.docx)</button>'
+      ? '<button class="btn-ghost atsx-exp" type="button" data-ats-export="pdf">' + DOWNLOAD_ICON + 'PDF</button>'
+        + '<button class="btn-lime atsx-exp" type="button" data-ats-export="docx">' + DOWNLOAD_ICON + '导出 .docx</button>'
       : '')
     + '</div></header>'
-    + tabsHTML(st)
-    + ((target || resume)
-      ? '<div class="atsx-meta">'
-        + (target ? '<span class="atsx-chip"><i>目标岗位</i>' + esc(target) + '</span>' : '')
-        + (resume ? '<span class="atsx-chip"><i>简历</i>' + esc(resume) + '</span>' : '')
-        + '</div>'
-      : '');
-}
-
-function colHeadHTML(st, side) {
-  const sc = scoreState(st);
-  const isLeft = side === 'before';
-  const score = isLeft ? sc.before : sc.after;
-  const note = !isLeft && score != null && sc.afterSource === 'diagnosis' ? '（全量采纳）' : '';
-  return '<div class="atsx-colhead"><span class="atsx-colname">'
-    + (isLeft ? '优化前 · 原简历内容' : 'AI 优化后 · 智能润色版本') + '</span>'
-    + (score != null
-      ? '<em class="atsx-colscore">（ATS 得分：<b>' + score + '</b> / 100' + note + '）</em>'
-      : '')
-    + '</div>';
+    + '<div class="atsx-navrow">' + tabsHTML(st) + metaHTML + '</div>';
 }
 
 function paperHeadHTML(st, side) {
@@ -122,65 +118,13 @@ function paperHeadHTML(st, side) {
   const grade = isLeft ? sc.beforeGrade : sc.afterGrade;
   const label = isLeft ? sc.beforeLabel : sc.afterLabel;
   const diff = sc.before != null && sc.after != null ? sc.after - sc.before : null;
+  const note = !isLeft && score != null && sc.afterSource === 'diagnosis' ? '全量参考' : label;
   return '<div class="ph atsx-ph ' + side + '">'
-    + '<span class="atsx-phaside"><i aria-hidden="true"></i>' + (isLeft ? '优化前' : '优化后') + '</span>'
-    + '<span class="atsx-phmeta">' + scorePill(score, grade, label)
+    + '<span class="atsx-phaside"><i aria-hidden="true"></i>'
+    + (isLeft ? '优化前 · 原简历内容' : 'AI 优化后 · 智能润色版本') + '</span>'
+    + '<span class="atsx-phmeta">' + scorePill(score, grade, note)
     + (!isLeft && diff != null && diff > 0 ? '<span class="atsx-delta">✓ 提升 +' + diff + ' 分</span>' : '')
     + '</span></div>';
-}
-
-function beforeFootHTML(st, n) {
-  const sc = scoreState(st);
-  const note = sc.beforeVerdict || (n ? '共 ' + n + ' 处改写，右栏可逐条或按板块采纳 / 跳过。' : '');
-  if (!note) return '';
-  return '<div class="atsx-cardfoot before"><b>' + (sc.beforeVerdict ? '诊断痛点' : '改动提示') + '</b><span>'
-    + esc(note) + '</span></div>';
-}
-
-function adoptHTML(st, acc, n) {
-  const sc = scoreState(st);
-  const scoreHint = sc.after != null ? '（当前参考分 ' + sc.after + '/100）' : '';
-  if (st.saved) {
-    return '<div class="savedbar atsx-adoptbar"><b>✓ 已保存这次优化</b>'
-      + '<span>服务端已记录采纳结果（' + acc + '/' + n + ' 处）' + scoreHint + '</span>'
-      + '<div class="cmpbtns"><button class="btn-ghost" type="button" data-back="ats">返回诊断台</button>'
-      + '<button class="btn-lime" type="button" data-cvsave>保存更新</button></div></div>';
-  }
-  return '<div class="cmpacts atsx-adoptbar"><div class="cmpnote">勾「跳过」的改动会还原成原文；确认后保存，服务端会按当前采纳版重算同口径得分。</div>'
-    + '<div class="cmpbtns"><button class="btn-ghost" type="button" data-cvdiscard>放弃，保留原简历</button>'
-    + '<button class="btn-lime" type="button" data-cvsave>✓ 采纳此版本 · 保存优化</button></div></div>';
-}
-
-function summaryHTML(st, acc, n) {
-  const keywords = new Set();
-  let quantCount = 0;
-  (st.changes || []).forEach((c) => {
-    if (!st.acc[c.id]) return;
-    (c.jdKeywords || []).forEach((k) => keywords.add(String(k)));
-    if (/\d/.test(String(c.after || '')) && !/\d/.test(String(c.before || ''))) quantCount++;
-  });
-  const mp = moduleProgress(st);
-  const beforeDiag = diagSide(st.diagnosis && st.diagnosis.before);
-  const fmtScore = beforeDiag && beforeDiag.format ? numOrNull(beforeDiag.format.score) : null;
-  return '<div class="cmpbar atsx-summary">'
-    + '<span class="atsx-summary-ic" aria-hidden="true">✓</span>'
-    + '<div class="cmpstat">优化总结：共 <b>' + n + '</b> 处改动 · 已采纳 <b>' + acc + '</b> 处'
-    + (keywords.size ? ' · 补齐核心关键词 <b>+' + keywords.size + '</b>' : '')
-    + (quantCount ? ' · 量化强化 <b>+' + quantCount + '</b>' : '')
-    + (mp.total ? ' · 已确认板块 <b>' + mp.confirmed + '</b>/<b>' + mp.total + '</b>' : '')
-    + (fmtScore != null ? ' · 格式解析率 <b>' + fmtScore + '%</b>' : '')
-    + '</div>'
-    + '<span class="atsx-trust">AI 仅润色表达与对齐关键词，绝不编造经历</span>'
-    + '</div>';
-}
-
-function exportBarHTML(st, acc, n) {
-  return '<div class="ats-export-bar atsx-exportbar">'
-    + '<span>其它导出（当前采纳版 ' + acc + '/' + n + ' 处改动）：</span>'
-    + '<div class="aeb-btns">'
-    + '<button class="btn-ghost" type="button" data-ats-export="md">下载 Markdown</button>'
-    + '<button class="btn-ghost" type="button" data-ats-export="copy">复制纯文本</button>'
-    + '</div></div>';
 }
 
 function moduleStats(changes, acc) {
@@ -213,8 +157,7 @@ function buildSkillsModule(sec, changes, st) {
   const map = {};
   changes.forEach((c) => { if (!c.add) map[c.line] = c; });
   const unchangedSkills = [];
-  let leftChanged = '';
-  let rightChanged = '';
+  let leftChanged = '', rightChanged = '';
   sec.lines.forEach((t, li) => {
     const c = map[li];
     if (!c) { unchangedSkills.push(t); return; }
@@ -244,10 +187,7 @@ function buildSkillsModule(sec, changes, st) {
       + addedChips.map((k) => '<span class="atsx-skillplus">[+ ' + esc(k) + ']</span>').join('')
       + '</div>'
     : '';
-  return {
-    left: baseLine + missBadge + leftChanged,
-    right: baseLine + chipsHTML + rightChanged,
-  };
+  return { left: baseLine + missBadge + leftChanged, right: baseLine + chipsHTML + rightChanged };
 }
 
 function buildModules(st) {
@@ -262,12 +202,10 @@ function buildModules(st) {
   });
   return indexed.map(({ sec, si }) => {
     const changes = bySec[si] || [];
-    let left = '';
-    let right = '';
+    let left = '', right = '';
     if (sec.key === 'skills') {
       const sk = buildSkillsModule(sec, changes, st);
-      left = sk.left;
-      right = sk.right;
+      left = sk.left; right = sk.right;
     } else {
       const map = {};
       changes.forEach((c) => { if (!c.add) map[c.line] = c; });
@@ -286,6 +224,7 @@ function buildModules(st) {
     }
     return {
       si, key: sec.key,
+      short: SECTION_SHORT[sec.key] || sec.h || '其他',
       title: SECTION_HEAD[sec.key] || sec.h || '其他',
       changes, left, right,
     };
@@ -299,35 +238,36 @@ function moduleBarHTML(mod, st) {
   }
   const ms = moduleStats(mod.changes, st.acc);
   const stateCls = ms.allAccepted ? 'ok' : ms.allSkipped ? 'skip' : 'part';
-  const stateText = ms.allAccepted ? '已确认' : ms.allSkipped ? '已跳过' : '部分采纳 ' + ms.accepted + '/' + ms.total;
-  const canAccept = ms.safeAccepted < ms.safeTotal;
-  const canSkip = ms.accepted > 0;
+  const stateText = ms.allAccepted
+    ? '✓ 已全采纳 ' + ms.accepted + '/' + ms.total
+    : ms.allSkipped
+      ? '✕ 已跳过 0/' + ms.total
+      : '◐ 部分采纳 ' + ms.accepted + '/' + ms.total;
+  const acceptActive = ms.allAccepted;
+  const skipActive = ms.allSkipped;
   const acceptTip = ms.flagged
-    ? '含 ' + ms.flagged + ' 条待复核改动，采纳本模块时不会自动勾选，请在右栏逐条确认'
-    : (canAccept ? '采纳本模块的全部改动' : '本模块可自动采纳的改动已全部采纳');
-  const acceptLabel = canAccept
-    ? '采纳本模块'
-    : ms.safeTotal === 0 ? '仅需复核'
-      : (ms.flagged ? '可用项已采纳' : '已全部采纳');
-  const skipLabel = canSkip ? '跳过本模块' : '已全部跳过';
+    ? '含 ' + ms.flagged + ' 条需复核改动，整块采纳不会自动勾选，请在下方逐条确认'
+    : '采纳本板块全部改动';
   const meta = '共 ' + ms.total + ' 处改动'
-    + (ms.flagged ? ' · <b>' + ms.flagged + '</b> 处需复核，请逐条确认' : '');
+    + (ms.flagged ? ' · <b>' + ms.flagged + '</b> 处需复核' : '');
   return '<header class="atsx-modbar">'
     + '<span class="atsx-modtitle">' + esc(mod.title) + '</span>'
     + '<span class="atsx-modmeta">' + meta + '</span>'
-    + '<span class="atsx-modstate ' + stateCls + '"><i></i>' + esc(stateText) + '</span>'
-    + '<div class="atsx-modacts">'
-    + '<button class="atsx-modbtn primary" type="button" data-cvmod="' + mod.si
-    + '" data-cvmodmode="accept" title="' + esc(acceptTip) + '"' + (canAccept ? '' : ' disabled')
-    + '>' + acceptLabel + '</button>'
-    + '<button class="atsx-modbtn" type="button" data-cvmod="' + mod.si
-    + '" data-cvmodmode="skip" title="把本模块的全部改动还原为原文"' + (canSkip ? '' : ' disabled')
-    + '>' + skipLabel + '</button>'
+    + '<span class="atsx-modstate ' + stateCls + '">' + esc(stateText) + '</span>'
+    + '<div class="atsx-modseg" role="group" aria-label="' + esc(mod.short) + ' 批量操作">'
+    + '<button class="atsx-modseg-btn accept' + (acceptActive ? ' on' : '') + '" type="button" data-cvmod="' + mod.si
+    + '" data-cvmodmode="accept" title="' + esc(acceptTip) + '" aria-pressed="' + (acceptActive ? 'true' : 'false')
+    + '">✓ 全部采纳</button>'
+    + '<button class="atsx-modseg-btn skip' + (skipActive ? ' on' : '') + '" type="button" data-cvmod="' + mod.si
+    + '" data-cvmodmode="skip" title="将本板块全部改动还原为原简历原文" aria-pressed="' + (skipActive ? 'true' : 'false')
+    + '">✕ 全部跳过</button>'
     + '</div></header>';
 }
 
 function moduleRowHTML(mod, st) {
-  return '<section class="atsx-mod' + (mod.changes.length ? '' : ' unchanged') + '" data-atsmod="' + mod.si + '">'
+  const ms = mod.changes.length ? moduleStats(mod.changes, st.acc) : null;
+  const cls = 'atsx-mod' + (!mod.changes.length ? ' unchanged' : (ms.allSkipped ? ' mod-skipped' : ''));
+  return '<section class="' + cls + '" data-atsmod="' + mod.si + '">'
     + moduleBarHTML(mod, st)
     + '<div class="atsx-modgrid">'
     + '<div class="atsx-pane before">' + mod.left + '</div>'
@@ -335,11 +275,67 @@ function moduleRowHTML(mod, st) {
     + '</div></section>';
 }
 
-function moduleProgress(st) {
-  const list = buildModules(st).filter((m) => m.changes.length);
-  let confirmed = 0;
-  list.forEach((m) => { if (moduleStats(m.changes, st.acc).allAccepted) confirmed++; });
-  return { confirmed, total: list.length };
+function compareToolbarHTML(st, modules, n) {
+  const changed = modules.filter((m) => m.changes.length);
+  const scope = st.scope === 'full' ? 'full' : 'changes';
+  const secFilter = st.secFilter || 'all';
+  const pills = ['<button type="button" class="atsx-secpill' + (secFilter === 'all' && scope === 'changes' ? ' on' : '')
+    + '" data-atsx-sec="all">全部改动 <b>' + n + '</b></button>'];
+  changed.forEach((m) => {
+    const ms = moduleStats(m.changes, st.acc);
+    const dot = ms.allAccepted ? 'ok' : ms.allSkipped ? 'skip' : 'part';
+    pills.push('<button type="button" class="atsx-secpill' + (secFilter === m.key ? ' on' : '')
+      + '" data-atsx-sec="' + esc(m.key) + '"><i class="' + dot + '" aria-hidden="true"></i>'
+      + esc(m.short) + ' <b>' + ms.accepted + '/' + ms.total + '</b></button>');
+  });
+  return '<div class="atsx-toolbar">'
+    + '<div class="atsx-secpills" role="group" aria-label="按板块筛选改动">' + pills.join('') + '</div>'
+    + '<div class="atsx-scopeseg" role="group" aria-label="对比显示范围">'
+    + '<button type="button" class="atsx-scopebtn' + (scope === 'changes' ? ' on' : '') + '" data-atsx-scope="changes" aria-pressed="'
+    + (scope === 'changes' ? 'true' : 'false') + '">仅看改动 (' + changed.length + ')</button>'
+    + '<button type="button" class="atsx-scopebtn' + (scope === 'full' ? ' on' : '') + '" data-atsx-scope="full" aria-pressed="'
+    + (scope === 'full' ? 'true' : 'false') + '">完整简历 (' + modules.length + ')</button>'
+    + '</div></div>';
+}
+
+function foldedStripHTML(unchanged) {
+  if (!unchanged.length) return '';
+  const names = unchanged.map((m) => m.short).join('、');
+  return '<div class="atsx-folded"><span>已折叠 <b>' + unchanged.length + '</b> 个无改动板块（'
+    + esc(names) + '）</span>'
+    + '<button type="button" class="lnkbtn" data-atsx-scope="full">展开完整简历对照</button></div>';
+}
+
+function actionDockHTML(st, acc, n) {
+  const keywords = new Set();
+  let quantCount = 0;
+  (st.changes || []).forEach((c) => {
+    if (!st.acc[c.id]) return;
+    (c.jdKeywords || []).forEach((k) => keywords.add(String(k)));
+    if (/\d/.test(String(c.after || '')) && !/\d/.test(String(c.before || ''))) quantCount++;
+  });
+  const beforeDiag = diagSide(st.diagnosis && st.diagnosis.before);
+  const fmtScore = beforeDiag && beforeDiag.format ? numOrNull(beforeDiag.format.score) : null;
+  const sc = scoreState(st);
+  const statLine = '<div class="cmpstat">共 <b>' + n + '</b> 处改动 · 已采纳 <b>' + acc + '</b> 处'
+    + (keywords.size ? ' · 关键词 <b>+' + keywords.size + '</b>' : '')
+    + (quantCount ? ' · 量化 <b>+' + quantCount + '</b>' : '')
+    + (fmtScore != null ? ' · 格式 <b>' + fmtScore + '%</b>' : '')
+    + '</div>';
+  const statusHint = st.saved
+    ? '<div class="savedbar atsx-dock-saved"><b>✓ 已保存这次优化</b><span>'
+      + (sc.after != null ? '当前参考分 ' + sc.after + '/100' : '服务端已记录当前采纳结果') + '</span></div>'
+    : '<span class="atsx-dock-note">跳过项自动还原原文 · 保存后按当前采纳版零积分重评</span>';
+  const primaryBtns = st.saved
+    ? '<button class="btn-ghost" type="button" data-back="ats">返回诊断台</button>'
+      + '<button class="btn-lime" type="button" data-cvsave>保存更新</button>'
+    : '<button class="btn-ghost" type="button" data-cvdiscard>放弃</button>'
+      + '<button class="btn-lime" type="button" data-cvsave>✓ 采纳此版本 · 保存优化</button>';
+  return '<div class="atsx-dock"><div class="atsx-dock-l">' + statLine + statusHint + '</div>'
+    + '<div class="atsx-dock-r">'
+    + '<button class="btn-ghost atsx-dock-exp" type="button" data-ats-export="md">MD</button>'
+    + '<button class="btn-ghost atsx-dock-exp" type="button" data-ats-export="copy">复制</button>'
+    + primaryBtns + '</div></div>';
 }
 
 function verifyBanner(st) {
@@ -350,7 +346,7 @@ function verifyBanner(st) {
   const n = Object.keys(ids).length || vf.length;
   const v = st.verification || (st.diagnosis && st.diagnosis.verification) || {};
   return '<div class="cmpverify"><b>' + n + '</b> 处改动未通过原文溯源（引擎 version '
-    + esc(v.engineVersion || '—') + '），已默认不勾选，请逐条确认后再采纳。</div>';
+    + esc(v.engineVersion || '—') + '），已默认跳过，请核对原文依据后再决定是否采纳。</div>';
 }
 
 export function cmpHTML(st) {
@@ -367,20 +363,23 @@ export function cmpHTML(st) {
   const n = changes.length;
   const acc = optAccepted(st);
   const modules = buildModules(st);
+  const scope = st.scope === 'full' ? 'full' : 'changes';
+  const secFilter = st.secFilter || 'all';
+  const unchanged = modules.filter((m) => !m.changes.length);
+  const visible = scope === 'full'
+    ? modules
+    : modules.filter((m) => m.changes.length && (secFilter === 'all' || m.key === secFilter));
   const compareBody = verifyBanner(st)
+    + compareToolbarHTML(st, modules, n)
     + '<div class="cmp atsx-cmp">'
-    + '<div class="atsx-colheads">' + colHeadHTML(st, 'before') + colHeadHTML(st, 'after') + '</div>'
     + '<div class="atsx-phrow">' + paperHeadHTML(st, 'before') + paperHeadHTML(st, 'after') + '</div>'
-    + modules.map((mod) => moduleRowHTML(mod, st)).join('')
-    + '<div class="atsx-footrow">'
-    + '<div>' + beforeFootHTML(st, n) + '</div>'
-    + '<div>' + adoptHTML(st, acc, n) + '</div>'
-    + '</div></div>'
+    + visible.map((mod) => moduleRowHTML(mod, st)).join('')
+    + (scope === 'changes' && secFilter === 'all' ? foldedStripHTML(unchanged) : '')
+    + '</div>'
+    + actionDockHTML(st, acc, n)
     + scoreComparisonHTML(
       st.comparison, st.scoring, st.optimizationId, st.engine,
-      Boolean(st.saved && !st.dirty))
-    + summaryHTML(st, acc, n)
-    + exportBarHTML(st, acc, n);
+      Boolean(st.saved && !st.dirty));
   const body = tab === 'report' ? reportTabHTML(st)
     : tab === 'keywords' ? keywordsTabHTML(st)
       : tab === 'history' ? historyTabHTML()

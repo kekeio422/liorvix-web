@@ -135,20 +135,33 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
   await page.locator('[data-atsd-go]').click();
 
   await expect(page.locator('#atsRunner .cmp')).toBeVisible();
+  // 专注对比模式：进入左右对照后隐藏诊断台，避免两套界面堆在同一页上下无限滚动
+  await expect(page.locator('#v-ats')).toHaveClass(/\bis-runner\b/);
+  await expect(page.locator('#atsDash')).toBeHidden();
   await expect.poll(() => Boolean(optimizeBody)).toBe(true);
   expect(optimizeBody).toMatchObject({ resumeId: 711, jobId: 1003, focusKeywords: ['LLM'], stream: true });
 
-  // 8) 左右对照：3 处改动，flagged 的默认不勾选（2/3 已采纳）
+  // 8) 左右对照：3 处改动，flagged 的默认跳过（2/3 已采纳）
   await expect(page.locator('#atsRunner .cvline.mod')).toHaveCount(3);
   await expect(page.locator('.cmpstat')).toContainText('已采纳 2 处');
   await expect(page.locator('.cmpverify')).toContainText('1');
   await expect(page.locator('#atsRunner .cvline.mod.skip')).toHaveCount(1);
   await expect(page.locator('#atsRunner .cvline.mod.skip')).toContainText('无原文依据');
+  await expect(page.locator('#atsRunner .cvline.mod.skip .cvstate')).toContainText('保留原文');
+  await expect(page.locator('#atsRunner .cvline.mod.is-accepted .cvstate').first()).toContainText('已采纳 · 写入优化版');
   await expect(page.locator('#atsRunner')).toContainText('对齐关键词：LLM');
   await expect(page.locator('#atsRunner')).toContainText('依据：reduced VRAM footprint by 34%');
   await expect(page.locator('.cmpafter')).toContainText('68');
   await expect(page.locator('.cmpafter')).toContainText('84');
   await expect(page.locator('.cmpafter')).toHaveAttribute('title', '全部采纳后的引擎实算得分');
+  // 对比范围工具栏：默认仅看改动，可按板块聚焦或展开完整简历
+  await expect(page.locator('#atsRunner [data-atsx-scope="changes"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#atsRunner [data-atsx-sec="experience"]').click();
+  await expect(page.locator('#atsRunner .atsx-mod')).toHaveCount(1);
+  await page.locator('#atsRunner [data-atsx-sec="all"]').click();
+  await page.locator('#atsRunner .atsx-scopeseg [data-atsx-scope="full"]').click();
+  await expect(page.locator('#atsRunner .atsx-scopeseg [data-atsx-scope="full"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#atsRunner .atsx-scopeseg [data-atsx-scope="changes"]').click();
   // 改动类型是展示层按 before / after / evidence / jd_keywords 推导的标签
   await expect(page.locator('#atsRunner .cvtype.add')).toHaveCount(1);
   await expect(page.locator('#atsRunner .cvtype.add')).toContainText('新增');
@@ -161,10 +174,12 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
   await expMod.locator('[data-cvmodmode="skip"]').click();
   await expect(page.locator('.cmpstat')).toContainText('已采纳 1 处');
   await expect(expMod.locator('.atsx-modstate')).toContainText('已跳过');
+  await expect(expMod).toHaveClass(/\bmod-skipped\b/);
   await expMod.locator('[data-cvmodmode="accept"]').click();
   await expect(page.locator('.cmpstat')).toContainText('已采纳 2 处');
   await expect(expMod.locator('.atsx-modstate')).toContainText('部分采纳 1/2');
   await expect(page.locator('#atsRunner [data-cvh="1"]')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#atsRunner [data-cvh-id="1"][data-cvh-set="skip"]')).toHaveAttribute('aria-pressed', 'true');
 
   // 8b) 标签页：完整诊断报告 / 关键词覆盖雷达 / 历史版本，全部只读服务端数据
   await expect(page.locator('#atsRunner [data-atsx-tab]')).toHaveCount(4);
@@ -193,11 +208,15 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
   await expect(page.locator('#atsScoreCard')).toContainText('先保存当前采纳版');
   await expect(page.locator('#atsScoreCard [data-ats-score]')).toHaveCount(0);
 
-  // 9) 取消一条采纳 → 计数变化；再点回来
-  await page.locator('#atsRunner [data-cvh="0"]').click();
+  // 9) 明确的双态开关：点「✕ 跳过」还原原文，点「✓ 采纳」恢复优化版
+  await page.locator('#atsRunner [data-cvh-id="0"][data-cvh-set="skip"]').click();
   await expect(page.locator('.cmpstat')).toContainText('已采纳 1 处');
-  await page.locator('#atsRunner [data-cvh="0"]').click();
+  await expect(page.locator('#atsRunner [data-cvcard="0"] .cvstate')).toContainText('已跳过 · 保留原文');
+  await expect(page.locator('#atsRunner [data-cvh="0"]')).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('#atsRunner [data-cvh="0"][data-cvh-set="accept"]').click();
   await expect(page.locator('.cmpstat')).toContainText('已采纳 2 处');
+  await expect(page.locator('#atsRunner [data-cvcard="0"] .cvstate')).toContainText('已采纳 · 写入优化版');
+  await expect(page.locator('#atsRunner [data-cvh="0"]')).toHaveAttribute('aria-pressed', 'true');
 
   // 10) 保存 → 同口径评分对比（引擎重评、零积分）
   await page.locator('[data-cvsave]').click();
@@ -238,12 +257,16 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
   await expect(popup.locator('h1')).toContainText('示例候选人');
   await popup.close();
 
-  // 12) 历史回看：列表 → 恢复左右对照与评分
+  // 12) 返回诊断台 → 历史回看：列表 → 恢复左右对照与评分
+  await page.locator('#atsRunner [data-back="ats"]').first().click();
+  await expect(page.locator('#atsDash')).toBeVisible();
+  await expect(page.locator('#atsRunner')).toBeHidden();
   await page.locator('[data-atsd-hist]').first().click();
   await expect(page.locator('#atsWorkspace')).toBeVisible();
   await expect(page.locator('#atsHistoryList')).toContainText('68 → 84');
   await page.locator('[data-ats-hist="1201"]').click();
   await expect(page.locator('#atsRunner .cmp')).toBeVisible();
+  await expect(page.locator('#atsDash')).toBeHidden();
   await expect(page.locator('#atsScoreCard')).toContainText('关键词覆盖从 8/14 提升到 11/14');
   await expect(page.locator('#atsWorkspace')).toBeHidden();
 
@@ -438,10 +461,73 @@ test('流式 error 事件：显示服务端人话错误并可重试，不卡在�
   await expect(page.locator('#atsRunner .cmp')).toHaveCount(0);
 
   // 重试：第二次请求走完整 SSE 流，正常出现左右对照
-  await page.locator('[data-atsd-go]').click();
+  await page.locator('#atsRunner [data-atsd-go]').click();
   await expect(page.locator('#atsRunner .cmp')).toBeVisible();
   expect(optimizeCalls).toBe(2);
 
+  await expectCleanConsole(diagnostics);
+});
+
+test('旧记录中的 JSON 数组改写：自动渲染成可读项目卡片，不把原始 JSON 暴露给用户', async ({ page, diagnostics }) => {
+  await seedSession(page);
+  await page.route('**/api/ai/optimize**', async (route: any) => {
+    const req = route.request();
+    const pathname = new URL(req.url()).pathname;
+    if (req.method() === 'POST' && pathname === '/api/ai/optimize') {
+      await route.fulfill({
+        json: {
+          optimization_id: 1299,
+          original_data: {
+            name: 'David Chen',
+            contact: { email: 'david@university.edu', phone: '', location: 'SG', linkedin: '' },
+            summary: '',
+            skills: ['TypeScript', 'Node.js'],
+            experience: [{ title: 'SWE Intern', company: 'Northstar', location: '', period: '2025', highlights: ['Built APIs'] }],
+            education: [{ degree: 'B.S.', school: 'NUS', major: 'CS', period: '2025', gpa: '' }],
+            projects: [{ name: 'Distributed Job Scheduler', role: 'Developer', period: '2025', description: 'Java', highlights: ['1,000 tasks/min'] }],
+            certifications: [],
+          },
+          resume_data: {
+            name: 'David Chen',
+            contact: { email: 'david@university.edu', phone: '', location: 'SG', linkedin: '' },
+            summary: '',
+            skills: ['TypeScript', 'Node.js', 'PostgreSQL'],
+            experience: [{ title: 'SWE Intern', company: 'Northstar', location: '', period: '2025', highlights: ['Built APIs'] }],
+            education: [{ degree: 'B.S.', school: 'NUS', major: 'CS', period: '2025', gpa: '' }],
+            projects: [{ name: 'Campus Marketplace', role: 'Full Stack Developer', period: 'Sep 2024 – Dec 2024', description: 'TypeScript, Node.js', highlights: ['Kept search under 250 ms'] }],
+            certifications: [],
+          },
+          change_items: [{
+            id: 'chg-json',
+            section: 'projects',
+            title: 'Reorder projects to highlight relevant tech stack',
+            before: '',
+            after: JSON.stringify([{
+              name: 'Campus Marketplace',
+              role: 'Full Stack Developer',
+              period: 'Sep 2024 – Dec 2024',
+              description: 'Built a full-stack marketplace using TypeScript, Node.js, React, and PostgreSQL.',
+              highlights: ['Kept search responses below 250 ms across 50K listings.'],
+            }]),
+            rationale: 'Highlight TypeScript stack first',
+            evidence: 'Campus Marketplace',
+            jd_keywords: ['TypeScript', 'Node.js', 'PostgreSQL'],
+          }],
+        },
+      });
+      return;
+    }
+    await route.continue();
+  });
+
+  await openDashboard(page);
+  await page.locator('[data-atsd-go]').click();
+  await expect(page.locator('#atsRunner .cmp')).toBeVisible();
+  await expect(page.locator('#atsRunner .cvstruct-h')).toContainText('Campus Marketplace · Full Stack Developer');
+  await expect(page.locator('#atsRunner .cvstruct-ul li')).toContainText('Kept search responses below 250 ms');
+  await expect(page.locator('#atsRunner .cvnew')).not.toContainText('[{"name":');
+  // 未改动板块（教育/工作/技能）自动折叠成单行提示条
+  await expect(page.locator('#atsRunner .atsx-folded')).toContainText('已折叠 3 个无改动板块');
   await expectCleanConsole(diagnostics);
 });
 

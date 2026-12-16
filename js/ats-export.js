@@ -96,64 +96,7 @@ export function verificationFlags(data) {
   return map;
 }
 
-/* 接口只给 before / after / evidence / jd_keywords / verification，没有改动类型字段。
-   这里的「新增 / 强化 / 替换」是展示层按这些真实字段推导的，不写回服务端。 */
-function hasNumber(value) {
-  return /\d/.test(String(value || ''));
-}
-
-export function changeType(c) {
-  if (c.add) return { key: 'add', text: '新增', issue: '缺失' };
-  const strengthened = Boolean(c.evidence) || (hasNumber(c.after) && !hasNumber(c.before));
-  if (strengthened) return { key: 'up', text: '强化', issue: '待强化' };
-  return { key: 'replace', text: '替换', issue: '待替换' };
-}
-
-export function cvLineLeft(c, t) {
-  const issue = c.label || c.title || '';
-  const kind = changeType(c);
-  return '<div class="cvline old">'
-    + '<b class="cnum">' + (c.id + 1) + '</b>'
-    + '<div class="cvtext"><span class="cvold">' + esc(t) + '</span>'
-    + (issue
-      ? '<span class="cvissue" title="' + esc(c.title || issue) + '"><b>⚠ ' + esc(kind.issue)
-        + '</b>' + esc(issue) + '</span>'
-      : '')
-    + '</div></div>';
-}
-
-export function cvLineRight(c, t, on) {
-  const txt = on ? c.after : (t || '（不新增这一行）');
-  const tags = [];
-  const kind = changeType(c);
-  tags.push('<span class="cvtype ' + kind.key + '">' + kind.text + '</span>');
-  if (c.title || c.label) {
-    tags.push('<span class="cvkind">' + (on ? '✓ ' : '↺ ') + esc(c.title || c.label) + '</span>');
-  }
-  if (c.jdKeywords && c.jdKeywords.length) {
-    tags.push('<span class="cvtag kw">' + (on ? '补齐关键词：' : '跳过关键词：')
-      + esc(c.jdKeywords.join(' · ')) + '</span>');
-  }
-  if (c.flagDetail) tags.push('<span class="cvtag flag">⚠ 需复核</span>');
-  const why = [];
-  if (c.rationale) why.push('<span class="cvwhy">理由：' + esc(c.rationale) + '</span>');
-  if (c.evidence) why.push('<span class="cvwhy">依据：' + esc(c.evidence) + '</span>');
-  else if (c.flagDetail) why.push('<span class="cvwhy empty">无原文依据 · 引擎已标记，默认不勾选</span>');
-  else why.push('<span class="cvwhy empty">接口未提供原文依据，采纳前请自行核对</span>');
-  if (c.jdKeywords && c.jdKeywords.length) {
-    why.push('<span class="cvwhy kw">对齐关键词：' + esc(c.jdKeywords.join(' · ')) + '</span>');
-  }
-  if (c.flagDetail) why.push('<span class="cvwhy flag">引擎校验：' + esc(c.flagDetail) + '</span>');
-  return '<div class="cvline mod' + (on ? '' : ' skip') + '">'
-    + '<b class="cnum">' + (c.id + 1) + '</b>'
-    + '<div class="cvtext"><span class="cvnew">' + esc(txt) + '</span>'
-    + (tags.length ? '<div class="cvtags">' + tags.join('') + '</div>' : '')
-    + '<details class="cvmore"><summary>改动依据</summary>' + why.join('') + '</details>'
-    + '</div>'
-    + '<button class="cvtog' + (on ? ' on' : '') + '" type="button" data-cvh="' + c.id + '" aria-pressed="'
-    + (on ? 'true' : 'false') + '">' + (on ? '已采纳' : '已跳过') + '</button>'
-    + '</div>';
-}
+export { changeType, cvLineLeft, cvLineRight, formatDiffTextHTML } from './ats-diff-render.js';
 
 const SCORE_DIMS = [
   { k: 'ats', t: 'ATS 规范' },
@@ -240,9 +183,9 @@ export function scoreComparisonHTML(comparison, loading, optimizationId, engine,
     /* 评分接口读的是服务端 reviewed_content。没保存时它还是模型生成的全量版本，
        不是用户此刻逐条采纳的版本；此时给按钮会算出一个「不是当前版本」的分数。 */
     if (!canScore) {
-      return '<div class="ats-score-card" id="atsScoreCard">'
+      return '<div class="ats-score-card atsx-score-slim" id="atsScoreCard">'
         + '<div class="ass-head"><div><strong>同口径评分对比</strong>'
-        + '<span>先保存当前采纳版，服务端才有同一份版本可按六维重评</span></div></div></div>';
+        + '<span>先保存当前采纳版，服务端将按当前勾选版本零积分重评</span></div></div></div>';
     }
     return '<div class="ats-score-card" id="atsScoreCard">'
       + '<div class="ass-head"><div><strong>同口径评分对比</strong>'
@@ -378,5 +321,6 @@ export function atsGuideHTML(hasResume, done, k) {
     + '<div class="ractions">'
     + (hasResume ? '' : '<button class="btn-lime" data-go="resume">去简历页</button>')
     + (hasResume && done && k ? '<button class="btn-lime" data-rerun="ats" data-k="' + esc(k) + '">重跑一次</button>' : '')
-    + '<button class="btn-ghost" data-back="ats">返回列表</button></div></div>';
+    + (hasResume && (!done || !k) ? '<button class="btn-lime" type="button" data-atsd-go>重新优化</button>' : '')
+    + '<button class="btn-ghost" data-back="ats">返回诊断台</button></div></div>';
 }
