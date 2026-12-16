@@ -4,14 +4,15 @@ import { freezeClock } from '../helpers/clock';
 import { getFreePort, injectWorkspaceConfig, startMockApi, stopProcess, waitForHttp } from '../helpers/stack';
 
 test.describe('工作台冒烟（mock 后端）', () => {
-  test('首页 200、标题与 8 个导航入口（无假消息/假设置开关）', async ({ page, baseURL, diagnostics }) => {
+  test('首页 200、标题与 7 个导航入口（无假消息/假设置开关/旧选岗页）', async ({ page, baseURL, diagnostics }) => {
     const home = await page.goto(`${baseURL}/`);
     expect(home?.status(), 'GET /（首页）状态码').toBe(200);
 
     const response = await page.goto(`${baseURL}/app`);
     expect(response?.status(), 'GET /app（工作台）状态码').toBe(200);
     await expect(page).toHaveTitle('Liorvix · 工作台');
-    await expect(page.locator('#snav .nv'), '导航项总数').toHaveCount(8);
+    await expect(page.locator('#snav .nv'), '导航项总数').toHaveCount(7);
+    await expect(page.locator('#v-match'), '已删除独立选岗视图').toHaveCount(0);
     await expect(page.locator('#nbMsg'), '移除硬编码消息徽标').toHaveCount(0);
     await expect(page.locator('#v-set [data-soon]'), '移除设置页即将开放假开关').toHaveCount(0);
 
@@ -118,12 +119,16 @@ test.describe('工作台冒烟（mock 后端）', () => {
     const profile = await (await request.get(`${baseURL}/api/account/profile`)).json();
     expect(profile.data.email, '账户邮箱').toBe('demo@example.com');
 
-    const match = await request.post(`${baseURL}/api/ai/match`, { data: { stream: true } });
-    expect(match.status(), 'POST /api/ai/match 状态码').toBe(200);
-    expect(match.headers()['content-type'], 'AI 选岗 SSE 类型').toContain('text/event-stream');
-    const matchText = await match.text();
-    expect(matchText, 'AI 选岗 stage 事件').toContain('"type":"stage"');
-    expect(matchText, 'AI 选岗 done 事件').toContain('"type":"done"');
+    const recCtx = await request.get(`${baseURL}/api/jobs/recommendation-context`);
+    expect(recCtx.status(), 'GET /api/jobs/recommendation-context 状态码').toBe(200);
+    const recCtxJson = await recCtx.json();
+    expect(recCtxJson.status, '预填上下文状态').toBe('ready');
+
+    const recs = await request.get(`${baseURL}/api/jobs/recommendations`);
+    expect(recs.status(), 'GET /api/jobs/recommendations 状态码').toBe(200);
+    const recsJson = await recs.json();
+    expect(recsJson.status, '为你推荐状态').toBe('ready');
+    expect(recsJson.items.length, '为你推荐返回条数').toBeGreaterThan(0);
 
     const chat = await request.post(`${baseURL}/api/interview/chat`, { data: { answer: 'hi' } });
     expect(chat.status(), 'POST /api/interview/chat 状态码').toBe(200);

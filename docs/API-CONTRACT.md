@@ -360,50 +360,33 @@
   （留给后续入口与 Agent 调用）。明细见同一份契约文档 §4。PDF 不走服务端：
   前端用单栏打印视图 + `window.print()`。
 
-### 2.11 `POST /api/ai/match` — AI 选岗（SSE）
+### 2.11 `GET /api/jobs/recommendation-context` — 相关岗位预填上下文（R-2a）
 
-- 调用点：`bridge.js:719` `matchJobs()` → `app.js:3465`。
-- Body：
+- 调用点：`bridge.js` `recommendationContext(resumeId)` → `js/jobs-prefill.js`。
+- Query：可选 `resumeId`（缺省取当前主简历）。
+- 200 返回：
+  - `status`：`ready | no_resume | parsing | empty_mapping`
+  - `resumeId`、`profileVersion`、`segmentationConfirmed`、`markets[]`
+  - `filters`：`{ country[], kind[], band[], function[], direction[] }`（只回可靠映射；D3 下 `direction` 默认为空数组）
+  - `unmapped[]`：未映射维度及原因，前端不猜测、不误筛。
+- 前端约束：同 `(resumeId, profileVersion)` 只自动预填一次；用户修改/清空筛选后刷新不再覆盖，直至 `profileVersion` 变更。
 
-```json
-{ "resumeId": 12, "regions": ["美国"], "directions": ["SDE"], "jobTypes": ["校招"],
-  "sponsorship": "yes", "locale": "zh", "stream": true,
-  "reportLimit": 20, "explainLimit": 8, "refresh": false, "preview": false }
-```
+### 2.12 `GET /api/jobs/recommendations` — 为你推荐 Top30（R-2b，免费、无 LLM）
 
-  `regions` 是中文地区标签，`directions` 是 `jobs.direction` 取值，`jobTypes` 是
-  `实习|校招|社招`；`jobId`（单个）或 `jobIds[]`（批量）是可选的目标模式，
-  此时不返回流。`stream:true` 只在「非 preview、无 jobId」时生效。
-- SSE：每帧 `data: { "type": "...", ... }`，**没有 `event:` 名**。本仓库处理 5 种：
+- 调用点：`bridge.js` `jobRecommendations(resumeId, { refresh })` → `js/jobs-recommend.js`。
+- Query：可选 `resumeId`、`refresh=1`（跳过 6h 缓存重算）。
+- 200 返回：
+  - `status`：`ready | disabled | no_resume | parsing | needs_confirmation | market_unavailable | no_candidates`
+  - `items[]`：岗位卡片（同 `/api/jobs` 的 `card_v2` 形态）+ `recommendation: { rank, display_score, tier, reasons[], gap }`；`display_score`（0–100 或 `null`）与列表顺序严格单调一致，最多 2 条理由、1 条缺口。
+  - `meta`：`{ runId, resumeId, profileVersion, markets, scoreVersion, showScore, disclaimer, scopeNote, cached, cachedAt, latencyMs }`。
+- 性能与缓存：6h 缓存复用 `ai_match_runs`（`kind='recommendations'`），缓存命中后仍回表校验 `is_active` 剔除下架岗位；免费、无积分扣费、支持 `JOBS_RECOMMENDATIONS_ENABLED` 与市场白名单。
+- 历史接口下线（R-4）：`POST /api/ai/match` 与 `POST /api/ai/match/explain` 已返回 `410 Gone`。
 
-| `type` | 负载要点 |
-| --- | --- |
-| `stage` | `stage`（`retrieval`/`ranking`/`explaining`/`complete`）、`current`、`total` |
-| `ranked` | `matches[]`（`job_id`,`match_score`,`score_breakdown`,`match_reason`,`evidence`,`key_gaps`,`recommendation_type`,`explain_status`,`blocked`） |
-| `explanation` | `match`（单条补解释，前端 upsert） |
-| `done` | `payload{matches,meta}`（最终结果 + 报告元数据） |
-| `error` | `error`（字符串） |
+### 2.13 `GET /api/ai/match?jobId=&resumeId=` — 单岗位确定性推荐分（R-4b）
 
-- 错误（HTTP，非流）：`400`（简历 ID / 目标岗位 ID / `jobIds` 非法）、`401`、`404`、`409`
-  （画像未确认）、`429`（用户级节流，带 `Retry-After`）、`504 AI匹配超时`、`500`。
-  积分不足时旧站也可能以 `429` + `CREDITS_*` 返回，前端把 402/429 都按余额不足处理。
-- 前端语义：`blocked` 的岗位不显示「可投」；`explain_status === 'pending'` 显示
-  「解释生成中」并允许单独重试（见 2.12）。
-
-### 2.12 `POST /api/ai/match/explain` — 补生成匹配解释
-
-- 调用点：`app.js:3596` `explainMatchPending()`；一次最多 8 个 `jobIds`。
-- Body `{ "resumeId": 12, "jobIds": [1,2,3], "locale": "zh" }`
-- 200 `{ "explanations": [ { "job_id": 1, "match_reason": "…", "evidence": [ … ],
-  "key_gaps": [ … ], "suggestions": "…", "explain_status": "ready"|"pending"|"failed" } ] }`
-- 错误：`400`、`401`、`404`、`409`、`429`、`500`；空数组也算失败（前端给重试）。
-- 该接口只补解释，不重新检索/评分。
-
-### 2.13 `GET /api/ai/match?jobId=&resumeId=` — 单岗位已存分数
-
-- 调用点：`app.js:955`，详情抽屉里展示「该岗位与当前简历」的分数。
-- 200：已存的匹配记录（`match_score`、`score_breakdown`、`match_reason` 等）。
-- 错误：`400 简历 ID 必须有效`、`401`、`404`（简历无权访问）、`409`（画像未确认）、
+- 调用点：`js/detail.js` `loadJobMatch()`，详情抽屉里展示「该岗位与当前简历」的统一 v2 推荐分。
+- 200：`match`（`match_score`、`eligibility: 'eligible' | 'blocked'`、`gate_code`、`match_reason`、`evidence[]`、`key_gaps[]`、`scoring_mode: 'deterministic_v2'`、`disclaimer`），与 `GET /api/jobs/recommendations` 评分口径 1:1 一致；免费、零 LLM。
+- 错误：`400 简历 ID 必须有效`、`401`、`404`（简历无权访问）、`409`（画像未确认）、`410`（未传 `jobId` 的旧批量历史请求已下线）。
   `500 读取岗位评分失败`。
 
 ### 2.14 `POST /api/interview/chat` — 模拟面试（SSE）

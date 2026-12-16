@@ -503,6 +503,62 @@ async function handle(req, res) {
     return;
   }
 
+  if (pathname === '/api/jobs/recommendation-context' && method === 'GET') {
+    sendJson(req, res, 200, {
+      status: 'ready',
+      resumeId: 401,
+      profileVersion: 3,
+      segmentationConfirmed: true,
+      processingStatus: 'ready',
+      markets: ['us'],
+      filters: {
+        country: ['US'],
+        kind: ['校招'],
+        band: ['0-1'],
+        function: ['engineering'],
+        direction: [],
+      },
+      retrievalDirections: ['SDE'],
+      unmapped: [{ dimension: 'direction', reason: 'direction_hidden_d3' }],
+    });
+    return;
+  }
+
+  if (pathname === '/api/jobs/recommendations' && method === 'GET') {
+    const refresh = url.searchParams.get('refresh') === '1';
+    const top = jobs.slice(0, 5).map((job, idx) => ({
+      ...withCompanyCard(job),
+      recommendation: {
+        rank: idx + 1,
+        display_score: 94 - idx * 3,
+        tier: 0,
+        reasons: ['岗位方向与目标职位直接匹配', '命中简历技能：TypeScript、Go'],
+        gap: idx === 0 ? null : '岗位未明示签证支持，建议核对雇主历史记录',
+      },
+    }));
+    sendJson(req, res, 200, {
+      status: 'ready',
+      items: top,
+      meta: {
+        runId: 'mock-rec-run-1',
+        resumeId: 401,
+        profileVersion: 3,
+        markets: ['us'],
+        scoreVersion: 'signals-2.0.0:rec-1.0',
+        showScore: true,
+        disclaimer: '按简历硬条件估算，非录用概率',
+        scopeNote: '按简历全市场估算 Top30，不受当前列表筛选条件影响',
+        cached: !refresh,
+        cachedAt: '2026-12-16T02:00:00.000Z',
+        retrievedCount: 100,
+        suitableCount: top.length,
+        droppedInactiveCount: 0,
+        latencyMs: refresh ? 120 : 28,
+      },
+    });
+    return;
+  }
+
   if (pathname === '/api/jobs/filters' && method === 'GET') {
     sendJson(req, res, 200, {
       total: jobs.length,

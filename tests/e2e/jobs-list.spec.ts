@@ -93,10 +93,10 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     expect(maxPerCompany(companies), '首屏同公司最多条数').toBeLessThanOrEqual(2);
     expect(longestRun(companies), '首屏最长连续同公司段').toBeLessThanOrEqual(3);
 
-    // 默认排序是「推荐」（原始顺序 + 交叉），匹配度仍置灰
+    // 默认排序是「推荐」，旧 #sortMatch 已移除
     await expect(page.locator('#sortLabel'), '默认排序').toHaveText('推荐');
     await expect(page.locator('#sortPop [data-sort="rec"]'), '推荐菜单项').toHaveCount(1);
-    await expect(page.locator('#sortMatch'), '匹配度优先仍置灰').toBeDisabled();
+    await expect(page.locator('#sortMatch'), '旧匹配度排序已移除').toHaveCount(0);
 
     await settle(page);
     expectCleanConsole(diagnostics);

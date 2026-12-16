@@ -2,7 +2,6 @@ import type { Page } from '@playwright/test';
 
 export type ViewId =
   | 'jobs'
-  | 'match'
   | 'ats'
   | 'mock'
   | 'pts'
@@ -11,12 +10,11 @@ export type ViewId =
   | 'set';
 
 /**
- * 工作台 8 个视图，与 index.html 的 #v-* / #snav data-go 一一对应。
- * 「7+1」= 7 个业务视图 + 设置（消息入口已因无后端接口而移除）。
+ * 工作台 7 个视图，与 index.html 的 #v-* / #snav data-go 一一对应。
+ * 「6+1」= 6 个业务视图 + 设置（AI 选岗独立页已合并为岗位列表内「为你推荐」）。
  */
 export const VIEWS: ReadonlyArray<{ id: ViewId; label: string }> = [
   { id: 'jobs', label: '岗位搜索' },
-  { id: 'match', label: 'AI 选岗' },
   { id: 'ats', label: 'ATS 优化' },
   { id: 'mock', label: 'AI Mock' },
   { id: 'pts', label: '积分流水' },

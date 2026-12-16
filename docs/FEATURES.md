@@ -14,12 +14,11 @@
 > 逐功能的改造方向与验收口径见 [`FEATURE-UPGRADE-PLAN.md`](./FEATURE-UPGRADE-PLAN.md)，
 > 竞品 UX 依据见 [`COMPETITOR-UX-REVIEW.md`](./COMPETITOR-UX-REVIEW.md)。
 
-## 1. 主导航（8 个视图）
+## 1. 主导航（7 个视图）
 
 | 视图 | `index.html` | 渲染代码 | 说明 |
 | --- | --- | --- | --- |
-| 岗位搜索 | `#v-jobs` | `app.js` 的 `renderFilterBody()` / `dimSectionHTML()` / `serverParams()` / `parseJobsHash()` | 默认视图；维度定义集中在文件顶部 `DIMS` 一张表 |
-| AI 选岗 | `#v-match` | §AI 选岗（约 2948） | 服务端评分 + SSE |
+| 岗位搜索 | `#v-jobs` | `js/jobs.js` / `js/filters.js` / `js/jobs-prefill.js` / `js/jobs-recommend.js` | 默认视图；含「相关岗位」一次预填与「为你推荐」全市场 Top30（原 `#v-match` 独立页已下线合并） |
 | ATS 优化 | `#v-ats` | §ATS（约 1750 / 1751） | 生成 → 左右对比 |
 | 模拟面试 | `#v-mock` | §真实 AI 面试（约 2206） | SSE 流式、文字作答 |
 | 积分流水 | `#v-pts` | 积分段（约 82 起的状态 + 渲染） | `GET /api/credits` |
@@ -33,9 +32,8 @@
 | --- | --- | --- | --- |
 | 岗位列表 + 筛选 + 排序 + 分页 | `jobs/page.tsx`、`components/job-card*`、`api/jobs/route.ts`、`api/jobs/filters`、`api/jobs/facets`、`api/configs` | `#v-jobs` + `bridge.js` `queryJobs/loadMore/jobVocab` + `app.js` `renderFilterBody()` / `serverParams()` | **已接**：搜索、地区（洲 6 / 国家 165）、用工类型 6、职能 13、方向 11、工作方式、经验、Sponsor、发布时间、技能（仅已加载范围）、排序、加载更多；选项与计数**只来自服务端词表**（`LXR.vocab()`，见 API-CONTRACT §2.1a–2.1c），前端不再自行推断国家/方向/类型。已知：非用工类型维度的计数是后端预计算值，会有几个百分点偏差（契约文档 §2.1b 有实测表） |
 | 岗位详情 | `jobs/[id]/page.tsx` | 详情抽屉（`#jobDlg`，`app.js` §岗位详情抽屉）+ `bridge.js` `jobDetail()` | **已接**：六段正文、截止日期、经验、薪资基准、公司档案、链接复检、相似岗位、收藏、投递跳转 |
-| 岗位详情里的「AI 匹配分」 | `jobs/[id]/page.tsx`、`api/ai/match/route.ts` (GET) | 抽屉内评分 + `app.js:955` | **已接**：只读已存分数；未确认画像时不请求 |
-| AI 选岗 | `ai-match/page.tsx`、`api/ai/match/route.ts` (POST/SSE) | `#v-match` + `bridge.js` `matchJobs()` | **已接**：筛选默认值由画像推导、stage/ranked/explanation/done/error 全接、402/429/409/504 分支、取消不残留加载态 |
-| AI 选岗「补解释」 | `api/ai/match/explain/route.ts` | `app.js` `explainMatchPending()` | **已接**：一次最多 8 条，只补解释不重算分 |
+| 岗位详情里的「单岗推荐分」 | `api/ai/match/route.ts` (GET) | `js/detail.js` `loadJobMatch()` | **已接（R-4b）**：与「为你推荐」同源 v2 确定性评分，免费、零 LLM、1:1 同分 |
+| 相关岗位预填 & 为你推荐 Top30 | `api/jobs/recommendation-context`、`api/jobs/recommendations` | `#v-jobs` + `js/jobs-prefill.js` + `js/jobs-recommend.js` + `bridge.js` | **已接（R-3a/R-3b/R-3c）**：简历页一键看相关岗位、同版本仅预填一次、列表顶部免费「为你推荐」Top30（严格单调分 + ≤2 理由 + ≤1 缺口 + 免责声明）；旧 `#v-match` 与付费批量选岗已下线 |
 | ATS 简历优化 | `optimize/page.tsx`（旧站黑盒单页）、`optimize/diagnose|score|export` | `#v-ats` + `js/ats*.js` + `bridge.js` `diagnoseAts/optimizeResume/saveOptimization/scoreOptimization/exportOptimization/optimizeHistory` | **已接**：双栏诊断工作台、生成、左右逐条对照采纳、保存（PATCH）、保存后同口径引擎重评、DOCX / PDF / MD 导出、历史回看 |
 | 优化历史 / 版本回看 | `api/ai/optimize` (GET，旧站也只有接口没有独立页面) | `js/ats-workspace.js` 历史面板 + `bridge.js` `optimizeHistory()` | **已接**：整页 20 条 + 「加载更多」（GET `limit` / `offset` / `hasMore`），点击恢复左右对照与评分快照 |
 | 模拟面试 | `mock-interview/page.tsx`、`api/interview/chat|summary/route.ts` | `#v-mock` + `bridge.js` `interviewChat/interviewSummary` | **部分接**：真实 SSE 对话 + 结束出报告；语音（ASR/TTS）、多轮 gauntlet、真实度反馈未接 |
