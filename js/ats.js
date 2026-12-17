@@ -1,8 +1,8 @@
 // ATS optimization orchestration: server rewrite → side-by-side review → save → score → export.
 import {
-  state, hooks, K_OPT, K_REAL_ATS, lsSet, countryLabel, realResumeId, confirmedResumeId, findJob, jobKey, applyCredits,
+  state, hooks, K_OPT, K_REAL_ATS, lsSet, countryLabel, realResumeId, confirmedResumeId, findJob, jobKey, applyCredits, lookupCompanyLogo,
 } from './state.js';
-import { $, toast } from './ui.js';
+import { $, toast, wireTileLogos } from './ui.js';
 import { isDone, qItemOf, markJobDone, persist, renderQueue } from './queue.js';
 import {
   applyAcceptedResume, exportAtsResume, downloadBlob, mapRealOptimization,
@@ -172,6 +172,7 @@ function showRunner(html, scroll) {
   box.innerHTML = html;
   box.hidden = false;
   box.classList.toggle('atsx-shell', html.indexOf('class="atsx"') > -1);
+  wireTileLogos(box);
   if (scroll !== false) { try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {} }
 }
 
@@ -299,9 +300,11 @@ export function exportCurrentAts(kind) {
 function makeTargetJob(id, company, position, region, level) {
   const c = company || '自定义目标';
   const title = position || '目标岗位';
+  const hit = company ? lookupCompanyLogo(company) : { src: '', fb: '' };
   return {
     id: id || 0, c, title, city: region || '—', level: level || 'ATS 专项', payText: '',
     i: String(company || position || 'A').trim().charAt(0).toUpperCase() || 'A',
+    logo: hit.src, logoFallback: hit.fb,
   };
 }
 

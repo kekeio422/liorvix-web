@@ -5087,16 +5087,61 @@ html[data-theme="dark"] .fopt.is-match:not(.on){border-color:rgba(228,242,34,.45
 /* L1 队列白卡统一节奏（ATS 与 Mock 视觉完全对称） */
 #atsBox,#mockBox{padding:0;overflow:hidden}
 #atsBox .tbar,#mockBox .tbar{
-  padding:14px 20px;border-bottom:1px solid var(--line-soft);background:transparent;
+  padding:12px 18px;border-bottom:1px solid var(--line-soft);background:transparent;
 }
-#atsBox .tbar .search,#mockBox .tbar .search{max-width:340px;height:38px}
-#atsBox .qseg,#mockBox .qseg{padding:12px 20px;border-bottom:1px solid var(--line-soft)}
+#atsBox .tbar .search,#mockBox .tbar .search{max-width:320px;height:36px}
+#atsBox .qseg,#mockBox .qseg{padding:10px 18px;border-bottom:1px solid var(--line-soft)}
 #atsBox .qscroll,#mockBox .qscroll{max-height:none;overflow:visible}
+#atsBox .dbody,#mockBox .dbody{padding:0}
 #atsBox .qit,#mockBox .qit,
-#atsBox .ditem,#mockBox .ditem{padding:14px 20px}
-#atsBox .dhead,#mockBox .dhead{padding:11px 20px}
-#atsBox .ms-reports,#mockBox .ms-reports{padding:14px 20px 18px;border-top:1px solid var(--line-soft)}
-#atsBox .empty,#mockBox .empty{padding:52px 24px 56px}
+#atsBox .ditem,#mockBox .ditem{
+  grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:center;
+  padding:11px 18px;border-top:0;border-bottom:1px solid var(--line-soft);
+}
+#atsBox .qit:last-child,#mockBox .qit:last-child,
+#atsBox .dbody .ditem:last-child,#mockBox .dbody .ditem:last-child{border-bottom:0}
+#atsBox .qmain,#mockBox .qmain{min-width:0}
+#atsBox .qit .tile,#mockBox .qit .tile,
+#atsBox .ditem .tile,#mockBox .ditem .tile{
+  width:38px;height:38px;border-radius:9px;font-size:13px;
+}
+#atsBox .tile .tmono,#mockBox .tile .tmono{font-size:13px;border-radius:9px}
+#atsBox .tile .timg,#mockBox .tile .timg{padding:4px}
+#atsBox .qit .jt,#mockBox .qit .jt,
+#atsBox .ditem .jt,#mockBox .ditem .jt{
+  font-size:13.5px;font-weight:600;line-height:1.35;letter-spacing:-.012em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#atsBox .qit .jc,#mockBox .qit .jc,
+#atsBox .ditem .jc,#mockBox .ditem .jc{
+  font-size:12px;line-height:1.4;margin-top:2px;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#atsBox .qit .jmeta,#mockBox .qit .jmeta{
+  display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;margin-top:2px;
+  font-size:11.5px;line-height:1.4;color:var(--muted-2);
+}
+#atsBox .qit .jmeta .m,#mockBox .qit .jmeta .m{white-space:nowrap}
+#atsBox .qit .jmeta .pay,#mockBox .qit .jmeta .pay{color:var(--muted);font-weight:500}
+#atsBox .qit .jmeta .pay::before,#mockBox .qit .jmeta .pay::before{
+  content:"·";margin-right:6px;color:var(--line-strong);font-weight:400;
+}
+#atsBox .dmeta,#mockBox .dmeta{
+  margin-top:2px;font-family:inherit;font-size:11.5px;letter-spacing:0;line-height:1.4;color:var(--muted-2);
+}
+#atsBox .qside,#mockBox .qside{gap:8px}
+#atsBox .pil,#mockBox .pil{height:22px;padding:0 8px;border-radius:999px;font-size:11px;gap:4px}
+#atsBox .pil i,#mockBox .pil i{width:5px;height:5px}
+#atsBox .qside .act,#mockBox .qside .act,
+#atsBox .dside .act,#mockBox .dside .act{height:30px;padding:0 12px;border-radius:8px;font-size:12px}
+#atsBox .dside .mini,#mockBox .dside .mini{height:30px;padding:0 10px;border-radius:8px;font-size:12px}
+#atsBox .qside .ico,#mockBox .qside .ico,
+#atsBox .dside .ico,#mockBox .dside .ico{width:30px;height:30px;border-radius:8px}
+#atsBox .qside .ico svg,#mockBox .qside .ico svg,
+#atsBox .dside .ico svg,#mockBox .dside .ico svg{width:14px;height:14px}
+#atsBox .dhead,#mockBox .dhead{padding:10px 18px}
+#atsBox .ms-reports,#mockBox .ms-reports{padding:12px 18px 16px;border-top:1px solid var(--line-soft)}
+#atsBox .empty,#mockBox .empty{padding:48px 24px 52px}
 .empty-acts{display:inline-flex;align-items:center;justify-content:center;gap:10px;margin-top:20px;flex-wrap:wrap}
 .empty .empty-acts .btn-lime,
 .empty .empty-acts .btn-ghost{margin-top:0;height:38px;padding:0 16px;border-radius:9px;font-size:12.5px}
@@ -5182,6 +5227,10 @@ html[data-theme="dark"] .fopt.is-match:not(.on){border-color:rgba(228,242,34,.45
 }
 .l2bar .back:hover{border-color:var(--line-mid);background:var(--sur-2)}
 
+@media (max-width:1080px){
+  #atsBox .qit,#atsBox .ditem,#mockBox .qit,#mockBox .ditem{grid-template-columns:36px minmax(0,1fr)}
+  #atsBox .qside,#atsBox .dside,#mockBox .qside,#mockBox .dside{grid-column:1/-1;justify-content:flex-end}
+}
 @media (max-width:760px){
   #v-jobs .tbar{padding:12px 14px 10px;gap:8px}
   #v-jobs .tgroup{width:100%;justify-content:space-between}
@@ -5193,6 +5242,8 @@ html[data-theme="dark"] .fopt.is-match:not(.on){border-color:rgba(228,242,34,.45
   #atsBox .ditem,#mockBox .ditem,
   #atsBox .dhead,#mockBox .dhead,
   #atsBox .ms-reports,#mockBox .ms-reports{padding-left:14px;padding-right:14px}
+  #atsBox .qit .tile,#mockBox .qit .tile,
+  #atsBox .ditem .tile,#mockBox .ditem .tile{width:36px;height:36px}
 }
 
 /* ATS L2 闭环状态卡 + 评分同步更新条 */

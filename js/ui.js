@@ -1,4 +1,4 @@
-import { K_MINI, K_SET, PPL, hooks, lsGet, lsSet, state } from './state.js';
+import { K_MINI, K_SET, PPL, hooks, lookupCompanyLogo, lsGet, lsSet, state } from './state.js';
 
 export const LAST_VIEW_KEY = 'lrx_last_view_v1';
 
@@ -259,6 +259,50 @@ export function companyTone(name) {
     h = Math.imul(h, 16777619);
   }
   return (h >>> 0) % 8;
+}
+
+export function tileLogoHTML(j) {
+  const co = String((j && (j.c || j.company)) || '').trim();
+  let src = String((j && (j.logo || j.logo_url)) || '').trim();
+  let fb = String((j && (j.logoFallback || j.logo_fallback_url)) || '').trim();
+  if (!src && !fb && co) {
+    const cached = lookupCompanyLogo(co);
+    src = cached.src;
+    fb = cached.fb;
+  }
+  if (!src && fb) {
+    src = fb;
+    fb = '';
+  }
+  const mono = companyMonogram(co || (j && j.i) || '?');
+  const tone = companyTone(co || (j && j.i) || '');
+  return '<div class="tile' + (src ? ' has-img' : '') + '" aria-hidden="true">'
+    + '<span class="tmono t' + tone + '">' + esc(mono) + '</span>'
+    + (src ? '<img class="timg" src="' + esc(src) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"'
+      + (fb && fb !== src ? ' data-fb="' + esc(fb) + '"' : '') + '>' : '')
+    + '</div>';
+}
+
+export function wireTileLogos(root) {
+  if (!root || !root.querySelectorAll) return;
+  Array.prototype.forEach.call(root.querySelectorAll('.tile img.timg'), (img) => {
+    if (img.dataset.logoWired === '1') return;
+    img.dataset.logoWired = '1';
+    const tile = img.parentNode;
+    const show = () => { img.classList.add('ok'); if (tile) tile.classList.add('ok'); };
+    const fail = () => {
+      const fb = img.getAttribute('data-fb');
+      if (fb && img.src !== fb) { img.setAttribute('data-fb', ''); img.src = fb; return; }
+      img.remove();
+      if (tile) tile.classList.remove('has-img', 'ok');
+    };
+    if (img.complete) {
+      if (img.naturalWidth) show(); else fail();
+      return;
+    }
+    img.addEventListener('load', show);
+    img.addEventListener('error', fail);
+  });
 }
 
 export function initTheme() {

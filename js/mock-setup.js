@@ -1,7 +1,7 @@
 // AI Mock 面试台（2026-12-14 重做）：确认简历/目标岗位、选择模式与语言、设备自检、开始面试，
 // 以及「历史模拟记录」里的服务端面试报告。
 // 布局对齐设计稿：页头三枚状态胶囊 + 三列配置卡 + 全宽开始按钮 + 记录卡。
-import { hooks, confirmedResumeId, findJob, isGuestSession, state } from './state.js';
+import { hooks, confirmedResumeId, findJob, isGuestSession, lookupCompanyLogo, rememberCompanyLogo, state } from './state.js';
 import { $, esc, companyMonogram, companyTone } from './ui.js';
 import { selectHTML } from './select.js';
 
@@ -41,7 +41,10 @@ function mergeCompanyLogos(map) {
     if (!entry) return;
     const src = typeof entry === 'string' ? entry : (entry.logo_url || entry.logo || '');
     const fb = typeof entry === 'object' ? (entry.logo_fallback_url || entry.logoFallback || '') : '';
-    if (src || fb) ms.companyLogos[name] = { src: String(src || ''), fb: String(fb || '') };
+    if (src || fb) {
+      ms.companyLogos[name] = { src: String(src || ''), fb: String(fb || '') };
+      rememberCompanyLogo(name, src, fb);
+    }
   });
 }
 
@@ -53,9 +56,9 @@ function logoEntryFor(company, job) {
     if (jSrc || jFb) return { src: jSrc, fb: jFb };
   }
   if (co && ms.companyLogos[co]) return ms.companyLogos[co];
-  if (co && Array.isArray(state.jobs)) {
-    const hit = state.jobs.find((x) => x && String(x.c || '').trim().toLowerCase() === co.toLowerCase() && (x.logo || x.logoFallback));
-    if (hit) return { src: String(hit.logo || ''), fb: String(hit.logoFallback || '') };
+  if (co) {
+    const cached = lookupCompanyLogo(co);
+    if (cached.src || cached.fb) return cached;
   }
   return { src: '', fb: '' };
 }

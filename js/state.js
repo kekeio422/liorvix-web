@@ -195,6 +195,7 @@ const initialResData = (() => {
 
 export const state = {
   jobs: Array.isArray(window.LRX_JOBS) ? window.LRX_JOBS.slice() : [],
+  companyLogos: {},
   vocab: null,
   vocabLoading: false,
   fl: { skills: {} },
@@ -226,10 +227,43 @@ export const state = {
   syncStamp: '',
 };
 
+export function rememberCompanyLogo(company, src, fb) {
+  const key = String(company || '').trim().toLowerCase();
+  const s = String(src || '').trim();
+  const f = String(fb || '').trim();
+  if (!key || (!s && !f)) return;
+  const prev = state.companyLogos[key];
+  state.companyLogos[key] = {
+    src: s || (prev && prev.src) || '',
+    fb: f || (prev && prev.fb) || '',
+  };
+}
+
+export function lookupCompanyLogo(company) {
+  const key = String(company || '').trim().toLowerCase();
+  if (!key) return { src: '', fb: '' };
+  if (state.companyLogos[key]) return state.companyLogos[key];
+  for (let i = 0; i < state.jobs.length; i++) {
+    const j = state.jobs[i];
+    if (j && String(j.c || '').trim().toLowerCase() === key && (j.logo || j.logoFallback)) {
+      const hit = { src: String(j.logo || ''), fb: String(j.logoFallback || '') };
+      state.companyLogos[key] = hit;
+      return hit;
+    }
+  }
+  return { src: '', fb: '' };
+}
+
 export function setJobs(list) {
   const next = Array.isArray(list) ? list : [];
   state.jobs.length = 0;
-  for (let i = 0; i < next.length; i++) state.jobs.push(next[i]);
+  for (let i = 0; i < next.length; i++) {
+    const j = next[i];
+    state.jobs.push(j);
+    if (j && j.c && (j.logo || j.logoFallback)) {
+      rememberCompanyLogo(j.c, j.logo, j.logoFallback);
+    }
+  }
 }
 
 export function replaceSet(targetSet, iterable) {
@@ -519,10 +553,19 @@ function fallbackQueueJob(k) {
     for (let i = 0; i < arr.length; i++) {
       const it = arr[i];
       if (!it || it.k !== k) continue;
-      if (it.meta && typeof it.meta === 'object' && it.meta.title) return it.meta;
+      if (it.meta && typeof it.meta === 'object' && it.meta.title) {
+        if (!it.meta.logo && !it.meta.logoFallback && it.meta.c) {
+          const hit = lookupCompanyLogo(it.meta.c);
+          if (hit.src || hit.fb) {
+            return Object.assign({}, it.meta, { logo: hit.src, logoFallback: hit.fb });
+          }
+        }
+        return it.meta;
+      }
       const sep = String(k).indexOf('|');
       const c = (sep > -1 ? k.slice(0, sep) : k).trim() || '未知公司';
       const title = (sep > -1 ? k.slice(sep + 1) : '').trim() || c;
+      const hit = lookupCompanyLogo(c);
       return {
         id: it.jobId ? String(it.jobId) : '',
         c,
@@ -532,6 +575,8 @@ function fallbackQueueJob(k) {
         level: '',
         ind: '',
         payText: '',
+        logo: hit.src,
+        logoFallback: hit.fb,
       };
     }
   }

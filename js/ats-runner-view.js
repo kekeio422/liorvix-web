@@ -1,7 +1,7 @@
 /* ATS 专注对比工作台视图（纯拼装，不碰状态，≤400 行）：
    单屏专注模式（隐藏诊断台）、顶部合并导航与上下文、板块快速筛选与「仅看改动 / 完整简历」切换、
    统一「✓ 采纳 / ✕ 跳过」双态模块头与单条控制、底部吸底保存与导出操作坞。 */
-import { esc, jobMetaLine } from './ui.js';
+import { esc, jobMetaLine, tileLogoHTML } from './ui.js';
 import { cvLineLeft, cvLineRight } from './ats-diff-render.js';
 import { scoreComparisonHTML } from './ats-export.js';
 import {
@@ -421,7 +421,7 @@ export function buildRunnerHead(j, statusLabel, isDoneState) {
   return '<div class="rhead">'
     + '<button class="back" data-back="ats">' + BACK_ICON + '返回诊断台</button>'
     + '<span class="pil ' + (isDoneState ? 'done' : 'run') + '"><i></i>' + esc(statusLabel) + '</span></div>'
-    + '<div class="rtop"><div class="tile">' + esc(j.i || 'A') + '</div><div>'
+    + '<div class="rtop">' + tileLogoHTML(j) + '<div>'
     + '<h2>' + esc(j.title || '目标岗位') + '</h2>'
     + '<p>' + jobMetaLine(j) + (j.payText ? ' · ' + esc(j.payText) : '') + '</p></div></div>';
 }

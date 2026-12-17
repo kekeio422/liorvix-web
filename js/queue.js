@@ -1,5 +1,5 @@
-import { K_ATS, K_MOCK, K_SAVED, QPER, findJob, hooks, lsSet, state } from './state.js';
-import { $, esc, IC, jobMetaLine, toast } from './ui.js';
+import { K_ATS, K_MOCK, K_SAVED, QPER, findJob, hooks, lookupCompanyLogo, lsSet, rememberCompanyLogo, state } from './state.js';
+import { $, esc, IC, jobMetaLine, tileLogoHTML, toast, wireTileLogos } from './ui.js';
 
 export const dOpen = { ats: true, mock: true };
 export const dAll = { ats: false, mock: false };
@@ -45,6 +45,7 @@ function queueMetaOf(k) {
   const j = findJob(k);
   if (!j) return null;
   const id = j.id ? String(j.id) : ((window.LXR && window.LXR.idByKey && window.LXR.idByKey.get(k)) ? String(window.LXR.idByKey.get(k)) : '');
+  const cachedLogo = (!j.logo && !j.logoFallback && j.c) ? lookupCompanyLogo(j.c) : { src: '', fb: '' };
   return {
     id,
     c: j.c || '',
@@ -54,6 +55,8 @@ function queueMetaOf(k) {
     level: j.level || '',
     ind: j.ind || '',
     payText: j.payText || '',
+    logo: String(j.logo || cachedLogo.src || ''),
+    logoFallback: String(j.logoFallback || cachedLogo.fb || ''),
   };
 }
 
@@ -62,7 +65,9 @@ export function addQueue(type, k, status, src) {
   const ex = state.que[type].filter((x) => sameFavJob(x.k, k))[0];
   if (ex) {
     ex.k = k;
-    if (meta && (!ex.meta || (!ex.meta.id && meta.id))) ex.meta = meta;
+    if (meta && (!ex.meta || (!ex.meta.id && meta.id) || (!ex.meta.logo && meta.logo))) {
+      ex.meta = ex.meta ? Object.assign({}, ex.meta, meta) : meta;
+    }
     if (meta && meta.id && !ex.jobId) ex.jobId = meta.id;
     if (status === 'run') ex.s = 'run';
     if (src === 'fav') ex.src = 'fav';
@@ -212,8 +217,8 @@ export function qItemHTML(type, it, plain) {
   const main = it.s === 'done' ? '查看结果' : it.s === 'run' ? '继续' : (type === 'ats' ? '开始优化' : '开始模拟');
   const d = new Date(it.t);
   return '<div class="qit' + (deco ? ' off' : '') + '">'
-    + '<div class="tile">' + esc(j.i) + '</div>'
-    + '<div>'
+    + tileLogoHTML(j)
+    + '<div class="qmain">'
     + '<div class="jt">' + esc(j.title) + '</div>'
     + '<div class="jc">' + jobMetaLine(j) + '</div>'
     + '<div class="jmeta"><span class="m">加入于 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日</span>'
@@ -238,8 +243,8 @@ export function dItemHTML(type, it, plain) {
   const label = type === 'ats' ? 'ATS 优化' : 'AI 面试';
   const summary = it.summary || (type === 'ats' ? '优化结果已保存' : '面试报告已生成');
   return '<div class="ditem' + (deco ? ' off' : '') + '">'
-    + '<div class="tile">' + esc(j.i) + '</div>'
-    + '<div>'
+    + tileLogoHTML(j)
+    + '<div class="qmain">'
     + '<div class="jt">' + esc(j.title) + '</div>'
     + '<div class="jc">' + jobMetaLine(j) + '</div>'
     + '<div class="dmeta">' + esc(label) + ' · ' + dateStr + ' · ' + esc(summary) + '</div>'
@@ -437,6 +442,71 @@ export function renderQueue(type) {
         + '<button type="button" data-qpage="' + type + '" data-pd="1"' + (pg >= pages ? ' disabled' : '') + '>下一页 ›</button></span>';
     }
   }
+  wireTileLogos(listEl);
+  wireTileLogos(obody);
+  wireTileLogos(dbody);
+  hydrateQueueLogos(type);
   fitQueueHeight(type);
   paintBadges();
+}
+
+const logoHydrateTried = new Set();
+
+function hydrateQueueLogos(type) {
+  if (!window.LXR || typeof window.LXR.interviewJobs !== 'function') return;
+  const list = state.que[type] || [];
+  const missingCompanies = [];
+  for (let i = 0; i < list.length && missingCompanies.length < 5; i++) {
+    const it = list[i];
+    if (!it || !it.k) continue;
+    const j = findJob(it.k);
+    if (!j) continue;
+    const co = String(j.c || '').trim();
+    if (!co || co === '未知公司') continue;
+    const hasLogo = Boolean(j.logo || j.logoFallback);
+    if (hasLogo) continue;
+    const key = co.toLowerCase();
+    if (logoHydrateTried.has(key)) continue;
+    logoHydrateTried.add(key);
+    missingCompanies.push(co);
+  }
+  missingCompanies.forEach((company) => {
+    window.LXR.interviewJobs(company).then((data) => {
+      const jobs = (data && Array.isArray(data.jobs)) ? data.jobs : [];
+      if (!jobs.length) return;
+      const firstLogoJob = jobs.find((r) => r && (r.logo_url || r.logo_fallback_url));
+      const logo = firstLogoJob ? String(firstLogoJob.logo_url || '') : '';
+      const fb = firstLogoJob ? String(firstLogoJob.logo_fallback_url || '') : '';
+      if (logo || fb) rememberCompanyLogo(company, logo, fb);
+      let changedAts = false, changedMock = false;
+      ['ats', 'mock'].forEach((ty) => {
+        (state.que[ty] || []).forEach((it) => {
+          const j = findJob(it.k);
+          if (!j || String(j.c || '').trim().toLowerCase() !== company.toLowerCase()) return;
+          const exact = jobs.find((r) => r && String(r.title || '').trim().toLowerCase() === String(j.title || '').trim().toLowerCase());
+          const nextLogo = String((exact && exact.logo_url) || logo || '');
+          const nextFb = String((exact && exact.logo_fallback_url) || fb || '');
+          const nextCity = String((exact && exact.region) || j.city || '');
+          const nextId = String((exact && exact.id) || j.id || it.jobId || '');
+          if (!nextLogo && !nextFb && !nextCity) return;
+          it.meta = Object.assign({}, j, it.meta || {}, {
+            id: nextId,
+            c: j.c || company,
+            i: j.i || company.charAt(0).toUpperCase() || '?',
+            title: j.title || '',
+            city: nextCity,
+            logo: nextLogo,
+            logoFallback: nextFb,
+          });
+          if (nextId && !it.jobId) it.jobId = nextId;
+          if (ty === 'ats') changedAts = true; else changedMock = true;
+        });
+      });
+      if (changedAts) lsSet(K_ATS, state.que.ats);
+      if (changedMock) lsSet(K_MOCK, state.que.mock);
+      if ((changedAts && state.view === 'ats') || (changedMock && state.view === 'mock')) {
+        renderQueue(state.view);
+      }
+    }).catch(() => {});
+  });
 }
