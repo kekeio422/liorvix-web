@@ -41,16 +41,40 @@ export function inQueue(type, k) {
   return state.que[type].some((x) => sameFavJob(x.k, k));
 }
 
+function queueMetaOf(k) {
+  const j = findJob(k);
+  if (!j) return null;
+  const id = j.id ? String(j.id) : ((window.LXR && window.LXR.idByKey && window.LXR.idByKey.get(k)) ? String(window.LXR.idByKey.get(k)) : '');
+  return {
+    id,
+    c: j.c || '',
+    i: j.i || (j.c ? String(j.c).charAt(0).toUpperCase() : '?'),
+    title: j.title || '',
+    city: j.city || '',
+    level: j.level || '',
+    ind: j.ind || '',
+    payText: j.payText || '',
+  };
+}
+
 export function addQueue(type, k, status, src) {
+  const meta = queueMetaOf(k);
   const ex = state.que[type].filter((x) => sameFavJob(x.k, k))[0];
   if (ex) {
     ex.k = k;
+    if (meta && (!ex.meta || (!ex.meta.id && meta.id))) ex.meta = meta;
+    if (meta && meta.id && !ex.jobId) ex.jobId = meta.id;
     if (status === 'run') ex.s = 'run';
     if (src === 'fav') ex.src = 'fav';
     persist(type);
     return;
   }
-  state.que[type].push({ k, s: status, t: Date.now(), src: src || 'manual' });
+  const entry = { k, s: status, t: Date.now(), src: src || 'manual' };
+  if (meta) {
+    entry.meta = meta;
+    if (meta.id) entry.jobId = meta.id;
+  }
+  state.que[type].push(entry);
   persist(type);
 }
 
@@ -193,7 +217,7 @@ export function qItemHTML(type, it, plain) {
     + '<div class="jt">' + esc(j.title) + '</div>'
     + '<div class="jc">' + jobMetaLine(j) + '</div>'
     + '<div class="jmeta"><span class="m">加入于 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日</span>'
-    + '<span class="m pay">' + esc(j.payText) + '</span></div>'
+    + (j.payText ? '<span class="m pay">' + esc(j.payText) + '</span>' : '') + '</div>'
     + '</div>'
     + '<div class="qside">'
     + pil

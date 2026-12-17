@@ -511,11 +511,38 @@ export function jobKey(j) {
   return j.c + '|' + j.title;
 }
 
+function fallbackQueueJob(k) {
+  const lists = [state.que && state.que.ats, state.que && state.que.mock];
+  for (let li = 0; li < lists.length; li++) {
+    const arr = lists[li];
+    if (!Array.isArray(arr)) continue;
+    for (let i = 0; i < arr.length; i++) {
+      const it = arr[i];
+      if (!it || it.k !== k) continue;
+      if (it.meta && typeof it.meta === 'object' && it.meta.title) return it.meta;
+      const sep = String(k).indexOf('|');
+      const c = (sep > -1 ? k.slice(0, sep) : k).trim() || '未知公司';
+      const title = (sep > -1 ? k.slice(sep + 1) : '').trim() || c;
+      return {
+        id: it.jobId ? String(it.jobId) : '',
+        c,
+        i: c.charAt(0).toUpperCase() || '?',
+        title,
+        city: '',
+        level: '',
+        ind: '',
+        payText: '',
+      };
+    }
+  }
+  return null;
+}
+
 export function findJob(k) {
   for (let i = 0; i < state.jobs.length; i++) {
     if (jobKey(state.jobs[i]) === k) return state.jobs[i];
   }
-  return state.matchCards[k] || null;
+  return state.matchCards[k] || fallbackQueueJob(k);
 }
 
 export function jobIdOf(j) {
