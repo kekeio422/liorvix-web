@@ -10,11 +10,13 @@ import {
 import {
   openAsk, closeAsk, openDel, closeDel, confirmDel, doRemove,
   onAskNow, onAskLater, openClear, closeClear, confirmClear, startMockJob,
+  closeGuard, guardStartRaw, guardGoAts,
 } from './queue-modals.js';
 import {
   jobFiltered, setVisa, toggleFilter,
   clearFilters, applyServerFilters,
 } from './filters.js';
+import { openFilters } from './filter-dock.js';
 import { renderJobs, loadMoreJobs, toggleFold } from './jobs.js';
 import { getJobCtx, jdFocusables, openJob, closeJob, reloadJobDetail } from './detail.js';
 import {
@@ -23,14 +25,14 @@ import {
 } from './ats.js';
 import { closeDirty, keepOrigOpt, requestExit, discardOpt } from './ats-exit.js';
 import { handleAtsWorkspaceClick } from './ats-workspace.js';
-import { handleAtsDashClick } from './ats-dashboard.js';
+import { handleAtsDashClick, closeAtsDetail, closeAtsPasteModal, submitAtsPasteModal, openAtsDetailForJob, openAtsDetailFromRunner } from './ats-dashboard.js';
 import {
   getRealInterview, openRealInterview, closeRealInterview, sendRealAnswer, endRealInterview,
   clickAskButton, pressAskButton, releaseAskButton,
   interruptInterviewer, toggleMockMute, nextGauntletRound,
   toggleInterviewCam, toggleInterviewPause, skipCurrentQuestion, toggleInterviewChat,
 } from './mock.js';
-import { handleMockSetupClick } from './mock-setup.js';
+import { handleMockSetupClick, closeMockDetail, closeMockPickModal } from './mock-setup.js';
 import {
   setResFilter, renderRes, openPv, closePv, getPvCtx, closeFm, pickFmFolder, confirmFmOk,
   askFolderNew, askFolderRename, askFolderDel, askResMove, askResRename, askResDel, initFolderDrag,
@@ -55,11 +57,14 @@ function handleMainClick(e) {
     return;
   }
   if (e.target.closest('#fMore')) { S.chipsAll = !S.chipsAll; renderJobs(); return; }
-  if (e.target.closest('#autoEdit')) {
-    const btn = document.querySelector('[data-fd="function"]');
-    if (btn) btn.click();
+  if (e.target.closest('#fEdit')) { openFilters(); return; }
+  if (e.target.closest('#visaFriendly')) {
+    const on = S.sponsor === 'supported' || S.sponsor === 'yes' || S.sponsor === 'explicit';
+    setVisa(!on);
+    toast(!on ? '已开启：仅看支持签证赞助的岗位' : '已关闭签证友好筛选');
     return;
   }
+  if (e.target.closest('#autoEdit')) { openFilters(); return; }
   if (e.target.closest('#autoClear')) { clearFilters(); toast('已清空筛选，回到全部岗位'); return; }
   const frmChip = e.target.closest('[data-frm]');
   if (frmChip) { toggleFilter(frmChip.dataset.frm, frmChip.dataset.fv); return; }
@@ -81,6 +86,14 @@ function handleMainClick(e) {
   if (handleRecClick(e)) return;
   if (e.target.closest('[data-ats-cancel]')) { cancelRealOpt(); return; }
   if (e.target.closest('[data-ats-score]')) { runAtsScore(); return; }
+  const atsToMock = e.target.closest('[data-ats-to-mock]');
+  if (atsToMock) {
+    const mk = String(atsToMock.dataset.atsToMock || '');
+    if (getAtsOpt()) closeRunner('ats');
+    if (mk) startMockJob(mk, { skipGuard: true });
+    else go('mock');
+    return;
+  }
   const atsExp = e.target.closest('[data-ats-export]');
   if (atsExp) { exportCurrentAts(atsExp.dataset.atsExport); return; }
   const cvtTab = e.target.closest('[data-atsx-tab]');
@@ -109,7 +122,14 @@ function handleMainClick(e) {
   if (e.target.closest('[data-cvdiscard]')) { discardOpt(); return; }
   if (e.target.closest('[data-cvsave]')) { if (getAtsOpt() && getAtsOpt().real) saveRealOpt(); return; }
   const t = e.target.closest('[data-go]');
-  if (t) { e.preventDefault(); go(t.dataset.go); return; }
+  if (t) {
+    e.preventDefault();
+    const targetView = t.dataset.go;
+    if (targetView === 'ats') closeAtsDetail();
+    if (targetView === 'mock') closeMockDetail();
+    go(targetView);
+    return;
+  }
 
   const guestUnlock = e.target.closest('[data-guest-unlock]');
   if (guestUnlock) {
@@ -344,7 +364,7 @@ function handleMainClick(e) {
     const rt = run.dataset.run, rk = run.dataset.k;
     if (offJobs.has(rk) && !isDone(rt, rk)) { toast('该岗位已下线，这个入口暂时不可用'); return; }
     if (rt === 'ats') {
-      if (isDone('ats', rk)) { go('ats'); openRunner('ats', rk); }
+      if (isDone('ats', rk) && state.realAts[rk] && state.realAts[rk].data) { go('ats'); openRunner('ats', rk); }
       else startOpt(rk);
     } else {
       startMockJob(rk);
@@ -382,8 +402,36 @@ function handleMainClick(e) {
     return;
   }
 
+  const diagBtn = e.target.closest('[data-ats-diag-k]');
+  if (diagBtn) {
+    const dk = diagBtn.dataset.atsDiagK || '';
+    if (dk) openAtsDetailForJob(dk);
+    return;
+  }
+
+  if (e.target.closest('[data-ats-back-queue]')) {
+    const optNow = getAtsOpt();
+    if (optNow && optNow.dirty) {
+      requestExit('ats');
+      return;
+    }
+    requestExit('ats');
+    closeAtsDetail();
+    return;
+  }
+
   const back = e.target.closest('[data-back]');
-  if (back) { requestExit(back.dataset.back); return; }
+  if (back) {
+    const btype = back.dataset.back;
+    if (btype === 'ats') {
+      const optNow = getAtsOpt();
+      if (optNow && !optNow.dirty) {
+        openAtsDetailFromRunner(optNow);
+      }
+    }
+    requestExit(btype);
+    return;
+  }
 
   const ppg = e.target.closest('#ptsPager [data-ppg]');
   if (ppg && !ppg.disabled) {
@@ -398,6 +446,9 @@ function handleMainClick(e) {
 
   if (e.target.closest('[data-delclose]')) { closeDel(); return; }
   if (e.target.closest('[data-delok]')) { confirmDel(); return; }
+  if (e.target.closest('[data-gdclose]')) { closeGuard(); return; }
+  if (e.target.closest('[data-gdraw]')) { guardStartRaw(); return; }
+  if (e.target.closest('[data-gdats]')) { guardGoAts(); return; }
 
   const riStart = e.target.closest('[data-ristart]');
   if (riStart) { openRealInterview(riStart.dataset.ristart || riStart.dataset.k || state.runCtx.mock); return; }
@@ -457,14 +508,18 @@ function activateResumeItem(it) {
 
 function handleResumeClick(e) {
   if (handleSegPanelClick(e)) return;
+  if (e.target.closest('[data-res-upload]')) { const inp = $('#upFile'); if (inp) inp.click(); return; }
   const rconfirm = e.target.closest('[data-rconfirm]');
   if (rconfirm) { openSegPanel(rconfirm.dataset.rconfirm); return; }
   const rreparse = e.target.closest('[data-rreparse]');
   if (rreparse) {
     const rid = rreparse.dataset.rreparse;
     if (!window.LXR || typeof window.LXR.reparseResume !== 'function') return;
+    const isIco = rreparse.classList.contains('ico');
+    const prevTxt = rreparse.textContent;
     rreparse.disabled = true;
-    rreparse.textContent = '解析中…';
+    if (isIco) rreparse.classList.add('is-spin');
+    else rreparse.textContent = '解析中…';
     window.LXR.reparseResume(rid).then(() => {
       renderRes();
       toast('已重新触发简历解析');
@@ -481,7 +536,8 @@ function handleResumeClick(e) {
       return null;
     }).catch((error) => {
       rreparse.disabled = false;
-      rreparse.textContent = '重解析';
+      if (isIco) rreparse.classList.remove('is-spin');
+      else rreparse.textContent = prevTxt || '重解析';
       toast((error && (error.serverMessage || error.message)) || '重解析失败，请稍后重试');
     });
     return;
@@ -494,10 +550,17 @@ function handleResumeClick(e) {
   const pv = e.target.closest('[data-pv]');
   if (pv) { openPv(pv.dataset.pv); return; }
   if (e.target.closest('[data-pvclose]')) { closePv(); return; }
+  if (e.target.closest('[data-pvseg]') && getPvCtx()) {
+    const it0 = resById(getPvCtx().id);
+    closePv();
+    if (it0 && it0.realId) openSegPanel(it0.realId);
+    return;
+  }
   if (e.target.closest('[data-pvuse]') && getPvCtx()) {
     const it0 = resById(getPvCtx().id); if (!it0) return;
     activateResumeItem(it0);
-    $('#pvUse').style.display = 'none';
+    const pvUse = $('#pvUse');
+    if (pvUse) pvUse.hidden = true;
     const ps = $('#pvSub');
     if (ps && !ps.querySelector('.pvcur')) ps.insertAdjacentHTML('beforeend', '<span class="pvcur">ATS 使用中</span>');
     return;
@@ -568,17 +631,17 @@ export function initEvents() {
       if ($('#authMask')?.classList.contains('on')) closeAuthModal(false);
       if (getJobCtx()) closeJob();
       closeAsk();
+      closeGuard();
+      closeAtsPasteModal();
+      closeMockPickModal();
       $('#sortPop').classList.remove('on');
       if ($('#clrMask').classList.contains('on')) closeClear();
     }
     if (e.key === '/' && !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) {
-      // ATS 视图没有搜索框（诊断工作台按目标岗位驱动），`/` 只服务岗位与 Mock 列表。
-      const el = state.view === 'ats' ? '' : state.view === 'mock' ? '#mockQ' : '#q';
-      if (!el) return;
+      const el = state.view === 'ats' ? '#atsQ' : state.view === 'mock' ? '#mockQ' : '#q';
       const target = $(el);
-      if (target) {
+      if (target && !target.closest('[hidden]')) {
         e.preventDefault();
-        go(state.view === 'ats' || state.view === 'mock' ? state.view : 'jobs');
         setTimeout(() => { target.focus(); }, 30);
       }
     }
@@ -681,6 +744,25 @@ export function initEvents() {
   $('#clrOk').addEventListener('click', confirmClear);
   $('#clrMask').addEventListener('click', function (e) { if (e.target === this) closeClear(); });
   $$('#clrMask [data-clrclose]').forEach((b) => { b.addEventListener('click', closeClear); });
+  const gdMask = $('#gdMask');
+  if (gdMask) {
+    gdMask.addEventListener('click', function (e) { if (e.target === this) closeGuard(); });
+  }
+  const atsPasteMask = $('#atsPasteMask');
+  if (atsPasteMask) {
+    atsPasteMask.addEventListener('click', function (e) { if (e.target === this) closeAtsPasteModal(); });
+  }
+  const atsPasteForm = $('#atsPasteForm');
+  if (atsPasteForm) {
+    atsPasteForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      submitAtsPasteModal();
+    });
+  }
+  const mockPickMask = $('#mockPickMask');
+  if (mockPickMask) {
+    mockPickMask.addEventListener('click', function (e) { if (e.target === this) closeMockPickModal(); });
+  }
 
   $('#btnRefresh').addEventListener('click', function () {
     const svg = this.querySelector('svg');
@@ -694,6 +776,9 @@ export function initEvents() {
   const dz = $('#dropZone');
   if (dz) {
     dz.addEventListener('click', () => { $('#upFile').click(); });
+    dz.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#upFile').click(); }
+    });
     ['dragenter', 'dragover'].forEach((ev) => {
       dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('drop'); });
     });

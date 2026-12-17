@@ -102,49 +102,42 @@ function sponsorText(j) {
   return null;
 }
 
-function kindBadgeHTML(j) {
-  const k = j.kind;
-  if (k === '实习') return '<span class="jbadge b-blue">实习 · Intern</span>';
-  if (k === '校招') return '<span class="jbadge b-blue">校招 · New Grad</span>';
-  if (k === '社招') return '<span class="jbadge b-green">全职 · Full-time</span>';
-  if (k === '合同') return '<span class="jbadge b-gray">合同 · Contract</span>';
-  if (k === '兼职') return '<span class="jbadge b-gray">兼职 · Part-time</span>';
-  return '';
+function kindLevelText(j) {
+  const kMap = { '实习': '实习 · Intern', '校招': '校招 · New Grad', '社招': '全职 · Full-time', '合同': '合同', '兼职': '兼职' };
+  const lvMap = { Intern: 'Intern', Entry: 'Entry-Level', Mid: 'Mid-Level', Senior: 'Senior', Lead: 'Lead' };
+  const k = kMap[j.kind] || '';
+  const lv = lvMap[j.level] || '';
+  if (k && lv && !(j.level === 'Intern' && j.kind === '实习')) return k + ' · ' + lv;
+  return k || lv || '';
 }
 
-function levelBadgeHTML(j) {
-  const map = { Intern: 'Intern', Entry: 'Entry-Level', Mid: 'Mid-Level', Senior: 'Senior', Lead: 'Lead' };
-  const lv = map[j.level];
-  if (lv && !(j.level === 'Intern' && j.kind === '实习')) {
-    return '<span class="jbadge b-yellow">' + esc(lv) + '</span>';
-  }
-  if (lv) return '';
-  const dir = dimText(DIM_BY_ST.dir, j.dir || '');
-  if (!dir || dir.length > 18) return '';
-  return '<span class="jbadge b-yellow">' + esc(dir) + '</span>';
-}
-
-function metaHTML(j) {
-  const bits = [];
+function factsHTML(j) {
+  const facts = [];
   const loc = (j.city && j.city !== '—') ? j.city : countryLabel(j.cc);
+  if (loc) facts.push({ ic: IC.pin, t: loc, cls: 'jloc' });
+  const kl = kindLevelText(j);
+  if (kl) facts.push({ ic: IC.cap, t: kl });
   const modeTxt = j.mode ? (MODE_LONG[j.mode] || MODE_TEXT[j.mode] || '') : '';
-  const locParts = [loc, modeTxt].filter(Boolean);
-  if (locParts.length) {
-    bits.push('<span class="jloc">' + IC.pin + esc(locParts.join(' · ')) + '</span>');
-  }
+  if (modeTxt) facts.push({ ic: IC.brief, t: modeTxt });
+  const dirTxt = dimText(DIM_BY_ST.dir, j.dir || '');
+  if (dirTxt && dirTxt.length <= 24) facts.push({ ic: IC.grid, t: dirTxt });
   const sp = sponsorText(j);
   if (sp) {
-    bits.push('<span class="jspn ' + sp.cls + '"' + (sp.title ? ' title="' + esc(sp.title) + '"' : '') + '>'
-      + ((sp.cls === 'is-no' || sp.cls === 'is-limited') ? SP_WARN : SP_CHECK) + esc(sp.t) + '</span>');
+    facts.push({
+      ic: (sp.cls === 'is-no' || sp.cls === 'is-limited') ? SP_WARN : SP_CHECK,
+      t: sp.t,
+      cls: 'jspn ' + sp.cls,
+      title: sp.title || '',
+    });
   }
-  if (j.ago > 0) {
-    bits.push('<span class="jtime">' + IC.clock + esc(ago(j.ago)) + '发布</span>');
+  if (j.pay > 0 && j.payText && j.payText !== '面议') {
+    facts.push({ ic: IC.pay, t: j.payText, cls: 'pay jpay' });
   }
-  const deadline = dayText(j.deadline);
-  if (deadline) {
-    bits.push('<span class="jdl">截止 ' + esc(deadline) + '</span>');
-  }
-  return bits.length ? '<div class="jmeta">' + bits.join('') + '</div>' : '';
+  if (!facts.length) return '';
+  return '<div class="jmeta jfacts">' + facts.map((c) => (
+    '<div class="jf' + (c.cls ? ' ' + c.cls : '') + '"' + (c.title ? ' title="' + esc(c.title) + '"' : '') + '>'
+    + c.ic + '<b>' + esc(c.t) + '</b></div>'
+  )).join('') + '</div>';
 }
 
 /* 上市徽标：只在 listedStatus === 'public' 时出现。
@@ -170,11 +163,10 @@ export function jobHTML(j) {
   let qm = null;
   for (let qj = 0; qj < QUE.mock.length; qj++) { if (QUE.mock[qj].k === k) { qm = QUE.mock[qj]; break; } }
   const mst = qm ? (qm.s === 'wait' ? 'wait' : 'done') : '';
-  const mockLbl = mst === 'done' ? '已模拟' : mst === 'wait' ? '待模拟' : 'AI Mock 面试';
+  const mockLbl = mst === 'done' ? '已模拟' : mst === 'wait' ? '待模拟' : 'AI Mock';
 
   const plat = String(j.ind || '').replace(/\s*·\s*官网直采\s*$/, '');
   const regTxt = countryLabel(j.cc);
-  // 规模跟在行业后面（「software industry 10000+ 人」）；没有行业但有规模时也照样显示。
   const sizeTxt = String(j.sz || '').trim();
   const sizeHTML = sizeTxt ? '<span class="jco-size">' + esc(sizeTxt) + ' 人</span>' : '';
   const restParts = [];
@@ -184,9 +176,8 @@ export function jobHTML(j) {
   const companyLine = '<b class="jco">' + esc(j.c) + '</b>'
     + listedBadgeHTML(j)
     + (restParts.length
-      ? '<span class="jsub-rest"><span class="jdot">·</span>' + restParts.join('<span class="jdot">·</span>') + '</span>'
+      ? '<span class="jsub-rest"><span class="jsl">/</span>' + restParts.join('<span class="jdot">·</span>') + '</span>'
       : '');
-  // 一句话简介：后端给多少就显示多少（已由后端截断），单行 CSS 省略，没有就整行不渲染。
   const oneLiner = String(j.onel || '').trim();
   const oneLineHTML = oneLiner
     ? '<div class="jone" title="' + esc(oneLiner) + '">' + esc(oneLiner) + '</div>'
@@ -194,7 +185,6 @@ export function jobHTML(j) {
 
   const skAll = (j.skills || []).filter(Boolean);
   const skShow = skAll.slice(0, 4), skRest = skAll.length - skShow.length;
-  // 没返回技能就不占位：技能是加分信息，缺了写「未标注」只会把每张卡都拉长一行。
   const skillsHTML = skAll.length
     ? '<div class="jsk">' + skShow.map((x) => '<span>' + esc(x) + '</span>').join('')
       + (skRest > 0 ? '<span class="more">+' + skRest + '</span>' : '') + '</div>'
@@ -202,32 +192,28 @@ export function jobHTML(j) {
 
   const jid = jobIdOf(j);
   const openAttr = jid ? ' data-open="' + esc(jid) + '" tabindex="0" role="group" aria-label="查看岗位详情：' + esc(j.title) + '"' : '';
-  const payHTML = (j.pay > 0 && j.payText && j.payText !== '面议')
-    ? '<span class="jpay">' + esc(j.payText) + '</span>'
-    : '';
-  const badges = kindBadgeHTML(j) + levelBadgeHTML(j);
-  const viewBtn = jid
-    ? '<button class="act view" type="button" data-view="' + esc(jid) + '"><span>查看详情</span>'
-      + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>'
-    : '';
+  const deadline = dayText(j.deadline);
 
-  return '<div class="job' + (off ? ' off' : '') + '" data-co="' + esc(j.c) + '"' + openAttr + '>'
+  return '<div class="job' + (off ? ' off' : '') + (sv ? ' is-saved' : '') + '" data-co="' + esc(j.c) + '"' + openAttr + '>'
     + logoHTML(j)
     + '<div class="jmain">'
-    + '<div class="jt"><div class="jt-left"><span class="jtitle">' + esc(j.title) + '</span>'
-    + badges
+    + '<div class="jt"><span class="jtitle">' + esc(j.title) + '</span>'
     + (off ? '<span class="jofftag">已下线</span>' : '')
-    + '</div>' + payHTML + '</div>'
-    + '<div class="jsub">' + companyLine + '</div>'
+    + '</div>'
+    + '<div class="jsub jc">' + companyLine + '</div>'
     + oneLineHTML
-    + metaHTML(j)
+    + factsHTML(j)
+    + skillsHTML
     + '<div class="jfoot">'
-    + (skillsHTML || '<div class="jsk jsk-none" aria-hidden="true"></div>')
+    + '<div class="jtagline">'
+    + (j.fresh ? '<span class="jnew">今日新上线</span>' : '')
+    + (j.ago > 0 ? '<span class="ago">' + esc(ago(j.ago)) + '</span>' : '')
+    + (deadline ? '<span class="jdl">截止 ' + esc(deadline) + '</span>' : '')
+    + '</div>'
     + '<div class="acts">'
     + '<button class="ico ' + (sv ? 'on' : '') + '" type="button" data-save="' + esc(k) + '" aria-label="收藏" title="收藏">' + IC.heart + '</button>'
     + '<button class="act ats ' + st + '" data-ats="' + esc(k) + '"' + ((off && st !== 'done') ? ' disabled' : '') + '><i class="ichip">' + IC.spark + '</i>' + atsLbl + '</button>'
     + '<button class="act mock ' + mst + '" data-mock="' + esc(k) + '"' + ((off && mst !== 'done') ? ' disabled' : '') + '><i class="ichip">' + IC.chat + '</i>' + mockLbl + '</button>'
-    + viewBtn
     + '</div>'
     + '</div>'
     + '</div>'
@@ -604,7 +590,7 @@ function renderPager(total, totalPages, totalUnknown, loaded, shown) {
   }
   html += '<span class="pgtxt">共 ' + totalLabel + ' 个岗位</span>';
   if (totalPages > 1) {
-    html += '<span class="pgjump">，前往第 <input id="pgJump" class="pgjump-in" type="number" inputmode="numeric" min="1" max="' + totalPages + '" value="' + S.page + '" aria-label="跳转到页码"> 页'
+    html += '<span class="pgjump">前往第 <input id="pgJump" class="pgjump-in" type="number" inputmode="numeric" min="1" max="' + totalPages + '" value="' + S.page + '" aria-label="跳转到页码"> 页'
       + ' <button class="pgjump-go" id="pgGo" type="button">确定</button></span>';
   }
   pg.hidden = !(total > 0);

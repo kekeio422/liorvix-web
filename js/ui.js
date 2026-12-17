@@ -114,6 +114,7 @@ export function renderPoints() {
     return;
   }
   if (empty) empty.hidden = true;
+  if (foot) foot.hidden = false;
   let spendN = 0, spendSum = 0;
   PLOG.forEach((x) => { if (x.cost > 0) { spendN++; spendSum += x.cost; } });
   const hintEl = $('#ptsHint');

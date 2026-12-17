@@ -2,7 +2,7 @@
 // 以及「历史模拟记录」里的服务端面试报告。
 // 布局对齐设计稿：页头三枚状态胶囊 + 三列配置卡 + 全宽开始按钮 + 记录卡。
 import { hooks, confirmedResumeId, findJob, isGuestSession, state } from './state.js';
-import { $, esc } from './ui.js';
+import { $, esc, companyMonogram, companyTone } from './ui.js';
 import { selectHTML } from './select.js';
 
 const SV = (body, extra) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"' + (extra || '') + '>' + body + '</svg>';
@@ -25,13 +25,285 @@ const ICON = {
 };
 
 const ms = {
-  loaded: false, loading: false, tab: 'favorites', favorites: [], companies: [],
+  loaded: false, loading: false, tab: 'favorites', entrySource: 'queue', favorites: [], companies: [],
+  companyLogos: {},
   selectedCompany: '', companyJobs: [], loadingCompanyJobs: false, selectedJob: null,
   resumeId: '', mode: 'single', totalRounds: 3, language: 'zh', interviewType: 'mixed',
   dna: null, dnaLoading: false, dnaCompany: '', micState: 'idle', micError: '',
   vadReady: false, micLevel: 0, camOn: false, camLabel: '', camError: '',
-  history: [], historyLoaded: false, menu: '',
+  history: [], historyLoaded: false, menu: '', detailOpen: false,
 };
+
+function mergeCompanyLogos(map) {
+  if (!map || typeof map !== 'object') return;
+  Object.keys(map).forEach((name) => {
+    const entry = map[name];
+    if (!entry) return;
+    const src = typeof entry === 'string' ? entry : (entry.logo_url || entry.logo || '');
+    const fb = typeof entry === 'object' ? (entry.logo_fallback_url || entry.logoFallback || '') : '';
+    if (src || fb) ms.companyLogos[name] = { src: String(src || ''), fb: String(fb || '') };
+  });
+}
+
+function logoEntryFor(company, job) {
+  const co = String(company || (job && (job.company || job.c)) || '').trim();
+  if (job) {
+    const jSrc = String(job.logo_url || job.logo || '').trim();
+    const jFb = String(job.logo_fallback_url || job.logoFallback || '').trim();
+    if (jSrc || jFb) return { src: jSrc, fb: jFb };
+  }
+  if (co && ms.companyLogos[co]) return ms.companyLogos[co];
+  if (co && Array.isArray(state.jobs)) {
+    const hit = state.jobs.find((x) => x && String(x.c || '').trim().toLowerCase() === co.toLowerCase() && (x.logo || x.logoFallback));
+    if (hit) return { src: String(hit.logo || ''), fb: String(hit.logoFallback || '') };
+  }
+  return { src: '', fb: '' };
+}
+
+function companyAvatarHTML(company, extraClass, job) {
+  const co = String(company || '').trim();
+  const mono = companyMonogram(co || '?');
+  const tone = companyTone(co || '');
+  const { src, fb } = logoEntryFor(co, job);
+  return '<span class="ms-co-logo ' + (extraClass || '') + (src ? ' has-img' : '') + '" aria-hidden="true">'
+    + '<span class="tmono t' + tone + '">' + esc(mono) + '</span>'
+    + (src ? '<img class="timg" src="' + esc(src) + '" alt="" loading="lazy" referrerpolicy="no-referrer"'
+      + (fb && fb !== src ? ' data-fb="' + esc(fb) + '"' : '') + '>' : '')
+    + '</span>';
+}
+
+function wireMockLogos(root) {
+  if (!root) return;
+  Array.prototype.forEach.call(root.querySelectorAll('.ms-co-logo img'), (img) => {
+    const wrap = img.parentNode;
+    const show = () => { img.classList.add('ok'); if (wrap) wrap.classList.add('ok'); };
+    const fail = () => {
+      const fb = img.getAttribute('data-fb');
+      if (fb && img.src !== fb) { img.setAttribute('data-fb', ''); img.src = fb; return; }
+      img.remove();
+      if (wrap) wrap.classList.remove('has-img', 'ok');
+    };
+    if (img.complete) {
+      if (img.naturalWidth) show(); else fail();
+      return;
+    }
+    img.addEventListener('load', show);
+    img.addEventListener('error', fail);
+  });
+}
+
+export function isMockDetailOpen() { return ms.detailOpen; }
+
+function syncMockDetailClass() {
+  const v = $('#v-mock');
+  if (v) v.classList.toggle('is-detail', ms.detailOpen);
+}
+
+const pickModal = {
+  open: false,
+  loadingCos: false,
+  loadingJobs: false,
+  query: '',
+  jobQuery: '',
+  company: '',
+  jobs: [],
+  selectedJob: null,
+};
+
+function renderMockPickModal() {
+  const body = $('#mockPickBody');
+  const okBtn = $('#mockPickConfirm');
+  const sumEl = $('#mockPickSummary');
+  if (!body) return;
+  const allCos = Array.isArray(ms.companies) ? ms.companies : [];
+  const q = pickModal.query.trim().toLowerCase();
+  const filteredCos = allCos.filter((c) => !q || String(c).toLowerCase().includes(q));
+  const coCountTxt = q ? filteredCos.length + ' / ' + allCos.length + ' 家' : allCos.length + ' 家公司';
+
+  const cosHTML = pickModal.loadingCos
+    ? '<div class="mpick-empty">正在加载公司列表…</div>'
+    : !filteredCos.length
+      ? '<div class="mpick-empty">没有匹配的公司，换个关键词试试</div>'
+      : filteredCos.map((c) => {
+        const on = c === pickModal.company;
+        return '<button type="button" class="mpick-co-row' + (on ? ' on' : '') + '"'
+          + ' data-mpick-co="' + esc(c) + '" aria-selected="' + (on ? 'true' : 'false') + '">'
+          + companyAvatarHTML(c, 'mpick-co-av')
+          + '<span class="mpick-co-nm" title="' + esc(c) + '">' + esc(c) + '</span>'
+          + '<svg class="mpick-co-arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>'
+          + '</button>';
+      }).join('');
+
+  const jq = pickModal.jobQuery.trim().toLowerCase();
+  const visibleJobs = pickModal.jobs.filter((j) => {
+    if (!jq) return true;
+    const hay = [j.title, j.city, j.region, j.level].filter(Boolean).join(' ').toLowerCase();
+    return hay.includes(jq);
+  });
+
+  let jobsHTML = '';
+  if (!pickModal.company) {
+    jobsHTML = '<div class="mpick-empty">在左侧点选一家目标公司，查看可模拟岗位</div>';
+  } else if (pickModal.loadingJobs) {
+    jobsHTML = '<div class="mpick-empty">正在读取「' + esc(pickModal.company) + '」在招岗位…</div>';
+  } else if (!pickModal.jobs.length) {
+    jobsHTML = '<div class="mpick-empty">「' + esc(pickModal.company) + '」暂无可选岗位，可切换其他公司</div>';
+  } else if (!visibleJobs.length) {
+    jobsHTML = '<div class="mpick-empty">没有匹配的岗位，换个关键词试试</div>';
+  } else {
+    const selId = pickModal.selectedJob ? String(pickModal.selectedJob.id) : '';
+    jobsHTML = visibleJobs.map((j) => {
+      const id = String(j.id || '');
+      const on = id && id === selId;
+      const meta = [j.city || j.region || '', j.level || ''].filter(Boolean).join(' · ');
+      return '<button type="button" class="mpick-job' + (on ? ' on' : '') + '" data-mpick-job="' + esc(id) + '">'
+        + '<div class="mpick-job-txt"><b>' + esc(j.title || '目标岗位') + '</b>'
+        + (meta ? '<span>' + esc(meta) + '</span>' : '') + '</div>'
+        + '<i>' + (on ? '已选' : '选择') + '</i></button>';
+    }).join('');
+  }
+
+  const showJobSearch = pickModal.jobs.length > 5 || Boolean(pickModal.jobQuery);
+  const rightMeta = !pickModal.company ? '未选择公司'
+    : pickModal.loadingJobs ? '加载中…'
+      : (pickModal.jobs.length + ' 个岗位');
+
+  const active = document.activeElement;
+  const preserveInput = active && (active.id === 'mpickCoSearch' || active.id === 'mpickJobSearch');
+  if (!preserveInput || !body.querySelector('.mpick-split')) {
+    body.innerHTML = '<div class="mpick-split">'
+      + '<div class="mpick-left">'
+      + '<div class="mpick-pane-top">'
+      + '<div class="mpick-sbox">'
+      + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
+      + '<input id="mpickCoSearch" type="search" value="' + esc(pickModal.query) + '" placeholder="搜索公司…" autocomplete="off" aria-label="搜索公司" />'
+      + '</div>'
+      + '<div class="mpick-pane-meta"><span id="mpickCoCount">' + esc(coCountTxt) + '</span></div>'
+      + '</div>'
+      + '<div class="mpick-co-list" id="mpickCosWrap" role="listbox" aria-label="公司列表">' + cosHTML + '</div>'
+      + '</div>'
+      + '<div class="mpick-right">'
+      + '<div class="mpick-pane-top mpick-right-top">'
+      + '<div class="mpick-rhead"><div class="mpick-rhead-co" id="mpickRightCoWrap">'
+      + (pickModal.company ? companyAvatarHTML(pickModal.company, 'mpick-rhead-av', pickModal.jobs[0]) : '')
+      + '<b id="mpickRightCo">' + esc(pickModal.company || '选择岗位') + '</b></div>'
+      + '<span id="mpickRightMeta">' + esc(rightMeta) + '</span></div>'
+      + '<div class="mpick-sbox sm" id="mpickJobSearchWrap"' + (showJobSearch ? '' : ' hidden') + '>'
+      + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
+      + '<input id="mpickJobSearch" type="search" value="' + esc(pickModal.jobQuery) + '" placeholder="筛选岗位…" autocomplete="off" aria-label="筛选岗位" />'
+      + '</div>'
+      + '</div>'
+      + '<div class="mpick-jobs" id="mpickJobsWrap">' + jobsHTML + '</div>'
+      + '</div>'
+      + '</div>';
+  } else {
+    const cw = $('#mpickCosWrap'); if (cw) cw.innerHTML = cosHTML;
+    const cc = $('#mpickCoCount'); if (cc) cc.textContent = coCountTxt;
+    const jw = $('#mpickJobsWrap'); if (jw) jw.innerHTML = jobsHTML;
+    const rcw = $('#mpickRightCoWrap');
+    if (rcw) {
+      rcw.innerHTML = (pickModal.company ? companyAvatarHTML(pickModal.company, 'mpick-rhead-av', pickModal.jobs[0]) : '')
+        + '<b id="mpickRightCo">' + esc(pickModal.company || '选择岗位') + '</b>';
+    }
+    const rm = $('#mpickRightMeta'); if (rm) rm.textContent = rightMeta;
+    const jsw = $('#mpickJobSearchWrap'); if (jsw) jsw.hidden = !showJobSearch;
+  }
+  wireMockLogos(body);
+
+  if (okBtn) okBtn.disabled = !pickModal.selectedJob;
+  if (sumEl) {
+    if (pickModal.selectedJob) {
+      const co = pickModal.company || pickModal.selectedJob.company || '';
+      sumEl.innerHTML = '已选：<b>' + esc([co, pickModal.selectedJob.title].filter(Boolean).join(' · ')) + '</b>';
+    } else {
+      sumEl.textContent = '请先选择公司与岗位';
+    }
+  }
+}
+
+function loadPickCompanyJobs(company) {
+  const name = String(company || '').trim();
+  pickModal.company = name;
+  pickModal.jobQuery = '';
+  pickModal.selectedJob = null;
+  pickModal.jobs = [];
+  if (!name || !window.LXR || typeof window.LXR.interviewJobs !== 'function') {
+    renderMockPickModal();
+    return;
+  }
+  pickModal.loadingJobs = true;
+  renderMockPickModal();
+  window.LXR.interviewJobs(name).then((data) => {
+    if (pickModal.company !== name) return;
+    pickModal.loadingJobs = false;
+    pickModal.jobs = (data && Array.isArray(data.jobs)) ? data.jobs : [];
+    if (pickModal.jobs[0] && (pickModal.jobs[0].logo_url || pickModal.jobs[0].logo_fallback_url)) {
+      mergeCompanyLogos({ [name]: { logo_url: pickModal.jobs[0].logo_url, logo_fallback_url: pickModal.jobs[0].logo_fallback_url } });
+    }
+    pickModal.selectedJob = pickModal.jobs[0] || null;
+    renderMockPickModal();
+  }).catch(() => {
+    if (pickModal.company !== name) return;
+    pickModal.loadingJobs = false;
+    pickModal.jobs = [];
+    renderMockPickModal();
+  });
+}
+
+export function closeMockPickModal() {
+  pickModal.open = false;
+  const m = $('#mockPickMask');
+  if (!m) return;
+  m.classList.remove('on');
+  m.setAttribute('aria-hidden', 'true');
+}
+
+export function openMockPickModal() {
+  const m = $('#mockPickMask');
+  if (!m) { openMockDetail(); return; }
+  pickModal.open = true;
+  pickModal.query = '';
+  m.classList.add('on');
+  m.setAttribute('aria-hidden', 'false');
+  syncMockSetupState();
+  if (ms.companies.length) {
+    renderMockPickModal();
+    const firstCo = pickModal.company && ms.companies.includes(pickModal.company) ? pickModal.company : ms.companies[0];
+    loadPickCompanyJobs(firstCo);
+    return;
+  }
+  if (window.LXR && typeof window.LXR.interviewJobs === 'function') {
+    pickModal.loadingCos = true;
+    renderMockPickModal();
+    window.LXR.interviewJobs().then((data) => {
+      pickModal.loadingCos = false;
+      ms.companies = (data && Array.isArray(data.companies)) ? data.companies : [];
+      if (data && data.companyLogos) mergeCompanyLogos(data.companyLogos);
+      renderMockPickModal();
+      if (ms.companies.length) loadPickCompanyJobs(ms.companies[0]);
+    }).catch(() => {
+      pickModal.loadingCos = false;
+      renderMockPickModal();
+    });
+  } else {
+    renderMockPickModal();
+  }
+}
+
+export function openMockDetail() {
+  ms.detailOpen = true;
+  syncMockDetailClass();
+  ensureMockSetupLoaded();
+  renderMockSetup();
+  try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
+}
+
+export function closeMockDetail() {
+  ms.detailOpen = false;
+  stopPreflightMedia();
+  syncMockDetailClass();
+  if (typeof hooks.renderQueue === 'function') hooks.renderQueue('mock');
+}
 
 let testMicStream = null, testAudioCtx = null, testRaf = 0, testCamStream = null;
 
@@ -118,6 +390,7 @@ export function ensureMockSetupLoaded() {
     ms.loading = false; ms.loaded = true;
     ms.favorites = (favRes && Array.isArray(favRes.favorites)) ? favRes.favorites : [];
     ms.companies = (compRes && Array.isArray(compRes.companies)) ? compRes.companies : [];
+    if (compRes && compRes.companyLogos) mergeCompanyLogos(compRes.companyLogos);
     if (!ms.favorites.length && ms.companies.length) ms.tab = 'company';
     if (ms.companies.length && !ms.selectedCompany) {
       ms.selectedCompany = ms.companies[0];
@@ -140,21 +413,17 @@ export function selectMockJob(k) {
   const id = String(j.id || '');
   if (!id) return false;
   const company = j.c || j.company || '';
-  ms.selectedJob = { id, title: j.title || '目标岗位', company, c: company, city: j.city || '' };
-  // 让下拉里真的有这个岗位：收藏里没有就并进「公司选项」，否则下拉会显示别的岗位而实际开始的是这一个。
-  const inFavorites = (ms.favorites || []).some((x) => String(x.id) === id);
-  if (!inFavorites) {
-    ms.tab = 'company';
-    if (company) ms.selectedCompany = company;
-    ms.companyJobs = [ms.selectedJob].concat((ms.companyJobs || []).filter((x) => String(x.id) !== id));
-  }
+  ms.entrySource = 'queue';
+  ms.selectedJob = {
+    id, title: j.title || '目标岗位', company, c: company, city: j.city || '',
+    logo: j.logo || '', logoFallback: j.logoFallback || '',
+  };
   ensureMockSetupLoaded();
+  ms.detailOpen = true;
+  syncMockDetailClass();
   renderMockSetup();
   if (company) loadDnaPreview(company);
-  const root = $('#mockSetup');
-  if (root && typeof root.scrollIntoView === 'function') {
-    try { root.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { root.scrollIntoView(); }
-  }
+  try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
   return true;
 }
 
@@ -342,83 +611,108 @@ window.addEventListener('lxr:credits', () => {
 
 /* ---------------------------------------------------------------- 整页渲染 */
 
-export function renderMockSetup() {
-  const root = $('#mockSetup');
-  if (!root) return;
-  syncMockSetupState();
-  const confirmed = getConfirmedResumes(), hasConfirmed = confirmed.length > 0;
-  const jobList = ms.tab === 'favorites' ? ms.favorites : ms.companyJobs;
-  const canStart = Boolean(hasConfirmed && ms.resumeId && ms.selectedJob && ms.micState === 'ready');
-  const startReason = !hasConfirmed ? '请先在简历页确认简历分层'
-    : !ms.selectedJob ? '请选择一个目标岗位'
-      : ms.micState !== 'ready' ? '请先完成右侧麦克风检测' : '';
+function targetJobCardHTML() {
+  const j = ms.selectedJob;
+  if (!j) {
+    return '<div class="ms-target-empty">'
+      + '<div><b>尚未选定目标岗位</b><p>请返回队列选择一个岗位，或从公司库挑选目标公司与岗位。</p></div>'
+      + '<div class="ms-target-acts">'
+      + '<button type="button" class="btn-ghost" data-mock-back-list>返回列表</button>'
+      + '<button type="button" class="btn-lime" data-mock-custom>从公司库选岗</button>'
+      + '</div></div>';
+  }
+  const company = String(j.company || j.c || ms.selectedCompany || '').trim();
+  const title = String(j.title || '目标岗位').trim();
+  const city = String(j.city || j.region || '').trim();
+  const srcLabel = ms.entrySource === 'company' ? '来自公司库' : '来自收藏 / 队列';
+  const swapLabel = ms.entrySource === 'company' ? '换个公司/岗位' : '返回换岗';
+  return '<div class="ms-target-card">'
+    + '<div class="ms-target-main">'
+    + companyAvatarHTML(company || title, 'ms-target-tile', j)
+    + '<div class="ms-target-info">'
+    + '<div class="ms-target-top"><h2>' + esc(title) + '</h2><span class="ms-src-tag">' + esc(srcLabel) + '</span></div>'
+    + '<div class="ms-target-meta">' + esc([company, city].filter(Boolean).join(' · ') || '目标岗位') + '</div>'
+    + dnaHintHTML()
+    + '</div></div>'
+    + '<button type="button" class="btn-ghost ms-target-swap" data-mock-change-job>' + esc(swapLabel) + '</button>'
+    + '</div>';
+}
 
-  const jobOptions = ms.loadingCompanyJobs
-    ? [{ value: '', text: '正在加载岗位…' }]
-    : jobList.map((j) => ({ value: String(j.id), text: (j.company ? j.company + ' · ' : '') + j.title }));
-
-  root.innerHTML = '<section class="card ms-stage">'
-    + '<header class="ms-stage-head"><h2>全真视听 AI Mock 面试台</h2>'
-    + '<div class="ms-rule"></div>'
-    + '<h3>配置全真面试场次</h3>'
-    + '<p>双工实时音频交互（Stereo vs VAD 门限）· 支持视频连续捕捉与打断</p></header>'
-    + '<div class="ms-cols">'
-    + '<section class="ms-step"><h4><span class="ms-num">1</span>确认简历与目标岗位</h4>'
-    + resumeFieldHTML() + segTabsHTML()
-    + (ms.tab === 'company' ? selectField({
-      id: 'msCompanySel', icon: ICON.build, value: ms.selectedCompany, label: '选择公司',
-      options: ms.companies.map((c) => ({ value: c, text: c })),
-    }) : '')
-    + selectField({
-      id: 'msJobSel', icon: ICON.target, value: ms.selectedJob ? String(ms.selectedJob.id) : '', label: '选择目标岗位',
-      options: jobOptions,
-    })
-    + dnaHintHTML() + '</section>'
-    + '<section class="ms-step"><h4><span class="ms-num">2</span>选择面试模式与语言</h4>'
-    + selectField({
-      id: 'msModeSel', icon: ICON.trophy, value: ms.mode, label: '面试模式',
-      options: [
-        { value: 'gauntlet', text: 'Gauntlet 多轮闯关', desc: '连续多轮追问，更接近真实终面节奏' },
-        { value: 'single', text: '单轮专项面试', desc: '单场只聚焦一个考察方向' },
-      ],
-    })
-    + selectField({
+function roundsFieldHTML() {
+  if (ms.mode === 'gauntlet') {
+    return selectField({
       id: 'msRoundsSel', icon: ICON.timer, value: String(ms.totalRounds), label: '面试轮次',
       options: [2, 3, 4].map((n) => ({ value: String(n), text: n + ' 轮经典面试' })),
-    })
-    + selectField({
-      id: 'msLangSel', icon: ICON.globe, value: ms.language, label: '面试语言',
-      options: [{ value: 'zh', text: '中文（普通话）' }, { value: 'en', text: 'English（英文）' }],
-    })
-    + selectField({
-      id: 'msTypeSel', icon: ICON.compass, value: ms.interviewType, label: '考察重点',
-      options: [
-        { value: 'mixed', text: '综合能力考查', desc: '技术、行为与动机按比例混合出题' },
-        { value: 'technical', text: '技术深挖', desc: '围绕 JD 与项目细节连续追问' },
-        { value: 'behavioral', text: '行为面（BQ）', desc: '按 STAR 结构追问真实经历' },
-        { value: 'hr', text: 'HR 终面', desc: '动机、稳定性、期望与薪资' },
-      ],
-    })
-    + '</section>'
-    + '<section class="ms-step"><h4><span class="ms-num">3</span>设备自检与测试</h4>'
-    + deviceHTML() + '</section>'
-    + '</div>'
-    + '<div class="ms-cta"><button type="button" class="ms-start" data-mock-start-configured'
-    + (canStart ? '' : ' disabled') + '><span class="ms-start-ic">' + ICON.spark + '</span>开始全真视听面试</button>'
-    + '<p class="ms-cta-note">预计 12–15 分钟 · 结束后 1 分钟内生成多维度分析报告'
-    + (startReason ? '<span class="ms-cta-reason">' + esc(startReason) + '</span>' : '') + '</p></div>'
-    + '</section>';
+    });
+  }
+  return '<div class="ms-static-field" aria-label="面试轮次">'
+    + '<span class="ms-ic">' + ICON.timer + '</span>'
+    + '<div><b>1 轮专项面试</b><small>切换为多轮闯关可调整轮次</small></div></div>';
+}
 
+export function renderMockSetup() {
+  syncMockDetailClass();
   const reports = historyHTML();
   const repRoot = $('#msReports');
   if (repRoot) {
     repRoot.hidden = reports.hidden;
     repRoot.innerHTML = reports.html;
-    // 「历史模拟记录」卡里同时有岗位队列与面试报告：报告变了，队列那块的空态要跟着重算。
     if (typeof hooks.renderQueue === 'function') hooks.renderQueue('mock');
   }
+  const root = $('#mockSetup');
+  if (!root || !ms.detailOpen) return;
+  syncMockSetupState();
+  const confirmed = getConfirmedResumes(), hasConfirmed = confirmed.length > 0;
+  const canStart = Boolean(hasConfirmed && ms.resumeId && ms.selectedJob && ms.micState === 'ready');
+  const startReason = !hasConfirmed ? '请先在简历页确认简历分层'
+    : !ms.selectedJob ? '请先选择一个目标岗位'
+      : ms.micState !== 'ready' ? '请先完成右侧麦克风检测' : '';
+
+  root.innerHTML = '<section class="card ms-stage ms-stage-v2">'
+    + targetJobCardHTML()
+    + '<div class="ms-grid2">'
+    + '<section class="ms-pane">'
+    + '<div class="ms-pane-h"><span class="ms-num">1</span><h3>简历与面试设置</h3></div>'
+    + '<div class="ms-field-group"><label class="ms-flbl">面试使用简历</label>' + resumeFieldHTML() + '</div>'
+    + '<div class="ms-opts">'
+    + '<div class="ms-field-group"><label class="ms-flbl">面试模式</label>' + selectField({
+      id: 'msModeSel', icon: ICON.trophy, value: ms.mode, label: '面试模式',
+      options: [
+        { value: 'single', text: '单轮专项面试', desc: '单场聚焦一个考察方向' },
+        { value: 'gauntlet', text: 'Gauntlet 多轮闯关', desc: '连续多轮追问，贴近真实终面' },
+      ],
+    }) + '</div>'
+    + '<div class="ms-field-group"><label class="ms-flbl">面试轮次</label>' + roundsFieldHTML() + '</div>'
+    + '<div class="ms-field-group"><label class="ms-flbl">面试语言</label>' + selectField({
+      id: 'msLangSel', icon: ICON.globe, value: ms.language, label: '面试语言',
+      options: [{ value: 'zh', text: '中文（普通话）' }, { value: 'en', text: 'English（英文）' }],
+    }) + '</div>'
+    + '<div class="ms-field-group"><label class="ms-flbl">考察重点</label>' + selectField({
+      id: 'msTypeSel', icon: ICON.compass, value: ms.interviewType, label: '考察重点',
+      options: [
+        { value: 'mixed', text: '综合能力考查', desc: '技术、行为与动机按比例混合' },
+        { value: 'technical', text: '技术深挖', desc: '围绕 JD 与项目细节追问' },
+        { value: 'behavioral', text: '行为面（BQ）', desc: '按 STAR 结构追问经历' },
+        { value: 'hr', text: 'HR 终面', desc: '动机、稳定性与期望' },
+      ],
+    }) + '</div>'
+    + '</div>'
+    + '</section>'
+    + '<section class="ms-pane">'
+    + '<div class="ms-pane-h"><span class="ms-num">2</span><h3>设备自检</h3></div>'
+    + deviceHTML()
+    + '</section>'
+    + '</div>'
+    + '<footer class="ms-footer">'
+    + '<div class="ms-footer-note"><span>预计 12–15 分钟 · 结束后 1 分钟内生成多维度分析报告</span>'
+    + (startReason ? '<span class="ms-cta-reason">' + esc(startReason) + '</span>' : '') + '</div>'
+    + '<button type="button" class="btn-lime ms-start-v2" data-mock-start-configured'
+    + (canStart ? '' : ' disabled') + '><span class="ms-start-ic">' + ICON.spark + '</span>开始全真视听面试</button>'
+    + '</footer>'
+    + '</section>';
+
   paintTopPills();
-  // 首帧积分可能还没从 /api/credits 回来：补拉一次，回来后再画一次胶囊。
+  wireMockLogos(root);
   const creditState = window.LXR && window.LXR.credits;
   if (!creditState && !ms.creditFetching && window.LXR && typeof window.LXR.refreshCredits === 'function') {
     ms.creditFetching = true;
@@ -440,6 +734,55 @@ function closeMenu() {
 }
 
 export function handleMockSetupClick(e) {
+  if (e.target.closest('[data-mock-back-list]')) {
+    closeMockDetail();
+    return true;
+  }
+  if (e.target.closest('[data-mockpick-close]')) {
+    closeMockPickModal();
+    return true;
+  }
+  const coBtn = e.target.closest('[data-mpick-co]');
+  if (coBtn) {
+    loadPickCompanyJobs(coBtn.dataset.mpickCo || '');
+    return true;
+  }
+  const jobBtn = e.target.closest('[data-mpick-job]');
+  if (jobBtn) {
+    const id = String(jobBtn.dataset.mpickJob || '');
+    pickModal.selectedJob = pickModal.jobs.find((j) => String(j.id) === id) || null;
+    renderMockPickModal();
+    return true;
+  }
+  if (e.target.closest('[data-mock-change-job]')) {
+    if (ms.entrySource === 'company') openMockPickModal();
+    else closeMockDetail();
+    return true;
+  }
+  if (e.target.closest('#mockPickConfirm')) {
+    if (!pickModal.selectedJob) return true;
+    ms.entrySource = 'company';
+    ms.tab = 'company';
+    ms.selectedCompany = pickModal.company || pickModal.selectedJob.company || '';
+    ms.companyJobs = pickModal.jobs.slice();
+    ms.selectedJob = pickModal.selectedJob;
+    closeMockPickModal();
+    ensureMockSetupLoaded();
+    ms.detailOpen = true;
+    syncMockDetailClass();
+    renderMockSetup();
+    if (ms.selectedCompany) loadDnaPreview(ms.selectedCompany);
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (err) {}
+    return true;
+  }
+  if (e.target.closest('#mockCustomOpen') || e.target.closest('[data-mock-custom]')) {
+    openMockPickModal();
+    return true;
+  }
+  if (e.target.closest('#mockOpenStudio')) {
+    openMockDetail();
+    return true;
+  }
   const tabBtn = e.target.closest('[data-mock-tab]');
   if (tabBtn) {
     ms.tab = tabBtn.dataset.mockTab === 'company' ? 'company' : 'favorites';
@@ -494,6 +837,19 @@ export function handleMockSetupClick(e) {
 }
 
 export function bindMockSetupInputs() {
+  const pickBody = $('#mockPickBody');
+  if (pickBody && pickBody.dataset.bound !== '1') {
+    pickBody.dataset.bound = '1';
+    pickBody.addEventListener('input', (e) => {
+      if (e.target && e.target.id === 'mpickCoSearch') {
+        pickModal.query = e.target.value || '';
+        renderMockPickModal();
+      } else if (e.target && e.target.id === 'mpickJobSearch') {
+        pickModal.jobQuery = e.target.value || '';
+        renderMockPickModal();
+      }
+    });
+  }
   const root = $('#mockSetup');
   if (!root || root.dataset.bound === '1') return;
   root.dataset.bound = '1';

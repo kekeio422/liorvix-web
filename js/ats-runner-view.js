@@ -46,8 +46,11 @@ function scorePill(score, grade, label) {
   return score == null ? '' : '<span class="atsx-pill ' + gradeClass(grade) + '"><i aria-hidden="true"></i>' + score + ' 分' + (label ? '（' + esc(label) + '）' : '') + '</span>';
 }
 function statusOf(st) {
+  if (st && st.saving) return { text: '保存中…', done: false };
+  if (st && st.scoring) return { text: '重评中…', done: false };
+  if (st && st.saved && st.dirty) return { text: '有未保存更改', done: false };
   if (st && st.j && /^历史版本/.test(String(st.j.level || ''))) return { text: '历史版本', done: true };
-  return (st && st.saved) ? { text: '已保存', done: true } : { text: '待确认', done: false };
+  return (st && st.saved) ? { text: '已保存定稿', done: true } : { text: '待确认', done: false };
 }
 function resumeNameOf(st) {
   const fromDiag = st && st.diagnosis && st.diagnosis.before && st.diagnosis.before.resume;
@@ -78,37 +81,38 @@ function scoreChipHTML(sc) {
     + (sc.after != null ? sc.after : sc.before) + '</b></span>';
 }
 
-function compareHeadHTML(st) {
+function compareHeadHTML(st, scopeHTML) {
   const sc = scoreState(st);
   const resume = resumeNameOf(st);
   const target = targetLabel(st);
   const status = statusOf(st);
+  const tab = tabOf(st);
+  const isSavedCompare = Boolean(st.saved && !st.dirty && tab === 'compare' && (st.changes || []).length);
   const canExport = Boolean(st.resumeData);
-  const metaHTML = (target || resume)
-    ? '<div class="atsx-meta">'
-      + (target ? '<span class="atsx-chip" title="' + esc(target) + '"><i>目标</i>' + esc(target) + '</span>' : '')
-      + (resume ? '<span class="atsx-chip" title="' + esc(resume) + '"><i>简历</i>' + esc(resume) + '</span>' : '')
-      + '</div>'
+  const ctxParts = [target, resume].filter(Boolean);
+  const subHTML = ctxParts.length
+    ? '<p class="atsx-sub" title="' + esc(ctxParts.join(' · ')) + '">' + esc(ctxParts.join(' · ')) + '</p>'
     : '';
   return '<header class="atsx-head">'
     + '<div class="atsx-headmain">'
     + '<div class="atsx-crumbrow">'
     + '<button class="atsx-back" type="button" data-back="ats">' + BACK_ICON + '返回诊断台</button>'
-    + '<span class="atsx-crumb">工作空间 <i>/</i> ATS 优化 <i>/</i> 左右对比修改</span>'
+    + '<button class="atsx-back atsx-back-list" type="button" data-ats-back-queue>返回列表</button>'
     + '<span class="pil ' + (status.done ? 'done' : 'run') + '"><i></i>' + esc(status.text) + '</span>'
     + '</div>'
-    + '<h2>ATS 简历优化 · 左右对比修改</h2>'
+    + '<h2>ATS 简历优化 · 左右对比</h2>'
+    + subHTML
     + '</div>'
     + '<div class="atsx-actions">'
     + scoreChipHTML(sc)
     + '<button class="btn-ghost atsx-regen" type="button" data-atsd-go title="按当前目标重新优化，会消耗积分">'
     + REGEN_ICON + '重新生成</button>'
-    + (canExport
+    + (canExport && !isSavedCompare
       ? '<button class="btn-ghost atsx-exp" type="button" data-ats-export="pdf">' + DOWNLOAD_ICON + 'PDF</button>'
         + '<button class="btn-lime atsx-exp" type="button" data-ats-export="docx">' + DOWNLOAD_ICON + '导出 .docx</button>'
       : '')
     + '</div></header>'
-    + '<div class="atsx-navrow">' + tabsHTML(st) + metaHTML + '</div>';
+    + '<div class="atsx-navrow">' + tabsHTML(st) + (scopeHTML || '') + '</div>';
 }
 
 function paperHeadHTML(st, side) {
@@ -275,7 +279,18 @@ function moduleRowHTML(mod, st) {
     + '</div></section>';
 }
 
-function compareToolbarHTML(st, modules, n) {
+function scopeSegHTML(st, modules) {
+  const changed = modules.filter((m) => m.changes.length);
+  const scope = st.scope === 'full' ? 'full' : 'changes';
+  return '<div class="atsx-scopeseg" role="group" aria-label="对比显示范围">'
+    + '<button type="button" class="atsx-scopebtn' + (scope === 'changes' ? ' on' : '') + '" data-atsx-scope="changes" aria-pressed="'
+    + (scope === 'changes' ? 'true' : 'false') + '">仅看改动 (' + changed.length + ')</button>'
+    + '<button type="button" class="atsx-scopebtn' + (scope === 'full' ? ' on' : '') + '" data-atsx-scope="full" aria-pressed="'
+    + (scope === 'full' ? 'true' : 'false') + '">完整简历 (' + modules.length + ')</button>'
+    + '</div>';
+}
+
+function sectionPillsHTML(st, modules, n) {
   const changed = modules.filter((m) => m.changes.length);
   const scope = st.scope === 'full' ? 'full' : 'changes';
   const secFilter = st.secFilter || 'all';
@@ -288,14 +303,7 @@ function compareToolbarHTML(st, modules, n) {
       + '" data-atsx-sec="' + esc(m.key) + '"><i class="' + dot + '" aria-hidden="true"></i>'
       + esc(m.short) + ' <b>' + ms.accepted + '/' + ms.total + '</b></button>');
   });
-  return '<div class="atsx-toolbar">'
-    + '<div class="atsx-secpills" role="group" aria-label="按板块筛选改动">' + pills.join('') + '</div>'
-    + '<div class="atsx-scopeseg" role="group" aria-label="对比显示范围">'
-    + '<button type="button" class="atsx-scopebtn' + (scope === 'changes' ? ' on' : '') + '" data-atsx-scope="changes" aria-pressed="'
-    + (scope === 'changes' ? 'true' : 'false') + '">仅看改动 (' + changed.length + ')</button>'
-    + '<button type="button" class="atsx-scopebtn' + (scope === 'full' ? ' on' : '') + '" data-atsx-scope="full" aria-pressed="'
-    + (scope === 'full' ? 'true' : 'false') + '">完整简历 (' + modules.length + ')</button>'
-    + '</div></div>';
+  return '<div class="atsx-secbar"><div class="atsx-secpills" role="group" aria-label="按板块筛选改动">' + pills.join('') + '</div></div>';
 }
 
 function foldedStripHTML(unchanged) {
@@ -322,16 +330,34 @@ function actionDockHTML(st, acc, n) {
     + (quantCount ? ' · 量化 <b>+' + quantCount + '</b>' : '')
     + (fmtScore != null ? ' · 格式 <b>' + fmtScore + '%</b>' : '')
     + '</div>';
-  const statusHint = st.saved
-    ? '<div class="savedbar atsx-dock-saved"><b>✓ 已保存这次优化</b><span>'
-      + (sc.after != null ? '当前参考分 ' + sc.after + '/100' : '服务端已记录当前采纳结果') + '</span></div>'
-    : '<span class="atsx-dock-note">跳过项自动还原原文 · 保存后按当前采纳版零积分重评</span>';
-  const primaryBtns = st.saved
-    ? '<button class="btn-ghost" type="button" data-back="ats">返回诊断台</button>'
-      + '<button class="btn-lime" type="button" data-cvsave>保存更新</button>'
-    : '<button class="btn-ghost" type="button" data-cvdiscard>放弃</button>'
+  const savedClean = Boolean(st.saved && !st.dirty);
+  let statusHint = '<span class="atsx-dock-note">跳过项自动还原原文 · 保存后按当前采纳版零积分重评</span>';
+  if (st.saving) {
+    statusHint = '<span class="atsx-dock-note is-busy">正在保存当前采纳版本…</span>';
+  } else if (st.scoring) {
+    statusHint = '<span class="atsx-dock-note is-busy">已保存，正在按当前版本同口径重评分数…</span>';
+  } else if (st.saved && st.dirty) {
+    statusHint = '<span class="atsx-dock-note is-dirty">● 你修改了采纳项，点击「保存更新」以重新计分</span>';
+  } else if (savedClean) {
+    const scoreTxt = sc.before != null && sc.after != null
+      ? '最新评分 ' + sc.before + ' → ' + sc.after + ' 分'
+      : (sc.after != null ? '当前评分 ' + sc.after + '/100' : '服务端已归档当前版本');
+    statusHint = '<span class="atsx-dock-note is-ok">✓ 已保存定稿 · ' + esc(scoreTxt) + '</span>';
+  }
+  let primaryBtns = '';
+  if (st.saving) {
+    primaryBtns = '<button class="btn-lime" type="button" data-cvsave disabled>保存中…</button>';
+  } else if (savedClean) {
+    primaryBtns = '<button class="btn-ghost" type="button" data-back="ats">返回诊断台</button>'
+      + '<button class="btn-ghost atsx-saved-btn" type="button" data-cvsave disabled>✓ 已保存定稿</button>';
+  } else if (st.saved && st.dirty) {
+    primaryBtns = '<button class="btn-ghost" type="button" data-back="ats">返回诊断台</button>'
+      + '<button class="btn-lime" type="button" data-cvsave>保存更新并重评</button>';
+  } else {
+    primaryBtns = '<button class="btn-ghost" type="button" data-cvdiscard>放弃</button>'
       + '<button class="btn-lime" type="button" data-cvsave>✓ 采纳此版本 · 保存优化</button>';
-  return '<div class="atsx-dock"><div class="atsx-dock-l">' + statLine + statusHint + '</div>'
+  }
+  return '<div class="atsx-dock' + (savedClean ? ' is-saved' : '') + '"><div class="atsx-dock-l">' + statLine + statusHint + '</div>'
     + '<div class="atsx-dock-r">'
     + '<button class="btn-ghost atsx-dock-exp" type="button" data-ats-export="md">MD</button>'
     + '<button class="btn-ghost atsx-dock-exp" type="button" data-ats-export="copy">复制</button>'
@@ -358,7 +384,7 @@ export function cmpHTML(st) {
         : tab === 'history' ? historyTabHTML()
           : '<div class="cmpacts"><div class="cmpnote">服务端这次没有返回可改写的条目（可能简历原文与该岗位 JD 已对齐）。可换岗位或调整 JD 后重试。</div>'
             + '<div class="cmpbtns"><button class="btn-ghost" data-back="ats">返回诊断台</button></div></div>';
-    return '<div class="atsx">' + compareHeadHTML(st) + emptyBody + '</div>';
+    return '<div class="atsx">' + compareHeadHTML(st, '') + emptyBody + '</div>';
   }
   const n = changes.length;
   const acc = optAccepted(st);
@@ -369,22 +395,26 @@ export function cmpHTML(st) {
   const visible = scope === 'full'
     ? modules
     : modules.filter((m) => m.changes.length && (secFilter === 'all' || m.key === secFilter));
-  const compareBody = verifyBanner(st)
-    + compareToolbarHTML(st, modules, n)
+  const savedClean = Boolean(st.saved && !st.dirty);
+  const scoreCard = scoreComparisonHTML(
+    st.comparison, st.scoring, st.optimizationId, st.engine, savedClean,
+    { mockJobKey: st.k || '' });
+  const compareBody = (savedClean ? scoreCard : '')
+    + verifyBanner(st)
     + '<div class="cmp atsx-cmp">'
+    + sectionPillsHTML(st, modules, n)
     + '<div class="atsx-phrow">' + paperHeadHTML(st, 'before') + paperHeadHTML(st, 'after') + '</div>'
     + visible.map((mod) => moduleRowHTML(mod, st)).join('')
     + (scope === 'changes' && secFilter === 'all' ? foldedStripHTML(unchanged) : '')
     + '</div>'
-    + actionDockHTML(st, acc, n)
-    + scoreComparisonHTML(
-      st.comparison, st.scoring, st.optimizationId, st.engine,
-      Boolean(st.saved && !st.dirty));
+    + (!savedClean ? scoreCard : '')
+    + actionDockHTML(st, acc, n);
   const body = tab === 'report' ? reportTabHTML(st)
     : tab === 'keywords' ? keywordsTabHTML(st)
       : tab === 'history' ? historyTabHTML()
         : compareBody;
-  return '<div class="atsx">' + compareHeadHTML(st) + body + '</div>';
+  const scopeHTML = tab === 'compare' ? scopeSegHTML(st, modules) : '';
+  return '<div class="atsx">' + compareHeadHTML(st, scopeHTML) + body + '</div>';
 }
 
 export function buildRunnerHead(j, statusLabel, isDoneState) {

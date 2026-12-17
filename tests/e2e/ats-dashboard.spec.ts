@@ -56,6 +56,8 @@ async function openDashboard(page: any) {
     route.fulfill({ json: { resumes: [confirmedResume] } }));
   await page.goto('/app#ats');
   await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await expect(page.locator('#atsBox')).toBeVisible();
+  await page.locator('#atsOpenDash').click();
   await expect(page.locator('.atsd-ring-v b')).toHaveText('68');
 }
 
@@ -237,10 +239,15 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
     expect(item).not.toHaveProperty('jdKeywords');
   }
 
-  // 保存后自动走引擎快照重评，无需再点按钮
+  // 保存后自动走引擎快照重评，无需再点按钮；且评分闭环卡提到对比区上方、保存按钮切为「已保存定稿」
   await expect(page.locator('#atsScoreCard')).toContainText('引擎重评 · 零积分');
   await expect(page.locator('#atsScoreCard')).toContainText('+16 分');
   await expect(page.locator('#atsScoreCard')).toContainText('关键词覆盖从 8/14 提升到 11/14');
+  await expect(page.locator('[data-cvsave]')).toBeDisabled();
+  await expect(page.locator('[data-cvsave]')).toContainText('已保存定稿');
+  const scoreTop = await page.locator('#atsScoreCard').boundingBox();
+  const cmpTop = await page.locator('#atsRunner .cmp').boundingBox();
+  expect(scoreTop && cmpTop && scoreTop.y < cmpTop.y).toBe(true);
 
   // 11) DOCX 导出：真的打到 /api/ai/optimize/export，且带当前采纳版
   await expect(page.locator('#atsRunner [data-ats-export="docx"]')).toBeVisible();
@@ -257,10 +264,15 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
   await expect(popup.locator('h1')).toContainText('示例候选人');
   await popup.close();
 
-  // 12) 返回诊断台 → 历史回看：列表 → 恢复左右对照与评分
+  // 12) 返回诊断台：原诊断台同步展示已保存优化版闭环条与更新后的评分（68 → 84）
   await page.locator('#atsRunner [data-back="ats"]').first().click();
   await expect(page.locator('#atsDash')).toBeVisible();
   await expect(page.locator('#atsRunner')).toBeHidden();
+  await expect(page.locator('#atsDashOptBanner')).toContainText('已保存优化版');
+  await expect(page.locator('#atsDashOptBanner')).toContainText('+16 分');
+  await expect(page.locator('.atsd-opt-score')).toContainText('84');
+  await expect(page.locator('.atsd-opt-score')).toContainText('+16 分');
+  await expect(page.locator('.atsd-bar .val.has-opt').first()).toBeVisible();
   await page.locator('[data-atsd-hist]').first().click();
   await expect(page.locator('#atsWorkspace')).toBeVisible();
   await expect(page.locator('#atsHistoryList')).toContainText('68 → 84');
@@ -295,6 +307,7 @@ test('诊断接口 500：显示错误态并可从「重新诊断」恢复，不�
 
   await page.goto('/app#ats');
   await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await page.locator('#atsOpenDash').click();
 
   // 错误态：说清原因，且一个分数都不编
   await expect(page.locator('#atsDashL .atsd-state-err')).toContainText('引擎异常（ats-diagnose）');
@@ -547,6 +560,7 @@ test('ATS 诊断工作台视觉基线：1440/390 × 亮/暗（atsd-*.png）', as
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => Boolean((window as any).LXR?.appReady), undefined, { timeout: 20000 });
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await page.locator('#atsOpenDash').click();
       await expect(page.locator('.atsd-ring-v b')).toHaveText('68');
       await expect(page.locator('#v-ats')).toHaveClass(/\bon\b/);
 

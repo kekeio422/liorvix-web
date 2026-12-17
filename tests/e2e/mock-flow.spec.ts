@@ -156,7 +156,18 @@ test('AI Mock 备场与全真语音面试闭环：企业基因预览 -> 拒权�
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`http://127.0.0.1:${webPort}/app#mock`);
   await settle(page);
+  await expect(page.locator('#mockBox')).toBeVisible();
+  // 通过「从公司库选岗」弹窗挑选公司与岗位，进入二级页后只锁定该岗位、不再重复选岗
+  await page.click('#mockCustomOpen');
+  await expect(page.locator('#mockPickMask')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#mockPickConfirm')).toBeEnabled();
+  await page.click('#mockPickConfirm');
+  await settle(page);
 
+  await expect(page.locator('#mockSetup .ms-target-card')).toBeVisible();
+  await expect(page.locator('#mockSetup .ms-src-tag')).toContainText('来自公司库');
+  await expect(page.locator('#msJobSel')).toHaveCount(0);
+  await expect(page.locator('#mockSetup .ms-tabs')).toHaveCount(0);
   await expect(page.locator('#mockSetup .ms-hint')).toContainText('重视高并发工程落地');
   await expect(page.locator('[data-mock-start-configured]')).toBeDisabled();
 
@@ -279,6 +290,12 @@ test('面试间二级界面：顶栏进程/考察维度/暂停与跳过/对话�
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`http://127.0.0.1:${webPort}/app#mock`);
   await settle(page);
+  await expect(page.locator('#mockBox')).toBeVisible();
+  await page.click('#mockCustomOpen');
+  await expect(page.locator('#mockPickMask')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#mockPickConfirm')).toBeEnabled();
+  await page.click('#mockPickConfirm');
+  await settle(page);
   await page.evaluate(() => { (window as any).__mockAllowMic = true; });
   await page.click('[data-mock-mic-test]');
   await expect(page.locator('#mockDevicePill')).toContainText('设备自检：良好');
@@ -287,7 +304,7 @@ test('面试间二级界面：顶栏进程/考察维度/暂停与跳过/对话�
   await expect(page.locator('#riQ')).toContainText('注意力机制');
 
   // 二级界面骨架：顶栏（岗位/简历/计时/连接）+ 右侧进程 + 控制坞
-  await expect(page.locator('#riTitle')).toContainText('Machine Learning Engineer');
+  await expect(page.locator('#riTitle')).toContainText('Software Engineer, New Grad');
   await expect(page.locator('#rirResumeName')).toContainText('Mock_Ready_Resume.pdf');
   await expect(page.locator('#rirTimer')).toHaveText(/^\d{2}:\d{2}$/);
   await expect(page.locator('#riVoicePill')).toContainText('实时连接');
@@ -355,27 +372,37 @@ test('Mock 统一入口：队列「开始模拟」落到面试台并预选该岗
   await page.goto(`http://127.0.0.1:${webPort}/app#jobs`);
   await settle(page);
 
-  // 收藏一个岗位 → 同时进入 Mock 队列
+  // 收藏一个岗位 → 同时进入 ATS & Mock 队列并亮起侧栏数字气泡
   const card = page.locator('#rows .job').first();
   const jobTitle = (await card.locator('.jt').first().textContent()) || '';
   await card.locator('[data-save]').click();
   await expect(page.locator('#rows .job [data-save].on').first()).toBeVisible();
+  await expect(page.locator('#nbAts')).toHaveText('1');
+  await expect(page.locator('#nbMock')).toHaveText('1');
 
   await page.goto(`http://127.0.0.1:${webPort}/app#mock`);
   await settle(page);
   const runBtn = page.locator('#mockList [data-run="mock"]').first();
   await expect(runBtn).toBeVisible();
   await runBtn.click();
+
+  // 未做 ATS 优化的岗位先弹 #gdMask 提醒，选「直接开始」再进入 L2 面试准备台
+  await expect(page.locator('#gdMask')).toHaveClass(/\bon\b/);
+  await page.locator('#gdMask [data-gdraw]').click();
   await settle(page);
 
-  // 落到新面试台：老 runner 卡片保持隐藏，岗位已被预选
+  // 落到新面试台：老 runner 卡片保持隐藏，只锁定当前收藏岗位，不再出现选岗下拉
   await expect(page.locator('#mockRunner')).toBeHidden();
   await expect(page.locator('#mockSetup')).toBeVisible();
-  // 目标岗位下拉是自绘 listbox：隐藏 input 存值，可见文案在 combobox 上
-  await expect(page.locator('#msJobSel')).toHaveValue(/\d+/);
-  await expect(page.getByRole('combobox', { name: /选择目标岗位/ }))
-    .toContainText(jobTitle.trim().slice(0, 12));
+  await expect(page.locator('#mockSetup .ms-target-card')).toContainText(jobTitle.trim().slice(0, 12));
+  await expect(page.locator('#mockSetup .ms-src-tag')).toContainText('来自收藏 / 队列');
+  await expect(page.locator('#msJobSel')).toHaveCount(0);
+  await expect(page.locator('#mockSetup .ms-tabs')).toHaveCount(0);
   await expect(page.locator('[data-mock-start-configured]')).toBeVisible();
+
+  await page.locator('[data-mock-back-list]').click();
+  await expect(page.locator('#mockBox')).toBeVisible();
+  await expect(page.locator('#mockSetup')).toBeHidden();
 
   await expectCleanConsole(diagnostics);
 });

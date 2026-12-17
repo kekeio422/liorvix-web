@@ -4,7 +4,7 @@ import { $, esc, IC, jobMetaLine, toast } from './ui.js';
 export const dOpen = { ats: true, mock: true };
 export const dAll = { ats: false, mock: false };
 export const oOpen = { ats: true, mock: true };
-export const qTab = { ats: 'wait', mock: 'all' };
+export const qTab = { ats: 'wait', mock: 'wait' };
 export const qPage = { ats: { wait: 1, done: 1, off: 1, all: 1 }, mock: { wait: 1, done: 1, off: 1, all: 1 } };
 
 let fitT = null;
@@ -24,6 +24,8 @@ export function paintBadges() {
   set('nbMock', m);
   const ac = $('#atsCnt'); if (ac) ac.textContent = aTot;
   const mc = $('#mockCnt'); if (mc) mc.textContent = mTot;
+  const acClr = $('#atsClear'); if (acClr) acClr.hidden = aTot === 0;
+  const mcClr = $('#mockClear'); if (mcClr) mcClr.hidden = mTot === 0;
 }
 
 /* 队列条目的 key 比对：先精确比，再按「去掉空白 + 小写」归一化比，
@@ -220,9 +222,10 @@ export function dItemHTML(type, it, plain) {
     + '</div>'
     + '<div class="dside">'
     + '<div class="dacts">'
+    + (type === 'ats' && !off ? '<button class="mini" type="button" data-ats-diag-k="' + esc(it.k) + '">进入诊断</button>' : '')
     + '<button class="act ' + (type === 'ats' ? 'ats' : 'mock') + ' done" data-run="' + type + '" data-k="' + esc(it.k) + '">'
-    + (type === 'ats' ? '查看结果' : '再面一次') + '</button>'
-    + (off ? '' : '<button class="mini" data-rerun="' + type + '" data-k="' + esc(it.k) + '">重跑</button>')
+    + (type === 'ats' ? '查看对比' : '再面一次') + '</button>'
+    + (type === 'mock' && !off ? '<button class="mini" data-rerun="' + type + '" data-k="' + esc(it.k) + '">重跑</button>' : '')
     + '<button class="ico" data-del="' + type + '" data-k="' + esc(it.k) + '" aria-label="移除">' + IC.trash + '</button>'
     + '</div>'
     + '</div>'
@@ -272,12 +275,22 @@ export function renderQueue(type) {
   const pending = live.filter((it) => it.s !== 'done');
   const done = live.filter((it) => it.s === 'done').sort((a, b) => (b.t || 0) - (a.t || 0));
 
+  const repBox = document.getElementById(type === 'ats' ? 'atsServerHist' : 'msReports');
+  const repCount = repBox ? repBox.querySelectorAll('.ms-rep-row').length : 0;
+  const hasReports = repCount > 0;
   const aLive = all.filter((it) => !offJobs.has(it.k));
   const aDone = aLive.filter((it) => it.s === 'done');
   const aWait = aLive.filter((it) => it.s !== 'done');
   const aOff = all.length - aLive.length;
-  const tab = qTab[type] || 'all';
-  if (segEl) segEl.innerHTML = qSegHTML(type, { all: all.length, wait: aWait.length, done: aDone.length, off: aOff }, tab);
+  const tab = qTab[type] || 'wait';
+  if (segEl) {
+    segEl.innerHTML = qSegHTML(type, {
+      all: all.length + (all.length === 0 ? repCount : 0),
+      wait: aWait.length,
+      done: aDone.length || repCount,
+      off: aOff,
+    }, tab);
+  }
 
   const total = tab === 'done' ? done.length : tab === 'off' ? offShown.length : pending.length;
   const pages = Math.max(1, Math.ceil(total / QPER));
@@ -293,7 +306,7 @@ export function renderQueue(type) {
   } else if (tab === 'done') {
     listEl.hidden = true;
     listEl.innerHTML = '';
-    if (!done.length) note = '这个筛选下还没有记录。';
+    if (!done.length && !hasReports) note = '这个筛选下还没有记录。';
   } else if (tab === 'off') {
     listEl.hidden = true;
     listEl.innerHTML = '';
@@ -359,23 +372,30 @@ export function renderQueue(type) {
 
   const clr = $(type === 'ats' ? '#atsClear' : '#mockClear');
   if (clr) clr.style.display = all.length ? '' : 'none';
-  // Mock 卡里同时挂着「历史面试报告」：只要有报告，就不该再提示「暂无历史面试记录」。
-  const repBox = type === 'mock' ? document.getElementById('msReports') : null;
-  const hasReports = Boolean(repBox && !repBox.hidden && String(repBox.innerHTML || '').trim());
+  if (repBox) {
+    repBox.hidden = !(hasReports && (tab === 'all' || tab === 'done' || (tab === 'wait' && all.length === 0)));
+  }
+  const showReportsHere = Boolean(repBox && !repBox.hidden);
   if (all.length === 0) {
-    if (hasReports) {
+    if (showReportsHere) {
       emptyEl.hidden = true;
     } else {
       emptyEl.hidden = false;
-      $(type === 'ats' ? '#atsEmptyT' : '#mockEmpty h3').textContent = type === 'ats' ? '暂时还没有需要优化的岗位' : '暂无历史面试记录';
-      $(type === 'ats' ? '#atsEmptyP' : '#mockEmpty p').textContent = type === 'ats'
-        ? '在岗位搜索里收藏岗位，或点「ATS 优化」选「稍后优化」，就会出现在这里。'
-        : '在「岗位搜索」中找到心仪岗位，点击「AI Mock」或「模拟岗位」，即可开始在这里。';
+      const h3 = $(type === 'ats' ? '#atsEmptyT' : '#mockEmpty h3');
+      const p = $(type === 'ats' ? '#atsEmptyP' : '#mockEmpty p');
+      if (h3) h3.textContent = type === 'ats' ? '暂时还没有需要优化的岗位' : '暂时还没有模拟面试的岗位';
+      if (p) {
+        p.textContent = type === 'ats'
+          ? '在岗位搜索里收藏岗位，或点「ATS 优化」选「稍后优化」，就会出现在这里。'
+          : '在岗位搜索里收藏岗位，或点「AI Mock」选「稍后练习」，就会出现在这里。';
+      }
     }
-  } else if (pending.length === 0 && done.length === 0 && offShown.length === 0 && !note) {
+  } else if (pending.length === 0 && done.length === 0 && offShown.length === 0 && !note && !showReportsHere) {
     emptyEl.hidden = false;
-    $(type === 'ats' ? '#atsEmptyT' : '#mockEmpty h3').textContent = '没有匹配的岗位';
-    $(type === 'ats' ? '#atsEmptyP' : '#mockEmpty p').textContent = '换个关键词试试，队列里的岗位还在。';
+    const h3 = $(type === 'ats' ? '#atsEmptyT' : '#mockEmpty h3');
+    const p = $(type === 'ats' ? '#atsEmptyP' : '#mockEmpty p');
+    if (h3) h3.textContent = '没有匹配的岗位';
+    if (p) p.textContent = '换个关键词试试，队列里的岗位还在。';
   } else {
     emptyEl.hidden = true;
   }

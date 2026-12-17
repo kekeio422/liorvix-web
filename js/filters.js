@@ -101,6 +101,7 @@ export function renderFilterBar(total) {
   if (!box) return;
   const list = activeFilters(), MAX = state.S.chipsAll ? 99 : 4;
   const shown = list.slice(0, MAX), rest = list.length - shown.length;
+  const tot = typeof total === 'number' ? visibleTotal(total) : visibleTotal(jobFiltered().length);
   let html = shown.map((a) => (
     '<button type="button" class="fchip" data-frm="' + a.f + '" data-fv="' + esc(String(a.v)) + '">'
     + '<span>' + esc(a.t) + '</span><i class="x" aria-hidden="true">×</i></button>'
@@ -108,11 +109,15 @@ export function renderFilterBar(total) {
   if (rest > 0) html += '<button type="button" class="fmore" id="fMore">+' + rest + '</button>';
   else if (state.S.chipsAll && list.length > 4) html += '<button type="button" class="fmore" id="fMore">收起</button>';
   if (!list.length) {
-    html = '<span class="fempty">还没加条件</span>';
+    html = '<span class="fempty">' + (tot > 0 ? '还没加条件 · 先看全部 ' + tot.toLocaleString() + ' 个岗位' : '还没加条件') + '</span>';
   }
   box.innerHTML = html;
-  const r = $('#resetAll'); if (r) r.hidden = !list.length;
-  if (r) r.textContent = '清空全部';
+  const r = $('#resetAll');
+  if (r) { r.hidden = !list.length; r.textContent = '清空'; }
+  const cnt = $('#fCnt');
+  if (cnt) { cnt.textContent = String(list.length); cnt.hidden = !list.length; }
+  const fCount = $('#fCount');
+  if (fCount) fCount.textContent = Number(tot || 0).toLocaleString();
 }
 
 export function syncVisaUI() {

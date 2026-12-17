@@ -104,6 +104,8 @@ export function refreshAtsHistory() {
     WS.historyHasMore = page.hasMore;
     renderAtsWorkspace();
     hooks.renderAtsRunner();
+    if (typeof hooks.renderAtsWorkspace === 'function') hooks.renderAtsWorkspace();
+    if (typeof hooks.renderQueue === 'function') hooks.renderQueue('ats');
   }).catch(() => {
     WS.historyLoading = false;
     WS.historyLoaded = true;

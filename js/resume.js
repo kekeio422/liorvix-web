@@ -10,6 +10,19 @@ let fmCfg = null;
 let fmPick = null;
 let pvCtx = null;
 let fDragId = null;
+let rDragId = null;
+
+const REGION_SHORT = { us: 'US', uk: 'UK', sg: 'SG', cn_t1: '国内一线', cn_t2: '国内二三线', cn: '国内' };
+
+function resumeDirectionLabel(it) {
+  const roles = it && it.match && Array.isArray(it.match.roles) ? it.match.roles.filter(Boolean) : [];
+  const regions = it && it.match && Array.isArray(it.match.regions) ? it.match.regions.filter(Boolean) : [];
+  if (roles.length) {
+    const regTxt = regions.slice(0, 2).map((r) => REGION_SHORT[String(r).toLowerCase()] || String(r).toUpperCase()).join('/');
+    return roles[0] + (regTxt ? ' · ' + regTxt : '');
+  }
+  return (it && it.job) ? it.job : '';
+}
 
 export function getPvCtx() { return pvCtx; }
 
@@ -50,19 +63,58 @@ function moveFolderOrder(fromId, toId, after) {
   toast('已调整文件夹顺序');
 }
 
+function fileExtLabel(name) {
+  const s = String(name || '');
+  if (/\.docx$/i.test(s)) return 'DOCX';
+  if (/\.doc$/i.test(s)) return 'DOC';
+  if (/\.txt$/i.test(s)) return 'TXT';
+  return 'PDF';
+}
+
+const REPARSE_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>';
+
 function statusTagHTML(it) {
   if (it.processingStatus === 'failed') return '<span class="rtag err">解析失败</span>';
   if (it.processingStatus && it.processingStatus !== 'ready' && it.processingStatus !== 'needs_confirmation') {
     return '<span class="rtag warn">解析中</span>';
   }
-  if (it.confirmed) return '<span class="rtag ok">已确认</span>';
-  if (it.needsConfirmation) return '<span class="rtag warn">待确认画像</span>';
+  if (it.confirmed) {
+    return it.realId
+      ? '<span class="rtag ok" data-rconfirm="' + it.realId + '" title="点击修正求职画像">已确认</span>'
+      : '<span class="rtag ok">已确认</span>';
+  }
+  if (it.needsConfirmation) {
+    return it.realId
+      ? '<span class="rtag warn" data-rconfirm="' + it.realId + '" title="点击核对并确认画像">待确认画像</span>'
+      : '<span class="rtag warn">待确认画像</span>';
+  }
   return '';
+}
+
+function renderResHeadActs() {
+  const box = $('#resHeadActs');
+  if (!box) return;
+  const items = state.resData.items || [];
+  const active = items.find((it) => it && it.id === state.resCur && it.realId && (it.processingStatus === 'ready' || it.confirmed));
+  const fallback = items.find((it) => it && it.realId && (it.processingStatus === 'ready' || it.confirmed));
+  const target = active || fallback;
+  let out = '<span class="today">共 <b>' + items.length + '</b> 份</span>';
+  if (target) {
+    out += '<button class="btn-ghost" type="button" data-rjobs="' + target.realId + '">'
+      + '<span>查看相关岗位</span>'
+      + '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'
+      + '</button>';
+  }
+  out += '<button class="btn-dark" type="button" data-res-upload>'
+    + '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'
+    + '<span>上传简历</span></button>';
+  box.innerHTML = out;
 }
 
 export function renderRes() {
   const bar = $('#foldBar'), list = $('#resList'), dz = $('#dropZone');
   if (!bar || !list) return;
+  renderResHeadActs();
   renderSegPanel();
   bar.innerHTML = resFoldersHTML();
   if (dz) dz.style.display = (resFilter === ':ats') ? 'none' : '';
@@ -81,32 +133,36 @@ export function renderRes() {
   list.innerHTML = items.map((it) => {
     const cur = state.resCur === it.id;
     const needConfirm = Boolean(it.realId && it.needsConfirmation);
-    const confirmLabel = needConfirm ? '确认画像' : '修正画像';
-    const canViewJobs = Boolean(it.realId && (it.processingStatus === 'ready' || it.confirmed));
-    return '<div class="rit">'
+    const hasSize = Boolean(it.size && it.size !== '—');
+    const extTxt = fileExtLabel(it.name) + (hasSize ? ' · ' + it.size : '');
+    const metaParts = [
+      '<span>' + esc(it.ver || '原始简历') + '</span>',
+      '<span>' + esc(resFolderName(it.folder)) + '</span>',
+      '<span>' + esc(extTxt) + '</span>',
+    ];
+    if (it.score != null) metaParts.push('<span class="rscore">匹配 ' + it.score + '%</span>');
+    if (it.accept) metaParts.push('<span>采纳 ' + esc(it.accept) + ' 处改动</span>');
+    const dirLabel = !it.ats ? resumeDirectionLabel(it) : '';
+    if (dirLabel) metaParts.push('<span class="rdir">' + esc(dirLabel) + '</span>');
+    if (it.upd) metaParts.push('<span>更新于 ' + esc(it.upd) + '</span>');
+
+    return '<div class="rit' + (cur ? ' is-cur' : '') + '" draggable="true" data-rid="' + it.id + '">'
       + '<div class="rfile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/></svg></div>'
-      + '<div><div class="rname pvlink" data-pv="' + it.id + '" title="预览这份简历">' + esc(it.name)
-      + statusTagHTML(it)
+      + '<div class="rmain"><div class="rname"><span class="pvlink" data-pv="' + it.id + '" title="预览这份简历">' + esc(it.name) + '</span>'
       + (it.ats ? '<span class="rtag opt"><i></i>ATS 优化</span>' : '')
-      + (cur ? '<span class="rtag">ATS 使用中</span>' : '') + '</div>'
+      + (cur ? '<span class="rtag">ATS 使用中</span>' : '')
+      + statusTagHTML(it) + '</div>'
       + (it.processingError ? '<div class="rerr">' + esc(it.processingError) + '</div>' : '')
       + (it.ats && it.job ? '<div class="rjob"><b>' + esc(it.company || '') + '</b><span>·</span><span>' + esc(it.job) + '</span></div>' : '')
-      + '<div class="rsub"><span>' + esc(it.ver) + '</span><span>·</span><span>' + esc(resFolderName(it.folder)) + '</span>'
-      + '<span>·</span><span>PDF · ' + esc(it.size) + '</span>'
-      + (it.score != null ? '<span>·</span><span class="rscore">匹配 ' + it.score + '%</span>' : '')
-      + (it.accept ? '<span>·</span><span>采纳 ' + esc(it.accept) + ' 处改动</span>' : '')
-      + ((it.job && !it.ats) ? '<span>·</span><span>' + esc(it.job) + '</span>' : '')
-      + '<span>·</span><span>更新于 ' + esc(it.upd) + '</span>'
-      + '</div></div>'
+      + '<div class="rsub">' + metaParts.join('<span>·</span>') + '</div></div>'
       + '<div class="racts">'
-      + (canViewJobs ? '<button class="btn-lime rsa" data-rjobs="' + it.realId + '">查看相关岗位</button>' : '')
-      + (it.realId ? '<button class="' + (needConfirm && !canViewJobs ? 'btn-lime' : 'btn-ghost') + ' rsa" data-rconfirm="' + it.realId + '">' + confirmLabel + '</button>' : '')
-      + (it.realId ? '<button class="btn-ghost rsa" data-rreparse="' + it.realId + '">重解析</button>' : '')
-      + '<button class="btn-ghost rsa" data-pv="' + it.id + '">预览</button>'
-      + (cur ? '' : '<button class="btn-ghost rsa" data-ruse="' + it.id + '">设为使用</button>')
-      + '<button class="btn-ghost rsa" data-rmove="' + it.id + '">移动</button>'
-      + '<button class="btn-ghost rsa" data-rren="' + it.id + '">重命名</button>'
-      + '<button class="ico" data-rdel="' + it.id + '" aria-label="删除">' + IC.trash + '</button>'
+      + '<button class="btn-ghost rsa" type="button" data-pv="' + it.id + '">预览</button>'
+      + (needConfirm ? '<button class="btn-ghost rsa is-warn" type="button" data-rconfirm="' + it.realId + '">确认画像</button>' : '')
+      + (cur ? '' : '<button class="btn-ghost rsa" type="button" data-ruse="' + it.id + '">设为使用</button>')
+      + '<button class="btn-ghost rsa" type="button" data-rmove="' + it.id + '">移动</button>'
+      + '<button class="btn-ghost rsa" type="button" data-rren="' + it.id + '">重命名</button>'
+      + (it.realId ? '<button class="ico" type="button" data-rreparse="' + it.realId + '" aria-label="重新解析" title="重新解析">' + REPARSE_ICO + '</button>' : '')
+      + '<button class="ico" type="button" data-rdel="' + it.id + '" aria-label="删除" title="删除">' + IC.trash + '</button>'
       + '</div></div>';
   }).join('');
 }
@@ -114,16 +170,27 @@ export function renderRes() {
 export function openPv(id) {
   const it = resById(id); if (!it) return;
   pvCtx = { id };
+  const hasSize = Boolean(it.size && it.size !== '—');
+  const extTxt = fileExtLabel(it.name) + (hasSize ? ' · ' + it.size : '');
   $('#pvTitle').textContent = it.name;
   $('#pvSub').innerHTML = '<span>' + esc(it.ver || '简历') + '</span><span>·</span><span>' + esc(resFolderName(it.folder)) + '</span>'
-    + '<span>·</span><span>PDF · ' + esc(it.size || '—') + '</span>'
+    + '<span>·</span><span>' + esc(extTxt) + '</span>'
     + '<span>·</span><span>更新于 ' + esc(it.upd || '—') + '</span>'
     + (state.resCur === it.id ? '<span class="pvcur">ATS 使用中</span>' : '');
   $('#pvBody').innerHTML = buildStructuredResumeHTML(it, hooks.meData());
   $('#pvBody').scrollTop = 0;
   $('#pvNote').textContent = '预览内容来自服务端完整解析画像；原文以已保存的文件为准。';
   const hb = $('#pvHi'); if (hb) hb.style.display = 'none';
-  $('#pvUse').style.display = (state.resCur === it.id) ? 'none' : '';
+  const pvUse = $('#pvUse');
+  if (pvUse) {
+    pvUse.hidden = state.resCur === it.id;
+    pvUse.style.display = '';
+  }
+  const pvSeg = $('#pvSeg');
+  if (pvSeg) {
+    pvSeg.hidden = !it.realId;
+    pvSeg.textContent = it.needsConfirmation ? '确认画像' : '修正画像';
+  }
   $('#pvMask').classList.add('on');
 }
 
@@ -282,8 +349,12 @@ function chipOf(el) {
   return el && el.closest ? el.closest('#foldBar [data-rf]') : null;
 }
 
+function rowOf(el) {
+  return el && el.closest ? el.closest('#resList .rit[data-rid]') : null;
+}
+
 function clearDragMarks() {
-  [].slice.call(document.querySelectorAll('#foldBar .dragging, #foldBar .drop-hover')).forEach((x) => {
+  [].slice.call(document.querySelectorAll('#foldBar .dragging, #foldBar .drop-hover, #resList .rit.dragging')).forEach((x) => {
     x.classList.remove('dragging', 'drop-hover');
   });
 }
@@ -291,15 +362,26 @@ function clearDragMarks() {
 export function initFolderDrag() {
   document.addEventListener('dragstart', (e) => {
     const chip = chipOf(e.target);
-    if (!chip || !chip.dataset.rf || chip.dataset.rf === ':ats') return;
-    fDragId = chip.dataset.rf;
-    chip.classList.add('dragging');
-    try { e.dataTransfer.setData('text/plain', fDragId); e.dataTransfer.effectAllowed = 'move'; } catch (err) {}
+    if (chip && chip.dataset.rf && chip.dataset.rf !== ':ats') {
+      fDragId = chip.dataset.rf;
+      rDragId = null;
+      chip.classList.add('dragging');
+      try { e.dataTransfer.setData('text/plain', fDragId); e.dataTransfer.effectAllowed = 'move'; } catch (err) {}
+      return;
+    }
+    const row = rowOf(e.target);
+    if (row && !e.target.closest('button, a, input')) {
+      rDragId = row.dataset.rid;
+      fDragId = null;
+      row.classList.add('dragging');
+      try { e.dataTransfer.setData('text/plain', rDragId); e.dataTransfer.effectAllowed = 'move'; } catch (err) {}
+    }
   });
   document.addEventListener('dragover', (e) => {
-    if (!fDragId) return;
+    if (!fDragId && !rDragId) return;
     const chip = chipOf(e.target);
-    if (!chip || !chip.dataset.rf || chip.dataset.rf === ':ats' || chip.dataset.rf === fDragId) return;
+    if (!chip || !chip.dataset.rf || chip.dataset.rf === ':ats') return;
+    if (fDragId && chip.dataset.rf === fDragId) return;
     e.preventDefault();
     try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
     [].slice.call(document.querySelectorAll('#foldBar .drop-hover')).forEach((x) => { x.classList.remove('drop-hover'); });
@@ -310,16 +392,31 @@ export function initFolderDrag() {
     if (chip) chip.classList.remove('drop-hover');
   });
   document.addEventListener('drop', (e) => {
-    if (!fDragId) return;
+    if (!fDragId && !rDragId) return;
     const chip = chipOf(e.target);
-    if (!chip || !chip.dataset.rf || chip.dataset.rf === ':ats' || chip.dataset.rf === fDragId) {
-      fDragId = null; clearDragMarks(); return;
+    if (!chip || !chip.dataset.rf || chip.dataset.rf === ':ats') {
+      fDragId = null; rDragId = null; clearDragMarks(); return;
     }
     e.preventDefault();
-    const r = chip.getBoundingClientRect();
-    moveFolderOrder(fDragId, chip.dataset.rf, e.clientX > r.left + r.width / 2);
+    if (rDragId) {
+      const it = resById(rDragId);
+      const targetFolder = chip.dataset.rf;
+      if (it && it.folder !== targetFolder) {
+        it.folder = targetFolder;
+        saveRes();
+        renderRes();
+        toast('已将「' + it.name + '」移到「' + resFolderName(targetFolder) + '」');
+      }
+      rDragId = null;
+      clearDragMarks();
+      return;
+    }
+    if (fDragId && chip.dataset.rf !== fDragId) {
+      const r = chip.getBoundingClientRect();
+      moveFolderOrder(fDragId, chip.dataset.rf, e.clientX > r.left + r.width / 2);
+    }
     fDragId = null;
     clearDragMarks();
   });
-  document.addEventListener('dragend', () => { fDragId = null; clearDragMarks(); });
+  document.addEventListener('dragend', () => { fDragId = null; rDragId = null; clearDragMarks(); });
 }

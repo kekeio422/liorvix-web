@@ -550,9 +550,20 @@ export function normalizeResCur() {
 
 export function applyBridgeResumes() {
   if (!(window.LXR && window.LXR.resumesReady)) return false;
+  const folders = state.resData.folders.length ? state.resData.folders : [{ id: 'f0', name: '默认' }];
+  const validFolderIds = new Set(folders.map((f) => f.id));
+  const prevFolderById = new Map();
+  (state.resData.items || []).forEach((it) => {
+    if (it && it.id && it.folder && validFolderIds.has(it.folder)) {
+      prevFolderById.set(it.id, it.folder);
+    }
+  });
   state.resData = {
-    folders: state.resData.folders.length ? state.resData.folders : [{ id: 'f0', name: '默认' }],
-    items: (window.LXR.resumeItems || []).slice(),
+    folders,
+    items: (window.LXR.resumeItems || []).map((it) => {
+      const savedFolder = prevFolderById.get(it.id);
+      return savedFolder ? { ...it, folder: savedFolder } : { ...it };
+    }),
   };
   lsSet(K_RES, state.resData);
   normalizeResCur();

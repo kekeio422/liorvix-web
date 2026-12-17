@@ -255,6 +255,13 @@ test('ATS 工作区闭环：诊断 → 换岗位（粘贴 JD）→ 一键优化 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`http://127.0.0.1:${webPort}/app#ats`);
   await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await expect(page.locator('#atsBox')).toBeVisible();
+  // 先验证一级页「粘贴外部 JD」直接弹出外部 JD 表单，而不是跳进不相关页面
+  await page.locator('#atsCustomOpen').click();
+  await expect(page.locator('#atsPasteMask')).toHaveClass(/\bon\b/);
+  await page.locator('#atsPasteMask [data-atspaste-close]').first().click();
+  await expect(page.locator('#atsPasteMask')).not.toHaveClass(/\bon\b/);
+  await page.locator('#atsOpenDash').click();
 
   // 1) 自动选中收藏岗位 → 自动诊断
   await expect.poll(() => Boolean(diagnoseBody)).toBe(true);
@@ -338,6 +345,8 @@ test('ATS 服务端历史版本回看：从「优化历史」恢复完整 Diff �
 
   await page.goto(`http://127.0.0.1:${webPort}/app#ats`);
   await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await expect(page.locator('#atsBox')).toBeVisible();
+  await page.locator('#atsOpenDash').click();
 
   // 没有收藏 / 投递，但服务端有优化历史：用最近一条历史的目标恢复诊断工作台
   await expect(page.locator('.atsd-ring-v b')).toHaveText('71');

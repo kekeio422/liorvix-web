@@ -34,7 +34,7 @@ function levelClass(v) {
   return 'lv-fail';
 }
 
-function barRow(dim) {
+function barRow(dim, optScore) {
   const applied = !dim || dim.applied !== false;
   const v = Math.max(0, Math.min(100, Number(dim && dim.score) || 0));
   const note = dim && dim.note ? ' title="' + esc(dim.note) + '"' : '';
@@ -45,24 +45,57 @@ function barRow(dim) {
       + '<span class="tk"><i class="lv-off" style="width:0%"></i></span>'
       + '</div>';
   }
+  const hasOpt = optScore != null && Number.isFinite(Number(optScore));
+  const ov = hasOpt ? Math.max(0, Math.min(100, Number(optScore))) : v;
+  const changed = hasOpt && ov !== v;
+  const valHTML = changed
+    ? '<span class="val has-opt"><s>' + v + '%</s><b class="' + (ov > v ? 'up' : 'down') + '">' + ov + '%</b></span>'
+    : '<span class="val">' + v + '%</span>';
   return '<div class="atsd-bar"' + note + '>'
     + '<span class="lbl">' + esc(dim && dim.labelEn ? dim.labelEn : dim.label || '') + '</span>'
-    + '<span class="val">' + v + '%</span>'
-    + '<span class="tk"><i class="' + levelClass(v) + '" style="width:' + v + '%"></i></span>'
+    + valHTML
+    + '<span class="tk"><i class="' + levelClass(ov) + '" style="width:' + ov + '%"></i></span>'
     + '</div>';
 }
 
-function scoreCardHTML(score, dimensions) {
+function optScoreStripHTML(overall, savedOpt) {
+  if (!savedOpt || savedOpt.afterScore == null) return '';
+  const after = Number(savedOpt.afterScore);
+  if (!Number.isFinite(after)) return '';
+  const base = savedOpt.beforeScore != null && Number.isFinite(Number(savedOpt.beforeScore))
+    ? Number(savedOpt.beforeScore)
+    : overall;
+  const diff = after - base;
+  const diffTxt = diff > 0 ? '+' + diff + ' 分' : diff < 0 ? diff + ' 分' : '持平';
+  const diffCls = diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat';
+  return '<div class="atsd-opt-score">'
+    + '<div class="atsd-opt-score-l"><span>已保存优化版评分</span>'
+    + '<small>同口径对比 · 原简历 ' + base + ' 分</small></div>'
+    + '<div class="atsd-opt-score-r"><b>' + after + '</b><i>/ 100</i>'
+    + '<em class="' + diffCls + '">' + esc(diffTxt) + '</em></div>'
+    + '</div>';
+}
+
+function scoreCardHTML(score, dimensions, savedOpt) {
   const s = score || {};
   const overall = Math.max(0, Math.min(100, Number(s.overall) || 0));
   const cls = gradeClassOf(s.grade);
   const offset = RING_LEN * (1 - overall / 100);
   const byKey = {};
   (dimensions || []).forEach((d) => { if (d && d.key) byKey[d.key] = d; });
-  const bars = DIM_ORDER.map((k) => (byKey[k] ? barRow(byKey[k]) : '')).join('');
+  const optBreakdown = savedOpt && savedOpt.comparison && savedOpt.comparison.optimized
+    ? savedOpt.comparison.optimized.score_breakdown || null
+    : null;
+  const bars = DIM_ORDER.map((k) => {
+    if (!byKey[k]) return '';
+    const optVal = optBreakdown && optBreakdown[k] != null ? Number(optBreakdown[k]) : null;
+    return barRow(byKey[k], optVal);
+  }).join('');
   const icon = GRADE_ICON[s.grade] || GRADE_ICON.risk;
+  const optStrip = optScoreStripHTML(overall, savedOpt);
   return '<section class="atsd-card atsd-scorecard">'
     + '<div class="atsd-card-h"><h2>ATS 评分报告</h2><span>Scoring &amp; ATS Report</span></div>'
+    + optStrip
     + '<div class="atsd-score">'
     + '<div class="atsd-ring ' + cls + '">'
     + '<svg viewBox="0 0 128 128" aria-hidden="true" focusable="false">'
@@ -71,10 +104,14 @@ function scoreCardHTML(score, dimensions) {
     + '" stroke-dashoffset="' + offset.toFixed(1) + '"/>'
     + '</svg>'
     + '<div class="atsd-ring-v"><b>' + overall + '</b><span>/ 100</span>'
-    + '<em>' + esc(s.label || '') + '</em></div>'
+    + '<em>' + esc(savedOpt && savedOpt.afterScore != null ? '原简历' : (s.label || '')) + '</em></div>'
     + '</div>'
     + '<div class="atsd-bars">' + bars
-    + '<div class="atsd-passline">通过线 80 · 当前 <b>' + overall + '</b></div>'
+    + '<div class="atsd-passline">通过线 80 · '
+    + (savedOpt && savedOpt.afterScore != null
+      ? '原简历 <b>' + overall + '</b> → 优化版 <b>' + savedOpt.afterScore + '</b>'
+      : '当前 <b>' + overall + '</b>')
+    + '</div>'
     + '</div>'
     + '</div>'
     + '<div class="atsd-verdict ' + cls + '">'
@@ -152,9 +189,9 @@ function assistantCardHTML() {
 
 /* 评分 + 关键词覆盖留在右栏；助理卡由 ats-dashboard 放到左栏 CTA 下方，
    避免右栏越拉越长、左栏 CTA 下面空出一大块。 */
-export function renderAtsReport(data) {
+export function renderAtsReport(data, savedOpt) {
   const d = data || {};
-  return scoreCardHTML(d.score, (d.score && d.score.dimensions) || [])
+  return scoreCardHTML(d.score, (d.score && d.score.dimensions) || [], savedOpt)
     + keywordsCardHTML(d.keywords);
 }
 

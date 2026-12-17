@@ -31,6 +31,8 @@ function seedSession(page: any) {
 async function openAts(page: any) {
   await page.goto('/app#ats');
   await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await expect(page.locator('#atsBox')).toBeVisible();
+  await page.locator('#atsOpenDash').click();
 }
 
 function noOverflow(page: any) {
@@ -151,6 +153,7 @@ test('目标岗位预选 → 上传（服务端阶段驱动进度）→ 就地�
   // 预选写进本地目标：刷新后还在，也能清除
   await page.reload();
   await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await page.locator('#atsOpenDash').click();
   await expect(page.locator('[data-atse-target]')).toContainText('已预选：Meridian AI');
   await page.locator('[data-atse-target-clear]').click();
   await expect(page.locator('[data-atse-target]')).not.toContainText('已预选');
@@ -231,6 +234,8 @@ test('ATS 空状态（已有简历但未确认）：列出待确认简历并可�
   // 没有已确认简历时点「优化历史」：显示服务端历史，不再退回引导卡
   await page.locator('.nv[data-go="ats"]').click();
   await expect(page.locator('#v-ats')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#atsBox')).toBeVisible();
+  await page.locator('#atsOpenDash').click();
   await page.locator('[data-atsd-hist]').first().click();
   await expect(page.locator('#atsWorkspace')).toBeVisible();
   await expect(page.locator('#atsHistoryList')).toContainText('68 → 84');

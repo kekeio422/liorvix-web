@@ -173,8 +173,21 @@ export function applyAcceptedResume(data, changes, acc) {
   return out;
 }
 
-export function scoreComparisonHTML(comparison, loading, optimizationId, engine, canScore) {
+export function scoreComparisonHTML(comparison, loading, optimizationId, engine, canScore, opts) {
   if (!optimizationId) return '';
+  const o = opts || {};
+  const isSaved = Boolean(canScore);
+  const mockBtn = o.mockJobKey
+    ? '<button class="btn-ghost atsx-loop-mock" type="button" data-ats-to-mock="' + esc(o.mockJobKey) + '">去 AI Mock 模拟该岗位 →</button>'
+    : '';
+  const loopActions = isSaved
+    ? '<div class="ass-next">'
+      + '<button class="btn-lime" type="button" data-ats-export="docx">导出 Word (.docx)</button>'
+      + '<button class="btn-ghost" type="button" data-ats-export="pdf">导出 PDF</button>'
+      + mockBtn
+      + '<button class="btn-ghost" type="button" data-back="ats">返回诊断台</button>'
+      + '</div>'
+    : '';
   /* 引擎快照重评（迁移 0193）零积分；旧记录回退 LLM 评分。只在真是引擎时标注。 */
   const engineLine = engine && engine.mode === 'engine'
     ? '<em class="ass-engine">引擎重评 · 零积分</em>'
@@ -187,12 +200,16 @@ export function scoreComparisonHTML(comparison, loading, optimizationId, engine,
         + '<div class="ass-head"><div><strong>同口径评分对比</strong>'
         + '<span>先保存当前采纳版，服务端将按当前勾选版本零积分重评</span></div></div></div>';
     }
-    return '<div class="ats-score-card" id="atsScoreCard">'
-      + '<div class="ass-head"><div><strong>同口径评分对比</strong>'
-      + '<span>用完全相同的六维标准对比「优化前原文」与「当前采纳版」</span></div>'
+    return '<div class="ats-score-card atsx-loop-card" id="atsScoreCard">'
+      + '<div class="ass-head"><div class="ass-status-col">'
+      + '<div class="savedbar ass-saved-pill"><b>✓ 已保存这次优化</b>'
+      + '<span>' + (loading ? '正在按当前采纳版零积分重评分数…' : '服务端已归档当前采纳版本') + '</span></div>'
+      + '<span class="ass-sub">用完全相同的六维标准对比「优化前原文」与「当前采纳版」</span></div>'
+      + '<div class="ass-tot">'
       + '<button class="btn-ghost" type="button" data-ats-score' + (loading ? ' disabled' : '') + '>'
       + (loading ? '评分对比中…' : '计算优化前后评分') + '</button>'
-      + engineLine + '</div></div>';
+      + engineLine + '</div></div>'
+      + loopActions + '</div>';
   }
   const orig = (comparison.original && comparison.original.match_score) || 0;
   const opt = (comparison.optimized && comparison.optimized.match_score) || 0;
@@ -204,23 +221,34 @@ export function scoreComparisonHTML(comparison, loading, optimizationId, engine,
   const bars = SCORE_DIMS.map((d) => {
     const v0 = Number(bOrig[d.k]) || 0;
     const v1 = Number(bOpt[d.k]) || 0;
+    if (v0 === 0 && v1 === 0 && d.k === 'profile_fit') {
+      return '<div class="ass-row muted"><span class="ass-k">' + esc(d.t) + '</span>'
+        + '<span class="ass-vals"><i>未评估</i></span>'
+        + '<span class="ass-track"><i style="width:0%"></i></span></div>';
+    }
     const cls = v1 > v0 ? ' class="up"' : v1 < v0 ? ' class="down"' : '';
     return '<div class="ass-row"><span class="ass-k">' + esc(d.t) + '</span>'
       + '<span class="ass-vals"><i>' + v0 + '</i> → <b' + cls + '>' + v1 + '</b></span>'
       + '<span class="ass-track"><i style="width:' + Math.max(0, Math.min(100, v1)) + '%"></i></span></div>';
   }).join('');
   const changes = Array.isArray(comparison.key_changes) ? comparison.key_changes : [];
-  return '<div class="ats-score-card" id="atsScoreCard">'
-    + '<div class="ass-head"><div><strong>同口径评分对比</strong>'
-    + '<span>基于同一岗位与相同六维标尺实时重评</span></div>'
+  const headLeft = isSaved
+    ? '<div class="ass-status-col">'
+      + '<div class="savedbar ass-saved-pill"><b>✓ 已保存这次优化</b>'
+      + '<span>已按当前采纳版本完成同口径重评</span></div>'
+      + '<span class="ass-sub">基于同一岗位与相同六维标尺实时重评</span></div>'
+    : '<div><strong>同口径评分对比</strong><span>基于同一岗位与相同六维标尺实时重评</span></div>';
+  return '<div class="ats-score-card' + (isSaved ? ' atsx-loop-card' : '') + '" id="atsScoreCard">'
+    + '<div class="ass-head">' + headLeft
     + '<div class="ass-tot"><span>优化前 <b>' + orig + '</b></span>'
     + '<span>优化后 <b>' + opt + '</b></span>'
     + '<em class="ass-diff ' + diffCls + '">' + esc(diffText) + ' 分</em>'
     + '<button class="btn-ghost" type="button" data-ats-score' + (loading ? ' disabled' : '') + '>'
     + (loading ? '重评中…' : '重新评分') + '</button>' + engineLine + '</div></div>'
-    + '<div class="ass-grid">' + bars + '</div>'
     + (comparison.summary ? '<p class="ass-sum">' + esc(comparison.summary) + '</p>' : '')
+    + '<div class="ass-grid">' + bars + '</div>'
     + (changes.length ? '<ul class="ass-list">' + changes.map((c) => '<li>' + esc(c) + '</li>').join('') + '</ul>' : '')
+    + loopActions
     + '</div>';
 }
 

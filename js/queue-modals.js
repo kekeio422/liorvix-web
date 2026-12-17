@@ -1,10 +1,11 @@
 import { K_OPT, findJob, hooks, lsSet, state } from './state.js';
 import { $, go, toast } from './ui.js';
-import { addQueue, paintBadges, persist, renderQueue } from './queue.js';
+import { addQueue, isDone, paintBadges, persist, renderQueue } from './queue.js';
 
 let askCtx = null;
 let delCtx = null;
 let clrCtx = null;
+let gdK = null;
 
 export function openAsk(type, k) {
   const j = findJob(k);
@@ -71,11 +72,50 @@ export function onAskNow() {
   hooks.renderJobs();
 }
 
+export function openGuard(k) {
+  const j = findJob(k);
+  if (!j) return false;
+  gdK = k;
+  const tile = $('#gdTile'), job = $('#gdJob'), meta = $('#gdMeta');
+  if (tile) tile.textContent = j.i || (j.c ? j.c[0] : 'M');
+  if (job) job.textContent = j.title || '目标岗位';
+  if (meta) meta.textContent = [j.c, j.city].filter(Boolean).join(' · ');
+  const mask = $('#gdMask');
+  if (mask) mask.classList.add('on');
+  return true;
+}
+
+export function closeGuard() {
+  const mask = $('#gdMask');
+  if (mask) mask.classList.remove('on');
+  gdK = null;
+}
+
+export function guardStartRaw() {
+  const k = gdK;
+  if (!k) return;
+  closeGuard();
+  startMockJob(k, { skipGuard: true });
+  toast('已按当前简历进入面试准备页');
+}
+
+export function guardGoAts() {
+  const k = gdK;
+  if (!k) return;
+  closeGuard();
+  if (typeof hooks.startOpt === 'function') hooks.startOpt(k);
+  toast('已切到 ATS 优化，完成后回到 AI Mock 即可用优化版出题');
+}
+
 /**
- * Mock 的唯一入口：进面试台并把该岗位预选好（设备自检仍是硬门槛）。
- * 只有面试台不可用时才回退到老的 runner 卡片，避免两套开始面试的体验并存。
+ * Mock 的唯一入口：未做过 ATS 优化的岗位先弹出 #gdMask 引导，确认后进 L2 面试准备台。
  */
-export function startMockJob(k) {
+export function startMockJob(k, opts) {
+  const skip = Boolean(opts && opts.skipGuard);
+  if (!skip && k && !isDone('ats', k) && !isDone('mock', k) && $('#gdMask')) {
+    if (openGuard(k)) return true;
+  }
+  if (k) addQueue('mock', k, 'wait');
   go('mock');
   if (typeof hooks.selectMockJob === 'function' && hooks.selectMockJob(k)) return true;
   hooks.openRunner('mock', k);

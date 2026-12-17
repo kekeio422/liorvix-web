@@ -22,7 +22,7 @@
     document.documentElement.classList.add('no-side-anim');
   })();
 </script>
-<link rel="stylesheet" href="/style.css?v=20261216-sidebar-logo2">
+<link rel="stylesheet" href="/style.css?v=20261217-resume-ref-v1">
 </head>
 <body>
 
@@ -118,12 +118,15 @@
           <div class="sub">按服务端校验结果标注 · 过期即下线 · 只收录 New Grad / Entry 与国际生可投</div>
         </div>
         <div class="vactions">
-          <span class="today">今日新增：+<b id="todayN">0</b> 岗位</span>
+          <span class="today">今日新增 <b id="todayN">0</b> 个</span>
+          <button class="btn-rec" id="btnForYou" type="button" aria-pressed="false" data-rec-open title="按简历全市场估算 Top30，不受当前筛选影响">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 3.2 12.4 8l4.8 1.8-4.8 1.8-1.8 4.8-1.8-4.8L4 9.8 8.8 8Z"/><path d="m17.8 14.4.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9Z"/></svg>
+            <span>为你推荐</span>
+          </button>
           <button class="btn-ghost" id="btnRefresh">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
             刷新
           </button>
-          <span class="lastup" id="lastUp">最后更新：刚刚</span>
         </div>
       </div>
 
@@ -132,37 +135,26 @@
         <div class="tbar">
           <div class="search search-main" role="search">
             <svg class="search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input id="q" type="search" placeholder="搜索岗位、公司、城市、技能或关键字..." autocomplete="off" aria-label="搜索岗位" />
+            <input id="q" type="search" placeholder="搜索岗位、公司、城市或技能" autocomplete="off" aria-label="搜索岗位" />
             <button class="search-clr" id="qClear" type="button" hidden aria-label="清空搜索" title="清空搜索">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
             <button class="search-go" id="qGo" type="button">搜索</button>
           </div>
-          <div class="jptabs" role="tablist" aria-label="岗位视图">
-            <button class="jptab on" id="tabAll" type="button" role="tab" aria-selected="true" data-job-tab="all">全部岗位</button>
-            <button class="jptab" id="btnForYou" type="button" role="tab" aria-selected="false" aria-pressed="false" data-rec-open title="按简历全市场估算 Top30，不受当前筛选影响">为你推荐</button>
-            <button class="jptab" id="btnFavorites" type="button" role="tab" aria-selected="false" aria-pressed="false">我的收藏</button>
+          <div class="tgroup">
+            <div class="seg" id="seg" role="tablist" aria-label="岗位视图">
+              <button class="on" id="tabAll" type="button" role="tab" aria-selected="true" data-job-tab="all">全部岗位</button>
+              <button id="btnFavorites" type="button" role="tab" aria-selected="false" aria-pressed="false">我的收藏</button>
+            </div>
+            <button class="vf" id="visaFriendly" type="button" aria-pressed="false" aria-label="只看签证友好岗位" title="只看支持或历史支持签证赞助的岗位">
+              <span>签证友好</span><span class="sw" aria-hidden="true"></span>
+            </button>
           </div>
-        </div>
-
-        <!-- 常用筛选项：点开独立弹层，选项与计数来自服务端词表 -->
-        <div class="fdock" id="fdock">
-          <div class="fdock-row" id="fdockRow" role="group" aria-label="岗位筛选"></div>
-          <button class="fdreset" id="fdReset" type="button">重置</button>
-          <div class="fdpop" id="fdPop" role="dialog" aria-label="筛选岗位" hidden></div>
-        </div>
-
-        <div class="fbar" id="frow">
-          <span class="flbl">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
-            <span>已选条件：</span>
-          </span>
-          <div id="fchips"></div>
-          <button class="freset" id="resetAll" hidden>清空全部</button>
           <div class="sortwrap">
             <button class="sortbtn" id="sortBtn" type="button" aria-expanded="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
               <span id="sortLabel">综合推荐</span>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
             </button>
             <div class="pop" id="sortPop" style="position:absolute;left:auto;right:0;top:calc(100% + 7px)">
               <button data-sort="rec" class="on">综合推荐</button>
@@ -171,6 +163,20 @@
               <button data-sort="pay">薪资从高到低</button>
             </div>
           </div>
+        </div>
+
+        <div class="fbar" id="frow">
+          <span class="flbl">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+            <span>筛选</span>
+          </span>
+          <div id="fchips"></div>
+          <button class="freset" id="resetAll" type="button" hidden>清空</button>
+          <button class="fedit" id="fEdit" type="button" aria-haspopup="dialog" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M5 6h14M5 18h9"/></svg>
+            <span>编辑筛选</span>
+            <span class="cnt" id="fCnt" hidden>0</span>
+          </button>
         </div>
 
         <div class="autobar" id="autoBar" hidden>
@@ -223,14 +229,78 @@
 
     <!-- ATS 优化 -->
     <section class="view" id="v-ats">
-      <div class="atsd-head">
+      <div class="vhead ats-l1-head">
         <div>
-          <div class="atsd-crumb">工作空间 <i>/</i> ATS 优化</div>
-          <div class="atsd-titleline">
-            <h1>ATS 简历优化</h1>
-            <span class="atsd-engine" id="atsEngineBadge" hidden></span>
+          <h1>ATS 优化</h1>
+          <div class="sub">按 JD 对齐关键词，改完再投；系统只推荐你能写出来的内容</div>
+        </div>
+        <div class="vactions">
+          <span class="today">队列内 <b id="atsCnt">0</b> 份</span>
+          <button class="btn-ghost" id="atsCustomOpen" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            粘贴外部 JD
+          </button>
+          <button class="btn-ghost" id="atsOpenDash" type="button">诊断工作台</button>
+          <button class="btn-ghost" id="atsClear" type="button" hidden>清除全部</button>
+        </div>
+      </div>
+
+      <div class="card" id="atsBox">
+        <div class="tbar">
+          <label class="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="atsQ" type="search" placeholder="搜索已放入的岗位、公司或城市" autocomplete="off" />
+          </label>
+        </div>
+        <div class="qseg" id="atsSeg"></div>
+        <div class="qscroll" id="atsScroll">
+          <div id="atsList"></div>
+          <div class="dsec" id="atsDsec" data-open="1" hidden>
+            <button class="dhead" type="button" data-dtoggle="ats">
+              <span class="seic done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg></span>
+              <span class="secl">已完成 <b id="atsDoneN">0</b> 份</span><span class="dline"></span>
+              <span class="dtg"><span id="atsDoneT">收起</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+              </span>
+            </button>
+            <div class="dbody" id="atsDoneBody"></div>
           </div>
-          <div class="sub">引擎按目标 JD 诊断解析兼容性、关键词覆盖与经历相关度；诊断零积分、同一份简历同一口径</div>
+          <div class="dsec offsec" id="atsOffSec" data-open="1" hidden>
+            <button class="dhead" type="button" data-otoggle="ats">
+              <span class="seic off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M6.6 17.4 17.4 6.6"/></svg></span>
+              <span class="secl off">已下线 <b id="atsOffN">0</b> 份</span><span class="dline"></span>
+              <span class="sechint">不再接受投递</span>
+              <span class="dtg"><span id="atsOffT">收起</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+              </span>
+            </button>
+            <div class="dbody" id="atsOffBody"></div>
+          </div>
+          <div class="ms-reports" id="atsServerHist" hidden></div>
+          <div class="empty" id="atsEmpty" hidden>
+            <div class="ic">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 15h6"/></svg>
+            </div>
+            <h3 id="atsEmptyT">暂时还没有需要优化的岗位</h3>
+            <p id="atsEmptyP">在岗位搜索里收藏岗位，或点「ATS 优化」选「稍后优化」，就会出现在这里。</p>
+            <div class="empty-acts">
+              <button class="btn-lime" type="button" data-go="jobs">去看岗位</button>
+              <button class="btn-ghost" type="button" data-ats-custom>粘贴外部 JD</button>
+            </div>
+          </div>
+        </div>
+        <div class="qpg" id="atsPager" hidden></div>
+      </div>
+
+      <!-- ATS 二级工作台（点进队列岗位或外部 JD 后展示） -->
+      <div class="atsd-head l2bar" id="atsL2Head">
+        <div class="l2bar-l">
+          <button class="back" type="button" data-ats-back-list>
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 5-7 7 7 7"/></svg>
+            返回列表
+          </button>
+          <span class="pil run" id="atsL2Pill"><i></i>诊断与优化</span>
+          <span class="atsd-engine" id="atsEngineBadge" hidden></span>
         </div>
         <div class="atsd-hacts">
           <span class="atsd-bal"><i aria-hidden="true"></i><span id="atsBalTxt">剩余积分 —</span></span>
@@ -252,11 +322,76 @@
 
     <!-- AI Mock -->
     <section class="view" id="v-mock">
-      <div class="ms-top">
-        <div class="ms-top-main">
-          <div class="ms-crumb">工作空间 <i>/</i> AI Mock</div>
-          <h1>AI Mock 面试台</h1>
-          <p class="ms-top-sub">全真视听 AI 模拟面试官 · 实时双工语音交互与视频自适应评估</p>
+      <div class="vhead mock-l1-head">
+        <div>
+          <h1>AI Mock</h1>
+          <div class="sub">按面试基因出大纲，进模拟间练一遍</div>
+        </div>
+        <div class="vactions">
+          <span class="today">队列内 <b id="mockCnt">0</b> 份</span>
+          <button class="btn-ghost" id="mockCustomOpen" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M6 20V9h12v11M4 9l8-5 8 5"/></svg>
+            从公司库选岗
+          </button>
+          <button class="btn-ghost" id="mockClear" type="button" hidden>清除全部</button>
+        </div>
+      </div>
+
+      <div class="card" id="mockBox">
+        <div class="tbar">
+          <label class="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="mockQ" type="search" placeholder="搜索已放入的岗位、公司或城市" autocomplete="off" />
+          </label>
+        </div>
+        <div class="qseg" id="mockSeg"></div>
+        <div class="qscroll" id="mockScroll">
+          <div id="mockList"></div>
+          <div class="dsec" id="mockDsec" data-open="1" hidden>
+            <button class="dhead" type="button" data-dtoggle="mock">
+              <span class="seic done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg></span>
+              <span class="secl">已完成 <b id="mockDoneN">0</b> 份</span><span class="dline"></span>
+              <span class="dtg"><span id="mockDoneT">收起</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+              </span>
+            </button>
+            <div class="dbody" id="mockDoneBody"></div>
+          </div>
+          <div class="dsec offsec" id="mockOffSec" data-open="1" hidden>
+            <button class="dhead" type="button" data-otoggle="mock">
+              <span class="seic off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M6.6 17.4 17.4 6.6"/></svg></span>
+              <span class="secl off">已下线 <b id="mockOffN">0</b> 份</span><span class="dline"></span>
+              <span class="sechint">不再接受投递</span>
+              <span class="dtg"><span id="mockOffT">收起</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+              </span>
+            </button>
+            <div class="dbody" id="mockOffBody"></div>
+          </div>
+          <div class="ms-reports" id="msReports" hidden></div>
+          <div class="empty" id="mockEmpty" hidden>
+            <div class="ic">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
+            </div>
+            <h3>暂时还没有模拟面试的岗位</h3>
+            <p>在岗位搜索里收藏岗位，或点「AI Mock」选「稍后练习」，就会出现在这里。</p>
+            <div class="empty-acts">
+              <button class="btn-lime" type="button" data-go="jobs">去看岗位</button>
+              <button class="btn-ghost" type="button" data-mock-custom>从公司库选岗</button>
+            </div>
+          </div>
+        </div>
+        <div class="qpg" id="mockPager" hidden></div>
+      </div>
+
+      <!-- AI Mock 二级面试准备台（点进队列岗位或自选岗位后展示） -->
+      <div class="ms-top l2bar" id="mockL2Head">
+        <div class="l2bar-l">
+          <button class="back" type="button" data-mock-back-list>
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 5-7 7 7 7"/></svg>
+            返回列表
+          </button>
+          <span class="pil run" id="mockL2Pill"><i></i>面试准备</span>
         </div>
         <div class="ms-status">
           <span class="ms-st" id="mockQueuePill"><i></i>队列空闲 · 随时开始</span>
@@ -266,56 +401,6 @@
       </div>
 
       <div id="mockSetup"></div>
-      <div class="card ms-hist" id="mockBox">
-        <div class="ms-hist-head">
-          <h2>历史模拟记录回顾</h2>
-          <button class="ms-clear" id="mockClear" type="button">清除全部</button>
-        </div>
-        <div class="ms-hist-tools">
-          <label class="search">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input id="mockQ" type="search" placeholder="搜索已放入的岗位、公司或城市" autocomplete="off" />
-          </label>
-          <span class="ms-tool-div" aria-hidden="true"></span>
-          <div class="qseg ms-seg" id="mockSeg"></div>
-        </div>
-        <div class="qscroll" id="mockScroll">
-        <div id="mockList"></div>
-        <div class="dsec" id="mockDsec" data-open="1" hidden>
-          <button class="dhead" type="button" data-dtoggle="mock">
-            <span class="seic done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg></span>
-            <span class="secl">已完成 <b id="mockDoneN">0</b> 份</span><span class="dline"></span>
-            <span class="dtg"><span id="mockDoneT">收起</span>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-            </span>
-          </button>
-          <div class="dbody" id="mockDoneBody"></div>
-        </div>
-        <div class="dsec offsec" id="mockOffSec" data-open="1" hidden>
-          <button class="dhead" type="button" data-otoggle="mock">
-            <span class="seic off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M6.6 17.4 17.4 6.6"/></svg></span>
-            <span class="secl off">已下线 <b id="mockOffN">0</b> 份</span><span class="dline"></span>
-            <span class="sechint">不再接受投递</span>
-            <span class="dtg"><span id="mockOffT">收起</span>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-            </span>
-          </button>
-          <div class="dbody" id="mockOffBody"></div>
-        </div>
-        <div class="ms-reports" id="msReports" hidden></div>
-        <div class="ms-empty" id="mockEmpty" hidden>
-          <div class="ic">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.2 3.2H7.4a2.2 2.2 0 0 0-2.2 2.2v13.2a2.2 2.2 0 0 0 2.2 2.2h9.2a2.2 2.2 0 0 0 2.2-2.2V8.6Z"/><path d="M14.2 3.2v5.4h4.6"/><path d="M9.2 12.6h5.6M9.2 16h3.6"/></svg>
-            <span class="ic-mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9.4" y="3.4" width="5.2" height="8.6" rx="2.6"/><path d="M6.8 11.2a5.2 5.2 0 0 0 10.4 0"/><path d="M12 16.4v3.2M9.6 19.6h4.8"/></svg></span>
-          </div>
-          <h3>暂无历史面试记录</h3>
-          <p>在「岗位搜索」中找到心仪岗位，点击「AI Mock」或「模拟岗位」，即可开始在这里。</p>
-          <button class="ms-empty-btn" data-go="jobs">去看看岗位 <span aria-hidden="true">→</span></button>
-        </div>
-        </div>
-        <div class="qpg" id="mockPager" hidden></div>
-      </div>
-
       <div class="card runner" id="mockRunner" hidden></div>
     </section>
 
@@ -471,15 +556,24 @@
       <div class="vhead">
         <div>
           <h1>简历管理</h1>
-          <div class="sub">按文件夹归档；ATS 会用标着「ATS 使用中」的那一版</div>
+          <div class="sub">按文件夹归档；ATS 会用标着「ATS 使用中」的那一版，支持拖拽简历到文件夹分类</div>
         </div>
+        <div class="vactions" id="resHeadActs"></div>
       </div>
       <div class="card">
+        <div class="foldbar" id="foldBar"></div>
         <div class="res-up-status" id="resUploadStatus" hidden></div>
         <div class="res-seg-panel" id="resSegPanel" hidden></div>
-        <div class="foldbar" id="foldBar"></div>
         <div class="rlist2" id="resList"></div>
-        <div class="rdrop" id="dropZone">拖拽 pdf / docx 到这里，或点击选择文件</div>
+        <div class="rdrop" id="dropZone" role="button" tabindex="0">
+          <div class="rdrop-ic" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V6"/><path d="m8.5 9.5 3.5-3.5 3.5 3.5"/><path d="M4 16.5v1.5A2.5 2.5 0 0 0 6.5 20.5h11a2.5 2.5 0 0 0 2.5-2.5v-1.5"/></svg>
+          </div>
+          <div class="rdrop-tx">
+            <span class="rdrop-main">拖拽 PDF / DOCX 简历到这里，或 <b>点击选择文件</b></span>
+            <span class="rdrop-sub">自动提取教育、经历与求职画像 · 支持多版本按文件夹管理</span>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -509,6 +603,25 @@
   </div>
 </main>
 
+<!-- 筛选面板：放在 main 外，避免入场 transform 影响 fixed 定位；内部沿用线上 6 维服务端筛选逻辑 -->
+<div class="fdrawer" id="fdrawer" aria-hidden="true">
+  <div class="fscrim" data-fclose></div>
+  <aside class="fpanel" role="dialog" aria-modal="true" aria-label="筛选岗位">
+    <div class="fpanel-h">
+      <div>
+        <h3>筛选岗位</h3>
+        <div class="sub">FILTERS · 条件实时生效</div>
+      </div>
+      <button class="x" type="button" data-fclose aria-label="关闭筛选">×</button>
+    </div>
+    <div class="fpanel-b" id="fBody"></div>
+    <div class="fpanel-f">
+      <button class="btn-ghost" type="button" id="fClear">清空条件</button>
+      <button class="btn-lime" type="button" id="fDone">查看 <b id="fCount">0</b> 个岗位</button>
+    </div>
+  </aside>
+</div>
+
 <!-- 岗位详情抽屉：≥1024px 右侧 720px，<1024px 全屏 sheet；内容全部由 app.js 渲染 -->
 <div class="mask jobmask" id="jobMask" aria-hidden="true">
   <article class="dlg jobdlg" id="jobDlg" role="dialog" aria-modal="true" aria-labelledby="jobDlgTitle" tabindex="-1">
@@ -537,6 +650,96 @@
     <div class="btns">
       <button class="btn-ghost g" id="askLater">稍后优化</button>
       <button class="btn-lime p" id="askNow">立即优化</button>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="gdMask">
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="gdTitle">
+    <div class="top">
+      <span class="badge" id="gdBadge">ATS 检查</span>
+      <button class="x" type="button" data-gdclose aria-label="关闭">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <h3 id="gdTitle">这个岗位还没做 ATS 优化</h3>
+    <div class="jobbox">
+      <div class="tile" id="gdTile">H</div>
+      <div>
+        <div class="a" id="gdJob">—</div>
+        <div class="b" id="gdMeta">—</div>
+      </div>
+    </div>
+    <p id="gdNote">直接开始会按当前简历出题；建议先做一次 ATS 优化对齐岗位关键词，再回来模拟，命中率和评分更接近真实投递。</p>
+    <div class="btns">
+      <button class="btn-ghost g" type="button" data-gdraw>直接开始</button>
+      <button class="btn-lime p" type="button" data-gdats>先做 ATS 优化（推荐）</button>
+    </div>
+  </div>
+</div>
+
+<!-- 粘贴外部 JD 弹窗（ATS 一级页直接进入外部 JD 诊断） -->
+<div class="mask" id="atsPasteMask" aria-hidden="true">
+  <div class="dlg dlg-wide" role="dialog" aria-modal="true" aria-labelledby="atsPasteTitle">
+    <div class="top">
+      <span class="badge">外部 JD 诊断</span>
+      <button class="x" type="button" data-atspaste-close aria-label="关闭">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <h3 id="atsPasteTitle">粘贴外部岗位 JD</h3>
+    <p class="dlg-sub" id="atsPasteHint">粘贴任意外部招聘页面的岗位描述，直接进入 ATS 诊断工作台；诊断不扣积分。</p>
+    <form class="l1-form" id="atsPasteForm">
+      <div class="l1-grid2">
+        <label class="l1-field">
+          <span>目标岗位 <em>*</em></span>
+          <input class="fmin" id="atsModalPos" type="text" placeholder="例如 Software Engineer / Product Manager" required />
+        </label>
+        <label class="l1-field">
+          <span>目标公司</span>
+          <input class="fmin" id="atsModalCo" type="text" placeholder="例如 Stripe / ByteDance（可选）" />
+        </label>
+      </div>
+      <div class="l1-grid2">
+        <label class="l1-field">
+          <span>目标地区</span>
+          <input class="fmin" id="atsModalReg" type="text" placeholder="例如 US / UK / CN / SG（可选）" />
+        </label>
+        <div class="l1-field" id="atsModalResWrap">
+          <span>使用简历</span>
+          <div class="l1-res-note" id="atsModalResNote">将自动使用当前已确认简历</div>
+        </div>
+      </div>
+      <label class="l1-field">
+        <span>完整岗位描述（JD） <em>*</em></span>
+        <textarea class="l1-area" id="atsModalJd" rows="6" placeholder="把招聘页面里的岗位职责、任职要求、加分项直接粘贴到这里…"></textarea>
+      </label>
+      <div class="btns">
+        <button class="btn-ghost g" type="button" data-atspaste-close>取消</button>
+        <button class="btn-lime p" type="submit" id="atsModalSubmit">开始 ATS 诊断</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 从公司库选岗弹窗（AI Mock 一级页：左公司目录 · 右在招岗位双栏选择器） -->
+<div class="mask" id="mockPickMask" aria-hidden="true">
+  <div class="dlg dlg-pick" role="dialog" aria-modal="true" aria-labelledby="mockPickTitle">
+    <div class="top">
+      <span class="badge">公司面试库</span>
+      <button class="x" type="button" data-mockpick-close aria-label="关闭">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <h3 id="mockPickTitle">从公司库选择模拟岗位</h3>
+    <p class="dlg-sub">左侧选择公司，右侧选定岗位，直接进入该岗位的 AI Mock 面试准备台。</p>
+    <div class="mpick-shell" id="mockPickBody"></div>
+    <div class="mpick-foot">
+      <div class="mpick-picked" id="mockPickSummary">请先选择公司与岗位</div>
+      <div class="mpick-foot-btns">
+        <button class="btn-ghost" type="button" data-mockpick-close>取消</button>
+        <button class="btn-lime" type="button" id="mockPickConfirm" disabled>进入面试准备台</button>
+      </div>
     </div>
   </div>
 </div>
@@ -617,6 +820,7 @@
     <div class="pvfoot">
       <span id="pvNote"></span>
       <div class="pvbtns">
+        <button class="btn-ghost" id="pvSeg" data-pvseg hidden>修正画像</button>
         <button class="btn-ghost" data-pvclose>关闭</button>
         <button class="btn-lime p" id="pvUse" data-pvuse hidden>设为 ATS 使用中</button>
       </div>
