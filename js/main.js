@@ -204,6 +204,7 @@ function refreshBridgeState(mode) {
   const shouldPaintJobs =
     mode === 'init'
     || mode === 'jobs'
+    || mode === 'stats'
     || jobsChanged
     || favChanged
     || resumeAutoTriggered
@@ -245,15 +246,15 @@ function scheduleBridgeRefresh(mode) {
   }, 32);
 }
 
-['lxr:jobs', 'lxr:favorites', 'lxr:profile', 'lxr:credits', 'lxr:resumes', 'lxr:bootstrap', 'lxr:auth'].forEach((name) => {
+['lxr:jobs', 'lxr:jobstats', 'lxr:favorites', 'lxr:profile', 'lxr:credits', 'lxr:resumes', 'lxr:bootstrap', 'lxr:auth', 'lxr:isolation'].forEach((name) => {
   window.addEventListener(name, (ev) => {
-    if (name === 'lxr:auth' && ev && ev.detail && ev.detail.signedIn === false) {
+    if (name === 'lxr:isolation' || (name === 'lxr:auth' && ev && ev.detail && ev.detail.signedIn === false)) {
       postAuthChecksDone = false;
       resumeAutoApplied = false;
       resetPrefillRuntime();
       resetUserRuntimeState();
     }
-    scheduleBridgeRefresh(name === 'lxr:jobs' ? 'jobs' : 'data');
+    scheduleBridgeRefresh(name === 'lxr:jobs' ? 'jobs' : name === 'lxr:jobstats' ? 'stats' : 'data');
   });
 });
 

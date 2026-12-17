@@ -211,6 +211,25 @@
   `job.direction` 的合法取值，前端只做中文文案映射，不做归类。
 - 失败降级：拿不到就 `dir` 为空，方向维度不画。
 
+### 2.1d `GET /api/jobs/stats` — 全库今日新增（工作台顶栏）
+
+- 调用点：`bridge.js` 的 `loadJobStats()`（启动时、登录完成重载、跨日/回到页面时重试）。
+  只传 `optionalAuth: true` 与 `cache: 'no-store'`，**不传任何搜索/筛选参数**；结果保存在
+  `window.LXR.jobStats`（`{ today, date, timeZone }`），不写入岗位列表 SWR 缓存。
+- 200：
+
+```json
+{ "today": 27, "date": "2026-12-08", "timeZone": "Asia/Shanghai",
+  "todayExact": true, "estimated": true, "thisWeek": 38, "thisMonth": 70, "total": 10 }
+```
+
+  `today` 是**全库** `is_active=true` 且 `created_at ∈ [当日 00:00, 次日 00:00)`（`Asia/Shanghai`）
+  的精确计数，使用 `count: 'exact', head: true` 和 `jobs_v3_active_created_idx`。
+  `todayExact=true` 只承诺 `today`；旧字段 `thisWeek / thisMonth / total` 仍是 planner
+  估算（`estimated=true`），不作为顶栏数字的来源。响应不随当前列表筛选、分页或加载量变化。
+- 失败（如 401/503）：前端顶栏显示 `—`，保留已有真实值时只在同一业务日展示；不根据当前
+  已加载列表回退计数，也不因统计请求失败清空岗位列表。
+
 ### 2.2 `GET /api/jobs/{id}` — 岗位详情
 
 - 调用点：`bridge.js:377` `jobDetail()`；只在打开详情抽屉时调用，30s 内存缓存，

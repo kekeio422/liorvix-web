@@ -50,6 +50,11 @@ const VERBOSE = process.env.MOCK_LOG === '1' || process.argv.includes('--verbose
 
 const favoriteIds = new Set(seedFavorites.map((item) => Number(item.job_id)));
 
+/* Canonical 「今日新增」 fixture. Deliberately different from the two jobs that
+ * look fresh in the default page: the workbench must render this server-wide
+ * number, never a count derived from the currently loaded/filtered list. */
+const MOCK_TODAY_COUNT = 27;
+
 /*
  * 公司基础画像 fixture。
  *
@@ -513,6 +518,21 @@ async function handle(req, res) {
 
   if (pathname === '/__mock/health') {
     sendJson(req, res, 200, { ok: true, dataset: DATASET_NAME, jobs: jobs.length, favorites: [...favoriteIds] });
+    return;
+  }
+
+  if (pathname === '/api/jobs/stats' && method === 'GET') {
+    sendJson(req, res, 200, {
+      today: MOCK_TODAY_COUNT,
+      thisWeek: MOCK_TODAY_COUNT + 11,
+      thisMonth: MOCK_TODAY_COUNT + 43,
+      total: jobs.length,
+      regionBreakdown: {},
+      date: '2026-12-08',
+      timeZone: 'Asia/Shanghai',
+      todayExact: true,
+      estimated: true,
+    });
     return;
   }
 

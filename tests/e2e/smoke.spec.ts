@@ -28,7 +28,7 @@ test.describe('工作台冒烟（mock 后端）', () => {
   });
 
   test('岗位列表：10 条 fixture、缺薪资与同公司重复都保留', async ({ page, baseURL, diagnostics }) => {
-    // 「今日新增 2 个」依赖相对时间，冻结 Date 才能跨天稳定。
+    // 今日新增来自 mock 的全库 stats；冻结 Date 才能固定响应里的业务日。
     await freezeClock(page);
     await page.goto(`${baseURL}/app#jobs`);
     await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
@@ -36,7 +36,7 @@ test.describe('工作台冒烟（mock 后端）', () => {
     const cards = page.locator('#rows .job');
     await expect(cards, '岗位卡数量').toHaveCount(10);
     await expect(page.locator('#cTot'), '总岗位数').toHaveText('10');
-    await expect(page.locator('#todayN'), '今日新增数').toHaveText('2');
+    await expect(page.locator('#todayN'), '今日新增数来自全库 stats').toHaveText('27');
 
     // 同公司两条岗位（1001 / 1004）都必须保留，不能按公司去重。
     await expect(
@@ -51,6 +51,71 @@ test.describe('工作台冒烟（mock 后端）', () => {
 
     await settle(page);
     expectCleanConsole(diagnostics);
+  });
+
+  test('今日新增数不随搜索、筛选与清空变化', async ({ page, baseURL, diagnostics }) => {
+    await freezeClock(page);
+    await page.goto(`${baseURL}/app#jobs`);
+    await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+
+    const today = page.locator('#todayN');
+    await expect(today, '初始为全库今日新增').toHaveText('27');
+    await expect(page.locator('#cTot'), '初始列表总数').toHaveText('10');
+
+    // 搜索把列表缩到 2 条（其中有 fresh 标记的只有 1 条）。
+    await page.locator('#q').fill('Northwind');
+    await page.locator('#q').press('Enter');
+    await expect(page.locator('#cTot'), '搜索后的列表总数').toHaveText('2');
+    await expect(today, '搜索不改变今日新增').toHaveText('27');
+
+    await page.locator('#qClear').click();
+    await expect(page.locator('#cTot'), '清空搜索后的列表总数').toHaveText('10');
+    await expect(today, '清空搜索不改变今日新增').toHaveText('27');
+
+    // 再加一个地区条件并清空全部条件，数量仍然只认 stats。
+    await page.locator('#fEdit').click();
+    await page.locator('#fBody [data-fdim="country"][data-fv="CA"]').click();
+    await page.locator('#fDone').click();
+    await expect(page.locator('#fchips'), '地区条件已生效').toContainText('加拿大');
+    await expect(today, '地区筛选不改变今日新增').toHaveText('27');
+
+    await page.locator('#resetAll').click();
+    await expect(page.locator('#fchips'), '已清空全部条件').toContainText('还没加条件');
+    await expect(page.locator('#cTot'), '清空筛选后的列表总数').toHaveText('10');
+    await expect(today, '清空筛选不改变今日新增').toHaveText('27');
+
+    await settle(page);
+    expectCleanConsole(diagnostics);
+  });
+
+  test('今日新增统计 401 时不跳登录、不拿列表数冒充', async ({ page, baseURL, diagnostics }) => {
+    await freezeClock(page);
+    await page.route('**/api/jobs/stats', (route) =>
+      route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Sign in required', code: 'AUTH_REQUIRED' }),
+      })
+    );
+    await page.goto(`${baseURL}/app#jobs`);
+    await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+
+    await expect(page.locator('#rows .job'), '岗位列表照常加载').toHaveCount(10);
+    await expect(page.locator('#cTot'), '列表现有计数不受统计失败影响').toHaveText('10');
+    await expect(page.locator('#todayN'), '拿不到全库统计时不显示伪造数字').toHaveText('—');
+    await expect(page.locator('#todayN')).toHaveAttribute('title', /今日新增岗位暂时无法获取/);
+    expect(new URL(page.url()).pathname, '统计接口的 401 不清走工作台').toBe('/app');
+    await expect(page.locator('#authMask'), '统计请求不强制打开登录框').not.toHaveClass(/\bon\b/);
+
+    await settle(page);
+    // 这次 401 是测试故意注入的；浏览器会为网络响应记一条 console error。
+    // 页面自身不得抛出未捕获异常，也不得有其它控制台错误。
+    expect(diagnostics.pageErrors, '统计请求失败不产生未捕获异常').toEqual([]);
+    expect(
+      diagnostics.consoleErrors.filter((message) => !message.includes('401')),
+      '除预期 401 外没有其它控制台错误'
+    ).toEqual([]);
+    expect(diagnostics.failedRequests, '401 有响应，不是请求层失败').toEqual([]);
   });
 
   test('打开详情抽屉：岗位信息、缺字段隐藏、相似岗位', async ({ page, baseURL, diagnostics }) => {

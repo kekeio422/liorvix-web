@@ -503,7 +503,7 @@ export function resetUserRuntimeState() {
   state.pLogPage = 1;
   state.resData = { folders: [{ id: 'f0', name: '默认' }], items: [] };
   state.resCur = '';
-  state.meState = null;
+  state.meState = { parsed: false, ver: ME_VER };
   state.syncStamp = '';
 }
 

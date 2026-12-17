@@ -233,6 +233,11 @@
       if (prev && prev !== owner) {
         clearUserState();
         localStorage.setItem(OWNER_KEY, owner);
+        /* The module shell may have already read the previous account's
+           localStorage into memory before boot() ran. Tell it to drop those
+           in-memory user slices too, otherwise a localhost favorites merge can
+           write the old account's saved jobs back after the clear. */
+        emit('lxr:isolation', { previous: prev, next: owner });
         return true;
       }
       if (!prev) localStorage.setItem(OWNER_KEY, owner);
@@ -1827,6 +1832,82 @@
     return queryJobs(filters);
   }
 
+  /* ---------- 今日新增：全库口径，独立于岗位列表 ----------
+     `/api/jobs/stats` 的 today 是服务端按 Asia/Shanghai 自然日对全库在招岗位做的
+     精确计数。它不接收任何搜索/筛选参数，也不进入岗位 SWR 缓存；列表怎么翻、
+     怎么筛，顶栏都只看这一份真实值。请求失败保留上次真实值或显示「—」，绝不
+     回退到当前已加载列表的条数。 */
+  var jobStatsPromise = null;
+  var jobStatsMidnightTimer = 0;
+  var JOB_STATS_UTC_OFFSET_MS = 8 * 60 * 60 * 1000;
+
+  function shanghaiDateKey(ms) {
+    return new Date(ms + JOB_STATS_UTC_OFFSET_MS).toISOString().slice(0, 10);
+  }
+
+  function scheduleJobStatsRefresh() {
+    if (jobStatsMidnightTimer || typeof setTimeout !== 'function') return;
+    var now = Date.now();
+    var shifted = new Date(now + JOB_STATS_UTC_OFFSET_MS);
+    var nextMidnightUtc =
+      Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate() + 1) -
+      JOB_STATS_UTC_OFFSET_MS;
+    var delay = Math.max(1000, nextMidnightUtc - now + 1000);
+    jobStatsMidnightTimer = setTimeout(function () {
+      jobStatsMidnightTimer = 0;
+      loadJobStats();
+    }, delay);
+  }
+
+  function normalizeJobStats(data) {
+    if (
+      !data ||
+      typeof data.today !== 'number' ||
+      !Number.isSafeInteger(data.today) ||
+      data.today < 0 ||
+      typeof data.date !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(data.date) ||
+      typeof data.timeZone !== 'string' ||
+      data.timeZone !== 'Asia/Shanghai' ||
+      data.todayExact !== true
+    ) {
+      throw new Error('岗位统计返回格式异常');
+    }
+    return { today: data.today, date: data.date, timeZone: data.timeZone };
+  }
+
+  function loadJobStats(force) {
+    if (jobStatsPromise && !force) return jobStatsPromise;
+    var request = api('/api/jobs/stats', { optionalAuth: true, cache: 'no-store' })
+      .then(function (response) {
+        return response.json();
+      })
+      .then(function (data) {
+        var stats = normalizeJobStats(data);
+        window.LXR.jobStats = stats;
+        window.LXR.jobStatsError = null;
+        scheduleJobStatsRefresh();
+        emit('lxr:jobstats', stats);
+        return stats;
+      })
+      .catch(function (err) {
+        var message = err && err.message ? err.message : '今日新增岗位暂时无法获取';
+        window.LXR.jobStatsError = message;
+        emit('lxr:jobstats', { error: true, message: message });
+        return null;
+      });
+    jobStatsPromise = request;
+    request.then(function () {
+      if (jobStatsPromise === request) jobStatsPromise = null;
+    });
+    return request;
+  }
+
+  function refreshStaleJobStats() {
+    var stats = window.LXR && window.LXR.jobStats;
+    if (!stats || stats.date !== shanghaiDateKey(Date.now())) loadJobStats();
+  }
+
   /* ---------- 筛选词表与计数：服务端三份来源，各一次请求 ----------
      GET /api/jobs/filters  → 洲 + 国家（ISO 码、英文名、所属洲、在招数）
      GET /api/jobs/facets   → 用工类型 / 工作方式 / 经验 / 职能 / Sponsor 的在招数
@@ -2061,6 +2142,7 @@
       loadProfile(),
       loadCredits(),
       loadResumes(),
+      loadJobStats(true),
     ]).then(function () {
       window.LXR.bootstrap = bootstrapPayload();
       emit('lxr:auth', { signedIn: true });
@@ -2301,6 +2383,9 @@
     serverActive: false,
     jobsReady: false,
     jobsError: null,
+    jobStats: null,
+    jobStatsError: null,
+    refreshJobStats: loadJobStats,
     cacheHit: false,
     appReady: false,
     markAppReady: markAppReady,
@@ -2315,11 +2400,18 @@
   if (!initialSession || !isSessionExpiring(initialSession)) {
     startJobsFetch(initialWarm).catch(function () {});
   }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) refreshStaleJobStats();
+    });
+  }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () {
       boot(initialWarm);
+      loadJobStats();
     });
   } else {
     boot(initialWarm);
+    loadJobStats();
   }
 })();

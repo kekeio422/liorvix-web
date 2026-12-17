@@ -129,8 +129,11 @@ test('127.0.0.1 发送 Bearer、401 自动 refresh_token 刷新与切号隔离',
   }));
   expect(stored.theme).toBe('dark');
   expect(stored.owner).toBe('user-b');
-  expect(stored.saved).toBeNull();
-  expect(stored.me).toBeNull();
+  // 新账号自己的收藏可能在断言前已返回并写入；但旧账号的缓存键必须已消失。
+  const savedKeys = stored.saved ? JSON.parse(stored.saved) : [];
+  expect(savedKeys).not.toContain('OldCo|OldJob');
+  // 同理，新账号的简历画像可能已先到；旧账号的缓存必须已消失。
+  expect(stored.me || '').not.toContain('usera@example.com');
 
   // 3) 已登录态下设置页显示「退出登录」和当前邮箱，点击退出清空私有状态并跳 /login
   await page.locator('.nv[data-go="set"]').click();

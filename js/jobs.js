@@ -412,6 +412,30 @@ function fetchPageFor(page) {
   return page;
 }
 
+/* 顶栏的「今日新增」只有一个来源：/api/jobs/stats 的全库自然日计数。
+   它不是当前列表的派生值，筛选、搜索、分页、去重都不会改写它。 */
+function renderTodayCount() {
+  const el = $('#todayN');
+  if (!el) return;
+  const lxr = window.LXR || {};
+  const stats = lxr.jobStats;
+  const now = new Date();
+  const productToday = new Date(now.getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const valid = stats
+    && stats.date === productToday
+    && Number.isSafeInteger(stats.today)
+    && stats.today >= 0;
+  if (!valid) {
+    el.textContent = '—';
+    el.title = lxr.jobStatsError
+      ? '今日新增岗位暂时无法获取：' + lxr.jobStatsError
+      : '今日新增岗位加载中';
+    return;
+  }
+  el.textContent = String(stats.today);
+  el.title = '全站今日新增在招岗位（' + (stats.timeZone || 'Asia/Shanghai') + ' 自然日，不受筛选条件影响）';
+}
+
 export function renderJobs() {
   if (isJobsPending()) {
     if (skeletonDue) renderJobsSkeleton();
@@ -517,9 +541,7 @@ export function renderJobs() {
   saveFilters();
   renderPager(total, totalPages, totalMeta.unknown, ordered.length, shown);
   $('#sortLabel').textContent = (SORTS.filter((s) => s.k === S.sort)[0] || { t: '综合推荐' }).t;
-  const fr = deduped.filter((j) => j.fresh).length;
-  $('#todayN').textContent = fr;
-  if ($('#freshCount')) $('#freshCount').textContent = fr;
+  renderTodayCount();
   $$('#sortPop button').forEach((b) => { b.classList.toggle('on', b.dataset.sort === S.sort); });
   paintBadges();
   writeJobsHash();
