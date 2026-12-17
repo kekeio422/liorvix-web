@@ -181,6 +181,7 @@ export function go(v) {
   if (v === 'ats') hooks.renderAtsWorkspace();
   if (v === 'mock' && typeof hooks.renderMockSetup === 'function') hooks.renderMockSetup();
   if (v === 'pts') renderPoints();
+  if (v === 'me' && typeof hooks.paintMe === 'function') hooks.paintMe();
   if (v === 'resume') hooks.renderRes();
   try { localStorage.setItem(LAST_VIEW_KEY, v); } catch (e) {}
   try { history.replaceState(null, '', v === 'jobs' ? hooks.jobsHash() : '#' + v); } catch (e) {}

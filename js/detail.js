@@ -1,5 +1,5 @@
 // Job detail drawer: metadata, structured sections, match score, similar jobs, and async verify.
-import { jobByKeyOrId, confirmedResumeId, JD_RECOMMEND_LABELS } from './state.js';
+import { state, jobByKeyOrId, confirmedResumeId, JD_RECOMMEND_LABELS } from './state.js';
 import { $, key, esc, IC, ago, fmtN, toast, companyMonogram, companyTone } from './ui.js';
 import { isSaved } from './queue.js';
 import { formatJdBlocksHTML } from './jd-format.js';
@@ -35,10 +35,12 @@ let jobSeq = 0;
 const jdVerifiedIds = {};
 
 /**
- * 详情预取：鼠标在卡片上停留 140ms（或键盘聚焦）就先拉详情。
- * 真实详情接口 0.7–1s，提前拉完点开就是瞬间出内容；同一条岗位同时只发一个请求。
+ * 详情预取：鼠标在卡片内容区停留 360ms 再预拉详情，且同时最多 1 个后台预取，
+ * 避免鼠标划过列表时并发打出十几个 15–20KB 详情请求把筛选/签证开关堵住。
  */
-const JD_PREFETCH_DELAY = 140;
+const JD_PREFETCH_DELAY = 360;
+const JD_MAX_PREFETCH = 1;
+let jdPrefetchInflight = 0;
 const jdInflight = new Map();
 
 function detailRequest(id, opts) {
@@ -56,12 +58,21 @@ export function prefetchJob(id) {
   if (!/^\d+$/.test(key)) return;
   if (!window.LXR || typeof window.LXR.jobDetail !== 'function') return;
   if (jobCtx && jobCtx.id === key) return;
-  detailRequest(key).catch(() => {});
+  if (state.serverFilterPending > 0) return;
+  if (jdPrefetchInflight >= JD_MAX_PREFETCH) return;
+  if (jdInflight.has(key)) return;
+  jdPrefetchInflight += 1;
+  detailRequest(key)
+    .catch(() => {})
+    .finally(() => { jdPrefetchInflight = Math.max(0, jdPrefetchInflight - 1); });
 }
 
 let jdHoverTimer = 0;
+let jdHoverId = '';
 function prefetchTargetOf(target) {
   if (!target || typeof target.closest !== 'function') return null;
+  // 悬停在收藏/ATS/Mock 等操作按钮上时不预取 JD
+  if (target.closest('.acts, button[data-save], button[data-ats], button[data-mock]')) return null;
   const card = target.closest('#rows .job[data-open]');
   if (card) return card.dataset.open;
   const sim = target.closest('#jobDlg [data-jdsim]');
@@ -71,16 +82,27 @@ function prefetchTargetOf(target) {
 document.addEventListener('pointerover', (e) => {
   if (e.pointerType && e.pointerType !== 'mouse') return;
   const id = prefetchTargetOf(e.target);
-  if (!id) return;
+  if (!id) {
+    if (jdHoverTimer) { clearTimeout(jdHoverTimer); jdHoverTimer = 0; jdHoverId = ''; }
+    return;
+  }
+  if (id === jdHoverId && jdHoverTimer) return;
   clearTimeout(jdHoverTimer);
-  jdHoverTimer = setTimeout(() => prefetchJob(id), JD_PREFETCH_DELAY);
+  jdHoverId = id;
+  jdHoverTimer = setTimeout(() => {
+    jdHoverTimer = 0;
+    prefetchJob(id);
+  }, JD_PREFETCH_DELAY);
 });
 document.addEventListener('pointerout', (e) => {
-  if (prefetchTargetOf(e.target)) clearTimeout(jdHoverTimer);
-});
-document.addEventListener('focusin', (e) => {
-  const id = prefetchTargetOf(e.target);
-  if (id) prefetchJob(id);
+  if (prefetchTargetOf(e.target)) {
+    const nextId = prefetchTargetOf(e.relatedTarget);
+    if (nextId !== jdHoverId) {
+      clearTimeout(jdHoverTimer);
+      jdHoverTimer = 0;
+      jdHoverId = '';
+    }
+  }
 });
 
 export function getJobCtx() { return jobCtx; }

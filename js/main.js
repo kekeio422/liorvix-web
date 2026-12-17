@@ -216,15 +216,13 @@ function refreshBridgeState(mode) {
   } else if (state.serverFilterPending === 0 && shouldPaintJobs) {
     renderJobs();
   }
-  renderPoints();
   paintBadges();
-  paintMe();
   syncMeCard();
-  renderQueue('ats');
-  renderQueue('mock');
-  renderRes();
-  if (state.view === 'ats') renderAtsView();
-  if (state.view === 'mock') ensureMockSetupLoaded();
+  if (state.view === 'pts') renderPoints();
+  else if (state.view === 'me') paintMe();
+  else if (state.view === 'ats') { renderQueue('ats'); renderAtsView(); }
+  else if (state.view === 'mock') { renderQueue('mock'); ensureMockSetupLoaded(); }
+  else if (state.view === 'resume') renderRes();
   if (lxr.authMe && lxr.authMe.authenticated === false && PROTECTED_VIEWS.has(state.view)) {
     const blockedView = state.view;
     go('jobs');
@@ -311,10 +309,11 @@ function syncAndPaint(force) {
   syncStamp = s;
   syncStore();
   paintBadges();
-  renderJobs();
-  renderQueue('ats');
-  renderQueue('mock');
-  renderRes();
+  if (state.view === 'jobs') renderJobs();
+  else if (state.view === 'ats') renderQueue('ats');
+  else if (state.view === 'mock') renderQueue('mock');
+  else if (state.view === 'resume') renderRes();
+  else if (state.view === 'pts') renderPoints();
 }
 
 setInterval(() => {

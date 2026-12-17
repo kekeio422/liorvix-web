@@ -178,6 +178,7 @@
   }
 
   function clearUserState() {
+    if (typeof queryJobsCache !== 'undefined' && queryJobsCache) queryJobsCache.clear();
     try {
       for (var i = 0; i < USER_STATE_KEYS.length; i++) {
         localStorage.removeItem(USER_STATE_KEYS[i]);
@@ -600,7 +601,7 @@
    * cache keeps re-opening the same card instant; failures are never cached.
    * `options.signal` lets the drawer abort in-flight reads on close.
    */
-  var JOB_DETAIL_TTL = 30000;
+  var JOB_DETAIL_TTL = 180000;
   var jobDetailCache = new Map();
 
   function detailText(value) {
@@ -1701,6 +1702,40 @@
   }
 
   var activeQueryController = null;
+  var QUERY_CACHE_TTL = 90 * 1000;
+  var QUERY_CACHE_MAX = 24;
+  var queryJobsCache = new Map();
+
+  function clearQueryJobsCache() {
+    queryJobsCache.clear();
+  }
+
+  function applyQueryJobsResult(data, filters) {
+    var jobs = (data.jobs || []).map(mapJob).filter(Boolean);
+    var filtered = hasServerFilters(filters);
+    if (!jobs.length && !filtered) throw new Error('接口未返回岗位');
+    window.LRX_JOBS = jobs;
+    window.LXR.jobs = jobs;
+    window.LXR.raw = data;
+    window.LXR.pagination = data.pagination || null;
+    window.LXR.total = data.pagination ? data.pagination.total : jobs.length;
+    window.LXR.totalUnknown = Boolean(data.pagination && data.pagination.total_is_unknown);
+    window.LXR.query = filters.search;
+    window.LXR.filters = filters;
+    window.LXR.serverActive = Boolean(filtered);
+    refreshIndex();
+    /* 只有「无筛选首页」进缓存：带条件的列表换个条件就不成立 */
+    if (!filtered) writeJobsCache(jobs, window.LXR.total, window.LXR.pagination, data.jobs);
+    return { jobs: jobs, total: window.LXR.total };
+  }
+
+  function setQueryJobsCache(cacheKey, data) {
+    if (queryJobsCache.size >= QUERY_CACHE_MAX && !queryJobsCache.has(cacheKey)) {
+      var oldest = queryJobsCache.keys().next().value;
+      if (oldest !== undefined) queryJobsCache.delete(oldest);
+    }
+    queryJobsCache.set(cacheKey, { at: Date.now(), data: data });
+  }
 
   function queryJobs(opts) {
     /* 先清洗再发请求：调用方只传自己关心的维度（LXR.filterJobs({kinds:['实习']})），
@@ -1708,36 +1743,32 @@
     if (activeQueryController && typeof activeQueryController.abort === 'function') {
       try { activeQueryController.abort(); } catch (e) {}
     }
+    var bypassCache = Boolean(opts && opts._bypassCache);
+    var filters = cleanFilters(opts);
+    var params = jobParams(filters, 0);
+    var cacheKey = params.toString();
+    if (!bypassCache) {
+      var hit = queryJobsCache.get(cacheKey);
+      if (hit && Date.now() - hit.at < QUERY_CACHE_TTL) {
+        activeQueryController = null;
+        return Promise.resolve(applyQueryJobsResult(hit.data, filters));
+      }
+    }
     var controller = typeof AbortController === 'function' ? new AbortController() : null;
     activeQueryController = controller;
     var reqOpts = controller ? { signal: controller.signal } : {};
     var done = function () {
       if (activeQueryController === controller) activeQueryController = null;
     };
-    var params = jobParams(cleanFilters(opts), 0);
-    return api('/api/jobs?' + params.toString(), reqOpts)
+    return api('/api/jobs?' + cacheKey, reqOpts)
       .then(function (response) {
         return response.json();
       })
       .then(function (data) {
         done();
-        var jobs = (data.jobs || []).map(mapJob).filter(Boolean);
-        var filters = cleanFilters(opts);
-        var filtered = hasServerFilters(filters);
-        if (!jobs.length && !filtered) throw new Error('接口未返回岗位');
-        window.LRX_JOBS = jobs;
-        window.LXR.jobs = jobs;
-        window.LXR.raw = data;
-        window.LXR.pagination = data.pagination || null;
-        window.LXR.total = data.pagination ? data.pagination.total : jobs.length;
-        window.LXR.totalUnknown = Boolean(data.pagination && data.pagination.total_is_unknown);
-        window.LXR.query = filters.search;
-        window.LXR.filters = filters;
-        window.LXR.serverActive = Boolean(filtered);
-        refreshIndex();
-        /* 只有「无筛选首页」进缓存：带条件的列表换个条件就不成立 */
-        if (!filtered) writeJobsCache(jobs, window.LXR.total, window.LXR.pagination, data.jobs);
-        return { jobs: jobs, total: window.LXR.total };
+        var result = applyQueryJobsResult(data, filters);
+        setQueryJobsCache(cacheKey, data);
+        return result;
       }, function (err) {
         done();
         throw err;
@@ -1790,18 +1821,43 @@
 
   /* 强制刷新：重试按钮 /「筛选失败重试」用。忽略缓存，按当前筛选条件重新请求。 */
   function refreshJobs() {
-    return queryJobs(currentFilters());
+    clearQueryJobsCache();
+    var filters = currentFilters();
+    filters._bypassCache = true;
+    return queryJobs(filters);
   }
 
   /* ---------- 筛选词表与计数：服务端三份来源，各一次请求 ----------
      GET /api/jobs/filters  → 洲 + 国家（ISO 码、英文名、所属洲、在招数）
      GET /api/jobs/facets   → 用工类型 / 工作方式 / 经验 / 职能 / Sponsor 的在招数
      GET /api/configs       → 方向词表（direction 的全部取值，没有计数）
-     都是全库口径、不随当前筛选变化；内存缓存 5 分钟。哪一份失败只让对应维度
+     都是全库口径、不随当前筛选变化；内存 + sessionStorage 缓存 5 分钟。哪一份失败只让对应维度
      没有选项或计数（geo / counts 为 false、dir 为空），不影响岗位列表本身。 */
   var VOCAB_TTL = 5 * 60 * 1000;
+  var VOCAB_STORAGE_KEY = 'lxr.vocab.cache.v1';
   var vocabCache = null;
   var vocabPending = null;
+
+  function readVocabStorage() {
+    try {
+      var raw = sessionStorage.getItem(VOCAB_STORAGE_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || !parsed.at || !parsed.data || Date.now() - parsed.at > VOCAB_TTL) return null;
+      if (!parsed.data.geo && !parsed.data.counts) return null;
+      return parsed;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeVocabStorage(entry) {
+    try {
+      if (entry && entry.data && (entry.data.geo || entry.data.counts)) {
+        sessionStorage.setItem(VOCAB_STORAGE_KEY, JSON.stringify(entry));
+      }
+    } catch (e) {}
+  }
 
   function getJson(path) {
     return api(path).then(function (response) {
@@ -1815,6 +1871,11 @@
 
   function jobVocab() {
     if (vocabCache && Date.now() - vocabCache.at < VOCAB_TTL) return Promise.resolve(vocabCache.data);
+    var stored = readVocabStorage();
+    if (stored) {
+      vocabCache = stored;
+      return Promise.resolve(stored.data);
+    }
     if (vocabPending) return vocabPending;
     vocabPending = Promise.all([
       getJson('/api/jobs/filters').catch(function () { return null; }),
@@ -1868,6 +1929,7 @@
             : [],
         };
         vocabCache = { at: Date.now(), data: data };
+        writeVocabStorage(vocabCache);
         vocabPending = null;
         return data;
       })
@@ -1899,7 +1961,7 @@
 
   function loadApp() {
     if (appLoaded) return;
-    if (window.LXR && window.LXR._moduleEntry) {
+    if ((window.LXR && window.LXR._moduleEntry) || document.querySelector('script[type="module"][src*="main.js"]')) {
       appLoaded = true;
       if (!window.LXR.jobsError) hideOverlay();
       return;
@@ -1991,6 +2053,7 @@
   }
 
   function reloadUserData() {
+    clearQueryJobsCache();
     window.LXR._localDevIgnored = false;
     return Promise.all([
       loadAuthMe(),
@@ -2027,10 +2090,11 @@
     };
   }
 
-  // Jobs gate the list. Favorites / profile / credits / resumes load in
-  // parallel and only refresh their own slice when they land.
-  function startData(hadWarm) {
-    var jobs = loadJobs('')
+  var initialJobsPromise = null;
+
+  function startJobsFetch(hadWarm) {
+    if (initialJobsPromise) return initialJobsPromise;
+    initialJobsPromise = loadJobs('')
       .then(function (result) {
         window.LXR.jobsReady = true;
         window.LXR.jobsError = null;
@@ -2055,6 +2119,13 @@
         emit('lxr:jobs', { error: true, message: error && error.message ? error.message : '岗位加载失败' });
         throw error;
       });
+    return initialJobsPromise;
+  }
+
+  // Jobs gate the list. Favorites / profile / credits / resumes load in
+  // parallel and only refresh their own slice when they land.
+  function startData(hadWarm) {
+    var jobs = startJobsFetch(hadWarm);
 
     var rest;
     if (isExplicitlyLoggedOut() && !readSession()) {
@@ -2115,6 +2186,7 @@
   }
 
   function retryBoot() {
+    initialJobsPromise = null;
     showOverlay('正在加载岗位…');
     if (!appLoaded) loadApp();
     startData();
@@ -2236,6 +2308,13 @@
   };
 
   var initialWarm = tryWarmJobs();
+  // Kick off the public /api/jobs fetch immediately so it overlaps with ES module
+  // loading instead of waiting for DOMContentLoaded, while keeping session isolation
+  // and user-slice hydration on DOMContentLoaded (after main.js registers _moduleEntry).
+  var initialSession = readSession();
+  if (!initialSession || !isSessionExpiring(initialSession)) {
+    startJobsFetch(initialWarm).catch(function () {});
+  }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () {
       boot(initialWarm);

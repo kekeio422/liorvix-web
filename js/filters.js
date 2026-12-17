@@ -135,6 +135,8 @@ export function setVisa(on) {
   if (hooks.markPrefillTouched) hooks.markPrefillTouched();
   S.page = 1;
   syncVisaUI();
+  renderFilterBar();
+  hooks.renderFilterDock();
   if (window.LXR && window.LXR.filterJobs) applyServerFilters();
   else hooks.renderJobs();
 }
@@ -169,6 +171,7 @@ export function toggleFilter(field, raw) {
     if (field === 'state') S.countryLoose = false;
     if (field === 'sponsor') syncVisaUI();
     S.page = 1;
+    renderFilterBar();
     if (d.server) applyServerFilters(); else hooks.renderJobs();
   } else {
     hooks.renderJobs();
@@ -186,6 +189,7 @@ export function clearFilters(keepQuery) {
   if (!keepQuery) { S.q = ''; const qi = $('#q'); if (qi) qi.value = ''; }
   syncSearchUI();
   S.page = 1;
+  renderFilterBar();
   applyServerFilters();
   hooks.renderFilterDock();
 }
@@ -262,7 +266,7 @@ export function applyServerFilters() {
   if (!window.LXR || !window.LXR.filterJobs) { hooks.renderJobs(); return; }
   const seq = ++state.searchSeq;
   const rows = $('#rows');
-  if (rows) rows.style.opacity = '0.45';
+  if (rows) rows.classList.add('is-filtering');
   state.serverFilterPending += 1;
   window.LXR.filterJobs(serverParams()).then((result) => {
     state.serverFilterPending = Math.max(0, state.serverFilterPending - 1);
@@ -274,12 +278,12 @@ export function applyServerFilters() {
     setJobs(result.jobs);
     buildDims();
     resetList();
-    if (rows) rows.style.opacity = '';
+    if (rows) rows.classList.remove('is-filtering');
     hooks.renderJobs();
   }).catch((err) => {
     state.serverFilterPending = Math.max(0, state.serverFilterPending - 1);
     if (seq !== state.searchSeq) return;
-    if (rows) rows.style.opacity = '';
+    if (rows) rows.classList.remove('is-filtering');
     if (err && err.name === 'AbortError') return;
     toast('筛选失败，请稍后重试');
   });

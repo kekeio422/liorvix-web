@@ -30,6 +30,59 @@ const SPONSOR_OPTIONS = [
 let drawerOpen = false;
 let query = { country: '', state: '' };
 let bound = false;
+let drawerFetchTimer = 0;
+let drawerFetchPending = false;
+
+function scheduleDrawerServerFilter() {
+  drawerFetchPending = true;
+  if (drawerFetchTimer) clearTimeout(drawerFetchTimer);
+  drawerFetchTimer = setTimeout(() => {
+    drawerFetchTimer = 0;
+    drawerFetchPending = false;
+    applyServerFilters();
+  }, 140);
+}
+
+function flushDrawerServerFilter() {
+  if (drawerFetchTimer) {
+    clearTimeout(drawerFetchTimer);
+    drawerFetchTimer = 0;
+  }
+  if (drawerFetchPending) {
+    drawerFetchPending = false;
+    applyServerFilters();
+  }
+}
+
+function syncDrawerSelectionInPlace() {
+  const body = $('#fBody');
+  if (!body || !drawerOpen) return false;
+  const S = state.S;
+  const btns = body.querySelectorAll('[data-fdim]');
+  if (!btns.length) return false;
+  for (let i = 0; i < btns.length; i++) {
+    const btn = btns[i];
+    const dim = btn.dataset.fdim;
+    const val = btn.dataset.fv;
+    let on = false;
+    if (dim === 'country') on = S.country.indexOf(val) > -1;
+    else if (dim === 'state') {
+      if (val === '__all__') {
+        const cc = S.country[0] || '';
+        on = !S.state.some((v) => String(v).indexOf(cc + ':') === 0);
+      } else {
+        on = S.state.indexOf(val) > -1;
+      }
+    } else if (dim === 'pay') on = String(S.payMin || 0) === val;
+    else if (dim === 'sponsor') on = (S.sponsor || '') === val;
+    else if (DIM_BY_ST[dim]) {
+      on = DIM_BY_ST[dim].multi ? S[dim].indexOf(val) > -1 : S[dim] === val;
+    }
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  return true;
+}
 
 function facetJobs(list, value) {
   for (let i = 0; i < list.length; i++) {
@@ -215,6 +268,7 @@ export function closeFilters() {
   el.setAttribute('aria-hidden', 'true');
   const btn = $('#fEdit');
   if (btn) btn.setAttribute('aria-expanded', 'false');
+  flushDrawerServerFilter();
 }
 
 function resetPageState() {
@@ -226,11 +280,14 @@ function resetPageState() {
   S.foldOpen = {};
 }
 
-function applyNow(localOnly) {
+function applyNow(localOnly, rebuildBody) {
   if (localOnly) hooks.renderJobs();
-  else applyServerFilters();
+  else scheduleDrawerServerFilter();
   renderFilterBar();
-  renderFDock();
+  syncCounts();
+  if (drawerOpen) {
+    if (rebuildBody || !syncDrawerSelectionInPlace()) renderDrawerBody();
+  }
 }
 
 function onDrawerClick(e) {
@@ -239,6 +296,8 @@ function onDrawerClick(e) {
     return;
   }
   if (e.target.closest('#fClear')) {
+    if (drawerFetchTimer) { clearTimeout(drawerFetchTimer); drawerFetchTimer = 0; }
+    drawerFetchPending = false;
     clearFilters(true);
     query = { country: '', state: '' };
     renderFDock();
@@ -250,7 +309,7 @@ function onDrawerClick(e) {
     state.S.state = [];
     query = { country: '', state: '' };
     resetPageState();
-    applyNow(false);
+    applyNow(false, true);
     return;
   }
   const opt = e.target.closest('[data-fdim]');
@@ -265,7 +324,7 @@ function onDrawerClick(e) {
     S.state = [];
     query.state = '';
     resetPageState();
-    applyNow(false);
+    applyNow(false, true);
     return;
   }
   if (dim === 'state') {

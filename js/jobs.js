@@ -44,7 +44,7 @@ function logoHTML(j) {
   const tone = companyTone(j.c || j.i || '');
   return '<div class="tile' + (src ? ' has-img' : '') + '" aria-hidden="true">'
     + '<span class="tmono t' + tone + '">' + esc(mono) + '</span>'
-    + (src ? '<img class="timg" src="' + esc(src) + '" alt="" loading="lazy" referrerpolicy="no-referrer"'
+    + (src ? '<img class="timg" src="' + esc(src) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"'
       + (fb && fb !== src ? ' data-fb="' + esc(fb) + '"' : '') + '>' : '')
     + '</div>';
 }

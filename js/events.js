@@ -473,7 +473,11 @@ function handleMainClick(e) {
 
   const swl = e.target.closest('[data-sw]');
   if (swl) {
-    if (swl.id === 'swVisaOnly') { setVisa(S.sponsor !== 'yes'); return; }
+    if (swl.id === 'swVisaOnly') {
+      const on = S.sponsor === 'supported' || S.sponsor === 'yes' || S.sponsor === 'explicit';
+      setVisa(!on);
+      return;
+    }
     if (swl.disabled || swl.hasAttribute('data-soon')) return;
     swl.classList.toggle('on');
     if (swl.hasAttribute('aria-pressed')) swl.setAttribute('aria-pressed', swl.classList.contains('on') ? 'true' : 'false');

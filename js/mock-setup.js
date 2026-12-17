@@ -67,7 +67,7 @@ function companyAvatarHTML(company, extraClass, job) {
   const { src, fb } = logoEntryFor(co, job);
   return '<span class="ms-co-logo ' + (extraClass || '') + (src ? ' has-img' : '') + '" aria-hidden="true">'
     + '<span class="tmono t' + tone + '">' + esc(mono) + '</span>'
-    + (src ? '<img class="timg" src="' + esc(src) + '" alt="" loading="lazy" referrerpolicy="no-referrer"'
+    + (src ? '<img class="timg" src="' + esc(src) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"'
       + (fb && fb !== src ? ' data-fb="' + esc(fb) + '"' : '') + '>' : '')
     + '</span>';
 }
@@ -106,6 +106,7 @@ const pickModal = {
   query: '',
   jobQuery: '',
   company: '',
+  companyLimit: 80,
   jobs: [],
   selectedJob: null,
 };
@@ -120,11 +121,13 @@ function renderMockPickModal() {
   const filteredCos = allCos.filter((c) => !q || String(c).toLowerCase().includes(q));
   const coCountTxt = q ? filteredCos.length + ' / ' + allCos.length + ' 家' : allCos.length + ' 家公司';
 
+  const visibleCos = filteredCos.slice(0, pickModal.companyLimit);
+  const restCos = filteredCos.length - visibleCos.length;
   const cosHTML = pickModal.loadingCos
     ? '<div class="mpick-empty">正在加载公司列表…</div>'
     : !filteredCos.length
       ? '<div class="mpick-empty">没有匹配的公司，换个关键词试试</div>'
-      : filteredCos.map((c) => {
+      : visibleCos.map((c) => {
         const on = c === pickModal.company;
         return '<button type="button" class="mpick-co-row' + (on ? ' on' : '') + '"'
           + ' data-mpick-co="' + esc(c) + '" aria-selected="' + (on ? 'true' : 'false') + '">'
@@ -132,7 +135,10 @@ function renderMockPickModal() {
           + '<span class="mpick-co-nm" title="' + esc(c) + '">' + esc(c) + '</span>'
           + '<svg class="mpick-co-arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>'
           + '</button>';
-      }).join('');
+      }).join('')
+      + (restCos > 0
+        ? '<button type="button" class="mpick-more" data-mpick-more>显示更多公司（还有 ' + restCos + ' 家）</button>'
+        : '');
 
   const jq = pickModal.jobQuery.trim().toLowerCase();
   const visibleJobs = pickModal.jobs.filter((j) => {
@@ -263,6 +269,7 @@ export function openMockPickModal() {
   if (!m) { openMockDetail(); return; }
   pickModal.open = true;
   pickModal.query = '';
+  pickModal.companyLimit = 80;
   m.classList.add('on');
   m.setAttribute('aria-hidden', 'false');
   syncMockSetupState();
@@ -742,6 +749,11 @@ export function handleMockSetupClick(e) {
     closeMockPickModal();
     return true;
   }
+  if (e.target.closest('[data-mpick-more]')) {
+    pickModal.companyLimit += 120;
+    renderMockPickModal();
+    return true;
+  }
   const coBtn = e.target.closest('[data-mpick-co]');
   if (coBtn) {
     loadPickCompanyJobs(coBtn.dataset.mpickCo || '');
@@ -843,6 +855,7 @@ export function bindMockSetupInputs() {
     pickBody.addEventListener('input', (e) => {
       if (e.target && e.target.id === 'mpickCoSearch') {
         pickModal.query = e.target.value || '';
+        pickModal.companyLimit = 80;
         renderMockPickModal();
       } else if (e.target && e.target.id === 'mpickJobSearch') {
         pickModal.jobQuery = e.target.value || '';

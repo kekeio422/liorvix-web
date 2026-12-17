@@ -1214,7 +1214,7 @@
   .seg-row.seg-wide{grid-column:1 / -1}
   .seg-row label{font-size:11.5px;font-weight:600;color:var(--ink)}
   .seg-chips{display:flex;flex-wrap:wrap;gap:6px}
-  .seg-chip{padding:5px 11px;border-radius:999px;border:1px solid var(--field-line);background:var(--sur);color:var(--muted);font-size:12px;cursor:pointer;transition:all var(--t-hover) var(--ease)}
+  .seg-chip{padding:5px 11px;border-radius:999px;border:1px solid var(--field-line);background:var(--sur);color:var(--muted);font-size:12px;cursor:pointer;transition:background-color var(--t-hover) var(--ease),border-color var(--t-hover) var(--ease),color var(--t-hover) var(--ease)}
   .seg-chip:hover{border-color:var(--line-strong);color:var(--ink)}
   .seg-chip.on{background:var(--ink);border-color:var(--ink);color:var(--paper);font-weight:600}
   .seg-input{width:100%;max-width:100%;padding:8px 12px;border-radius:var(--r);border:1px solid var(--field-line);background:var(--sur);color:var(--ink);font:inherit;font-size:12.5px}
@@ -2769,7 +2769,7 @@
   .mfb-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--line-soft)}
   .mfb-lbl{font-size:11.5px;color:var(--muted-2)}
   .mfb-btns{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-  .mfb-btn{padding:4px 10px;border-radius:999px;border:1px solid var(--field-line);background:var(--sur-2);color:var(--muted);font-size:11.5px;cursor:pointer;transition:all var(--t-hover) var(--ease)}
+  .mfb-btn{padding:4px 10px;border-radius:999px;border:1px solid var(--field-line);background:var(--sur-2);color:var(--muted);font-size:11.5px;cursor:pointer;transition:background-color var(--t-hover) var(--ease),border-color var(--t-hover) var(--ease),color var(--t-hover) var(--ease)}
   .mfb-btn:hover{border-color:var(--line-strong);color:var(--ink)}
   .mfb-btn.on{background:var(--ink);border-color:var(--ink);color:var(--paper);font-weight:600}
   .ats-ws{margin-bottom:14px}
@@ -5397,3 +5397,24 @@ html[data-theme="dark"] #v-resume .seg-badge{background:rgba(245,193,92,.14);col
   #v-resume .rdrop{margin:12px 14px 14px;padding:14px;flex-direction:column;text-align:center}
   #v-resume .res-seg-panel{padding:14px}
 }
+
+/* ==================== 性能优化：筛选加载条 / 列表虚拟化 / 公司列表分页 ==================== */
+@keyframes lrxFilterBar{
+  0%{transform:translateX(-100%) scaleX(.35)}
+  50%{transform:translateX(20%) scaleX(.6)}
+  100%{transform:translateX(140%) scaleX(.35)}
+}
+#rows{position:relative}
+#rows.is-filtering{opacity:.58;transition:opacity 120ms ease}
+#rows.is-filtering::before{
+  content:"";position:sticky;top:0;left:0;right:0;z-index:6;display:block;height:2.5px;margin-bottom:-2.5px;
+  background:linear-gradient(90deg,transparent,var(--lime-deep) 35%,var(--lime) 65%,transparent);
+  transform-origin:left center;animation:lrxFilterBar 1.05s cubic-bezier(.4,0,.2,1) infinite;pointer-events:none;
+}
+#rows .job{content-visibility:auto;contain-intrinsic-size:auto 190px}
+.mpick-more{
+  display:block;width:100%;margin:8px 0 4px;padding:8px 12px;border:1px dashed var(--line-strong);
+  border-radius:10px;background:var(--sur);color:var(--muted);font:500 12px/1.4 var(--font);
+  cursor:pointer;text-align:center;transition:border-color 140ms ease,color 140ms ease,background-color 140ms ease;
+}
+.mpick-more:hover{border-color:var(--ink);color:var(--ink);background:var(--sur-2)}
