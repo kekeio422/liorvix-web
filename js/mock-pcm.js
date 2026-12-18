@@ -1,5 +1,5 @@
-// Pure PCM16 downsampling, fast chunked WAV encoding, and bilingual transcript joining
-// for real-time Doubao Seed-ASR 2.0 & HTTP fallback upload.
+// Pure PCM16 downsampling, multi-channel mixing, adaptive microphone software pre-gain,
+// fast chunked WAV encoding, and bilingual transcript joining for Doubao Seed-ASR 2.0.
 
 const CJK_EDGE_RE = /[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/;
 
@@ -14,6 +14,75 @@ export function joinBilingualText(left, right) {
     return a + b;
   }
   return a + ' ' + b;
+}
+
+// Mix all input channels by choosing the sample with larger instantaneous amplitude
+// so 2-channel USB soundcards with a mic plugged into Input 2 (Right) never capture silence.
+export function mixInputChannels(inputBuffer) {
+  if (!inputBuffer) return { mono: new Float32Array(0), rawPeak: 0 };
+  const chCount = Math.max(1, Number(inputBuffer.numberOfChannels) || 1);
+  const ch0 = inputBuffer.getChannelData(0);
+  const len = ch0 ? ch0.length : 0;
+  if (!len) return { mono: new Float32Array(0), rawPeak: 0 };
+  if (chCount === 1) {
+    let rawPeak = 0;
+    for (let i = 0; i < len; i++) {
+      const a = Math.abs(ch0[i]);
+      if (a > rawPeak) rawPeak = a;
+    }
+    return { mono: ch0, rawPeak };
+  }
+  const channels = [ch0];
+  for (let c = 1; c < chCount; c++) {
+    try { channels.push(inputBuffer.getChannelData(c)); } catch (e) {}
+  }
+  const mono = new Float32Array(len);
+  let rawPeak = 0;
+  for (let i = 0; i < len; i++) {
+    let best = 0;
+    let bestAbs = 0;
+    for (let c = 0; c < channels.length; c++) {
+      const v = channels[c][i] || 0;
+      const av = Math.abs(v);
+      if (av > bestAbs) { bestAbs = av; best = v; }
+    }
+    mono[i] = best;
+    if (bestAbs > rawPeak) rawPeak = bestAbs;
+  }
+  return { mono, rawPeak };
+}
+
+// Smooth software AGC for Windows microphones without +20dB Mic Boost enabled:
+// lifts quiet human speech (rawPeak 0.0008..0.24) up toward ~0.34 with soft clip protection.
+export function applyAdaptiveMicGain(mono, rawPeak, gainState) {
+  const st = gainState || { gain: 1 };
+  if (!mono || !mono.length || rawPeak < 0.0005) {
+    return { samples: mono, boostedPeak: rawPeak || 0, meterLevel: 0 };
+  }
+  if (rawPeak >= 0.0012 && rawPeak < 0.28) {
+    const target = Math.min(12, Math.max(1, 0.34 / rawPeak));
+    const alpha = target > st.gain ? 0.22 : 0.35;
+    st.gain = st.gain * (1 - alpha) + target * alpha;
+  } else if (rawPeak >= 0.28) {
+    const safeTarget = Math.max(1, Math.min(st.gain, 0.65 / rawPeak));
+    st.gain = st.gain * 0.5 + safeTarget * 0.5;
+  }
+  const g = Math.max(1, Math.min(12, st.gain || 1));
+  if (g <= 1.05) {
+    const lv = Math.min(100, Math.round(Math.pow(Math.min(1, rawPeak * 1.45), 0.55) * 100));
+    return { samples: mono, boostedPeak: rawPeak, meterLevel: lv };
+  }
+  const out = new Float32Array(mono.length);
+  let boostedPeak = 0;
+  for (let i = 0; i < mono.length; i++) {
+    const scaled = mono[i] * g;
+    const limited = Math.abs(scaled) > 0.75 ? Math.tanh(scaled) : scaled;
+    out[i] = limited;
+    const av = Math.abs(limited);
+    if (av > boostedPeak) boostedPeak = av;
+  }
+  const meterLevel = Math.min(100, Math.round(Math.pow(Math.min(1, boostedPeak * 1.45), 0.55) * 100));
+  return { samples: out, boostedPeak, meterLevel };
 }
 
 export function downsampleToPCM16(input, inputSampleRate, outputSampleRate = 16000) {

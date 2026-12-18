@@ -48,16 +48,24 @@ test('全真面试间防误关 + 「我要回答」短按不误提交空语音 +
       user: { id: 'u-guard', email: 'david@university.edu' },
     }));
 
-    // Mock microphone mediaDevices
-    const fakeGetUserMedia = async () => {
+    // Mock microphone mediaDevices (with 2 audioinput devices to test device switching)
+    (window as any).__requestedMicConstraints = [];
+    const fakeGetUserMedia = async (constraints: any) => {
+      if (constraints && constraints.audio) {
+        (window as any).__requestedMicConstraints.push(constraints.audio);
+      }
       const Ctor = window.AudioContext || (window as any).webkitAudioContext;
       const ctx = new Ctor();
       const dest = ctx.createMediaStreamDestination();
       return dest.stream;
     };
+    const fakeEnumerateDevices = async () => [
+      { kind: 'audioinput', deviceId: 'mic-virtual-silent', label: '立体声混音 (Virtual)' },
+      { kind: 'audioinput', deviceId: 'mic-usb-real', label: 'USB 桌面麦克风' },
+    ];
     Object.defineProperty(navigator, 'mediaDevices', {
       configurable: true,
-      value: { getUserMedia: fakeGetUserMedia },
+      value: { getUserMedia: fakeGetUserMedia, enumerateDevices: fakeEnumerateDevices },
     });
 
     // Mock WebSocket for /ws/interview/asr and /ws/interview/tts
@@ -177,12 +185,19 @@ test('全真面试间防误关 + 「我要回答」短按不误提交空语音 +
   await page.goto(`http://127.0.0.1:${webPort}/app#mock`);
   await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
 
-  // 进入准备台 -> 麦克风自检 -> 开始面试
+  // 进入准备台 -> 麦克风自检 -> 切换真实 USB 麦克风 -> 确认中文+HR终面设置 -> 开始面试
   await page.locator('#mockCustomOpen').click();
   await expect(page.locator('#mockPickMask')).toHaveClass(/\bon\b/);
   await expect(page.locator('#mockPickConfirm')).toBeEnabled();
   await page.locator('#mockPickConfirm').click();
   await page.locator('[data-mock-mic-test]').click();
+  await expect(page.locator('#msMicSel')).toHaveCount(1);
+  // 切换收音麦克风为 USB 桌面麦克风
+  await page.locator('#msMicSel').locator('..').locator('.lxsel-btn').click();
+  await page.locator('#msMicSel-pop .lxsel-opt[data-v="mic-usb-real"]').click();
+  // 选择考察重点为 HR 终面，语言保持中文（普通话）
+  await page.locator('#msTypeSel').locator('..').locator('.lxsel-btn').click();
+  await page.locator('#msTypeSel-pop .lxsel-opt[data-v="hr"]').click();
   await expect(page.locator('[data-mock-start-configured]')).toBeEnabled();
   await page.locator('[data-mock-start-configured]').click();
 
@@ -192,10 +207,18 @@ test('全真面试间防误关 + 「我要回答」短按不误提交空语音 +
   await expect(page.locator('#riVoiceCommit')).toHaveClass(/\blistening\b/);
   await expect(page.locator('#riAsrLive')).toContainText('我之前负责过高并发支付网关');
 
-  // 1) 在 1920 宽屏下点击 #riMask 左侧/右侧页面空白背景：绝对不能关闭面试间！
+  // 1) 在 1920x1000 视口下点击左侧、右侧、以及最底部边缘空白区域：绝对不能关闭面试间！
   await page.mouse.click(20, 400);
   await page.mouse.click(1900, 400);
+  await page.mouse.click(960, 996);
+  await page.mouse.click(960, 4);
   await expect(page.locator('#riMask')).toHaveClass(/\bon\b/);
+
+  // 1b) 面试间内支持直接切换麦克风设备，且点击静音后点「我要回答」自动解除静音
+  await page.locator('#riMicSwitchBtn').click();
+  await expect(page.locator('#riMicMenu')).toBeVisible();
+  await page.locator('#riMicMenu [data-ri-mic-pick="mic-usb-real"]').click();
+  await expect(page.locator('#riMicMenu')).toBeHidden();
 
   // 2) 打开对话记录抽屉后按 Esc：只关抽屉，不关面试间；再按 Esc 仍不关进行中的面试间！
   await page.locator('[data-ri-chat]').click();
@@ -222,6 +245,15 @@ test('全真面试间防误关 + 「我要回答」短按不误提交空语音 +
     inputSource: 'asr',
   });
   await expect(page.locator('#riQ')).toContainText('限流策略');
+
+  // 3b) 文字框直接按 Enter 即可发送（无需 Ctrl+Enter）
+  await page.locator('#riText').fill('我们采用了令牌桶加滑动窗口双层限流。');
+  await page.locator('#riText').press('Enter');
+  await expect.poll(() => answersSubmitted.length).toBe(2);
+  expect(answersSubmitted[1]).toEqual({
+    answer: '我们采用了令牌桶加滑动窗口双层限流。',
+    inputSource: 'typed',
+  });
 
   // 4) 开启静音后退出再重开面试：新面试的静音按钮必须重置回「静音」（无 .on）
   await page.locator('#riMuteBtn').click();

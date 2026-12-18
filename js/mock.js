@@ -3,9 +3,9 @@
 import { realResumeId, confirmedResumeId, findJob } from './state.js';
 import { $, key, esc, toast } from './ui.js';
 import { markJobDone, qItemOf, resolveJobId } from './queue.js';
-import { createAudioController } from './mock-audio.js';
+import { createAudioController, listAudioInputDevices, getPreferredMicDeviceId } from './mock-audio.js';
 import { joinBilingualText } from './mock-pcm.js';
-import { riErrorText, mountReportIntoDialog } from './mock-report.js';
+import { riErrorText, mountReportIntoDialog, mountSkippedSummaryIntoDialog } from './mock-report.js';
 import { refreshMockHistory, stopPreflightMedia } from './mock-setup.js';
 
 let ri = null;
@@ -215,10 +215,18 @@ function riSync() {
   const commit = $('#riVoiceCommit'), intr = $('#riInterrupt'), mute = $('#riMuteBtn'), nxt = $('#riNextRound');
   if (send) send.disabled = !canAnswer;
   if (text) text.disabled = !canAnswer;
-  if (end) end.disabled = !run.sessionId || run.ended || run.summaryRequested;
+  if (end) {
+    end.disabled = !run.sessionId || (run.ended && run.reportDone) || run.summaryRequested;
+    const endSpan = end.querySelector('span');
+    if (endSpan) endSpan.textContent = (run.ended && !run.reportDone && !run.summaryRequested) ? '重试生成报告' : '结束面试并生成报告';
+  }
   if (commit) commit.disabled = !canAnswer;
   if (intr) intr.hidden = !run.speaking;
   if (mute) mute.disabled = !run.audioReady;
+  const micSwitch = $('#riMicSwitchBtn');
+  if (micSwitch) micSwitch.disabled = !run.audioReady;
+  const camFoot = $('#riCamFoot');
+  if (camFoot) camFoot.textContent = run.muted ? '您 (Candidate) · 已静音' : '您 (Candidate) · 音频已开启';
   if (nxt) nxt.hidden = !run.awaitingNextRound;
   const rndEl = $('#riRoundPill');
   if (rndEl) rndEl.textContent = '第 ' + (run.currentRound || 1) + '/' + (run.totalRounds || 1) + ' 轮';
@@ -241,6 +249,7 @@ function riSync() {
 
   const pauseBtn = $('#rirPauseBtn');
   if (pauseBtn) {
+    pauseBtn.disabled = !active;
     pauseBtn.classList.toggle('on', Boolean(run.paused));
     pauseBtn.setAttribute('aria-pressed', run.paused ? 'true' : 'false');
     const label = $('#rirPauseLabel');
@@ -256,13 +265,14 @@ function riSync() {
   }
 
   if (commit) {
-    commit.classList.toggle('listening', Boolean(run.listening));
+    commit.classList.toggle('listening', Boolean(run.listening && !run.muted));
     const askLabel = $('#rirAskLabel');
     if (askLabel) {
       askLabel.textContent = run.committing ? '正在识别并提交…'
         : !run.audioReady ? '语音通道未就绪 · 可文字作答'
-          : run.listening ? '回答中 · 点此提交语音回答'
-            : '我要回答（按住或点击开始发言）';
+          : run.muted ? '已静音 · 点此解除静音并回答'
+            : run.listening ? '回答中 · 点此提交语音回答'
+              : '我要回答（按住或点击开始发言）';
     }
   }
 
@@ -273,13 +283,18 @@ function updateLiveSubtitle(confirmed, draft) {
   const box = $('#riAsrLive'); if (!box) return;
   const full = joinBilingualText(confirmed, draft);
   if (full) {
+    if (ri) ri.noSignalWarn = false;
     box.textContent = full;
   } else if (!ri) {
     box.textContent = '';
   } else if (ri.paused) {
     box.textContent = '面试已暂停，点「继续面试」恢复收音';
+  } else if (ri.muted) {
+    box.textContent = '麦克风已静音，点下方「恢复麦克风」继续语音作答（也可直接打字发送）';
   } else if (ri.speaking) {
     box.textContent = '面试官正在提问，读完后自动开启收音（也可点「打断面试官」抢答）';
+  } else if (ri.listening && ri.noSignalWarn) {
+    box.textContent = '⚠️ 当前麦克风未检测到声音输入 — 请检查麦克风是否静音，或点下方「切换麦克风」换个收音设备';
   } else if (ri.listening) {
     box.textContent = '正在听你发言，请直接开口作答（说完点「提交语音回答」）…';
   } else if (ri.audioReady) {
@@ -318,13 +333,29 @@ function riEnsureSummary(run) {
   try { ctrl = new AbortController(); run.aborts.push(ctrl); } catch (e) { ctrl = null; }
   window.LXR.interviewSummary(run.sessionId, run.language || 'zh', (ev) => {
     if (!riAlive(run) || !ev || typeof ev !== 'object') return;
-    if (ev.done === true && ev.report) { showReportUI(run, ev.report, false); return; }
-    if (ev.done === true && ev.skipped) { run.busy = false; riSync(); riPill('未生成', 'wait'); riSetStatusSafe(run, '本次有效作答过少，暂未生成报告'); return; }
-    if (typeof ev.error === 'string' && ev.error) { run.busy = false; riSync(); riPill('报告失败', 'err'); riSetStatusSafe(run, '报告生成失败：' + ev.error, 'err'); return; }
+    if (ev.done === true && ev.report) {
+      if (typeof ev.score === 'number') run.overallScore = ev.score;
+      showReportUI(run, ev.report, false);
+      return;
+    }
+    if (ev.done === true && ev.skipped) {
+      run.busy = false;
+      riSync();
+      riPill('未生成', 'wait');
+      riSetStatusSafe(run, '本次有效作答过少，暂未生成报告');
+      mountSkippedSummaryIntoDialog();
+      return;
+    }
+    if (typeof ev.error === 'string' && ev.error) {
+      run.busy = false; run.summaryRequested = false; riSync();
+      riPill('报告失败', 'err'); riSetStatusSafe(run, '报告生成失败：' + ev.error + '（可点击重试生成报告）', 'err');
+      return;
+    }
     if (ev.phase === 'writing') riSetStatusSafe(run, '正在撰写多维评估与行动计划…');
   }, ctrl ? { signal: ctrl.signal } : undefined).catch((err) => {
     if (!riAlive(run) || (err && err.name === 'AbortError')) return;
-    run.busy = false; riSync(); riPill('报告失败', 'err'); riSetStatusSafe(run, '报告生成失败：' + riErrorText(err), 'err');
+    run.busy = false; run.summaryRequested = false; riSync();
+    riPill('报告失败', 'err'); riSetStatusSafe(run, '报告生成失败：' + riErrorText(err) + '（可点击重试生成报告）', 'err');
   });
 }
 
@@ -342,7 +373,11 @@ function maybeInitRoomAudio(run) {
   }
   if (typeof run.audio.warmTts === 'function') run.audio.warmTts(run.sessionId);
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { run.audioReady = false; riSync(); return; }
-  run.audio.initAsr({ sid: run.sessionId, lang: run.language || 'zh' }).then((mode) => {
+  run.audio.initAsr({
+    sid: run.sessionId,
+    lang: run.language || 'zh',
+    deviceId: run.micDeviceId || getPreferredMicDeviceId() || '',
+  }).then((mode) => {
     if (!riAlive(run)) return;
     run.audioReady = true; run.voiceMode = mode;
     if (run.ready && !run.speaking && !run.listening && !run.paused && !run.awaitingNextRound && !run.busy) {
@@ -410,6 +445,7 @@ function riOnEvent(run, ev) {
   }
   if (type === 'turn.started') {
     run.qText = ''; run.ttsCursor = 0; run.ttsChunkCount = 0; run.ttsStreaming = false;
+    run.interruptedTurn = false;
     run.awaitingNextRound = false;
     if (ev.language === 'en' || ev.language === 'zh') run.language = ev.language;
     if (ev.round) run.currentRound = Number(ev.round);
@@ -439,7 +475,7 @@ function riOnEvent(run, ev) {
     if (!run.streamP) run.streamP = riMsg('ai', '', run.interviewerName || '面试官');
     run.qText = (run.qText || '') + content; run.streamP.textContent = run.qText;
     riQuestion(run.qText); riScroll();
-    flushStreamedTtsClauses(run, false);
+    if (!run.paused && !run.interruptedTurn) flushStreamedTtsClauses(run, false);
     return;
   }
   if (type === 'turn.completed') {
@@ -449,11 +485,24 @@ function riOnEvent(run, ev) {
     }
     run.busy = false; run.ready = true;
     if (run.qText) { riQuestion(run.qText); run.messages.push({ role: 'interviewer', interviewerName: run.interviewerName, content: run.qText }); }
-    riPill('等你回答', 'wait');
-    riSetStatusSafe(run, run.audioReady ? '请直接开口作答，说完点击「提交语音回答」或打字提交' : '轮到你作答');
-    riHint(run.audioReady ? '支持随时打断 · 实时字幕 80ms 同步' : 'Ctrl + Enter 发送');
+    riPill(run.paused ? '已暂停' : '等你回答', 'wait');
+    if (!run.paused) {
+      riSetStatusSafe(run, run.audioReady ? '请直接开口作答，说完点击「提交语音回答」或打字提交' : '轮到你作答');
+    }
+    riHint(run.audioReady ? '支持随时打断 · Enter 发送文字' : 'Enter 发送，Shift+Enter 换行');
     riSync();
     if (run.audio) {
+      if (run.paused || run.interruptedTurn) {
+        run.ttsStreaming = false;
+        if (!run.paused && run.audioReady && !run.listening) {
+          run.noSignalWarn = false;
+          run.listening = true;
+          run.audio.startListening();
+          updateLiveSubtitle('', '');
+          riSync();
+        }
+        return;
+      }
       if (run.qText) {
         let ttsPromise;
         if (run.ttsStreaming && typeof run.audio.endTtsTurn === 'function') {
@@ -472,9 +521,11 @@ function riOnEvent(run, ev) {
         }
         ttsPromise.then(() => {
           if (!riAlive(run) || run.paused || !run.ready || !run.audioReady || run.awaitingNextRound || run.listening || run.busy) return;
-          run.listening = true; run.audio.startListening(); updateLiveSubtitle('', ''); riSync();
+          run.noSignalWarn = false; run.listening = true; run.audio.startListening(); updateLiveSubtitle('', ''); riSync();
         });
-      } else if (run.audioReady && !run.paused && !run.listening) { run.listening = true; run.audio.startListening(); updateLiveSubtitle('', ''); riSync(); }
+      } else if (run.audioReady && !run.paused && !run.listening) {
+        run.noSignalWarn = false; run.listening = true; run.audio.startListening(); updateLiveSubtitle('', ''); riSync();
+      }
     }
     return;
   }
@@ -490,8 +541,15 @@ function riOnEvent(run, ev) {
     riPill('已结束', 'done'); riSetStatusSafe(run, '面试已结束，正在整理最终评估…'); riEnsureSummary(run); return;
   }
   if (type === 'error') {
-    run.busy = false; run.ready = false; run.error = true; run.listening = false; run.ttsStreaming = false;
-    if (run.audio) { run.audio.stopListening(); run.audio.cancelTts(); }
+    run.busy = false; run.error = true; run.listening = false; run.ttsStreaming = false;
+    if (run.kind === 'answer' || run.kind === 'skip') {
+      run.ready = Boolean(run.sessionId && !run.completed && !run.ended && !run.awaitingNextRound);
+    } else if (run.kind === 'next_round') {
+      run.awaitingNextRound = true;
+    } else {
+      run.ready = false;
+    }
+    if (run.audio) { run.audio.stopListening(false); run.audio.cancelTts(); }
     riSync();
     const message = (typeof ev.error === 'string' && ev.error ? ev.error : '面试服务返回错误') + (ev.code ? '（' + ev.code + '）' : '');
     riPill('出错', 'err'); riSetStatusSafe(run, message, 'err'); riMsg('sys', message);
@@ -509,8 +567,19 @@ function riStartChat(run, kind, payload) {
     .then(() => { if (!riAlive(run)) return; run.busy = false; riSync(); if (kind === 'end' && !run.summaryRequested) riEnsureSummary(run); })
     .catch((err) => {
       if (!riAlive(run) || (err && err.name === 'AbortError')) return;
-      run.busy = false; run.ready = false; riSync();
-      if (kind === 'end' && err && err.status === 409 && run.sessionId) { riEnsureSummary(run); return; }
+      run.busy = false;
+      if (kind === 'end' && err && err.status === 409 && run.sessionId) { riSync(); riEnsureSummary(run); return; }
+      if (kind === 'answer' || kind === 'skip') {
+        run.ready = Boolean(run.sessionId && !run.completed && !run.ended && !run.awaitingNextRound);
+      } else if (kind === 'next_round') {
+        run.awaitingNextRound = true;
+      } else if (kind === 'end') {
+        run.ended = false;
+        run.ready = Boolean(run.sessionId && !run.completed);
+      } else {
+        run.ready = false;
+      }
+      riSync();
       const msg = riErrorText(err);
       if (kind === 'open' && err && (err.status === 402 || err.status === 403 || err.status >= 500)) { closeRealInterview(); toast(msg); return; }
       riPill('出错', 'err'); riStatus(msg, 'err'); riMsg('sys', msg);
@@ -527,6 +596,8 @@ function launchRoom(cfg) {
     totalRounds: cfg.mode === 'gauntlet' ? Math.max(2, Number(cfg.totalRounds) || 2) : 1,
     currentRound: 1, language: cfg.language === 'en' ? 'en' : 'zh',
     interviewType: cfg.interviewType || 'mixed', camEnabled: Boolean(cfg.camEnabled),
+    micDeviceId: cfg.micDeviceId ? String(cfg.micDeviceId) : (getPreferredMicDeviceId() || ''),
+    micDeviceLabel: '', muted: false, noSignalWarn: false, interruptedTurn: false,
     focusAreas: Array.isArray(cfg.focusAreas) ? cfg.focusAreas.slice(0, 4) : [],
     resumeName: cfg.resumeName ? String(cfg.resumeName) : '',
     sessionId: null, revision: 0, ready: false, busy: false, speaking: false,
@@ -543,7 +614,23 @@ function launchRoom(cfg) {
     onSubtitle: updateLiveSubtitle,
     onModeChange: (m, reason) => { if (!riAlive(run)) return; run.voiceMode = m; riSync(); if (reason && m === 'asr_fallback') toast(reason); },
     onSpeakingChange: (sp) => { if (riAlive(run)) { run.speaking = sp; updateLiveSubtitle('', ''); riSync(); } },
-    onLevel: (lv) => { const bar = $('#riMicBar'); if (bar) bar.style.width = Math.max(4, lv) + '%'; },
+    onLevel: (lv) => {
+      if (lv >= 12 && run.noSignalWarn) { run.noSignalWarn = false; updateLiveSubtitle('', ''); }
+      const bar = $('#riMicBar');
+      if (bar) bar.style.width = Math.max(4, lv) + '%';
+    },
+    onNoSignal: () => {
+      if (!riAlive(run) || !run.listening || run.muted || run.paused) return;
+      run.noSignalWarn = true;
+      updateLiveSubtitle('', '');
+    },
+    onMicChanged: (info) => {
+      if (!riAlive(run) || !info) return;
+      if (info.deviceId) run.micDeviceId = info.deviceId;
+      if (info.label) run.micDeviceLabel = info.label;
+      const swBtn = $('#riMicSwitchBtn');
+      if (swBtn && info.label) swBtn.title = '当前麦克风：' + info.label + '（点击切换）';
+    },
   });
   // Unlock Web Audio playback/capture synchronously inside the user's click gesture.
   if (typeof run.audio.unlockAudio === 'function') run.audio.unlockAudio();
@@ -569,7 +656,8 @@ function launchRoom(cfg) {
   $('#riRep').hidden = true; $('#riRep').innerHTML = '';
   $('#riDlg').classList.remove('reported');
   $('#riSession').textContent = '会话未建立';
-  const wrap = $('#riCamWrap'); if (wrap) wrap.hidden = !run.camEnabled;
+  const wrap = $('#riCamWrap'); if (wrap) wrap.hidden = true;
+  const micMenu = $('#riMicMenu'); if (micMenu) { micMenu.hidden = true; micMenu.innerHTML = ''; }
   const drawer = $('#rirChatDrawer');
   if (drawer) drawer.hidden = true;
   const chatBtn = $('[data-ri-chat]');
@@ -635,6 +723,7 @@ export function openHistoryInterview(id) {
       riInfoBtn1.setAttribute('data-job-info', String(iv.job_id));
     }
     run.messages = Array.isArray(iv.messages) ? iv.messages : [];
+    if (typeof iv.overall_score === 'number') run.overallScore = iv.overall_score;
     showReportUI(run, iv.report || {}, true);
   }).catch((err) => {
     if (!riAlive(run)) return;
@@ -652,6 +741,7 @@ export function closeRealInterview() {
   const dlg = $('#riDlg'); if (dlg) dlg.classList.remove('reported');
   const rep = $('#riRep'); if (rep) { rep.hidden = true; rep.innerHTML = ''; }
   const drawer = $('#rirChatDrawer'); if (drawer) drawer.hidden = true;
+  const micMenu = $('#riMicMenu'); if (micMenu) { micMenu.hidden = true; micMenu.innerHTML = ''; }
   document.body.style.overflow = '';
 }
 
@@ -665,7 +755,7 @@ export async function sendRealAnswer(overrideText, overrideSource) {
   if (!answer) { toast('请先开口或输入一点回答内容'); return; }
   if (answer.length > 4000) answer = answer.slice(0, 4000);
   run.ttsStreaming = false;
-  if (run.audio) { run.audio.stopListening(); run.audio.cancelTts(); }
+  if (run.audio) { run.audio.stopListening(false); run.audio.cancelTts(); }
   riMsg('me', answer); run.messages.push({ role: 'candidate', content: answer });
   if (box) box.value = '';
   run.lastSyncedAsr = '';
@@ -725,25 +815,80 @@ export async function commitVoiceAnswer() {
 
 export function interruptInterviewer() {
   if (!ri || !riAlive(ri) || !ri.audio) return;
+  ri.interruptedTurn = true;
   ri.ttsStreaming = false;
   ri.audio.cancelTts(); ri.speaking = false;
-  if (ri.ready && ri.audioReady && !ri.paused && !ri.listening) { ri.listening = true; ri.audio.startListening(); }
+  if (ri.muted) toggleMockMute();
+  if (ri.ready && ri.audioReady && !ri.paused && !ri.listening) {
+    ri.noSignalWarn = false;
+    ri.listening = true;
+    ri.audio.startListening();
+  }
   updateLiveSubtitle('', '');
   riSync(); toast('已打断面试官，现在可以作答');
 }
 
 export function toggleMockMute() {
   if (!ri || !riAlive(ri) || !ri.audio) return;
+  if (typeof ri.audio.unlockAudio === 'function') ri.audio.unlockAudio();
   const muted = ri.audio.toggleMute(), btn = $('#riMuteBtn');
+  ri.muted = Boolean(muted);
+  if (!muted) ri.noSignalWarn = false;
   const label = btn && btn.querySelector('span');
   if (label) label.textContent = muted ? '恢复麦克风' : '静音';
   if (btn) btn.classList.toggle('on', muted);
+  updateLiveSubtitle('', '');
+  riSync();
+}
+
+export function closeRoomMicMenu() {
+  const menu = $('#riMicMenu');
+  if (menu && !menu.hidden) menu.hidden = true;
+}
+
+export async function toggleRoomMicMenu() {
+  const run = ri;
+  const menu = $('#riMicMenu');
+  if (!run || !riAlive(run) || !menu) return;
+  if (!menu.hidden) { menu.hidden = true; return; }
+  const devices = await listAudioInputDevices();
+  if (!riAlive(run)) return;
+  if (!devices.length) {
+    toast('当前浏览器未返回可切换的麦克风列表');
+    return;
+  }
+  const curId = String(run.micDeviceId || '');
+  menu.innerHTML = '<div class="rir-micmenu-hd">选择收音麦克风</div>'
+    + devices.map((d) => {
+      const on = d.deviceId === curId;
+      return '<button type="button" class="rir-micmenu-it' + (on ? ' on' : '') + '" data-ri-mic-pick="' + esc(d.deviceId) + '">'
+        + '<span>' + esc(d.label) + '</span>' + (on ? '<i>当前</i>' : '') + '</button>';
+    }).join('');
+  menu.hidden = false;
+}
+
+export async function pickRoomMicDevice(deviceId) {
+  const run = ri;
+  closeRoomMicMenu();
+  if (!run || !riAlive(run) || !run.audio || typeof run.audio.switchMicrophone !== 'function') return;
+  try {
+    const ok = await run.audio.switchMicrophone(deviceId);
+    if (!riAlive(run) || !ok) return;
+    run.noSignalWarn = false;
+    if (run.muted) toggleMockMute();
+    updateLiveSubtitle('', '');
+    riSync();
+    const active = typeof run.audio.getActiveMic === 'function' ? run.audio.getActiveMic() : null;
+    toast('已切换麦克风' + (active && active.label ? '：' + active.label : ''));
+  } catch {
+    toast('切换麦克风失败，请检查设备连接与浏览器授权');
+  }
 }
 
 export function nextGauntletRound() {
   if (!ri || !riAlive(ri) || !ri.awaitingNextRound) return;
   const run = ri; run.awaitingNextRound = false;
-  if (run.audio) { run.audio.stopListening(); run.audio.cancelTts(); }
+  if (run.audio) { run.audio.stopListening(false); run.audio.cancelTts(); }
   run.listening = false;
   riStartChat(run, 'next_round', {
     sessionId: run.sessionId, revision: run.revision, inputSource: 'system',
@@ -755,12 +900,12 @@ export function nextGauntletRound() {
 export function endRealInterview() {
   if (!ri || !riAlive(ri)) return;
   const run = ri;
+  if (run.busy) { toast('请等待当前回合响应后再结束'); return; }
   run.ttsStreaming = false;
   run.listening = false;
   run.paused = false;
-  if (run.audio) { run.audio.stopListening(); run.audio.cancelTts(); }
+  if (run.audio) { run.audio.stopListening(false); run.audio.cancelTts(); }
   if (run.ended || run.completed || run.summaryRequested) { if (run.sessionId) riEnsureSummary(run); else closeRealInterview(); return; }
-  if (run.busy) { toast('请等待当前回合响应后再结束'); return; }
   run.ended = true; run.ready = false; riSync(); riMsg('sys', '你主动结束了本次模拟面试。');
   if (!run.sessionId) { closeRealInterview(); return; }
   riStartChat(run, 'end', {
@@ -803,11 +948,17 @@ export async function toggleInterviewCam() {
 // 暂停：停掉 TTS 与收音、冻结计时；不向服务端发任何状态变更，恢复后回到同一题继续作答。
 export function toggleInterviewPause() {
   const run = ri;
-  if (!run || !riAlive(run)) return;
+  if (!run || !riAlive(run) || !run.sessionId || run.ended || run.completed || run.summaryRequested) return;
   if (run.paused) {
     run.paused = false;
     run.timerResumedAt = Date.now();
-    if (run.ready && run.audioReady && run.audio && !run.awaitingNextRound) { run.listening = true; run.audio.startListening(); }
+    if (run.ready && run.audioReady && run.audio && !run.awaitingNextRound && !run.busy) {
+      run.noSignalWarn = false;
+      run.listening = true;
+      run.audio.startListening();
+    }
+    riPill(run.ready ? '等你回答' : '进行中', run.ready ? 'wait' : 'on');
+    riStatus(run.ready ? '面试已继续，请直接作答或打字提交' : '面试已继续');
     updateLiveSubtitle('', '');
     toast('面试已继续');
   } else {
@@ -816,17 +967,18 @@ export function toggleInterviewPause() {
     run.ttsStreaming = false;
     if (run.audio) {
       run.audio.cancelTts();
-      if (typeof run.audio.stopListening === 'function') run.audio.stopListening();
+      if (typeof run.audio.stopListening === 'function') run.audio.stopListening(true);
     }
     run.speaking = false;
     if (run.timerResumedAt) { run.elapsedBase = roomElapsed(run); run.timerResumedAt = 0; }
+    riPill('已暂停', 'wait');
     updateLiveSubtitle('', '');
     riStatus('面试已暂停 · 点「继续面试」回到刚才那一题');
   }
   riSync();
 }
 
-// 跳过此问：走接口的 timeout 推进（契约 §2.14「超时推进用 timeout:true」），不是本地假装换题。
+// 跳过此问：走接口的 skipQuestion:true 显式换题推进，不触发服务端整轮超时 409。
 export function skipCurrentQuestion() {
   const run = ri;
   if (!run || !riAlive(run)) return;
@@ -836,7 +988,7 @@ export function skipCurrentQuestion() {
   if (run.paused) { toast('面试已暂停，继续后再跳过'); return; }
   if (run.ended || run.completed || run.summaryRequested) return;
   run.ttsStreaming = false;
-  if (run.audio) { run.audio.stopListening(); run.audio.cancelTts(); }
+  if (run.audio) { run.audio.stopListening(false); run.audio.cancelTts(); }
   run.listening = false;
   run.answeredInRound = true;
   updateLiveSubtitle('', '');
@@ -844,7 +996,7 @@ export function skipCurrentQuestion() {
   riStartChat(run, 'skip', {
     sessionId: run.sessionId, revision: run.revision, inputSource: 'system',
     clientRequestId: riRand(), jobId: run.jobId, resumeId: run.resumeId,
-    language: run.language, mode: run.mode, totalRounds: run.totalRounds, timeout: true,
+    language: run.language, mode: run.mode, totalRounds: run.totalRounds, skipQuestion: true,
   });
 }
 
@@ -866,12 +1018,20 @@ export function toggleInterviewChat() {
 export function pressAskButton() {
   const run = ri;
   if (!run || !riAlive(run)) return;
+  if (run.audio && typeof run.audio.unlockAudio === 'function') run.audio.unlockAudio();
   run.askHeldAt = Date.now();
   run.askStartedOnDown = false;
-  if (run.listening || run.paused || !run.audioReady || !run.ready || run.busy || run.committing) return;
+  if (run.paused || !run.audioReady || !run.ready || run.busy || run.committing) return;
+  if (run.muted) {
+    toggleMockMute();
+    toast('已自动解除静音，请开始发言');
+  }
+  if (run.listening) return;
+  run.interruptedTurn = true;
   run.ttsStreaming = false;
   if (run.audio) run.audio.cancelTts();
   run.speaking = false;
+  run.noSignalWarn = false;
   run.listening = true;
   run.askStartedOnDown = true;
   if (run.audio) run.audio.startListening();
@@ -898,15 +1058,23 @@ export function releaseAskButton() {
 export function clickAskButton() {
   const run = ri;
   if (!run || !riAlive(run)) return;
+  if (run.audio && typeof run.audio.unlockAudio === 'function') run.audio.unlockAudio();
   if (run.askSkipClick) { run.askSkipClick = false; return; }
   if (run.committing) return;
-  if (run.listening) { commitVoiceAnswer(); return; }
   if (run.paused) { toast('面试已暂停，继续后再回答'); return; }
   if (!run.audioReady) { toast('语音通道还没就绪：可以先用下方文字作答'); return; }
   if (!run.ready) { toast('等面试官问完这一题再开始回答'); return; }
+  if (run.muted) {
+    toggleMockMute();
+    toast('已解除静音，请直接开口作答');
+    if (run.listening) return;
+  }
+  if (run.listening) { commitVoiceAnswer(); return; }
+  run.interruptedTurn = true;
   run.ttsStreaming = false;
   if (run.audio) run.audio.cancelTts();
   run.speaking = false;
+  run.noSignalWarn = false;
   run.listening = true;
   run.audio.startListening();
   updateLiveSubtitle('', '');

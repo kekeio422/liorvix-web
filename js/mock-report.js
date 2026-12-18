@@ -77,7 +77,8 @@ export function buildReportHTML(report, options = {}) {
   const hire = verdict.hireLevel ? esc(verdict.hireLevel) : (verdict.pass ? '通过' : '待提升');
   const headline = verdict.headline ? esc(verdict.headline) : '这场模拟面试已完成';
   const vote = verdict.vote ? esc(verdict.vote) : (verdict.pass ? 'PASS' : 'NEEDS WORK');
-  const overall = typeof verdict.overallScore === 'number' ? verdict.overallScore + ' 分' : '';
+  const rawOverall = typeof options.overallScore === 'number' ? options.overallScore : verdict.overallScore;
+  const overall = typeof rawOverall === 'number' ? rawOverall + ' 分' : '';
 
   let html = '<div class="rirephead"><div class="rirepgrade' + (verdict.pass ? ' pass' : '') + '"><b>' + grade + '</b><span>' + hire + '</span></div>'
     + '<div class="rirepv"><span class="rirepbadge">' + (options.isHistory ? '历史面试报告' : '全真面试报告') + (overall ? ' · ' + esc(overall) : '') + '</span>'
@@ -85,9 +86,18 @@ export function buildReportHTML(report, options = {}) {
 
   if (committee.length) {
     html += '<section class="rirepsec"><h4>面试委员会评估</h4><div class="ri-comm">'
-      + committee.map((c) => '<div class="ri-comm-item"><b>' + esc(c.name || c.role || '面试官') + '</b>'
-        + (c.verdict ? '<span class="ms-badge">' + esc(c.verdict) + '</span>' : '')
-        + (c.note ? '<p>' + esc(c.note) + '</p>' : '') + '</div>').join('')
+      + committee.map((c) => {
+        const who = [c.name || c.role || '面试官', c.roleLabel || ''].filter(Boolean).join(' · ');
+        const badge = [c.grade || '', c.attitude || c.verdict || ''].filter(Boolean).join(' · ');
+        const body = c.comment || c.note || '';
+        const tags = Array.isArray(c.tags) && c.tags.length
+          ? '<div class="ri-comm-tags">' + c.tags.map((t) => '<span class="ms-badge">' + esc(t) + '</span>').join(' ') + '</div>'
+          : '';
+        return '<div class="ri-comm-item"><div class="ri-comm-top"><b>' + esc(who) + '</b>'
+          + (badge ? ' <span class="ms-badge">' + esc(badge) + '</span>' : '') + '</div>'
+          + tags
+          + (body ? '<p>' + esc(body) + '</p>' : '') + '</div>';
+      }).join('')
       + '</div></section>';
   }
 
@@ -101,9 +111,19 @@ export function buildReportHTML(report, options = {}) {
     }).join('') : '<p class="rirepempty">暂无分项雷达评分。</p>') + '</div></div></section>';
 
   if (highlights.best || (Array.isArray(highlights.mistakes) && highlights.mistakes.length)) {
+    const best = highlights.best || null;
+    const bestDesc = best
+      ? [best.reason, best.scene, best.effect, best.coach ? ('教练点评：' + best.coach) : ''].filter(Boolean).join(' ')
+      : '';
     html += '<section class="rirepsec"><h4>高光与失误复盘</h4><div class="ri-hl-grid">'
-      + (highlights.best && highlights.best.title ? '<div class="ri-hl good"><b>最亮眼回答：' + esc(highlights.best.title) + '</b><p>' + esc(highlights.best.reason || '') + '</p></div>' : '')
-      + (Array.isArray(highlights.mistakes) && highlights.mistakes.length ? '<div class="ri-hl warn"><b>关键失分点</b><ul>' + highlights.mistakes.map((m) => '<li>' + esc(typeof m === 'string' ? m : (m.title || m.issue || JSON.stringify(m))) + '</li>').join('') + '</ul></div>' : '')
+      + (best && best.title ? '<div class="ri-hl good"><b>最亮眼回答：' + esc(best.title) + '</b><p>' + esc(bestDesc) + '</p></div>' : '')
+      + (Array.isArray(highlights.mistakes) && highlights.mistakes.length
+        ? '<div class="ri-hl warn"><b>关键失分点</b><ul>' + highlights.mistakes.map((m) => {
+          if (typeof m === 'string') return '<li>' + esc(m) + '</li>';
+          const parts = [m.title || m.issue || '', m.scene || '', m.consequence || '', m.coach ? ('建议：' + m.coach) : ''].filter(Boolean);
+          return '<li>' + esc(parts.join(' — ')) + '</li>';
+        }).join('') + '</ul></div>'
+        : '')
       + '</div></section>';
   }
 
@@ -150,6 +170,7 @@ export function mountReportIntoDialog(run, report, isHistory, onAfterRender) {
     box.innerHTML = buildReportHTML(report, {
       isHistory,
       sessionId: run.sessionId,
+      overallScore: typeof run.overallScore === 'number' ? run.overallScore : undefined,
       messages: run.messages || report.messages || [],
       feedbackState: run.feedbackState || null,
     });
@@ -160,4 +181,16 @@ export function mountReportIntoDialog(run, report, isHistory, onAfterRender) {
   const dlg = $('#riDlg'); if (dlg) dlg.classList.add('reported');
   if (typeof onAfterRender === 'function') onAfterRender();
   if (box.scrollTop) box.scrollTop = 0;
+}
+
+export function mountSkippedSummaryIntoDialog() {
+  const box = $('#riRep'); if (!box) return;
+  box.innerHTML = '<div class="rirephead"><div class="rirepgrade"><b>—</b><span>未出报告</span></div>'
+    + '<div class="rirepv"><span class="rirepbadge">本次已结束</span>'
+    + '<h3>本次模拟尚未提交有效作答，暂未生成评分报告</h3>'
+    + '<p>未消耗评估报告生成额度；可重新开始一场模拟或返回面试准备台调整设备与配置。</p></div></div>'
+    + '<div class="rirepfoot"><button class="btn-ghost" type="button" data-riagain>再面一次</button>'
+    + '<button class="btn-dark" type="button" data-riclose>返回准备台</button></div>';
+  box.hidden = false;
+  const dlg = $('#riDlg'); if (dlg) dlg.classList.add('reported');
 }

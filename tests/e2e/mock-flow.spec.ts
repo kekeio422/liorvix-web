@@ -254,7 +254,7 @@ test('历史全真面试报告回看：从服务端列表加载完整 SVG 雷达
 });
 
 test('面试间二级界面：顶栏进程/考察维度/暂停与跳过/对话抽屉，1440+390 无横向溢出', async ({ page, diagnostics }) => {
-  let timeoutCalls = 0;
+  let skipCalls = 0;
 
   await seedSession(page);
   await seedMediaMock(page);
@@ -274,8 +274,8 @@ test('面试间二级界面：顶栏进程/考察维度/暂停与跳过/对话�
   });
   await page.route('**/api/interview/chat', async (route) => {
     const body = route.request().postDataJSON() || {};
-    if (body.timeout) {
-      timeoutCalls += 1;
+    if (body.skipQuestion) {
+      skipCalls += 1;
       await route.fulfill({
         status: 200,
         headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
@@ -342,10 +342,10 @@ test('面试间二级界面：顶栏进程/考察维度/暂停与跳过/对话�
   await expect(page.locator('#rirPauseLabel')).toHaveText('暂停面试');
   await expect(page.locator('#riSend')).toBeEnabled();
 
-  // 跳过此问：走 /api/interview/chat 的 timeout 推进，而不是本地假装换题
+  // 跳过此问：走 /api/interview/chat 的 skipQuestion 推进，而不是本地假装换题或整轮超时 409
   await page.click('[data-ri-skip]');
   await expect(page.locator('#riQ')).toContainText('QPS');
-  expect(timeoutCalls).toBe(1);
+  expect(skipCalls).toBe(1);
   await expect(page.locator('#rirChatN')).toHaveText(/^[1-9]\d*$/);
 
   // 对话记录抽屉开合

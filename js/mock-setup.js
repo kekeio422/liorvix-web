@@ -5,6 +5,14 @@ import { hooks, confirmedResumeId, findJob, isGuestSession, lookupCompanyLogo, r
 import { $, esc, companyMonogram, companyTone, toast } from './ui.js';
 import { selectHTML } from './select.js';
 import { qItemOf, resolveJobId, markJobOffline } from './queue.js';
+import {
+  listAudioInputDevices,
+  getPreferredMicDeviceId,
+  setPreferredMicDeviceId,
+  openMicStream,
+  createMediaStreamAudioContext,
+} from './mock-audio.js';
+import { applyAdaptiveMicGain } from './mock-pcm.js';
 
 const SV = (body, extra) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"' + (extra || '') + '>' + body + '</svg>';
 const ICON = {
@@ -31,6 +39,7 @@ const ms = {
   selectedCompany: '', companyJobs: [], loadingCompanyJobs: false, selectedJob: null,
   resumeId: '', mode: 'single', totalRounds: 3, language: 'zh', interviewType: 'mixed',
   dna: null, dnaLoading: false, dnaCompany: '', micState: 'idle', micError: '',
+  micDevices: [], micDeviceId: getPreferredMicDeviceId(), micDeviceLabel: '', micHeardSpeech: false,
   vadReady: false, micLevel: 0, camOn: false, camLabel: '', camError: '',
   history: [], historyLoaded: false, menu: '', detailOpen: false,
 };
@@ -567,30 +576,77 @@ export function selectMockJob(k) {
   return true;
 }
 
-async function runMicPreflight() {
+async function runMicPreflight(preferredId) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     ms.micState = 'blocked'; ms.micError = '当前浏览器不支持麦克风采集，请升级 Chrome / Edge。';
     renderMockSetup(); return;
   }
-  ms.micState = 'checking'; ms.micError = ''; renderMockSetup();
+  const wantId = String(preferredId != null ? preferredId : (ms.micDeviceId || getPreferredMicDeviceId() || '')).trim();
+  ms.micState = 'checking'; ms.micError = ''; ms.micHeardSpeech = false; ms.micLevel = 0;
+  renderMockSetup();
   try {
+    if (testRaf) { cancelAnimationFrame(testRaf); testRaf = 0; }
     if (testMicStream) { testMicStream.getTracks().forEach((t) => { try { t.stop(); } catch (e) {} }); testMicStream = null; }
-    testMicStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    const Ctor = window.AudioContext || window.webkitAudioContext;
-    if (Ctor) {
-      if (testAudioCtx) { try { await testAudioCtx.close(); } catch (e) {} }
-      testAudioCtx = new Ctor();
+    testMicStream = await openMicStream(wantId);
+    const track = typeof testMicStream.getAudioTracks === 'function' ? testMicStream.getAudioTracks()[0] : null;
+    const settings = track && typeof track.getSettings === 'function' ? track.getSettings() : null;
+    const actualId = String((settings && settings.deviceId) || wantId || '');
+    const actualLabel = String((track && track.label) || '').trim();
+    if (actualId) {
+      ms.micDeviceId = actualId;
+      setPreferredMicDeviceId(actualId);
+    }
+    ms.micDeviceLabel = actualLabel;
+    const devices = await listAudioInputDevices();
+    if (devices.length) {
+      ms.micDevices = devices;
+      if (!ms.micDeviceId || !devices.some((d) => d.deviceId === ms.micDeviceId)) {
+        ms.micDeviceId = devices[0].deviceId;
+        setPreferredMicDeviceId(ms.micDeviceId);
+      }
+      const matched = devices.find((d) => d.deviceId === ms.micDeviceId);
+      if (matched && matched.label) ms.micDeviceLabel = matched.label;
+    }
+
+    if (testAudioCtx) { try { await testAudioCtx.close(); } catch (e) {} testAudioCtx = null; }
+    testAudioCtx = createMediaStreamAudioContext(testMicStream);
+    if (testAudioCtx) {
       if (testAudioCtx.state === 'suspended') await testAudioCtx.resume().catch(() => {});
       const src = testAudioCtx.createMediaStreamSource(testMicStream);
-      const analyser = testAudioCtx.createAnalyser(); analyser.fftSize = 256; src.connect(analyser);
-      const buf = new Uint8Array(analyser.fftSize);
+      const analyser = testAudioCtx.createAnalyser();
+      analyser.fftSize = 512;
+      src.connect(analyser);
+      const floatBuf = typeof analyser.getFloatTimeDomainData === 'function' ? new Float32Array(analyser.fftSize) : null;
+      const byteBuf = floatBuf ? null : new Uint8Array(analyser.fftSize);
+      const agcState = { gain: 1 };
       const sampleLoop = () => {
         if (!testMicStream || ms.micState !== 'ready') return;
-        analyser.getByteTimeDomainData(buf);
         let peak = 0;
-        for (let i = 0; i < buf.length; i++) { const d = Math.abs((buf[i] - 128) / 128); if (d > peak) peak = d; }
-        ms.micLevel = Math.min(100, Math.round(peak * 220));
-        const fill = $('#mockMicMeterFill'); if (fill) fill.style.width = Math.max(6, ms.micLevel) + '%';
+        let samples = floatBuf;
+        if (floatBuf) {
+          analyser.getFloatTimeDomainData(floatBuf);
+          for (let i = 0; i < floatBuf.length; i++) { const d = Math.abs(floatBuf[i]); if (d > peak) peak = d; }
+        } else if (byteBuf) {
+          analyser.getByteTimeDomainData(byteBuf);
+          samples = new Float32Array(byteBuf.length);
+          for (let i = 0; i < byteBuf.length; i++) {
+            const v = (byteBuf[i] - 128) / 128;
+            samples[i] = v;
+            const d = Math.abs(v);
+            if (d > peak) peak = d;
+          }
+        }
+        const { meterLevel } = applyAdaptiveMicGain(samples, peak, agcState);
+        ms.micLevel = meterLevel;
+        const fill = $('#mockMicMeterFill');
+        if (fill) fill.style.width = Math.max(6, ms.micLevel) + '%';
+        if (!ms.micHeardSpeech && peak >= 0.002) {
+          ms.micHeardSpeech = true;
+          const ttl = $('#mockMicTitle');
+          if (ttl) ttl.textContent = '麦克风收音正常 · 已检测到清晰人声 ✓';
+          const sub = $('#mockMicSub');
+          if (sub) sub.textContent = (ms.micDeviceLabel ? '当前设备：' + ms.micDeviceLabel + ' · ' : '') + '音量反馈正常';
+        }
         testRaf = requestAnimationFrame(sampleLoop);
       };
       try { ms.vadReady = (await fetch('/vad/silero_vad_v5.onnx', { method: 'HEAD' })).ok; } catch { ms.vadReady = false; }
@@ -691,10 +747,26 @@ function dnaHintHTML() {
 
 function deviceHTML() {
   const ready = ms.micState === 'ready';
-  const micTitle = ready ? '麦克风已连接 · 正常' : ms.micState === 'blocked' ? '麦克风受阻' : ms.micState === 'checking' ? '正在检测麦克风…' : '麦克风待检测';
-  const micSub = ready ? '检测麦克风音频' : '点击开始检测麦克风';
+  const micTitle = ready
+    ? (ms.micHeardSpeech ? '麦克风收音正常 · 已检测到清晰人声 ✓' : '麦克风已连接 · 请说句话测试收音')
+    : ms.micState === 'blocked' ? '麦克风受阻' : ms.micState === 'checking' ? '正在检测麦克风…' : '麦克风待检测';
+  const micSub = ready
+    ? (ms.micHeardSpeech
+        ? ((ms.micDeviceLabel ? '当前设备：' + ms.micDeviceLabel + ' · ' : '') + '音量反馈正常')
+        : '对着麦克风说话观察音量条；若不动请在下方切换麦克风设备')
+    : '点击开始检测麦克风并选择收音设备';
   const camTitle = ms.camOn ? '摄像头已就绪' + (ms.camLabel ? '（' + ms.camLabel + '）' : '') : '摄像头未开启';
   const camSub = ms.camOn ? '点击可关闭本地摄像头' : '开启本地摄像头';
+  const micPicker = (ready && ms.micDevices.length > 0)
+    ? '<div class="ms-field-group ms-mic-pick"><label class="ms-flbl">收音麦克风设备</label>'
+      + selectField({
+        id: 'msMicSel',
+        icon: ICON.mic,
+        value: ms.micDeviceId || (ms.micDevices[0] && ms.micDevices[0].deviceId) || '',
+        label: '收音麦克风设备',
+        options: ms.micDevices.map((d) => ({ value: d.deviceId, text: d.label })),
+      }) + '</div>'
+    : '';
   return '<button type="button" class="ms-device camera' + (ms.camOn ? ' on' : '') + '" data-mock-cam-toggle aria-label="' + esc(camTitle) + '">'
     + '<span class="ms-preview"><video id="mockSetupCam" autoplay muted playsinline' + (ms.camOn ? '' : ' hidden') + '></video>'
     + (ms.camOn ? '' : '<span class="ms-avatar">' + ICON.cam + '</span>') + '<i class="ms-dot" aria-hidden="true"></i></span>'
@@ -702,8 +774,9 @@ function deviceHTML() {
     + '<button type="button" class="ms-device mic' + (ready ? ' on' : '') + '" data-mock-mic-test aria-label="' + esc(micTitle) + '">'
     + '<span class="ms-wave"><span class="ms-wave-ic">' + ICON.micWave + '</span><i class="ms-wave-bar"><i id="mockMicMeterFill" style="width:'
     + Math.max(6, ms.micLevel) + '%"></i></i></span>'
-    + '<span class="ms-dev-text"><b>' + esc(micTitle) + '</b><small>' + esc(micSub) + '</small></span></button>'
-    + '<p class="ms-device-note">建议佩戴耳机 · 测试时长约 12–15 分钟</p>'
+    + '<span class="ms-dev-text"><b id="mockMicTitle">' + esc(micTitle) + '</b><small id="mockMicSub">' + esc(micSub) + '</small></span></button>'
+    + micPicker
+    + '<p class="ms-device-note">建议佩戴耳机 · 若说话时音量条无波动，请切换上方麦克风或检查系统输入音量</p>'
     + (ms.micError ? '<p class="ms-err" data-mock-mic-error>' + esc(ms.micError) + '</p>' : '')
     + (ms.camError ? '<p class="ms-err">' + esc(ms.camError) + '</p>' : '');
 }
@@ -875,6 +948,15 @@ export function renderMockSetup() {
 function closeMenu() {
   if (!ms.menu) return;
   ms.menu = '';
+  const wrap = $('#mockSetup .ms-resume');
+  if (wrap) {
+    wrap.removeAttribute('data-open');
+    const btn = wrap.querySelector('.ms-resume-btn');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+    const pop = wrap.querySelector('.ms-menu');
+    if (pop) pop.remove();
+    return;
+  }
   renderMockSetup();
 }
 
@@ -978,6 +1060,7 @@ export function handleMockSetupClick(e) {
         resumeId: Number(ms.resumeId), job: ms.selectedJob, k: queueKey, mode: ms.mode,
         totalRounds: ms.mode === 'gauntlet' ? Number(ms.totalRounds) : 1,
         language: ms.language, interviewType: ms.interviewType, camEnabled,
+        micDeviceId: ms.micDeviceId || getPreferredMicDeviceId() || '',
         focusAreas, resumeName,
       });
     }
@@ -1019,6 +1102,12 @@ export function bindMockSetupInputs() {
     } else if (id === 'msRoundsSel') ms.totalRounds = Number(e.target.value) || 2;
     else if (id === 'msLangSel') ms.language = e.target.value === 'en' ? 'en' : 'zh';
     else if (id === 'msTypeSel') ms.interviewType = e.target.value || 'mixed';
+    else if (id === 'msMicSel') {
+      ms.micDeviceId = String(e.target.value || '');
+      setPreferredMicDeviceId(ms.micDeviceId);
+      runMicPreflight(ms.micDeviceId);
+      return;
+    }
     renderMockSetup();
   });
   root.addEventListener('keydown', (e) => {

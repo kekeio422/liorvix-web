@@ -32,7 +32,7 @@ import { handleAtsDashClick, closeAtsDetail, openAtsDetailForJob, openAtsDetailF
 import {
   getRealInterview, openRealInterview, startConfiguredMock, closeRealInterview, sendRealAnswer, endRealInterview,
   clickAskButton, pressAskButton, releaseAskButton,
-  interruptInterviewer, toggleMockMute, nextGauntletRound,
+  interruptInterviewer, toggleMockMute, toggleRoomMicMenu, pickRoomMicDevice, closeRoomMicMenu, nextGauntletRound,
   toggleInterviewCam, toggleInterviewPause, skipCurrentQuestion, toggleInterviewChat,
 } from './mock.js';
 import { handleMockSetupClick, closeMockPickModal } from './mock-setup.js';
@@ -564,10 +564,14 @@ function handleMainClick(e) {
   if (e.target.closest('[data-ri-commit]')) { clickAskButton(); return; }
   if (e.target.closest('[data-ri-interrupt]')) { interruptInterviewer(); return; }
   if (e.target.closest('[data-ri-mute]')) { toggleMockMute(); return; }
+  if (e.target.closest('[data-ri-mic-menu]')) { toggleRoomMicMenu(); return; }
+  const micPick = e.target.closest('[data-ri-mic-pick]');
+  if (micPick) { pickRoomMicDevice(micPick.dataset.riMicPick || ''); return; }
+  if (!e.target.closest('.rir-micwrap')) closeRoomMicMenu();
   if (e.target.closest('[data-ri-cam]')) { toggleInterviewCam(); return; }
   if (e.target.closest('[data-ri-pause]')) { toggleInterviewPause(); return; }
   if (e.target.closest('[data-ri-skip]')) { skipCurrentQuestion(); return; }
-  if (e.target.closest('[data-ri-chat]')) { toggleInterviewChat(); return; }
+  if (e.target.closest('[data-ri-chat]') || e.target.closest('[data-ri-chat-close]')) { toggleInterviewChat(); return; }
   if (e.target.closest('[data-ri-nextround]')) { nextGauntletRound(); return; }
   if (e.target.closest('[data-riend]')) { endRealInterview(); return; }
 
@@ -722,7 +726,10 @@ export function initEvents() {
   const riBox = $('#riText');
   if (riBox) {
     riBox.addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); sendRealAnswer(); }
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        sendRealAnswer();
+      }
     });
   }
 
@@ -755,6 +762,8 @@ export function initEvents() {
     if (e.key === 'Escape') {
       if ($('#authMask')?.classList.contains('on')) { closeAuthModal(false); return; }
       if (getJobCtx()) { closeJob(); return; }
+      const micMenu = $('#riMicMenu');
+      if (micMenu && !micMenu.hidden) { closeRoomMicMenu(); return; }
       const chatDrawer = $('#rirChatDrawer');
       if (chatDrawer && !chatDrawer.hidden) { toggleInterviewChat(); return; }
       // 进行中的实时面试不允许 Esc 误关；仅在已生成/历史报告视图允许 Esc 关闭报告。
