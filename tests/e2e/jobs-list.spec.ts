@@ -218,4 +218,125 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     await settle(page);
     expectCleanConsole(diagnostics);
   });
+
+  test('我的收藏：不在首页 /api/jobs 分页里的已收藏岗位仍完整展示，支持搜索与取消收藏', async ({ page, diagnostics }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'liorvix.auth.session.v1',
+        JSON.stringify({
+          access_token: 'fav-tok-1',
+          refresh_token: 'fav-ref-1',
+          expires_at: Math.floor(Date.now() / 1000) + 3600,
+          user: { id: 'u-fav', email: 'fav@example.com' },
+        }),
+      );
+    });
+    await page.route('**/api/auth/me', (route) =>
+      route.fulfill({
+        json: {
+          authenticated: true,
+          user: { id: 'u-fav', email: 'fav@example.com', displayName: 'Fav User', avatarUrl: null },
+          hasResume: false,
+          onboardingCompleted: true,
+        },
+      }),
+    );
+
+    const favJobs = [
+      {
+        id: 9901,
+        title: 'SOX and Internal Audit, Corporate Accounting',
+        company: 'Anthropic',
+        region: 'San Francisco, CA, United States',
+        country_code: 'US',
+        employment_kind: '社招',
+        is_active: true,
+        is_closed: false,
+        card_v2: {
+          id: 9901,
+          title: 'SOX and Internal Audit, Corporate Accounting',
+          company: { name: 'Anthropic', industry: 'AI', listedStatus: 'private' },
+          location: { label: 'San Francisco, CA, United States', workModel: 'hybrid' },
+          employment: '社招',
+          level: 'mid',
+          sponsorship: { kind: 'likely', program: 'us_h1b', filings3yr: 45 },
+          skills: [{ name: 'SOX' }, { name: 'Audit' }],
+          postedAt: '2026-12-16T08:00:00Z',
+          isActive: true,
+        },
+      },
+      {
+        id: 9902,
+        title: 'Software Engineer, Agentic Developer',
+        company: 'Visa',
+        region: 'US - Denver, CO',
+        country_code: 'US',
+        employment_kind: '校招',
+        is_active: true,
+        is_closed: false,
+        card_v2: {
+          id: 9902,
+          title: 'Software Engineer, Agentic Developer',
+          company: { name: 'Visa', industry: 'FinTech', listedStatus: 'public' },
+          location: { label: 'US - Denver, CO', workModel: 'onsite' },
+          employment: '校招',
+          level: 'entry',
+          sponsorship: { kind: 'explicit' },
+          skills: [{ name: 'TypeScript' }, { name: 'Python' }],
+          postedAt: '2026-12-15T08:00:00Z',
+          isActive: true,
+        },
+      },
+    ];
+    let currentFavIds = [9901, 9902];
+    const deletedIds: number[] = [];
+
+    await page.route('**/api/favorites', async (route) => {
+      const method = route.request().method();
+      if (method === 'GET') {
+        await route.fulfill({
+          json: {
+            favorites: currentFavIds.map((job_id) => ({ job_id, created_at: '2026-12-17T08:00:00Z' })),
+            jobs: favJobs.filter((j) => currentFavIds.includes(j.id)),
+          },
+        });
+        return;
+      }
+      if (method === 'DELETE') {
+        const body = route.request().postDataJSON() as { job_id?: number };
+        const id = Number(body?.job_id || 0);
+        deletedIds.push(id);
+        currentFavIds = currentFavIds.filter((x) => x !== id);
+        await route.fulfill({ json: { success: true, job_id: id } });
+        return;
+      }
+      await route.fulfill({ json: { ok: true } });
+    });
+
+    await openJobs(page);
+    await page.waitForFunction(() => Boolean((window as any).LXR?.favoritesReady));
+
+    // 切到「我的收藏」：即使 9901 / 9902 不在 /api/jobs 首页中，也应全部显示
+    await page.locator('#btnFavorites').click();
+    await expect(page.locator('#jempty')).toBeHidden();
+    await expect(page.locator('#rows .job')).toHaveCount(2);
+    await expect(page.locator('#rows .job[data-open="9901"]')).toContainText('Anthropic');
+    await expect(page.locator('#rows .job[data-open="9902"]')).toContainText('Visa');
+
+    // 在「我的收藏」里搜索关键词应实时过滤
+    await page.locator('#q').fill('Visa');
+    await expect(page.locator('#rows .job')).toHaveCount(1);
+    await expect(page.locator('#rows .job[data-open="9902"]')).toBeVisible();
+    await page.locator('#q').fill('');
+    await expect(page.locator('#rows .job')).toHaveCount(2);
+
+    // 点击爱心取消收藏 Visa（9902），应调用 DELETE /api/favorites 并立即移除
+    await page.locator('#rows .job[data-open="9902"] [data-save]').click();
+    await expect(page.locator('#rows .job')).toHaveCount(1);
+    await expect(page.locator('#rows .job[data-open="9901"]')).toBeVisible();
+    expect(deletedIds).toEqual([9902]);
+
+    await settle(page);
+    expectCleanConsole(diagnostics);
+  });
 });

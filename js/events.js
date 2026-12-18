@@ -395,8 +395,13 @@ function handleMainClick(e) {
   const tabAll = e.target.closest('#tabAll');
   if (tabAll) {
     closeRecommendations(true);
+    const wasSaved = S.tab === 'saved';
     if (S.tab !== 'all') { S.tab = 'all'; S.page = 1; }
-    renderJobs();
+    if (wasSaved && window.LXR && window.LXR.filterJobs && S.q.trim() !== String(window.LXR.query || '').trim()) {
+      applyServerFilters();
+    } else {
+      renderJobs();
+    }
     return;
   }
 
@@ -410,7 +415,18 @@ function handleMainClick(e) {
     closeRecommendations(true);
     S.tab = nextTab;
     S.page = 1;
-    renderJobs();
+    if (nextTab === 'saved' && window.LXR && typeof window.LXR.favorites === 'function') {
+      const idsN = window.LXR.favoriteIds ? window.LXR.favoriteIds.size : 0;
+      const jobsN = Array.isArray(window.LXR.favoriteJobs) ? window.LXR.favoriteJobs.length : 0;
+      if (!window.LXR.favoritesReady || (idsN > 0 && jobsN === 0)) {
+        window.LXR.favorites();
+      }
+    }
+    if (nextTab === 'all' && window.LXR && window.LXR.filterJobs && S.q.trim() !== String(window.LXR.query || '').trim()) {
+      applyServerFilters();
+    } else {
+      renderJobs();
+    }
     return;
   }
 
@@ -775,14 +791,14 @@ export function initEvents() {
     state.S.q = val;
     state.S.page = 1;
     syncSearchUI();
-    if (!window.LXR || !window.LXR.filterJobs) { renderJobs(); return; }
+    if (state.S.tab === 'saved' || !window.LXR || !window.LXR.filterJobs) { renderJobs(); return; }
     applyServerFilters();
   };
   $('#q').addEventListener('input', (e) => {
     state.S.q = e.target.value;
     syncSearchUI();
     clearTimeout(qTimer);
-    if (!window.LXR || !window.LXR.filterJobs) { renderJobs(); return; }
+    if (state.S.tab === 'saved' || !window.LXR || !window.LXR.filterJobs) { renderJobs(); return; }
     qTimer = setTimeout(applyServerFilters, e.target.value.trim() ? 350 : 120);
   });
   $('#q').addEventListener('keydown', (e) => {

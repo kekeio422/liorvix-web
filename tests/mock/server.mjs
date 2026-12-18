@@ -713,8 +713,10 @@ async function handle(req, res) {
   }
 
   if (pathname === '/api/favorites' && method === 'GET') {
+    const ids = [...favoriteIds];
     sendJson(req, res, 200, {
-      favorites: [...favoriteIds].map((jobId) => ({ job_id: jobId, created_at: '2026-12-08T02:00:00+00:00' })),
+      favorites: ids.map((jobId) => ({ job_id: jobId, created_at: '2026-12-08T02:00:00+00:00' })),
+      jobs: ids.map((jobId) => findJob(jobId)).filter(Boolean),
     });
     return;
   }

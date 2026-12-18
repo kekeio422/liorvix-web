@@ -391,6 +391,7 @@
         window.LXR.resumesById = new Map();
         window.LXR.resumesReady = false;
         window.LXR.favoriteIds = new Set();
+        window.LXR.favoriteJobs = [];
         window.LXR.favoritesReady = false;
         window.LXR.savedKeys = new Set();
       }
@@ -623,6 +624,8 @@
       tags: [],
       skills: skills,
       url: card.detailHref || (job.id ? '/jobs/' + job.id : ''),
+      isOffline: job.is_active === false || job.is_closed === true || card.isActive === false,
+      favoritedAt: job.favorited_at || null,
     };
   }
 
@@ -737,16 +740,22 @@
   function refreshSavedKeys() {
     var keys = new Set();
     var ids = window.LXR.favoriteIds || new Set();
+    (window.LXR.favoriteJobs || []).forEach(function (job) {
+      if (job && ids.has(String(job.id))) keys.add(job.c + '|' + job.title);
+    });
     (window.LXR.jobs || []).forEach(function (job) {
-      if (ids.has(String(job.id))) keys.add(job.c + '|' + job.title);
+      if (job && ids.has(String(job.id))) keys.add(job.c + '|' + job.title);
     });
     window.LXR.savedKeys = keys;
   }
 
   function refreshIndex() {
     var idByKey = new Map();
+    (window.LXR.favoriteJobs || []).forEach(function (job) {
+      if (job && job.id) idByKey.set(job.c + '|' + job.title, job.id);
+    });
     (window.LXR.jobs || []).forEach(function (job) {
-      idByKey.set(job.c + '|' + job.title, job.id);
+      if (job && job.id) idByKey.set(job.c + '|' + job.title, job.id);
     });
     window.LXR.idByKey = idByKey;
     refreshSavedKeys();
@@ -1453,8 +1462,9 @@
     window.LXR.resumesById = new Map();
     window.LXR.resumesReady = false;
     window.LXR.favoriteIds = new Set();
+    window.LXR.favoriteJobs = [];
     window.LXR.favoritesReady = true;
-    refreshSavedKeys();
+    refreshIndex();
     emit('lxr:profile', { profile: null });
     emit('lxr:credits', { error: true });
     emit('lxr:resumes', { items: [], profile: null });
@@ -1560,8 +1570,9 @@
   function loadFavorites() {
     if (shouldSkipGuestLocalDev()) {
       window.LXR.favoriteIds = new Set();
+      window.LXR.favoriteJobs = [];
       window.LXR.favoritesReady = true;
-      refreshSavedKeys();
+      refreshIndex();
       emit('lxr:favorites', { ids: [] });
       return Promise.resolve(window.LXR.favoriteIds);
     }
@@ -1577,15 +1588,33 @@
           })
         );
         window.LXR.favoriteIds = ids;
+        if (Array.isArray(data.jobs)) {
+          window.LXR.favoriteJobs = data.jobs.map(mapJob).filter(Boolean);
+        } else {
+          var prevById = new Map();
+          (window.LXR.favoriteJobs || []).forEach(function (job) {
+            if (job && job.id) prevById.set(String(job.id), job);
+          });
+          (window.LXR.jobs || []).forEach(function (job) {
+            if (job && job.id && !prevById.has(String(job.id))) prevById.set(String(job.id), job);
+          });
+          var fallbackJobs = [];
+          ids.forEach(function (id) {
+            var hit = prevById.get(id);
+            if (hit) fallbackJobs.push(hit);
+          });
+          window.LXR.favoriteJobs = fallbackJobs;
+        }
         window.LXR.favoritesReady = true;
-        refreshSavedKeys();
-        emit('lxr:favorites', { ids: Array.from(ids) });
+        refreshIndex();
+        emit('lxr:favorites', { ids: Array.from(ids), count: window.LXR.favoriteJobs.length });
         return ids;
       })
       .catch(function (error) {
         if (!error || !error.unauthenticated) console.warn('[LXR] favorites unavailable', error);
         window.LXR.favoriteIds = window.LXR.favoriteIds || new Set();
-        refreshSavedKeys();
+        window.LXR.favoriteJobs = window.LXR.favoriteJobs || [];
+        refreshIndex();
         emit('lxr:favorites', { error: true });
         return window.LXR.favoriteIds;
       });
@@ -1600,9 +1629,24 @@
         return response.json();
       })
       .then(function () {
-        if (on) window.LXR.favoriteIds.add(String(jobId));
-        else window.LXR.favoriteIds.delete(String(jobId));
-        refreshSavedKeys();
+        var idStr = String(jobId);
+        var list = Array.isArray(window.LXR.favoriteJobs) ? window.LXR.favoriteJobs.slice() : [];
+        if (on) {
+          window.LXR.favoriteIds.add(idStr);
+          if (!list.some(function (j) { return j && String(j.id) === idStr; })) {
+            var found = (window.LXR.jobs || []).find(function (j) { return j && String(j.id) === idStr; });
+            if (found) list.unshift(found);
+          }
+          window.LXR.favoriteJobs = list;
+        } else {
+          window.LXR.favoriteIds.delete(idStr);
+          window.LXR.favoriteJobs = list.filter(function (j) { return j && String(j.id) !== idStr; });
+        }
+        refreshIndex();
+        emit('lxr:favorites', { ids: Array.from(window.LXR.favoriteIds), toggledId: idStr, on: Boolean(on) });
+        if (on && !window.LXR.favoriteJobs.some(function (j) { return j && String(j.id) === idStr; })) {
+          loadFavorites();
+        }
         return true;
       });
   }
@@ -2473,6 +2517,7 @@
     creditsReady: false,
     refreshCredits: loadCredits,
     favoriteIds: new Set(),
+    favoriteJobs: [],
     favoritesReady: false,
     savedKeys: new Set(),
     idByKey: new Map(),

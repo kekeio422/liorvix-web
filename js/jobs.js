@@ -262,6 +262,7 @@ function orderedJobs(list) {
   else if (S.sort === 'fresh') out.sort((a, b) => (b.fresh ? 1 : 0) - (a.fresh ? 1 : 0) || a.ago - b.ago);
   else if (S.sort === 'pay') out.sort((a, b) => (b.pay || -1) - (a.pay || -1));
   out.sort((a, b) => (state.offJobs.has(key(a)) ? 1 : 0) - (state.offJobs.has(key(b)) ? 1 : 0));
+  if (S.tab === 'saved') return out;
   return S.sort === 'rec' ? diversify(out) : out;
 }
 
@@ -340,6 +341,9 @@ function batchRows(ordered, shown) {
 }
 
 function isJobsPending() {
+  if (state.S.tab === 'saved' && !isGuestSession() && window.LXR && !window.LXR.favoritesReady && !state.favoriteJobs.length && !state.saved.size) {
+    return true;
+  }
   return !!window.LXR && !window.LXR.jobsReady && !window.LXR.jobsError;
 }
 
@@ -497,7 +501,7 @@ export function renderJobs() {
       }, 260);
     }
   }
-  const noSource = !JOBS.length && !S.q.trim() && !activeFilters().length && !(window.LXR && window.LXR.serverActive);
+  const noSource = !ordered.length && !JOBS.length && !S.q.trim() && !activeFilters().length && !(window.LXR && window.LXR.serverActive);
   const jerr = $('#jerror');
   if (jerr) jerr.hidden = !noSource;
   const jempty = $('#jempty');

@@ -21,7 +21,7 @@ import { renderJobs, scheduleSkeleton, clearSkeleton } from './jobs.js';
 import { initFilterDock } from './filter-dock.js';
 import { startOpt, openRunner } from './ats.js';
 import { startCustomOpt, openHistoryOpt, refreshAtsCompareView } from './ats.js';
-import { bindAtsWorkspaceInputs, getAtsHistoryState, refreshAtsHistory } from './ats-workspace.js';
+import { bindAtsWorkspaceInputs, getAtsHistoryState, refreshAtsHistory, syncAtsFavoriteOption } from './ats-workspace.js';
 import { renderAtsView, bindDiagSelectEvents } from './ats-dashboard.js';
 import { bindAtsEmpty } from './ats-empty.js';
 import { renderMockRunner, startConfiguredMock, openHistoryInterview, closeRealInterview } from './mock.js';
@@ -169,6 +169,7 @@ let bridgeRefreshTimer = 0;
 let bridgeRefreshMode = 'data';
 let lastJobsRef = null;
 let lastFavSize = -1;
+let lastFavJobsRef = null;
 
 function refreshBridgeState(mode) {
   const lxr = window.LXR;
@@ -183,11 +184,14 @@ function refreshBridgeState(mode) {
     setJobs(guestShuffle(state.jobs));
   }
   buildDims();
-  if (lxr.favoritesReady && !state.bridgeApplied.favorites) {
+  let favSyncedNow = false;
+  if (lxr.favoritesReady && (!state.bridgeApplied.favorites || mode === 'favorites' || lxr.favoriteJobs !== lastFavJobsRef)) {
     state.bridgeApplied.favorites = true;
     applyBridgeFavorites();
+    lastFavJobsRef = lxr.favoriteJobs;
+    favSyncedNow = true;
   }
-  const favChanged = state.saved.size !== lastFavSize;
+  const favChanged = favSyncedNow || state.saved.size !== lastFavSize;
   lastFavSize = state.saved.size;
   if (lxr.creditsReady && lxr.credits && !state.bridgeApplied.credits) {
     state.bridgeApplied.credits = true;
@@ -258,7 +262,8 @@ function refreshBridgeState(mode) {
 
 function scheduleBridgeRefresh(mode) {
   if (mode === 'jobs') bridgeRefreshMode = 'jobs';
-  else if (bridgeRefreshMode !== 'jobs') bridgeRefreshMode = mode;
+  else if (mode === 'favorites' && bridgeRefreshMode !== 'jobs') bridgeRefreshMode = 'favorites';
+  else if (bridgeRefreshMode !== 'jobs' && bridgeRefreshMode !== 'favorites') bridgeRefreshMode = mode;
   if (bridgeRefreshTimer) return;
   bridgeRefreshTimer = setTimeout(() => {
     bridgeRefreshTimer = 0;
@@ -273,10 +278,19 @@ function scheduleBridgeRefresh(mode) {
     if (name === 'lxr:isolation' || (name === 'lxr:auth' && ev && ev.detail && ev.detail.signedIn === false)) {
       postAuthChecksDone = false;
       resumeAutoApplied = false;
+      lastFavJobsRef = null;
       resetPrefillRuntime();
       resetUserRuntimeState();
     }
-    scheduleBridgeRefresh(name === 'lxr:jobs' ? 'jobs' : name === 'lxr:jobstats' ? 'stats' : 'data');
+    if (name === 'lxr:favorites' && ev && ev.detail && ev.detail.toggledId != null) {
+      syncAtsFavoriteOption(ev.detail.toggledId, Boolean(ev.detail.on));
+    }
+    scheduleBridgeRefresh(
+      name === 'lxr:jobs' ? 'jobs'
+        : name === 'lxr:favorites' ? 'favorites'
+          : name === 'lxr:jobstats' ? 'stats'
+            : 'data'
+    );
   });
 });
 

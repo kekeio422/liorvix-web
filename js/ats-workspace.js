@@ -66,6 +66,14 @@ export function getAtsFavoriteOptions() {
   return Array.isArray(WS.favorites) ? WS.favorites : [];
 }
 
+export function syncAtsFavoriteOption(jobId, on) {
+  const id = Number(jobId || 0);
+  if (!Number.isFinite(id) || id <= 0) return;
+  if (!on) {
+    WS.favorites = (WS.favorites || []).filter((j) => Number(j && j.id) !== id);
+  }
+}
+
 export function optionsLoaded() {
   return WS.optionsLoaded;
 }

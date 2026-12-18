@@ -1,4 +1,4 @@
-import { K_ATS, K_MOCK, K_MOCK_DISMISSED, K_OFF, K_OFF_IDS, K_SAVED, QPER, findJob, hooks, lookupCompanyLogo, lsSet, rememberCompanyLogo, state } from './state.js';
+import { K_ATS, K_MOCK, K_MOCK_DISMISSED, K_OFF, K_OFF_IDS, K_SAVED, QPER, findJob, hooks, jobKey, lookupCompanyLogo, lsSet, rememberCompanyLogo, state } from './state.js';
 import { $, esc, IC, jobMetaLine, tileLogoHTML, toast, wireTileLogos } from './ui.js';
 
 export const dOpen = { ats: true, mock: true };
@@ -203,11 +203,16 @@ export function applySaveLocal(k, next, note) {
   state.saved.forEach((s) => { if (sameFavJob(s, k)) held.push(s); });
   if (next) {
     state.saved.add(k);
+    const hit = findJob(k);
+    if (hit && !state.favoriteJobs.some((j) => j && (sameFavJob(jobKey(j), k) || (hit.id && String(j.id) === String(hit.id))))) {
+      state.favoriteJobs.unshift(hit);
+    }
     addQueue('ats', k, 'wait', 'fav');
     addQueue('mock', k, 'wait', 'fav');
     toast(note || '已收藏，并同步到 ATS 与 AI Mock 队列');
   } else {
     held.forEach((s) => { state.saved.delete(s); });
+    state.favoriteJobs = state.favoriteJobs.filter((j) => !(j && sameFavJob(jobKey(j), k)));
     const dr = dropFavQueue(k);
     toast(note || (dr.hit
       ? (dr.kept ? '已取消收藏，待办已移除，跑过的记录保留' : '已取消收藏，待办已同步移除')

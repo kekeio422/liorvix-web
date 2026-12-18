@@ -211,6 +211,7 @@ const initialResData = (() => {
 
 export const state = {
   jobs: Array.isArray(window.LRX_JOBS) ? window.LRX_JOBS.slice() : [],
+  favoriteJobs: [],
   companyLogos: {},
   vocab: null,
   vocabLoading: false,
@@ -261,12 +262,16 @@ export function lookupCompanyLogo(company) {
   const key = String(company || '').trim().toLowerCase();
   if (!key) return { src: '', fb: '' };
   if (state.companyLogos[key]) return state.companyLogos[key];
-  for (let i = 0; i < state.jobs.length; i++) {
-    const j = state.jobs[i];
-    if (j && String(j.c || '').trim().toLowerCase() === key && (j.logo || j.logoFallback)) {
-      const hit = { src: String(j.logo || ''), fb: String(j.logoFallback || '') };
-      state.companyLogos[key] = hit;
-      return hit;
+  const pools = [state.jobs, state.favoriteJobs];
+  for (let pi = 0; pi < pools.length; pi++) {
+    const pool = pools[pi];
+    for (let i = 0; i < pool.length; i++) {
+      const j = pool[i];
+      if (j && String(j.c || '').trim().toLowerCase() === key && (j.logo || j.logoFallback)) {
+        const hit = { src: String(j.logo || ''), fb: String(j.logoFallback || '') };
+        state.companyLogos[key] = hit;
+        return hit;
+      }
     }
   }
   return { src: '', fb: '' };
@@ -279,6 +284,19 @@ export function setJobs(list) {
     const j = next[i];
     state.jobs.push(j);
     if (j && j.c && (j.logo || j.logoFallback)) {
+      rememberCompanyLogo(j.c, j.logo, j.logoFallback);
+    }
+  }
+}
+
+export function setFavoriteJobs(list) {
+  const next = Array.isArray(list) ? list : [];
+  state.favoriteJobs.length = 0;
+  for (let i = 0; i < next.length; i++) {
+    const j = next[i];
+    if (!j) continue;
+    state.favoriteJobs.push(j);
+    if (j.c && (j.logo || j.logoFallback)) {
       rememberCompanyLogo(j.c, j.logo, j.logoFallback);
     }
   }
@@ -363,6 +381,27 @@ buildDims();
 
 export function applyBridgeFavorites() {
   if (!(window.LXR && window.LXR.favoritesReady)) return false;
+  if (Array.isArray(window.LXR.favoriteJobs)) {
+    setFavoriteJobs(window.LXR.favoriteJobs);
+    let offChanged = false;
+    state.favoriteJobs.forEach((j) => {
+      if (!j || !j.isOffline) return;
+      const k = jobKey(j);
+      if (k && !state.offJobs.has(k)) {
+        state.offJobs.add(k);
+        offChanged = true;
+      }
+      const jid = Number(j.id || 0);
+      if (Number.isFinite(jid) && jid > 0 && !state.offJobIds.has(jid)) {
+        state.offJobIds.add(jid);
+        offChanged = true;
+      }
+    });
+    if (offChanged) {
+      lsSet(K_OFF, Array.from(state.offJobs));
+      lsSet(K_OFF_IDS, Array.from(state.offJobIds));
+    }
+  }
   if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
     (window.LXR.savedKeys || new Set()).forEach((k) => state.saved.add(k));
   } else {
@@ -513,6 +552,7 @@ export function resetUserRuntimeState() {
   state.que = { ats: [], mock: [] };
   state.mockDismissed.clear();
   state.saved.clear();
+  state.favoriteJobs.length = 0;
   state.opt.clear();
   state.realAts = {};
   state.offJobIds.clear();
@@ -663,6 +703,9 @@ export function findJob(k) {
   for (let i = 0; i < state.jobs.length; i++) {
     if (jobKey(state.jobs[i]) === k) return state.jobs[i];
   }
+  for (let i = 0; i < state.favoriteJobs.length; i++) {
+    if (jobKey(state.favoriteJobs[i]) === k) return state.favoriteJobs[i];
+  }
   return state.matchCards[k] || fallbackQueueJob(k);
 }
 
@@ -675,6 +718,9 @@ export function jobIdOf(j) {
 export function jobByKeyOrId(id) {
   for (let i = 0; i < state.jobs.length; i++) {
     if (String(state.jobs[i].id) === String(id)) return state.jobs[i];
+  }
+  for (let i = 0; i < state.favoriteJobs.length; i++) {
+    if (String(state.favoriteJobs[i].id) === String(id)) return state.favoriteJobs[i];
   }
   return null;
 }

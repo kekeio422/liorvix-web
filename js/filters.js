@@ -9,9 +9,25 @@ import { $, key, esc, toast, syncSearchUI } from './ui.js';
 import { inQueue, isSaved, isOpt } from './queue.js';
 
 export function baseList() {
-  let list = state.jobs.slice();
-  if (state.S.tab === 'saved') list = list.filter((j) => isSaved(key(j)));
-  return list;
+  if (state.S.tab !== 'saved') return state.jobs.slice();
+  const seenIds = new Set();
+  const seenKeys = new Set();
+  const out = [];
+  const pushIfSaved = (j) => {
+    if (!j || !j.title) return;
+    const k = key(j);
+    if (!isSaved(k)) return;
+    const jid = j.id ? String(j.id) : '';
+    if (jid && seenIds.has(jid)) return;
+    if (seenKeys.has(k)) return;
+    if (jid) seenIds.add(jid);
+    seenKeys.add(k);
+    out.push(j);
+  };
+  (state.favoriteJobs || []).forEach(pushIfSaved);
+  (state.jobs || []).forEach(pushIfSaved);
+  Object.values(state.matchCards || {}).forEach(pushIfSaved);
+  return out;
 }
 
 export function hasSkill(j, list) {
@@ -48,7 +64,7 @@ export function matchJob(j) {
 export function matchQuery(j) {
   const q = state.S.q.trim().toLowerCase();
   if (!q) return true;
-  if (window.LXR && window.LXR.query && String(window.LXR.query).trim().toLowerCase() === q) return true;
+  if (state.S.tab !== 'saved' && window.LXR && window.LXR.query && String(window.LXR.query).trim().toLowerCase() === q) return true;
   const hay = j.title + ' ' + j.c + ' ' + j.city + ' ' + j.ind + ' ' + (j.skills || []).join(' ');
   return hay.toLowerCase().indexOf(q) > -1;
 }
