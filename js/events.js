@@ -18,24 +18,28 @@ import {
 } from './filters.js';
 import { openFilters } from './filter-dock.js';
 import { renderJobs, loadMoreJobs, toggleFold } from './jobs.js';
-import { getJobCtx, jdFocusables, openJob, closeJob, reloadJobDetail } from './detail.js';
+import {
+  getJobCtx, jdFocusables, openJob, closeJob, reloadJobDetail, refreshJobDialogActions,
+  openSimilarJobs, closeSimilarJobs, getCachedSimilarJob,
+} from './detail.js';
 import {
   getAtsOpt, startOpt, saveRealOpt, toggleChange, setChangeAcceptance, setModuleAcceptance,
-  setCompareTab, setCompareScope, setCompareSection, openRunner, cancelRealOpt, runAtsScore, exportCurrentAts,
+  setCompareTab, setCompareScope, setCompareSection, openRunner, openHistoryOpt, cancelRealOpt, runAtsScore, exportCurrentAts,
 } from './ats.js';
 import { closeDirty, keepOrigOpt, requestExit, discardOpt } from './ats-exit.js';
-import { handleAtsWorkspaceClick } from './ats-workspace.js';
-import { handleAtsDashClick, closeAtsDetail, closeAtsPasteModal, submitAtsPasteModal, openAtsDetailForJob, openAtsDetailFromRunner } from './ats-dashboard.js';
+import { handleAtsWorkspaceClick, getAtsHistoryState, loadMoreAtsHistory } from './ats-workspace.js';
+import { handleAtsDashClick, closeAtsDetail, openAtsDetailForJob, openAtsDetailFromRunner } from './ats-dashboard.js';
 import {
   getRealInterview, openRealInterview, closeRealInterview, sendRealAnswer, endRealInterview,
   clickAskButton, pressAskButton, releaseAskButton,
   interruptInterviewer, toggleMockMute, nextGauntletRound,
   toggleInterviewCam, toggleInterviewPause, skipCurrentQuestion, toggleInterviewChat,
 } from './mock.js';
-import { handleMockSetupClick, closeMockDetail, closeMockPickModal } from './mock-setup.js';
+import { handleMockSetupClick, closeMockPickModal } from './mock-setup.js';
 import {
-  setResFilter, renderRes, openPv, closePv, getPvCtx, closeFm, pickFmFolder, confirmFmOk,
+  setResFilter, renderRes, canUploadInCurrentFolder, openPv, closePv, getPvCtx, closeFm, pickFmFolder, confirmFmOk,
   askFolderNew, askFolderRename, askFolderDel, askResMove, askResRename, askResDel, initFolderDrag,
+  openAtsOptCompare, exportAtsOptItem,
 } from './resume.js';
 import { openSegPanel, handleSegPanelClick } from './resume-seg.js';
 import { upRun } from './me.js';
@@ -48,6 +52,45 @@ function closeFloating() {
 
 function handleMainClick(e) {
   const S = state.S, offJobs = state.offJobs;
+  const jobInfoBtn = e.target.closest('[data-job-info]');
+  if (jobInfoBtn) {
+    const jid = String(jobInfoBtn.dataset.jobInfo || '').trim();
+    if (jid) openJob(jid, jobInfoBtn);
+    return;
+  }
+  const simTrigger = e.target.closest('[data-similar-job]');
+  if (simTrigger) {
+    openSimilarJobs({
+      jobId: Number(simTrigger.dataset.similarId || 0),
+      title: simTrigger.dataset.similarTitle || '',
+      company: simTrigger.dataset.similarCompany || '',
+    });
+    return;
+  }
+  if (e.target.closest('[data-simclose]')) {
+    closeSimilarJobs();
+    return;
+  }
+  if (e.target.closest('[data-sim-go-jobs]')) {
+    closeSimilarJobs();
+    go('jobs');
+    return;
+  }
+  const simAtsBtn = e.target.closest('[data-similar-ats]');
+  if (simAtsBtn) {
+    const sid = String(simAtsBtn.dataset.similarAts || '').trim();
+    const card = getCachedSimilarJob(sid);
+    if (card && card.k) {
+      state.matchCards[card.k] = card;
+      closeSimilarJobs();
+      closeJob(true);
+      startOpt(card.k);
+    } else if (sid) {
+      closeSimilarJobs();
+      openJob(sid, simAtsBtn);
+    }
+    return;
+  }
   const qseg = e.target.closest('[data-qseg]');
   if (qseg) {
     const qt = qseg.dataset.qseg, sg = qseg.dataset.sg;
@@ -125,8 +168,6 @@ function handleMainClick(e) {
   if (t) {
     e.preventDefault();
     const targetView = t.dataset.go;
-    if (targetView === 'ats') closeAtsDetail();
-    if (targetView === 'mock') closeMockDetail();
     go(targetView);
     return;
   }
@@ -207,13 +248,8 @@ function handleMainClick(e) {
     const ctxS = getJobCtx();
     if (!ctxS || !ctxS.k) return;
     requireAuth({ type: 'save', k: ctxS.k, id: ctxS.id }, '登录后即可收藏该岗位并同步到多设备', () => {
-      toggleSaved(ctxS.k, (next) => {
-        const btn = $('#jobDlg [data-jdsave]');
-        if (!btn) return;
-        btn.classList.toggle('on', next);
-        btn.setAttribute('aria-pressed', next ? 'true' : 'false');
-        const lbl = btn.querySelector('span');
-        if (lbl) lbl.textContent = next ? '已收藏' : '收藏';
+      toggleSaved(ctxS.k, () => {
+        refreshJobDialogActions();
       }, ctxS.id);
     });
     return;
@@ -226,29 +262,46 @@ function handleMainClick(e) {
     else toast('浏览器拦截了新窗口，请允许弹窗后重试');
     return;
   }
-  if (e.target.closest('[data-jdats]')) {
+  const jdAtsBtn = e.target.closest('[data-jdats]');
+  if (jdAtsBtn) {
     const ctxT = getJobCtx();
     if (!ctxT || !ctxT.k) return;
     const jdAtsK = ctxT.k;
+    const tone = jdAtsBtn.dataset.jdatsTone || 'none';
+    const act = jdAtsBtn.dataset.jdatsAct || 'start';
+    const histId = jdAtsBtn.dataset.jdatsHist || '';
     closeJob();
+    closeMockPickModal();
     requireAuth({ type: 'ats', k: jdAtsK }, '登录后即可针对该岗位生成 ATS 简历优化方案', () => {
-      if (isDone('ats', jdAtsK)) { go('ats'); openRunner('ats', jdAtsK); }
-      else openAsk('ats', jdAtsK);
+      if (act === 'view' || isDone('ats', jdAtsK)) {
+        if (state.realAts[jdAtsK] && state.realAts[jdAtsK].data) { go('ats'); openRunner('ats', jdAtsK); return; }
+        if (histId) {
+          const hit = (getAtsHistoryState().items || []).find((x) => String(x && x.id) === String(histId));
+          if (hit) { go('ats'); openHistoryOpt(hit); return; }
+        }
+        startOpt(jdAtsK);
+        return;
+      }
+      if (tone === 'wait' || tone === 'run') { startOpt(jdAtsK); return; }
+      openAsk('ats', jdAtsK);
     });
     return;
   }
-  if (e.target.closest('[data-jdmock]')) {
+  const jdMockBtn = e.target.closest('[data-jdmock]');
+  if (jdMockBtn) {
     const ctxM = getJobCtx();
     if (!ctxM || !ctxM.k) return;
     const jdMockK = ctxM.k;
+    const mTone = jdMockBtn.dataset.jdmockTone || 'none';
     closeJob();
+    closeMockPickModal();
     requireAuth({ type: 'mock', k: jdMockK }, '登录后即可开始该岗位的 AI 模拟面试', () => {
-      if (isDone('mock', jdMockK)) { startMockJob(jdMockK); }
+      if (mTone === 'done' || mTone === 'wait' || mTone === 'run' || isDone('mock', jdMockK)) { startMockJob(jdMockK); }
       else openAsk('mock', jdMockK);
     });
     return;
   }
-  if (e.target.closest('[data-jdresume]')) { closeJob(); go('resume'); return; }
+  if (e.target.closest('[data-jdresume]')) { closeJob(); closeMockPickModal(); go('resume'); return; }
   const jdCoToggle = e.target.closest('[data-jdco-toggle]');
   if (jdCoToggle) {
     const prose = jdCoToggle.closest('.jdco-prose');
@@ -265,6 +318,8 @@ function handleMainClick(e) {
     const company = String(jdCompanyJobs.getAttribute('data-jdcompany-jobs') || '').trim();
     if (!company) return;
     closeJob(true);
+    closeMockPickModal();
+    if (state.view !== 'jobs') go('jobs');
     state.S.tab = 'all';
     state.S.q = company;
     state.S.page = 1;
@@ -359,6 +414,32 @@ function handleMainClick(e) {
     return;
   }
 
+  const mockAtsBtn = e.target.closest('[data-mock-ats-k]');
+  if (mockAtsBtn) {
+    const mk = mockAtsBtn.dataset.mockAtsK || '';
+    const act = mockAtsBtn.dataset.mockAtsAct || 'start';
+    const histId = mockAtsBtn.dataset.mockAtsHist || '';
+    if (!mk) return;
+    if (offJobs.has(mk) && act !== 'view') { toast('该岗位已下线，不能再做 ATS 优化'); return; }
+    if (act === 'view') {
+      if (state.realAts[mk] && state.realAts[mk].data) {
+        go('ats');
+        openRunner('ats', mk);
+        return;
+      }
+      if (histId) {
+        const hit = (getAtsHistoryState().items || []).find((x) => String(x && x.id) === String(histId));
+        if (hit) {
+          go('ats');
+          openHistoryOpt(hit);
+          return;
+        }
+      }
+    }
+    startOpt(mk);
+    return;
+  }
+
   const run = e.target.closest('[data-run]');
   if (run) {
     const rt = run.dataset.run, rk = run.dataset.k;
@@ -425,7 +506,7 @@ function handleMainClick(e) {
     const btype = back.dataset.back;
     if (btype === 'ats') {
       const optNow = getAtsOpt();
-      if (optNow && !optNow.dirty) {
+      if (optNow && !(optNow.saved && optNow.dirty)) {
         openAtsDetailFromRunner(optNow);
       }
     }
@@ -512,7 +593,24 @@ function activateResumeItem(it) {
 
 function handleResumeClick(e) {
   if (handleSegPanelClick(e)) return;
-  if (e.target.closest('[data-res-upload]')) { const inp = $('#upFile'); if (inp) inp.click(); return; }
+  if (e.target.closest('[data-res-upload-blocked]')) {
+    toast('上传简历仅支持上传进「原始简历」，请先切换到「原始简历」');
+    return;
+  }
+  if (e.target.closest('[data-res-upload]')) {
+    if (!canUploadInCurrentFolder()) {
+      toast('上传简历仅支持上传进「原始简历」，请先切换到「原始简历」');
+      return;
+    }
+    const inp = $('#upFile');
+    if (inp) inp.click();
+    return;
+  }
+  const openOpt = e.target.closest('[data-res-open-opt]');
+  if (openOpt) { openAtsOptCompare(openOpt.dataset.resOpenOpt); return; }
+  const expOpt = e.target.closest('[data-res-export-opt]');
+  if (expOpt) { exportAtsOptItem(expOpt.dataset.resExportOpt, expOpt); return; }
+  if (e.target.closest('[data-res-opt-more]')) { loadMoreAtsHistory(); return; }
   const rconfirm = e.target.closest('[data-rconfirm]');
   if (rconfirm) { openSegPanel(rconfirm.dataset.rconfirm); return; }
   const rreparse = e.target.closest('[data-rreparse]');
@@ -636,7 +734,7 @@ export function initEvents() {
       if (getJobCtx()) closeJob();
       closeAsk();
       closeGuard();
-      closeAtsPasteModal();
+      closeSimilarJobs();
       closeMockPickModal();
       $('#sortPop').classList.remove('on');
       if ($('#clrMask').classList.contains('on')) closeClear();
@@ -752,16 +850,9 @@ export function initEvents() {
   if (gdMask) {
     gdMask.addEventListener('click', function (e) { if (e.target === this) closeGuard(); });
   }
-  const atsPasteMask = $('#atsPasteMask');
-  if (atsPasteMask) {
-    atsPasteMask.addEventListener('click', function (e) { if (e.target === this) closeAtsPasteModal(); });
-  }
-  const atsPasteForm = $('#atsPasteForm');
-  if (atsPasteForm) {
-    atsPasteForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      submitAtsPasteModal();
-    });
+  const similarMask = $('#similarMask');
+  if (similarMask) {
+    similarMask.addEventListener('click', function (e) { if (e.target === this) closeSimilarJobs(); });
   }
   const mockPickMask = $('#mockPickMask');
   if (mockPickMask) {
@@ -779,9 +870,16 @@ export function initEvents() {
 
   const dz = $('#dropZone');
   if (dz) {
-    dz.addEventListener('click', () => { $('#upFile').click(); });
+    const triggerDropUpload = () => {
+      if (!canUploadInCurrentFolder()) {
+        toast('上传简历仅支持上传进「原始简历」，请先切换到「原始简历」');
+        return;
+      }
+      $('#upFile').click();
+    };
+    dz.addEventListener('click', triggerDropUpload);
     dz.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#upFile').click(); }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); triggerDropUpload(); }
     });
     ['dragenter', 'dragover'].forEach((ev) => {
       dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('drop'); });
@@ -791,6 +889,10 @@ export function initEvents() {
     });
     dz.addEventListener('drop', (e) => {
       e.preventDefault(); dz.classList.remove('drop');
+      if (!canUploadInCurrentFolder()) {
+        toast('上传简历仅支持上传进「原始简历」，请先切换到「原始简历」');
+        return;
+      }
       const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
       if (f) upRun(f.name, f);
     });

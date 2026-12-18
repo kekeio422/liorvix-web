@@ -2,7 +2,7 @@
 import { state, hooks, K_RES, K_RES_CUR, lsSet, applyCredits, applyBridgeResumes } from './state.js';
 import { $, $$, esc, toast } from './ui.js';
 import { readResume, nameFromFile } from './resume-parser.js';
-import { renderRes } from './resume.js';
+import { renderRes, setResFilter } from './resume.js';
 import { openSegPanel } from './resume-seg.js';
 
 let meBusy = false;
@@ -47,6 +47,7 @@ function reloadResumeList(openConfirmId) {
   window.LXR.resumes().then(() => {
     applyBridgeResumes();
     lsSet(K_RES, state.resData); lsSet(K_RES_CUR, state.resCur);
+    setResFilter('');
     renderRes();
     if (openConfirmId) openSegPanel(openConfirmId);
   }).catch(() => {});
@@ -106,6 +107,7 @@ function upRunServer(name, file) {
   window.LXR.uploadResume(file).then((resume) => {
     stepOn(1);
     setResumeUploadStatus(name, STATUS_STAGE_TEXT.parsing, false);
+    if (window.LXR.resumes) window.LXR.resumes().catch(() => {});
     return window.LXR.waitForResume(resume.id, (status) => {
       setResumeUploadStatus(name, STATUS_STAGE_TEXT[status] || '正在解析…', false);
       if (status === 'extracting_profile') stepOn(2);

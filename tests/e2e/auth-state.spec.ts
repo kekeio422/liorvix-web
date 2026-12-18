@@ -461,3 +461,46 @@ test('访客 20 条硬边界：底部显示登录解锁卡（1440/390 无溢出�
   await expect(page.locator('#authMask')).toHaveClass(/\bon\b/);
   await expect(page.locator('#amSub')).toContainText('解锁');
 });
+
+test('刷新容错：/api/auth/me 瞬时 503 不会清空本地登录态或踢出登录', async ({ page }) => {
+  let meCalls = 0;
+  await page.addInitScript(() => {
+    localStorage.setItem('liorvix.auth.session.v1', JSON.stringify({
+      access_token: 'still-valid-token',
+      refresh_token: 'still-valid-refresh',
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      user: { id: 'u-stable', email: 'stable@university.edu', user_metadata: { username: 'StableUser' } },
+    }));
+  });
+  await page.route('**/api/auth/me', (route) => {
+    meCalls += 1;
+    if (meCalls === 1) {
+      return route.fulfill({ status: 503, json: { error: 'AUTH_CHECK_UNAVAILABLE', retryable: true } });
+    }
+    return route.fulfill({
+      json: {
+        authenticated: true,
+        user: { id: 'u-stable', email: 'stable@university.edu', displayName: 'StableUser', avatarUrl: null, preferredRegion: 'us' },
+        hasResume: true,
+        onboardingCompleted: true,
+      },
+    });
+  });
+
+  // 首次加载 /app#diag 时 /api/auth/me 遇瞬时 503：绝不能清空 session 或跳出登录框
+  await page.goto(`http://127.0.0.1:${webPort}/app#diag`);
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await settle(page);
+
+  await expect(page.locator('#v-diag')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#authMask')).not.toHaveClass(/\bon\b/);
+  const savedAfter503 = await page.evaluate(() => localStorage.getItem('liorvix.auth.session.v1'));
+  expect(savedAfter503).toContain('still-valid-token');
+
+  // 再次刷新页面：/api/auth/me 恢复 200，会话无缝衔接
+  await page.reload();
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await settle(page);
+  await expect(page.locator('#v-diag')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#authMask')).not.toHaveClass(/\bon\b/);
+});

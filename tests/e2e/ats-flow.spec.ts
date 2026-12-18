@@ -173,7 +173,7 @@ function seedSession(page: any) {
   });
 }
 
-test('ATS 工作区闭环：诊断 → 换岗位（粘贴 JD）→ 一键优化 → 左右 Diff 审核 → 保存 → 同口径评分 → 1440/390 无溢出', async ({ page, diagnostics }) => {
+test('ATS 工作区闭环：诊断 → 换岗位（搜索站内 JD）→ 一键优化 → 左右 Diff 审核 → 保存 → 同口径评分 → 1440/390 无溢出', async ({ page, diagnostics }) => {
   let diagnoseBody: any = null;
   let optimizeBody: any = null;
   let patchBody: any = null;
@@ -191,10 +191,21 @@ test('ATS 工作区闭环：诊断 → 换岗位（粘贴 JD）→ 一键优化 
     })
   );
   await page.route('**/api/resume', (route) => route.fulfill({ json: { resumes: [confirmedResume] } }));
+  await page.route('**/api/jobs/search-jd', (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        matches: [{ id: 3002, title: 'Distributed Systems Engineer', company: 'Cloudflare', region: 'Austin, US' }],
+      },
+    })
+  );
   await page.route('**/api/optimize/job-options', (route) =>
     route.fulfill({
       json: {
-        favorites: [{ id: 3001, title: 'Backend Engineer', company: 'Stripe', region: 'San Francisco, US', source: 'favorite' }],
+        favorites: [
+          { id: 3001, title: 'Backend Engineer', company: 'Stripe', region: 'San Francisco, US', source: 'favorite' },
+          { id: 3002, title: 'Distributed Systems Engineer', company: 'Cloudflare', region: 'Austin, US', source: 'favorite' },
+        ],
         applications: [],
       },
     })
@@ -256,44 +267,43 @@ test('ATS 工作区闭环：诊断 → 换岗位（粘贴 JD）→ 一键优化 
   await page.goto(`http://127.0.0.1:${webPort}/app#ats`);
   await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
   await expect(page.locator('#atsBox')).toBeVisible();
-  // 先验证一级页「粘贴外部 JD」直接弹出外部 JD 表单，而不是跳进不相关页面
-  await page.locator('#atsCustomOpen').click();
-  await expect(page.locator('#atsPasteMask')).toHaveClass(/\bon\b/);
-  await page.locator('#atsPasteMask [data-atspaste-close]').first().click();
-  await expect(page.locator('#atsPasteMask')).not.toHaveClass(/\bon\b/);
-  await page.locator('#atsOpenDash').click();
+  // 粘贴外部 JD 入口已移除，且诊断工作台已独立到侧边栏 ATS 优化上方
+  await expect(page.locator('#atsCustomOpen')).toHaveCount(0);
+  await expect(page.locator('#atsPasteMask')).toHaveCount(0);
+  await expect(page.locator('[data-ats-custom]')).toHaveCount(0);
+  await expect(page.locator('#atsOpenDash')).toHaveCount(0);
+  await page.locator('#snav [data-go="diag"]').click();
+  await expect(page.locator('#v-diag')).toHaveClass(/\bon\b/);
 
   // 1) 自动选中收藏岗位 → 自动诊断
   await expect.poll(() => Boolean(diagnoseBody)).toBe(true);
   expect(diagnoseBody).toMatchObject({ resumeId: 711, jobId: 3001 });
   await expect(page.locator('.atsd-ring-v b')).toHaveText('71');
 
-  // 2) 换岗位 → 粘贴外部 JD → 用这份 JD 诊断
-  await page.locator('[data-atsd-target]').first().click();
-  await page.locator('[data-ats-src="paste"]').click();
-  await page.fill('#atsPastePos', 'Distributed Systems Engineer');
-  await page.fill('#atsPasteCo', 'Cloudflare');
-  await page.fill('#atsPasteReg', 'us');
-  await page.fill('#atsPasteJd', 'Looking for strong Go, gRPC, and distributed API gateway engineering experience.');
+  // 2) 下拉换岗位：展开已收藏 / ATS 待优化岗位下拉框 → 选择 Cloudflare 触发重新诊断
   diagnoseBody = null;
-  await page.locator('[data-ats-run-custom]').click();
+  await page.locator('.atsd-job-sel .lxsel-btn').click();
+  await expect(page.locator('#diagJobSelect-pop')).toBeVisible();
+  await page.locator('#diagJobSelect-pop [data-v="3002"]').click();
   await expect.poll(() => Boolean(diagnoseBody)).toBe(true);
   expect(diagnoseBody).toMatchObject({
     resumeId: 711,
+    jobId: 3002,
     targetPosition: 'Distributed Systems Engineer',
     targetCompany: 'Cloudflare',
-    targetRegion: 'us',
+    targetRegion: 'Austin, US',
   });
-  await expect(page.locator('#atsWorkspace')).toBeHidden();
 
-  // 3) 主 CTA 发起优化
+  // 3) 主 CTA 发起优化 → 自动进入 ATS 优化左右对比页
   await page.locator('[data-atsd-go]').click();
+  await expect(page.locator('#v-ats')).toHaveClass(/\bon\b/);
   await expect.poll(() => Boolean(optimizeBody)).toBe(true);
   expect(optimizeBody).toMatchObject({
     resumeId: 711,
+    jobId: 3002,
     targetPosition: 'Distributed Systems Engineer',
     targetCompany: 'Cloudflare',
-    targetRegion: 'us',
+    targetRegion: 'Austin, US',
   });
 
   // 4) 左右 Diff 展示改动理由 + 依据；flagged 的默认不勾选
@@ -336,6 +346,14 @@ test('ATS 服务端历史版本回看：从「优化历史」恢复完整 Diff �
     })
   );
   await page.route('**/api/resume', (route) => route.fulfill({ json: { resumes: [confirmedResume] } }));
+  await page.route('**/api/jobs/search-jd', (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        matches: [{ id: 3002, title: 'Distributed Systems Engineer', company: 'Cloudflare', region: 'Austin, US' }],
+      },
+    })
+  );
   await page.route('**/api/optimize/job-options', (route) => route.fulfill({ json: { favorites: [], applications: [] } }));
   await page.route('**/api/ai/optimize**', (route) => {
     const pathname = new URL(route.request().url()).pathname;
@@ -343,10 +361,9 @@ test('ATS 服务端历史版本回看：从「优化历史」恢复完整 Diff �
     return route.fulfill({ json: { optimizations: [historyRecord] } });
   });
 
-  await page.goto(`http://127.0.0.1:${webPort}/app#ats`);
+  await page.goto(`http://127.0.0.1:${webPort}/app#diag`);
   await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
-  await expect(page.locator('#atsBox')).toBeVisible();
-  await page.locator('#atsOpenDash').click();
+  await expect(page.locator('#v-diag')).toHaveClass(/\bon\b/);
 
   // 没有收藏 / 投递，但服务端有优化历史：用最近一条历史的目标恢复诊断工作台
   await expect(page.locator('.atsd-ring-v b')).toHaveText('71');
@@ -356,9 +373,178 @@ test('ATS 服务端历史版本回看：从「优化历史」恢复完整 Diff �
   await expect(page.locator('#atsHistoryList')).toContainText('74 → 89');
 
   await page.locator('[data-ats-hist="955"]').click();
+  await expect(page.locator('#v-ats')).toHaveClass(/\bon\b/);
   await expect(page.locator('#atsRunner .cmp')).toBeVisible();
   await expect(page.locator('#atsScoreCard')).toContainText('历史评分快照已恢复');
 
   await settle(page);
   expectCleanConsole(diagnostics);
+});
+
+test('侧边栏切走再切回 ATS 优化：保留当前停留的子页面（诊断台 Tab 与左右对比 / 报告页）', async ({ page, diagnostics }) => {
+  await seedSession(page);
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user: { id: 'u-ats-keep', email: 'david@university.edu', displayName: 'David', avatarUrl: null, preferredRegion: 'us' },
+        hasResume: true,
+        onboardingCompleted: true,
+      },
+    })
+  );
+  await page.route('**/api/resume', (route) => route.fulfill({ json: { resumes: [confirmedResume] } }));
+  await page.route('**/api/jobs/search-jd', (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        matches: [{ id: 3002, title: 'Distributed Systems Engineer', company: 'Cloudflare', region: 'Austin, US' }],
+      },
+    })
+  );
+  await page.route('**/api/optimize/job-options', (route) =>
+    route.fulfill({
+      json: {
+        favorites: [
+          { id: 3001, title: 'Backend Engineer', company: 'Stripe', region: 'San Francisco, US', source: 'favorite' },
+          { id: 3002, title: 'Distributed Systems Engineer', company: 'Cloudflare', region: 'Austin, US', source: 'favorite' },
+        ],
+        applications: [],
+      },
+    })
+  );
+  await page.route('**/api/ai/optimize**', (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname.endsWith('/diagnose')) return route.fulfill({ json: diagnoseResponse });
+    return route.fulfill({ json: { optimizations: [historyRecord] } });
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`http://127.0.0.1:${webPort}/app#diag`);
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await expect(page.locator('#v-diag')).toHaveClass(/\bon\b/);
+  await expect(page.locator('.atsd-ring-v b')).toHaveText('71');
+
+  // 1) 在独立诊断工作台切到「经历量化与润色」Tab，切去岗位搜索再切回诊断工作台 → 仍停留在同一 Tab
+  await page.locator('[data-atsd-tab="impact"]').click();
+  await expect(page.locator('[data-atsd-tab="impact"]')).toHaveClass(/\bon\b/);
+  await page.locator('#snav [data-go="jobs"]').click();
+  await expect(page.locator('#v-jobs')).toHaveClass(/\bon\b/);
+  await page.locator('#snav [data-go="diag"]').click();
+  await expect(page.locator('#v-diag')).toHaveClass(/\bon\b/);
+  await expect(page.locator('[data-atsd-tab="impact"]')).toHaveClass(/\bon\b/);
+
+  // 2) 点击「查看 / 修改对比版」进入 ATS 优化左右对比页并切到「完整诊断报告」Tab，切去积分流水再切回 ATS 优化 → 仍停留在完整诊断报告
+  await page.locator('[data-atsd-open-saved]').click();
+  await expect(page.locator('#v-ats')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#v-ats')).toHaveClass(/\bis-runner\b/);
+  await page.locator('[data-atsx-tab="report"]').click();
+  await expect(page.locator('[data-atsx-tab="report"]')).toHaveClass(/\bon\b/);
+
+  await page.locator('#snav [data-go="pts"]').click();
+  await expect(page.locator('#v-pts')).toHaveClass(/\bon\b/);
+  await page.locator('#snav [data-go="ats"]').click();
+  await expect(page.locator('#v-ats')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#v-ats')).toHaveClass(/\bis-runner\b/);
+  await expect(page.locator('#atsRunner')).toBeVisible();
+  await expect(page.locator('[data-atsx-tab="report"]')).toHaveClass(/\bon\b/);
+
+  // 3) 点「返回列表」仍能显式退回 ATS 一级优化列表；点「进入诊断」平滑切到独立诊断工作台
+  await page.locator('[data-ats-back-queue]').click();
+  await expect(page.locator('#v-ats')).not.toHaveClass(/\bis-runner\b/);
+  await expect(page.locator('#atsBox')).toBeVisible();
+
+  await settle(page);
+  expectCleanConsole(diagnostics);
+});
+
+test('已下线岗位停用「进入诊断」并替换为「相似岗位推荐」，点开下线详情也直接推荐在招相似岗位', async ({ page, diagnostics }) => {
+  await seedSession(page);
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user: { id: 'u-ats-off', email: 'david@university.edu', displayName: 'David', avatarUrl: null, preferredRegion: 'us' },
+        hasResume: true,
+        onboardingCompleted: true,
+      },
+    })
+  );
+  await page.route('**/api/resume', (route) => route.fulfill({ json: { resumes: [confirmedResume] } }));
+  await page.route('**/api/optimize/job-options', (route) => route.fulfill({ json: { favorites: [], applications: [] } }));
+  await page.route('**/api/ai/optimize**', (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname.endsWith('/diagnose')) return route.fulfill({ json: diagnoseResponse });
+    return route.fulfill({
+      json: {
+        optimizations: [
+          { ...historyRecord, id: 956, job_id: 3001, job_is_active: true, job_is_offline: false },
+          {
+            ...historyRecord,
+            id: 957,
+            job_id: 4049,
+            target_company: 'Amazon',
+            target_position: 'Senior Systems Development Engineer, Route 53',
+            job_is_active: false,
+            job_is_offline: true,
+          },
+        ],
+      },
+    });
+  });
+  await page.route('**/api/jobs/4049', (route) => route.fulfill({ status: 404, json: { error: '岗位不存在' } }));
+  await page.route('**/api/jobs/4049/similar**', (route) =>
+    route.fulfill({
+      json: {
+        jobId: 4049,
+        count: 1,
+        jobs: [
+          {
+            id: 1001,
+            title: 'Software Engineer, New Grad',
+            company: { name: 'Northwind Labs' },
+            location: { label: 'Vancouver, BC, Canada' },
+            salary: { min: 95000, max: 115000, currency: 'CAD', interval: 'year' },
+            reason: 'like_direction',
+            skills: [{ name: 'Go' }],
+          },
+        ],
+      },
+    })
+  );
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`http://127.0.0.1:${webPort}/app#ats`);
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await settle(page);
+
+  // 1) 在招历史行保留「进入诊断」；已下线历史行显示「已下线」并把「进入诊断」换成「相似岗位推荐」
+  const offRow = page.locator('#atsServerHist .ms-rep-row', { hasText: 'Amazon' });
+  await expect(offRow).toBeVisible();
+  await expect(offRow.locator('.ms-rep-off')).toHaveText('已下线');
+  await expect(offRow.locator('[data-ats-hist-diag]')).toHaveCount(0);
+  await expect(offRow.locator('[data-similar-job]')).toContainText('相似岗位推荐');
+  await expect(offRow.locator('[data-ats-hist-open]')).toBeVisible();
+
+  const liveRow = page.locator('#atsServerHist .ms-rep-row', { hasText: 'Stripe' });
+  await expect(liveRow.locator('[data-ats-hist-diag]')).toBeVisible();
+  await expect(liveRow.locator('[data-similar-job]')).toHaveCount(0);
+
+  // 2) 点「相似岗位推荐」弹出在招相似岗位，可直接点「ATS 诊断」进入诊断台
+  await offRow.locator('[data-similar-job]').click();
+  await expect(page.locator('#similarMask')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#similarBody .sim-card')).toContainText('Software Engineer, New Grad');
+  await page.locator('#similarMask [data-simclose]').first().click();
+  await expect(page.locator('#similarMask')).not.toHaveClass(/\bon\b/);
+
+  // 3) 点已下线岗位的「岗位信息」弹出 404 错误态，同时自动在抽屉内推荐在招相似岗位（不再显示「去官网」）
+  await offRow.locator('[data-job-info="4049"]').click();
+  await expect(page.locator('#jobMask')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#jobDlg')).toContainText('岗位不存在或已下线');
+  await expect(page.locator('#jobDlg [data-jdapply]')).toHaveCount(0);
+  await expect(page.locator('#jdOfflineSimilarList .jdsim')).toContainText('Software Engineer, New Grad');
+  await page.locator('#jobDlg [data-jdclose]').click();
+
+  await settle(page);
+  expect(diagnostics.pageErrors, '页面抛出未捕获异常').toEqual([]);
 });

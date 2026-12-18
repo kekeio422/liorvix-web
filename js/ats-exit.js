@@ -25,6 +25,7 @@ export function keepOrigOpt() {
   if (st.real && st.k && state.realAts[st.k]) st.acc = state.realAts[st.k].acc || {};
   closeDirty();
   closeRunner('ats');
+  hooks.go('diag');
   hooks.renderJobs();
   toast('已返回诊断台，没有保存这次的改动');
 }

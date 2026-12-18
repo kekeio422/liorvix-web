@@ -203,3 +203,145 @@ test('主简历切换、重解析与完整结构化预览（1440 & 390 无溢出
   await settle(page);
   expectCleanConsole(diagnostics);
 });
+
+test('简历管理文件夹分工：原始简历 + 固定不可删 ATS 优化文件夹 + 仅原始简历允许上传', async ({ page, diagnostics }) => {
+  let deletedOptId: number | null = null;
+  let optsList = [
+    {
+      id: 7001,
+      resume_id: 601,
+      job_id: 1003,
+      target_company: 'Meridian AI',
+      target_position: 'Machine Learning Engineer, New Grad',
+      target_region: 'sg',
+      original_score: 68,
+      optimized_score: 86,
+      reviewed_content: {
+        name: 'Bob Zhang',
+        summary: 'ML engineer focused on LLM quantization and distributed training.',
+        skills: ['Python', 'PyTorch', 'DeepSpeed', 'FlashAttention'],
+        education: [{ school: 'CMU', degree: 'M.S.', major: 'ECE', period: '2025-2026' }],
+        experience: [{
+          title: 'ML Intern',
+          company: 'Meridian AI',
+          period: '2026-06 - 2026-09',
+          highlights: ['Cut 7B LLM VRAM footprint by 34% with LoRA + DeepSpeed.'],
+        }],
+        projects: [],
+        certifications: [],
+      },
+      change_items: [
+        { id: 'c1', section: 'experience', title: '量化训练优化', before: 'a', after: 'b', status: 'accepted' },
+      ],
+      created_at: '2026-12-16T08:00:00Z',
+      updated_at: '2026-12-17T08:00:00Z',
+    },
+  ];
+
+  await seedAuthedSession(page);
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user: { id: 'u-res3', email: 'bob@edu.org', displayName: 'Bob', avatarUrl: null, preferredRegion: 'us' },
+        hasResume: true,
+        onboardingCompleted: true,
+      },
+    }),
+  );
+  await page.route('**/api/resume', (route) =>
+    route.fulfill({
+      json: {
+        resumes: [
+          {
+            id: 601,
+            file_name: 'Original_SDE.pdf',
+            processing_status: 'ready',
+            segmentation_confirmed: true,
+            is_primary: true,
+            updated_at: '2026-12-10T10:00:00+00:00',
+            user_info: { name: 'Bob Zhang', email: 'bob@edu.org' },
+            segmentation: { careerStage: 'senior', schoolTier: 1, majorMatch: 'aligned', regions: ['us'] },
+            profile: { skills: ['Go', 'Python'], intention: { roles: ['Backend Engineer'] } },
+          },
+        ],
+      },
+    }),
+  );
+  await page.route('**/api/ai/optimize**', async (route) => {
+    const req = route.request();
+    if (req.method() === 'DELETE') {
+      const body = req.postDataJSON();
+      deletedOptId = Number(body.optimizationId);
+      optsList = optsList.filter((x) => x.id !== deletedOptId);
+      await route.fulfill({ json: { success: true, optimization_id: deletedOptId } });
+      return;
+    }
+    if (req.method() === 'GET') {
+      await route.fulfill({ json: { optimizations: optsList, hasMore: false } });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`http://127.0.0.1:${webPort}/app#resume`);
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await settle(page);
+
+  // 1) 「全部」已改为「原始简历」，且「ATS 优化」为固定文件夹并显示优化版本数量
+  const origChip = page.locator('#foldBar [data-rf=""]');
+  const atsChip = page.locator('#foldBar [data-rf=":ats"]');
+  await expect(origChip).toContainText('原始简历');
+  await expect(origChip).toContainText('1');
+  await expect(atsChip).toContainText('ATS 优化');
+  await expect(atsChip).toContainText('1');
+  await expect(page.locator('#foldBar')).not.toContainText('全部');
+
+  // 2) 在「原始简历」下：只展示原始简历，支持上传（底部拖拽区可见 + 顶部上传按钮可用）
+  await expect(page.locator('#resList')).toContainText('Original_SDE.pdf');
+  await expect(page.locator('#resList')).not.toContainText('Meridian AI');
+  await expect(page.locator('#dropZone')).toBeVisible();
+  await expect(page.locator('#resHeadActs [data-res-upload]')).toBeVisible();
+
+  // 3) 切换到「ATS 优化」文件夹：无重命名/删除文件夹按钮，隐藏拖拽上传区，顶部上传按钮被拦截提示
+  await atsChip.click();
+  await expect(page.locator('#foldBar [data-fdel]')).toHaveCount(0);
+  await expect(page.locator('#foldBar [data-fren]')).toHaveCount(0);
+  await expect(page.locator('#dropZone')).toBeHidden();
+  await expect(page.locator('#resHeadActs [data-res-upload-blocked]')).toBeVisible();
+  await page.locator('#resHeadActs [data-res-upload-blocked]').click();
+  await expect(page.locator('#toastMsg')).toContainText('上传简历仅支持上传进「原始简历」');
+
+  // 4) 「ATS 优化」文件夹内展示所有 ATS 优化版本，支持预览优化版内容与删除优化版
+  await expect(page.locator('#resList .rit.is-ats-opt')).toHaveCount(1);
+  await expect(page.locator('#resList')).toContainText('Meridian AI · Machine Learning Engineer, New Grad');
+  await expect(page.locator('#resList')).toContainText('68 → 86 分');
+  await expect(page.locator('#resList [data-job-info="1003"]')).toBeVisible();
+
+  // 预览 ATS 优化版简历
+  await page.locator('#resList [data-pv="opt:7001"]').first().click();
+  await expect(page.locator('#pvMask')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#pvBody')).toContainText('Cut 7B LLM VRAM footprint by 34%');
+  await expect(page.locator('#pvUse')).toBeHidden();
+  await page.locator('#pvMask [data-pvclose]').first().click();
+  await expect(page.locator('#pvMask')).not.toHaveClass(/\bon\b/);
+
+  // 切换到自定义「默认」文件夹：同样不允许上传
+  await page.locator('#foldBar [data-rf="f0"]').click();
+  await expect(page.locator('#dropZone')).toBeHidden();
+  await expect(page.locator('#resHeadActs [data-res-upload-blocked]')).toBeVisible();
+
+  // 回到「ATS 优化」删除该优化版本后，文件夹仍固定存在（计数归 0）
+  await atsChip.click();
+  await page.locator('#resList [data-rdel="opt:7001"]').click();
+  await expect(page.locator('#fmMask')).toHaveClass(/\bon\b/);
+  await page.locator('#fmOk').click();
+  await expect.poll(() => deletedOptId).toBe(7001);
+  await expect(atsChip).toBeVisible();
+  await expect(atsChip).toContainText('0');
+  await expect(page.locator('#foldBar [data-fdel]')).toHaveCount(0);
+
+  await settle(page);
+  expectCleanConsole(diagnostics);
+});

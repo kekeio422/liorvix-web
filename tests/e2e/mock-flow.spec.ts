@@ -84,6 +84,10 @@ test('AI Mock 备场与全真语音面试闭环：企业基因预览 -> 拒权�
       },
     }));
   await page.route('**/api/resume', (route) => route.fulfill({ json: { resumes: [confirmedResume] } }));
+  await page.route('**/api/favorites', (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { favorites: [] } });
+    return route.fulfill({ json: { ok: true, favorites: [] } });
+  });
   await page.route('**/api/interview/turn-plan', async (route) => {
     turnPlanCalled = true;
     await route.continue();
@@ -230,6 +234,10 @@ test('历史全真面试报告回看：从服务端列表加载完整 SVG 雷达
       },
     }));
   await page.route('**/api/resume', (route) => route.fulfill({ json: { resumes: [confirmedResume] } }));
+  await page.route('**/api/favorites', (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { favorites: [] } });
+    return route.fulfill({ json: { ok: true, favorites: [] } });
+  });
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`http://127.0.0.1:${webPort}/app#mock`);
@@ -260,6 +268,10 @@ test('面试间二级界面：顶栏进程/考察维度/暂停与跳过/对话�
       },
     }));
   await page.route('**/api/resume', (route) => route.fulfill({ json: { resumes: [confirmedResume] } }));
+  await page.route('**/api/favorites', (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { favorites: [] } });
+    return route.fulfill({ json: { ok: true, favorites: [] } });
+  });
   await page.route('**/api/interview/chat', async (route) => {
     const body = route.request().postDataJSON() || {};
     if (body.timeout) {
@@ -367,6 +379,10 @@ test('Mock 统一入口：队列「开始模拟」落到面试台并预选该岗
       },
     }));
   await page.route('**/api/resume', (route) => route.fulfill({ json: { resumes: [confirmedResume] } }));
+  await page.route('**/api/favorites', (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { favorites: [] } });
+    return route.fulfill({ json: { ok: true, favorites: [] } });
+  });
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`http://127.0.0.1:${webPort}/app#jobs`);
@@ -403,6 +419,212 @@ test('Mock 统一入口：队列「开始模拟」落到面试台并预选该岗
   await page.locator('[data-mock-back-list]').click();
   await expect(page.locator('#mockBox')).toBeVisible();
   await expect(page.locator('#mockSetup')).toBeHidden();
+
+  await expectCleanConsole(diagnostics);
+});
+
+test('ATS 优化后自动加入 AI Mock 待模拟列表，且 AI Mock 列表准确显示每个岗位的用户 ATS 状态', async ({ page, diagnostics }) => {
+  await seedSession(page);
+  await seedMediaMock(page);
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user: { id: 'u-mock-ats', email: 'david@university.edu', displayName: 'David', avatarUrl: null, preferredRegion: 'us' },
+        hasResume: true,
+        onboardingCompleted: true,
+      },
+    }));
+  await page.route('**/api/resume', (route) => route.fulfill({ json: { resumes: [confirmedResume] } }));
+  await page.route('**/api/favorites', (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { favorites: [] } });
+    return route.fulfill({ json: { ok: true, favorites: [] } });
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`http://127.0.0.1:${webPort}/app#jobs`);
+  await settle(page);
+
+  // 1) 在岗位列表对第 2 个岗位（Helio Systems，id=1002）点「ATS 优化 -> 立即优化」，不收藏它
+  const secondCard = page.locator('#rows .job').nth(1);
+  const targetTitle = ((await secondCard.locator('.jt').first().textContent()) || '').trim();
+  await secondCard.locator('[data-ats]').click();
+  await expect(page.locator('#askMask')).toHaveClass(/\bon\b/);
+  await page.click('#askNow');
+  await settle(page);
+
+  // 同时先对第 1 个岗位仅收藏（不跑 ATS），用于对比「ATS 待优化」状态
+  // 先完成第 2 个岗位的 ATS 一键优化（未保存前应自动进入 AI Mock，状态为「ATS 待确认保存」）
+  await expect(page.locator('[data-atsd-go]')).toBeVisible();
+  await page.locator('[data-atsd-go]').click();
+  await expect(page.locator('#atsRunner .cmp')).toBeVisible();
+
+  // 侧栏 AI Mock 气泡已自动变为 1
+  await expect(page.locator('#nbMock')).toHaveText('1');
+
+  // 保存优化并完成同口径重评（mock server 返回 68 -> 84）
+  await page.locator('[data-cvsave]').click();
+  await expect(page.locator('#atsScoreCard')).toBeVisible();
+
+  // 切到岗位页：收藏第 1 个岗位（只进待办不跑 ATS → 「ATS 待优化」），再把第 4 个岗位单独放进 AI Mock（「ATS 未优化」）
+  await page.click('#snav [data-go="jobs"]');
+  await settle(page);
+  const firstCard = page.locator('#rows .job').nth(0);
+  await firstCard.locator('[data-save]').click();
+  await expect(firstCard.locator('[data-save].on')).toBeVisible();
+
+  const fourthCard = page.locator('#rows .job').nth(3);
+  await fourthCard.locator('[data-mock]').click();
+  await expect(page.locator('#askMask')).toHaveClass(/\bon\b/);
+  await page.click('#askLater');
+  await settle(page);
+
+  // 2) 进入 AI Mock 列表，验证 3 个待模拟岗位及其 ATS 状态标签
+  await page.click('#snav [data-go="mock"]');
+  await settle(page);
+  await expect(page.locator('#mockBox')).toBeVisible();
+  await expect(page.locator('#mockList .qit')).toHaveCount(3);
+
+  const optRow = page.locator('#mockList .qit', { hasText: targetTitle });
+  await expect(optRow).toBeVisible();
+  await expect(optRow.locator('.mock-ats-st.is-done')).toContainText('ATS 已优化 · 68→84');
+  await expect(optRow.locator('.pil.wait')).toContainText('待模拟');
+
+  // 校验状态标签与「待模拟」高度一致且紧邻其左侧
+  const geo = await optRow.evaluate((el) => {
+    const ats = el.querySelector('.mock-ats-st')!.getBoundingClientRect();
+    const pil = el.querySelector('.pil')!.getBoundingClientRect();
+    return {
+      atsH: Math.round(ats.height),
+      pilH: Math.round(pil.height),
+      atsRight: Math.round(ats.right),
+      pilLeft: Math.round(pil.left),
+    };
+  });
+  expect(geo.atsH).toBe(geo.pilH);
+  expect(geo.atsRight).toBeLessThanOrEqual(geo.pilLeft);
+
+  // 其余两种 ATS 状态同时展示
+  await expect(page.locator('#mockList .mock-ats-st.is-wait')).toContainText('ATS 待优化');
+  await expect(page.locator('#mockList .mock-ats-st.is-none')).toContainText('ATS 未优化');
+
+  // 3) 点击已 ATS 优化岗位的「开始模拟」直接进 L2 面试台，不再弹 #gdMask
+  await optRow.locator('[data-run="mock"]').click();
+  await settle(page);
+  await expect(page.locator('#gdMask')).not.toHaveClass(/\bon\b/);
+  await expect(page.locator('#mockSetup')).toBeVisible();
+  await expect(page.locator('#mockSetup .ms-target-card')).toContainText(targetTitle.slice(0, 12));
+
+  // 返回列表，点 ATS 已优化状态标签直接跳回 ATS 对照页
+  await page.click('[data-mock-back-list]');
+  await expect(page.locator('#mockBox')).toBeVisible();
+  await optRow.locator('.mock-ats-st.is-done').click();
+  await settle(page);
+  await expect(page.locator('#v-ats')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#atsRunner .cmp')).toBeVisible();
+
+  // 切回 AI Mock 检查 1440px & 390px 零横向溢出
+  await page.click('#snav [data-go="mock"]');
+  await settle(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await settle(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+
+  await expectCleanConsole(diagnostics);
+});
+
+test('跨页面「岗位信息」按钮弹出同款岗位详情，且抽屉内按钮状态随用户使用实时变化', async ({ page, diagnostics }) => {
+  await seedSession(page);
+  await seedMediaMock(page);
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user: { id: 'u-jobinfo', email: 'david@university.edu', displayName: 'David', avatarUrl: null, preferredRegion: 'us' },
+        hasResume: true,
+        onboardingCompleted: true,
+      },
+    }));
+  await page.route('**/api/resume', (route) => route.fulfill({ json: { resumes: [confirmedResume] } }));
+  await page.route('**/api/favorites', (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { favorites: [] } });
+    return route.fulfill({ json: { ok: true, favorites: [] } });
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`http://127.0.0.1:${webPort}/app#ats`);
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await settle(page);
+
+  // 1) ATS 一级页服务端「历史优化记录」行带「岗位信息」按钮 → 点开同款 #jobDlg，ATS 按钮应显示「ATS 已优化 · 68→84」
+  const atsL1Box = await page.locator('#atsBox').boundingBox();
+  const atsL1Head = await page.locator('#v-ats .ats-l1-head').boundingBox();
+  expect(atsL1Box).not.toBeNull();
+  expect(atsL1Head).not.toBeNull();
+
+  const histInfoBtn = page.locator('#atsServerHist .ms-rep-row [data-job-info]').first();
+  await expect(histInfoBtn).toBeVisible();
+  await histInfoBtn.click();
+  await expect(page.locator('#jobMask')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#jobDlg')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('#jobDlg [data-jdats]')).toContainText('ATS 已优化 · 68→84');
+  await expect(page.locator('#jobDlg [data-jdsave]')).toContainText('收藏');
+  await expect(page.locator('#jobDlg [data-jdmock]')).toContainText('AI Mock');
+
+  // 在详情抽屉里直接点「收藏」→ 按钮实时变为「已收藏」，且 AI Mock 按钮同步更新为「AI Mock 待模拟」
+  await page.locator('#jobDlg [data-jdsave]').click();
+  await expect(page.locator('#jobDlg [data-jdsave]')).toContainText('已收藏');
+  await expect(page.locator('#jobDlg [data-jdmock]')).toContainText('AI Mock 待模拟');
+  await page.locator('#jobDlg [data-jdclose]').click();
+  await expect(page.locator('#jobMask')).not.toHaveClass(/\bon\b/);
+
+  // 2) ATS 一级待优化列表、独立诊断工作台、展开历史面板、ATS 左右对比页均带「岗位信息」按钮
+  await expect(page.locator('#atsList .qit [data-job-info]').first()).toBeVisible();
+  await page.locator('#snav [data-go="diag"]').click();
+  await expect(page.locator('#v-diag')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#atsDashL .atsd-ctx [data-job-info]')).toBeVisible();
+  const atsDashBox = await page.locator('#atsDash').boundingBox();
+  expect(atsDashBox).not.toBeNull();
+  await page.locator('[data-atsd-hist]').first().click();
+  await expect(page.locator('#atsHistoryList [data-job-info]').first()).toBeVisible();
+  await page.locator('#atsHistoryList [data-ats-hist]').first().click();
+  await expect(page.locator('#v-ats')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#atsRunner [data-job-info]').first()).toBeVisible();
+
+  // 3) AI Mock 一级列表与二级面试准备台均带「岗位信息」按钮且可弹出详情，同时与 ATS 页面内容尺寸严格一致
+  await page.locator('#snav [data-go="mock"]').click();
+  await settle(page);
+  const mockL1Box = await page.locator('#mockBox').boundingBox();
+  const mockL1Head = await page.locator('#v-mock .mock-l1-head').boundingBox();
+  expect(mockL1Box).not.toBeNull();
+  expect(mockL1Head).not.toBeNull();
+  expect(Math.round(mockL1Box!.width)).toBe(Math.round(atsL1Box!.width));
+  expect(Math.round(mockL1Box!.x)).toBe(Math.round(atsL1Box!.x));
+  expect(Math.round(mockL1Head!.width)).toBe(Math.round(atsL1Head!.width));
+  expect(Math.round(mockL1Head!.x)).toBe(Math.round(atsL1Head!.x));
+
+  const mockInfoBtn = page.locator('#mockList .qit [data-job-info]').first();
+  await expect(mockInfoBtn).toBeVisible();
+  await mockInfoBtn.click();
+  await expect(page.locator('#jobMask')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#jobDlg')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('#jobDlg [data-jdsave]')).toContainText('已收藏');
+  await expect(page.locator('#jobDlg [data-jdmock]')).toContainText('AI Mock 待模拟');
+  await page.locator('#jobDlg [data-jdclose]').click();
+
+  // 进入 AI Mock 二级面试准备台：目标岗位卡也有「岗位信息」按钮，且宽度与诊断工作台一致
+  await page.locator('#mockList [data-run="mock"]').first().click();
+  await settle(page);
+  await expect(page.locator('#mockSetup .ms-target-card [data-job-info]')).toBeVisible();
+  const mockL2Head = await page.locator('#mockL2Head').boundingBox();
+  const mockSetupBox = await page.locator('#mockSetup').boundingBox();
+  expect(mockL2Head).not.toBeNull();
+  expect(mockSetupBox).not.toBeNull();
+  expect(Math.round(mockL2Head!.width)).toBe(Math.round(atsL1Head!.width));
+  expect(Math.round(mockL2Head!.x)).toBe(Math.round(atsL1Head!.x));
+  expect(Math.round(mockSetupBox!.width)).toBe(Math.round(atsDashBox!.width));
+  expect(Math.round(mockSetupBox!.x)).toBe(Math.round(atsDashBox!.x));
 
   await expectCleanConsole(diagnostics);
 });

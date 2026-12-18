@@ -32,6 +32,7 @@
   var PAGE_SIZE = 40;
   var authConfigPromise = null;
   var refreshSessionPromise = null;
+  var lastRefreshRejected = false;
 
   // One-time guard: a failed boot must be retryable without injecting app.js
   // twice (which would duplicate every listener bound inside its IIFE).
@@ -279,8 +280,10 @@
   function refreshSession() {
     if (refreshSessionPromise) return refreshSessionPromise;
     var session = readSession();
+    lastRefreshRejected = false;
     if (!session || !session.refresh_token) {
       if (session && isSessionExpiring(session)) {
+        lastRefreshRejected = true;
         removeSession();
         emit('lxr:auth', { signedIn: false });
       }
@@ -309,17 +312,23 @@
             if (res.ok && res.data && res.data.access_token) {
               var nextSession = Object.assign({}, session, res.data);
               writeSession(nextSession);
+              lastRefreshRejected = false;
               emit('lxr:auth', { signedIn: true, refreshed: true });
               return nextSession.access_token;
             }
-            removeSession();
-            emit('lxr:auth', { signedIn: false });
+            // 仅在认证服务明确拒绝 refresh_token（400/401）时才清会话；
+            // 5xx / 代理超时等瞬时故障保留本地会话，防止刷新页面误掉登录。
+            if (res.status === 400 || res.status === 401) {
+              lastRefreshRejected = true;
+              removeSession();
+              emit('lxr:auth', { signedIn: false });
+            }
             return null;
           });
       })
       .catch(function () {
-        removeSession();
-        emit('lxr:auth', { signedIn: false });
+        // 网络抖动 / 代理暂不可达：保留本地 session，不强制登出。
+        lastRefreshRejected = false;
         return null;
       })
       .then(
@@ -405,13 +414,23 @@
       return fetch(apiUrl(path), fetchOpts).then(function (response) {
         if (response.status === 401) {
           var current = readSession();
+          // 并发请求中如果别的请求刚刷新完 token，直接拿最新 token 重试，避免重复消耗 refresh_token。
+          if (!retried && accessToken && current && current.access_token && current.access_token !== accessToken) {
+            return sendWithToken(current.access_token, true);
+          }
           if (!retried && current && current.refresh_token) {
             return refreshSession().then(function (nextToken) {
               if (nextToken) return sendWithToken(nextToken, true);
-              return handleAuthExpired(optionalAuth);
+              if (!lastRefreshRejected && readSession()) {
+                var transientErr = new Error('认证服务暂时不可达，请稍后重试');
+                transientErr.status = 503;
+                transientErr.transient = true;
+                throw transientErr;
+              }
+              return handleAuthExpired(optionalAuth, Boolean(accessToken));
             });
           }
-          return handleAuthExpired(optionalAuth);
+          return handleAuthExpired(optionalAuth, Boolean(accessToken));
         }
         if (!response.ok) {
           return response.json().catch(function () {
@@ -436,9 +455,16 @@
 
   /* 401 的统一出口：清会话 → 通知页面（就地登录框）或直接跳登录页。
      `optionalAuth` 的请求只抛「未登录」，不跳转（见 api() / SSE 的用法）。 */
-  function handleAuthExpired(optionalAuth) {
+  function handleAuthExpired(optionalAuth, sentToken) {
+    // 访客未携带 token 访问 optionalAuth 接口（如 /api/jobs/stats）：不要清会话或覆盖状态。
+    if (optionalAuth && !sentToken) {
+      var guestErr = new Error('未登录');
+      guestErr.status = 401;
+      guestErr.unauthenticated = true;
+      throw guestErr;
+    }
     var hadSession = Boolean(readSession());
-    if (hadSession) {
+    if (hadSession && sentToken) {
       removeSession();
       clearUserState();
     }
@@ -956,6 +982,15 @@
     return api('/api/ai/optimize', {
       method: 'PATCH',
       body: JSON.stringify({ optimizationId: optimizationId, resumeData: resumeData, changeItems: changeItems }),
+    }).then(function (response) {
+      return response.json();
+    });
+  }
+
+  function deleteOptimization(optimizationId) {
+    return api('/api/ai/optimize', {
+      method: 'DELETE',
+      body: JSON.stringify({ optimizationId: Number(optimizationId) }),
     }).then(function (response) {
       return response.json();
     });
@@ -2060,29 +2095,51 @@
     document.body.appendChild(script);
   }
 
-  function loadAuthMe() {
-    var headers = new Headers();
-    var accessToken = token();
-    if (accessToken) headers.set('Authorization', 'Bearer ' + accessToken);
-    return fetch(apiUrl('/api/auth/me'), {
-      headers: headers,
-      credentials: 'same-origin',
-      cache: 'no-store',
-    })
-      .then(function (response) {
-        if (!response.ok) return null;
-        return response.json().catch(function () {
+  function provisionalAuthMeFromSession(session) {
+    var u = session && session.user ? session.user : null;
+    if (!u || !u.id) return null;
+    var meta = u.user_metadata || {};
+    var name = meta.username || meta.full_name || (u.email ? String(u.email).split('@')[0] : null);
+    return {
+      authenticated: true,
+      provisional: true,
+      user: {
+        id: u.id,
+        email: u.email || null,
+        displayName: name || null,
+        avatarUrl: meta.avatar_url || null,
+        preferredRegion: null,
+      },
+      hasResume: Array.isArray(window.LXR && window.LXR.resumeItems) && window.LXR.resumeItems.length > 0,
+      onboardingCompleted: true,
+    };
+  }
+
+  function loadAuthMe(explicitToken) {
+    var getToken = explicitToken !== undefined ? Promise.resolve(explicitToken) : prepareAccessToken();
+    return getToken.then(function (accessToken) {
+      var headers = new Headers();
+      if (accessToken) headers.set('Authorization', 'Bearer ' + accessToken);
+      return fetch(apiUrl('/api/auth/me'), {
+        headers: headers,
+        credentials: 'same-origin',
+        cache: 'no-store',
+      })
+        .then(function (response) {
+          if (!response.ok) return null;
+          return response.json().catch(function () {
+            return null;
+          });
+        })
+        .then(function (data) {
+          if (!data || typeof data.authenticated !== 'boolean') return null;
+          window.LXR.authMe = data;
+          return data;
+        })
+        .catch(function () {
           return null;
         });
-      })
-      .then(function (data) {
-        if (!data || typeof data.authenticated !== 'boolean') return null;
-        window.LXR.authMe = data;
-        return data;
-      })
-      .catch(function () {
-        return null;
-      });
+    });
   }
 
   function postAuthJson(path, body) {
@@ -2210,28 +2267,75 @@
     var jobs = startJobsFetch(hadWarm);
 
     var rest;
-    if (isExplicitlyLoggedOut() && !readSession()) {
+    var existingSession = readSession();
+    if (isExplicitlyLoggedOut() && !existingSession) {
       window.LXR.authMe = { authenticated: false, user: null, hasResume: false, onboardingCompleted: false };
       clearUserSlicesAsGuest();
       rest = Promise.resolve([]);
-    } else {
-      rest = loadAuthMe().then(function (me) {
-        if (me && me.authenticated === true) {
-          return Promise.all([loadFavorites(), loadProfile(), loadCredits(), loadResumes()]);
+    } else if (existingSession && existingSession.access_token) {
+      // 有本地会话时先用单飞锁准备有效 token，再让 auth/me 与用户数据/统计并行拉取，
+      // 消除串行 RTT 瀑布与 loadJobStats 抢跑 401 竞态。
+      rest = prepareAccessToken().then(function (activeToken) {
+        if (!activeToken) {
+          if (lastRefreshRejected) {
+            removeSession();
+            clearUserState();
+            window.LXR.authMe = { authenticated: false, user: null, hasResume: false, onboardingCompleted: false };
+            clearUserSlicesAsGuest();
+            emit('lxr:auth', { signedIn: false });
+            return [];
+          }
+          // 刷新因瞬时网络/5xx 暂不可用：保留本地 session，不踢出登录。
+          var fallbackMe = provisionalAuthMeFromSession(readSession());
+          if (fallbackMe) window.LXR.authMe = fallbackMe;
+          return [];
         }
-        var staleSession = readSession();
-        if (me && me.authenticated === false && staleSession && staleSession.refresh_token) {
-          return refreshSession().then(function (nextToken) {
-            if (!nextToken) {
-              removeSession();
-              clearUserState();
-              clearUserSlicesAsGuest();
-              emit('lxr:auth', { signedIn: false });
-              return [];
+        var mePromise = loadAuthMe(activeToken);
+        var slicesPromise = Promise.all([
+          loadFavorites(),
+          loadProfile(),
+          loadCredits(),
+          loadResumes(),
+          loadJobStats(),
+        ]);
+        return mePromise.then(function (me) {
+          if (me && me.authenticated === true) {
+            return slicesPromise;
+          }
+          if (me === null) {
+            // /api/auth/me 返回 503/502/超时：上游抖动不删 session，保住登录态。
+            var curSess = readSession();
+            if (curSess && !window.LXR.authMe) {
+              window.LXR.authMe = provisionalAuthMeFromSession(curSess);
             }
-            return loadAuthMe().then(function (refreshedMe) {
-              if (refreshedMe && refreshedMe.authenticated === true) {
-                return Promise.all([loadFavorites(), loadProfile(), loadCredits(), loadResumes()]);
+            return slicesPromise;
+          }
+          // 服务端明确返回 authenticated: false → 再试一次刷新（处理服务端撤销或时钟偏差）
+          var staleSession = readSession();
+          if (staleSession && staleSession.refresh_token) {
+            return refreshSession().then(function (nextToken) {
+              if (nextToken) {
+                return loadAuthMe(nextToken).then(function (refreshedMe) {
+                  if (refreshedMe && refreshedMe.authenticated === true) {
+                    return Promise.all([loadFavorites(), loadProfile(), loadCredits(), loadResumes(), loadJobStats(true)]);
+                  }
+                  if (refreshedMe === null) {
+                    var keepSess = readSession();
+                    if (keepSess) window.LXR.authMe = provisionalAuthMeFromSession(keepSess);
+                    return [];
+                  }
+                  removeSession();
+                  clearUserState();
+                  window.LXR.authMe = { authenticated: false, user: null, hasResume: false, onboardingCompleted: false };
+                  clearUserSlicesAsGuest();
+                  emit('lxr:auth', { signedIn: false });
+                  return [];
+                });
+              }
+              if (!lastRefreshRejected && readSession()) {
+                var keepSess2 = readSession();
+                if (keepSess2) window.LXR.authMe = provisionalAuthMeFromSession(keepSess2);
+                return [];
               }
               removeSession();
               clearUserState();
@@ -2240,12 +2344,20 @@
               emit('lxr:auth', { signedIn: false });
               return [];
             });
-          });
-        }
-        if (staleSession) {
-          removeSession();
-          clearUserState();
-          emit('lxr:auth', { signedIn: false });
+          }
+          if (staleSession) {
+            removeSession();
+            clearUserState();
+            emit('lxr:auth', { signedIn: false });
+          }
+          clearUserSlicesAsGuest();
+          return [];
+        });
+      });
+    } else {
+      rest = loadAuthMe(null).then(function (me) {
+        if (me && me.authenticated === true) {
+          return Promise.all([loadFavorites(), loadProfile(), loadCredits(), loadResumes(), loadJobStats()]);
         }
         if (!me || typeof me.authenticated !== 'boolean') {
           window.LXR.authMe = { authenticated: false, user: null, hasResume: false, onboardingCompleted: false };
@@ -2334,6 +2446,7 @@
     searchJobJd: searchJobJd,
     scoreOptimization: scoreOptimization,
     saveOptimization: saveOptimization,
+    deleteOptimization: deleteOptimization,
     optimizeHistory: optimizeHistory,
     readSse: readSse,
     interviewChat: interviewChat,
@@ -2408,10 +2521,8 @@
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () {
       boot(initialWarm);
-      loadJobStats();
     });
   } else {
     boot(initialWarm);
-    loadJobStats();
   }
 })();

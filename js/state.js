@@ -2,12 +2,14 @@
 
 export const K_ATS = 'lrx_app_ats';
 export const K_MOCK = 'lrx_app_mock';
+export const K_MOCK_DISMISSED = 'lrx_app_mock_dismissed';
 export const K_SAVED = 'lrx_app_saved';
 export const K_OPT = 'lrx_app_opt';
 export const K_SET = 'lrx_app_set';
 export const K_MATCH_CARDS = 'lrx_app_matchcards';
 export const K_REAL_ATS = 'lrx_app_atsreal';
 export const K_OFF = 'lrx_app_off';
+export const K_OFF_IDS = 'lrx_app_off_ids';
 export const K_FILTER = 'lrx_app_filters';
 export const K_ME = 'lrx_app_me';
 export const K_RES = 'lrx_app_res';
@@ -50,7 +52,7 @@ export const DIMS = [
   { st: 'dir', hash: 'direction', param: 'directions', voc: 'dir', chip: '方向', title: '方向', en: 'TRACK', multi: true, server: true, hidden: true,
     hint: '方向由服务端按 JD 关键词归类，约一半岗位落入兜底值，分类尚在校准' },
   { st: 'sponsor', hash: 'sponsor', param: 'sponsorship', voc: 'sponsor', chip: 'Sponsor', title: 'Sponsor', en: 'SPONSORSHIP', multi: false, server: true,
-    hint: '支持含官方历史背书（USCIS H-1B / UK 持牌雇主）；岗位明确拒绝则一票否决' },
+    hint: '「支持 SPONSOR」为岗位明示支持；「模糊支持」含岗位明示及企业官方历史赞助记录（USCIS H-1B / UK 持牌雇主）' },
   { st: 'mode', hash: 'mode', param: 'modes', voc: 'mode', chip: '方式', title: '工作方式', en: 'WORK MODEL', multi: true, server: true,
     hint: '服务端把「未标注」当作没有该字段，不列为筛选项' },
   { st: 'band', hash: 'band', param: 'bands', voc: 'band', chip: '经验', title: '经验要求', en: 'EXPERIENCE', multi: true, server: true, dock: true,
@@ -78,15 +80,25 @@ export const LABEL = {
   mode: { remote: '远程 (Remote)', hybrid: '混合办公 (Hybrid)', onsite: '线下办公 (On-site)', unknown: '未标注' },
   band: { '0-1': '0–1 年', '2': '2 年', '3-4': '3–4 年', '5-7': '5–7 年', '8+': '8 年以上', unknown: '未标注' },
   func: {
-    engineering: '软件工程', data: '数据与 AI', product_design: '产品与设计', marketing: '市场与增长', sales: '销售与客户成功',
-    operations: '运营与供应链', finance: '金融与财务', healthcare: '医疗健康', education: '教育', legal: '法务与合规',
-    hr: '人力资源', trades: '技术工种', admin: '行政与客服',
+    engineering: '软件与工程研发',
+    data: '数据科学与 AI',
+    product_design: '产品管理与设计',
+    finance: '金融与财务会计',
+    marketing: '市场营销与品牌',
+    sales: '商务拓展与销售',
+    operations: '业务运营与供应链',
+    legal: '法务与合规管理',
+    hr: '人力资源与招聘',
+    healthcare: '医疗与临床健康',
+    education: '教育与学术教研',
+    admin: '行政与客户支持',
+    trades: '制造技师与运维',
   },
   sponsor: {
-    supported: '支持 Sponsor（含历史）',
-    explicit: '仅岗位明示支持',
+    explicit: '支持 SPONSOR',
+    supported: '模糊支持',
     exclude_no: '隐藏不支持',
-    yes: '明示支持',
+    yes: '支持 SPONSOR',
     no: '不支持',
     unknown: 'Sponsor 未知',
   },
@@ -165,6 +177,10 @@ export const hooks = {
   renderAtsWorkspace: () => {},
   renderAtsDiag: () => {},
   renderAtsRunner: () => {},
+  atsHistoryItems: () => [],
+  mockHistoryItems: () => [],
+  ensureAtsHistory: () => {},
+  refreshJobDialog: () => {},
   startCustomOpt: () => false,
   openHistoryOpt: () => {},
   renderMockEntry: () => {},
@@ -200,10 +216,12 @@ export const state = {
   vocabLoading: false,
   fl: { skills: {} },
   que: { ats: lsGet(K_ATS, []), mock: lsGet(K_MOCK, []) },
+  mockDismissed: new Set((lsGet(K_MOCK_DISMISSED, []) || []).filter((k) => typeof k === 'string' && k)),
   saved: new Set(lsGet(K_SAVED, [])),
   opt: new Set(lsGet(K_OPT, [])),
   realAts: lsGet(K_REAL_ATS, null) || {},
   offJobs: new Set((lsGet(K_OFF, []) || []).filter((k) => typeof k === 'string' && k)),
+  offJobIds: new Set((lsGet(K_OFF_IDS, []) || []).map((v) => Number(v)).filter((n) => Number.isFinite(n) && n > 0)),
   matchCards: lsGet(K_MATCH_CARDS, {}) || {},
   bridgeApplied: { favorites: false, credits: false, resumes: false, profile: false },
   pts: null,
@@ -493,9 +511,11 @@ export function isGuestSession() {
 
 export function resetUserRuntimeState() {
   state.que = { ats: [], mock: [] };
+  state.mockDismissed.clear();
   state.saved.clear();
   state.opt.clear();
   state.realAts = {};
+  state.offJobIds.clear();
   state.matchCards = {};
   state.bridgeApplied = { favorites: false, credits: false, resumes: false, profile: false };
   state.pts = null;
@@ -531,6 +551,62 @@ export function guestShuffle(list) {
   };
   arr.sort((a, b) => hash(a.id || a.c + a.title) - hash(b.id || b.c + b.title));
   return arr;
+}
+
+export const EXP_BAND_ORDER = ['0-1', '2', '3-4', '5-7', '8+'];
+const EXP_START = [0, 2, 3, 5, 8];
+const EXP_END = [1, 2, 4, 7, null];
+
+export function isContiguousBands(bands) {
+  const arr = Array.isArray(bands) ? bands : state.S.band;
+  const idxs = [];
+  for (let i = 0; i < arr.length; i++) {
+    const idx = EXP_BAND_ORDER.indexOf(arr[i]);
+    if (idx > -1 && idxs.indexOf(idx) < 0) idxs.push(idx);
+  }
+  if (idxs.length <= 1) return true;
+  idxs.sort((a, b) => a - b);
+  return idxs[idxs.length - 1] - idxs[0] + 1 === idxs.length;
+}
+
+export function expRangeFromBands(bands) {
+  const arr = Array.isArray(bands) ? bands : state.S.band;
+  const idxs = [];
+  for (let i = 0; i < arr.length; i++) {
+    const idx = EXP_BAND_ORDER.indexOf(arr[i]);
+    if (idx > -1 && idxs.indexOf(idx) < 0) idxs.push(idx);
+  }
+  if (!idxs.length || idxs.length >= EXP_BAND_ORDER.length) return { lo: 0, hi: EXP_BAND_ORDER.length };
+  idxs.sort((a, b) => a - b);
+  return { lo: idxs[0], hi: idxs[idxs.length - 1] + 1 };
+}
+
+export function bandsFromExpRange(lo, hi) {
+  const max = EXP_BAND_ORDER.length;
+  const a = Math.max(0, Math.min(max - 1, Math.round(Number(lo) || 0)));
+  const b = Math.max(a + 1, Math.min(max, Math.round(Number(hi) || max)));
+  if (a <= 0 && b >= max) return [];
+  return EXP_BAND_ORDER.slice(a, b);
+}
+
+export function expRangeText(bands) {
+  const arr = Array.isArray(bands) ? bands : state.S.band;
+  const idxs = [];
+  for (let i = 0; i < arr.length; i++) {
+    const idx = EXP_BAND_ORDER.indexOf(arr[i]);
+    if (idx > -1 && idxs.indexOf(idx) < 0) idxs.push(idx);
+  }
+  if (!idxs.length || idxs.length >= EXP_BAND_ORDER.length) return '不限';
+  idxs.sort((a, b) => a - b);
+  if (idxs[idxs.length - 1] - idxs[0] + 1 !== idxs.length) {
+    return idxs.map((i) => LABEL.band[EXP_BAND_ORDER[i]] || EXP_BAND_ORDER[i]).join(' / ');
+  }
+  const lo = idxs[0];
+  const hi = idxs[idxs.length - 1] + 1;
+  if (hi >= EXP_BAND_ORDER.length) return EXP_START[lo] + ' 年以上';
+  const s = EXP_START[lo];
+  const e = EXP_END[hi - 1];
+  return s === e ? (s + ' 年') : (s + '–' + e + ' 年');
 }
 
 export function payRangeText() {
@@ -653,10 +729,12 @@ export function saveRes() {
 }
 
 export function resFolderName(id) {
+  if (id === ':ats') return 'ATS 优化';
+  if (!id) return '原始简历';
   for (let i = 0; i < state.resData.folders.length; i++) {
     if (state.resData.folders[i].id === id) return state.resData.folders[i].name;
   }
-  return '未分类';
+  return '原始简历';
 }
 
 export function realResumeId() {

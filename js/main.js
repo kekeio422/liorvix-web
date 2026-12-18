@@ -1,12 +1,12 @@
 // Native ES Module entrypoint: wires cross-module hooks, binds UI events, syncs bridge & storage, and boots workspace.
 import {
-  state, hooks, K_ATS, K_MOCK, K_SAVED, K_OPT, K_OFF, K_RES, K_RES_CUR,
+  state, hooks, K_ATS, K_MOCK, K_MOCK_DISMISSED, K_SAVED, K_OPT, K_REAL_ATS, K_OFF, K_OFF_IDS, K_RES, K_RES_CUR,
   lsGet, lsSet, setJobs, replaceSet, loadVocab, buildDims, applyBridgeFavorites,
   applyCredits, applyBridgeResumes, resetList, loadFilters, hasServerFilterSelection,
   isGuestSession, guestShuffle, resetUserRuntimeState,
 } from './state.js';
 import { $, go, toast, renderPoints, initTheme, initSidebar, initSet, LAST_VIEW_KEY } from './ui.js';
-import { paintBadges, renderQueue, toggleSaved, isDone } from './queue.js';
+import { paintBadges, renderQueue, toggleSaved, isDone, enqueueAtsOptimizedToMock } from './queue.js';
 import { openAsk, startMockJob } from './queue-modals.js';
 import {
   initAuthModal, openAuthModal, savePendingAction, resumePendingAction,
@@ -21,11 +21,12 @@ import { renderJobs, scheduleSkeleton, clearSkeleton } from './jobs.js';
 import { initFilterDock } from './filter-dock.js';
 import { startOpt, openRunner } from './ats.js';
 import { startCustomOpt, openHistoryOpt, refreshAtsCompareView } from './ats.js';
-import { bindAtsWorkspaceInputs } from './ats-workspace.js';
-import { renderAtsView } from './ats-dashboard.js';
+import { bindAtsWorkspaceInputs, getAtsHistoryState, refreshAtsHistory } from './ats-workspace.js';
+import { renderAtsView, bindDiagSelectEvents } from './ats-dashboard.js';
 import { bindAtsEmpty } from './ats-empty.js';
 import { renderMockRunner, startConfiguredMock, openHistoryInterview, closeRealInterview } from './mock.js';
-import { ensureMockSetupLoaded, bindMockSetupInputs, stopPreflightMedia, selectMockJob } from './mock-setup.js';
+import { ensureMockSetupLoaded, bindMockSetupInputs, stopPreflightMedia, selectMockJob, getMockHistoryItems } from './mock-setup.js';
+import { refreshJobDialogActions } from './detail.js';
 import { renderRes } from './resume.js';
 import {
   meData, applyBridgeProfile, paintMe, syncMeCard, saveParsedProfile, applyResumeFilters, initMe,
@@ -62,6 +63,14 @@ hooks.startOpt = startOpt;
 hooks.openRunner = openRunner;
 hooks.renderAtsWorkspace = renderAtsView;
 hooks.renderAtsDiag = renderAtsView;
+hooks.atsHistoryItems = () => getAtsHistoryState().items;
+hooks.mockHistoryItems = () => getMockHistoryItems();
+hooks.refreshJobDialog = refreshJobDialogActions;
+hooks.ensureAtsHistory = () => {
+  if (isGuestSession()) return;
+  const hist = getAtsHistoryState();
+  if (!hist.loaded && !hist.loading) refreshAtsHistory();
+};
 hooks.startCustomOpt = startCustomOpt;
 hooks.openHistoryOpt = openHistoryOpt;
 hooks.renderAtsRunner = refreshAtsCompareView;
@@ -83,6 +92,7 @@ initEvents();
 initSelects();
 initFilterDock();
 bindAtsWorkspaceInputs();
+bindDiagSelectEvents();
 bindAtsEmpty();
 bindMockSetupInputs();
 window.addEventListener('beforeunload', () => { stopPreflightMedia(); closeRealInterview(); });
@@ -149,7 +159,7 @@ function shouldAutoResume() {
 }
 
 function stampOf() {
-  return [K_ATS, K_MOCK, K_SAVED, K_OPT, K_OFF, K_RES, K_RES_CUR]
+  return [K_ATS, K_MOCK, K_MOCK_DISMISSED, K_SAVED, K_OPT, K_REAL_ATS, K_OFF, K_OFF_IDS, K_RES, K_RES_CUR]
     .map((k) => localStorage.getItem(k) || '')
     .join('\u00a6');
 }
@@ -217,13 +227,25 @@ function refreshBridgeState(mode) {
   } else if (state.serverFilterPending === 0 && shouldPaintJobs) {
     renderJobs();
   }
+  if (jobsArrived && !isGuestSession() && (state.que.ats || []).length) {
+    let syncedFromAts = false;
+    (state.que.ats || []).forEach((it) => {
+      if (it && it.s === 'done' && it.k) {
+        if (enqueueAtsOptimizedToMock(it.k, it.meta || (it.jobId ? { id: it.jobId } : null), { respectDismissed: true })) {
+          syncedFromAts = true;
+        }
+      }
+    });
+    if (syncedFromAts && state.view === 'mock') renderQueue('mock');
+  }
   paintBadges();
   syncMeCard();
   if (state.view === 'pts') renderPoints();
   else if (state.view === 'me') paintMe();
+  else if (state.view === 'diag') { hooks.ensureAtsHistory(); renderAtsView(); }
   else if (state.view === 'ats') { renderQueue('ats'); renderAtsView(); }
-  else if (state.view === 'mock') { renderQueue('mock'); ensureMockSetupLoaded(); }
-  else if (state.view === 'resume') renderRes();
+  else if (state.view === 'mock') { hooks.ensureAtsHistory(); renderQueue('mock'); ensureMockSetupLoaded(); }
+  else if (state.view === 'resume') { hooks.ensureAtsHistory(); renderRes(); }
   if (lxr.authMe && lxr.authMe.authenticated === false && PROTECTED_VIEWS.has(state.view)) {
     const blockedView = state.view;
     go('jobs');
@@ -269,6 +291,13 @@ function scheduleBridgeRefresh(mode) {
   lsSet(ty === 'ats' ? K_ATS : K_MOCK, state.que[ty]);
 });
 
+// 将本地已做过 ATS 优化的站内岗位自动同步到 AI Mock 待模拟列表（尊重用户手动移除记录）。
+(state.que.ats || []).forEach((it) => {
+  if (it && it.s === 'done' && it.k) {
+    enqueueAtsOptimizedToMock(it.k, it.meta || (it.jobId ? { id: it.jobId } : null), { respectDismissed: true });
+  }
+});
+
 const hashLink = parseJobsHash();
 if (hashLink) applyHashFilters(hashLink);
 else loadFilters();
@@ -292,14 +321,25 @@ else {
 
 state.booted = true;
 refreshBridgeState('init');
-loadVocab();
+// 词表接口（filters / facets / configs）仅筛选抽屉与已选筛选需要；无筛选时延后至空闲加载，
+// 避免页面刷新瞬间与首屏岗位/鉴权请求争抢连接造成卡顿。
+if (hasServerFilterSelection()) {
+  loadVocab();
+} else if (typeof window.requestIdleCallback === 'function') {
+  window.requestIdleCallback(() => { loadVocab(); }, { timeout: 1200 });
+} else {
+  setTimeout(() => { loadVocab(); }, 900);
+}
 
 function syncStore() {
   state.que.ats = lsGet(K_ATS, []);
   state.que.mock = lsGet(K_MOCK, []);
+  replaceSet(state.mockDismissed, lsGet(K_MOCK_DISMISSED, []));
   replaceSet(state.saved, lsGet(K_SAVED, []));
   replaceSet(state.opt, lsGet(K_OPT, []));
+  state.realAts = lsGet(K_REAL_ATS, null) || {};
   replaceSet(state.offJobs, lsGet(K_OFF, []));
+  replaceSet(state.offJobIds, (lsGet(K_OFF_IDS, []) || []).map((v) => Number(v)).filter((n) => Number.isFinite(n) && n > 0));
   state.resData = lsGet(K_RES, state.resData);
   state.resCur = lsGet(K_RES_CUR, state.resCur);
 }
@@ -311,9 +351,10 @@ function syncAndPaint(force) {
   syncStore();
   paintBadges();
   if (state.view === 'jobs') renderJobs();
+  else if (state.view === 'diag') renderAtsView();
   else if (state.view === 'ats') renderQueue('ats');
   else if (state.view === 'mock') renderQueue('mock');
-  else if (state.view === 'resume') renderRes();
+  else if (state.view === 'resume') { hooks.ensureAtsHistory(); renderRes(); }
   else if (state.view === 'pts') renderPoints();
 }
 
@@ -328,8 +369,8 @@ window.addEventListener('storage', (ev) => {
     location.reload();
     return;
   }
-  if (ev.key !== K_ATS && ev.key !== K_MOCK && ev.key !== K_SAVED && ev.key !== K_OPT
-    && ev.key !== K_OFF && ev.key !== K_RES && ev.key !== K_RES_CUR) return;
+  if (ev.key !== K_ATS && ev.key !== K_MOCK && ev.key !== K_MOCK_DISMISSED && ev.key !== K_SAVED && ev.key !== K_OPT
+    && ev.key !== K_REAL_ATS && ev.key !== K_OFF && ev.key !== K_OFF_IDS && ev.key !== K_RES && ev.key !== K_RES_CUR) return;
   syncAndPaint(true);
 });
 window.addEventListener('focus', () => syncAndPaint(false));

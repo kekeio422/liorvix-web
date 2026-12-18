@@ -3,7 +3,7 @@ import {
   state, hooks, DIMS, DIM_BY_ST,
   setJobs, dimText, selectedOf,
   buildDims, resetList, normalizeSelection, relaxAutoFilters,
-  visibleTotal, payRangeText,
+  visibleTotal, payRangeText, expRangeText, isContiguousBands,
 } from './state.js';
 import { $, key, esc, toast, syncSearchUI } from './ui.js';
 import { inQueue, isSaved, isOpt } from './queue.js';
@@ -71,6 +71,12 @@ export function activeFilters() {
   const S = state.S;
   const out = [];
   DIMS.forEach((d) => {
+    if (d.st === 'band') {
+      if (S.band.length && isContiguousBands(S.band)) {
+        out.push({ f: 'bandRange', v: '1', g: d.chip, t: expRangeText() });
+        return;
+      }
+    }
     selectedOf(d).forEach((v) => {
       out.push({ f: d.st, v, g: d.chip, t: dimText(d, v) });
     });
@@ -90,6 +96,10 @@ export function renderAutoBar() {
   $('#autoTxt').textContent = '已按简历预填，可修改/清除 · 命中 ' + n + ' 个岗位';
   const parts = [];
   DIMS.forEach((d) => {
+    if (d.st === 'band' && S.band.length && isContiguousBands(S.band)) {
+      parts.push(expRangeText());
+      return;
+    }
     selectedOf(d).forEach((v) => { parts.push(dimText(d, v)); });
   });
   if (S.payMin || S.payMax) parts.push(payRangeText());
@@ -148,6 +158,11 @@ export function toggleFilter(field, raw) {
   if (field === 'loose') {
     S.loose = !S.loose;
     hooks.renderJobs();
+  } else if (field === 'bandRange') {
+    S.band = [];
+    S.page = 1;
+    renderFilterBar();
+    applyServerFilters();
   } else if (field === 'payRange') {
     S.payMin = 0; S.payMax = 0;
     hooks.renderJobs();
@@ -164,9 +179,13 @@ export function toggleFilter(field, raw) {
       S[field] = (S[field] === raw) ? '' : raw;
     }
     if (field === 'continent' && S.continent.length) S.country = [];
-    if (field === 'country' && S.country.length) {
-      S.continent = [];
-      S.state = S.state.filter((v) => String(v).indexOf(S.country[0] + ':') === 0);
+    if (field === 'country') {
+      if (S.country.length) S.continent = [];
+      if (S.country.length === 1) {
+        S.state = S.state.filter((v) => String(v).indexOf(S.country[0] + ':') === 0);
+      } else {
+        S.state = [];
+      }
     }
     if (field === 'state') S.countryLoose = false;
     if (field === 'sponsor') syncVisaUI();

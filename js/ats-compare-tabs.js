@@ -334,10 +334,15 @@ export function historyTabHTML() {
       : '';
     const date = item.updated_at || item.created_at;
     const dt = date ? new Date(date).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' }) : '';
-    return '<button type="button" class="ah-item" data-ats-hist="' + esc(item.id) + '">'
+    const jobInfo = Number(item.job_id) > 0
+      ? '<button type="button" class="ah-info jinfo-btn" data-job-info="' + esc(String(item.job_id)) + '">岗位信息</button>'
+      : '';
+    return '<div class="ah-row">'
+      + '<button type="button" class="ah-item" data-ats-hist="' + esc(item.id) + '">'
       + '<div class="ah-main"><b>' + esc(item.target_position || '未命名岗位') + '</b>'
       + '<span>' + esc(item.target_company || '自定义 JD') + (dt ? ' · ' + esc(dt) : '') + '</span></div>'
-      + scoreBadge + '<span class="ah-go">查看对照</span></button>';
+      + scoreBadge + '<span class="ah-go">查看对照</span></button>'
+      + jobInfo + '</div>';
   }).join('');
   const more = hs.hasMore
     ? '<div class="ah-more"><button type="button" class="btn-ghost" data-ats-hist-more'

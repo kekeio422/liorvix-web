@@ -54,10 +54,9 @@ function seedSession(page: any) {
 async function openDashboard(page: any) {
   await page.route('**/api/resume', (route: any) =>
     route.fulfill({ json: { resumes: [confirmedResume] } }));
-  await page.goto('/app#ats');
+  await page.goto('/app#diag');
   await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
-  await expect(page.locator('#atsBox')).toBeVisible();
-  await page.locator('#atsOpenDash').click();
+  await expect(page.locator('#v-diag')).toHaveClass(/\bon\b/);
   await expect(page.locator('.atsd-ring-v b')).toHaveText('68');
 }
 
@@ -82,11 +81,14 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
   await openDashboard(page);
   await settle(page);
 
-  // 1) 页面头：真实剩余积分、两个动作
-  await expect(page.locator('#atsBalTxt')).toHaveText('剩余积分 180');
-  await expect(page.locator('#atsEngineBadge')).toHaveText('ATS 引擎：Liorvix ATS v1.0');
+  // 1) 独立诊断工作台：侧边栏位于 ATS 优化上方，去掉旧顶栏（返回列表/引擎/积分/重传按钮）
+  const navOrder = await page.locator('#snav .nv').evaluateAll((els) => els.map((e) => e.getAttribute('data-go')));
+  expect(navOrder.indexOf('diag')).toBeGreaterThan(-1);
+  expect(navOrder.indexOf('diag')).toBe(navOrder.indexOf('ats') - 1);
+  await expect(page.locator('#atsL2Head')).toHaveCount(0);
+  await expect(page.locator('#atsBalTxt')).toHaveCount(0);
+  await expect(page.locator('#atsEngineBadge')).toHaveCount(0);
   await expect(page.locator('[data-atsd-hist]').first()).toBeVisible();
-  await expect(page.locator('[data-atsd-reupload]')).toBeVisible();
 
   // 2) 上下文条：简历文件名 / 大小 / 页数，目标岗位来自诊断响应
   // 文件名来自诊断响应的 resume.fileName（mock 里是 fixtures 的示例简历文件名）
@@ -305,9 +307,8 @@ test('诊断接口 500：显示错误态并可从「重新诊断」恢复，不�
     await route.continue();
   });
 
-  await page.goto('/app#ats');
+  await page.goto('/app#diag');
   await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
-  await page.locator('#atsOpenDash').click();
 
   // 错误态：说清原因，且一个分数都不编
   await expect(page.locator('#atsDashL .atsd-state-err')).toContainText('引擎异常（ats-diagnose）');
@@ -555,14 +556,13 @@ test('ATS 诊断工作台视觉基线：1440/390 × 亮/暗（atsd-*.png）', as
   for (const size of SIZES) {
     for (const theme of ['light', 'dark'] as const) {
       await page.setViewportSize({ width: size.width, height: size.height });
-      await page.goto('/app#ats');
+      await page.goto('/app#diag');
       await setTheme(page, theme);
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => Boolean((window as any).LXR?.appReady), undefined, { timeout: 20000 });
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      await page.locator('#atsOpenDash').click();
       await expect(page.locator('.atsd-ring-v b')).toHaveText('68');
-      await expect(page.locator('#v-ats')).toHaveClass(/\bon\b/);
+      await expect(page.locator('#v-diag')).toHaveClass(/\bon\b/);
 
       await page.addStyleTag({
         content: '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}',

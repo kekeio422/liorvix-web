@@ -1,116 +1,45 @@
-/* ATS 诊断工作台（`#v-ats` 左栏 + 视图编排）：
-   页面头积分、上下文条（简历 / 目标岗位 / 换岗位）、左侧诊断卡（三个 Tab、优先覆盖关键词、
-   量化与格式诊断、一键优化 CTA），右栏交给 ats-report.js。
+/* 独立诊断工作台（`#v-diag` 左栏 + 视图编排）与 ATS 历史列表渲染：
+   上下文条（当前简历 + 下拉切换已收藏/ATS 待优化目标岗位 + 岗位信息）、
+   左侧诊断卡（三个 Tab、优先覆盖关键词、量化与格式诊断、一键优化 CTA），右栏交给 ats-report.js。
    没有已确认简历时整屏交给 ats-empty.js（上传 / 导入卡 + 能力卡）。
    这里只渲染诊断结果，请求与缓存都在 ats-diagnose-state.js。 */
-import { hooks, findJob, countryLabel, isGuestSession } from './state.js';
+import { state, hooks, findJob, jobKey, countryLabel, isGuestSession } from './state.js';
 import { $, esc, toast } from './ui.js';
+import { selectHTML } from './select.js';
+import { isJobOffline, similarJobBtnHTML } from './queue.js';
+import { openSimilarJobs } from './detail.js';
 import {
   getDiagnose, getDiagnoseError, getTarget, getFocusKeywords, hasFocus,
-  toggleFocus, refreshDiagnose, setTarget, isDiagnosing,
+  toggleFocus, refreshDiagnose, setTarget, setTargetResume, isDiagnosing,
 } from './ats-diagnose-state.js';
 import {
-  confirmedResumes, getSelectedAtsResumeId, renderAtsWorkspace, openAtsPanel, closeAtsPanel, firstPickableJob,
-  ensureAtsOptions, optionsSettled, getAtsHistoryState, refreshAtsHistory,
+  confirmedResumes, getSelectedAtsResumeId, renderAtsWorkspace, openAtsPanel, closeAtsPanel,
+  firstPickableJob, getAtsFavoriteOptions, ensureAtsOptions, optionsSettled,
+  getAtsHistoryState, refreshAtsHistory,
 } from './ats-workspace.js';
 import { renderAtsReport, renderAtsAssistant } from './ats-report.js';
 import { startAtsOptimize, openHistoryOpt, getSavedOptForTarget, openSavedOptForTarget } from './ats.js';
 import { restoreTargetFromHistory, targetFromHistoryRecord } from './ats-history-target.js';
 import { paintAtsEmpty, setAtsEmptyMode, handleAtsEmptyClick } from './ats-empty.js';
 
-const DASH = { tab: 'skills', detailOpen: false, jobKey: '' };
+const DASH = { tab: 'skills', jobKey: '' };
 let busy = false;
+let lastDiagCandidates = [];
+let diagSelectBound = false;
 
-export function isAtsDetailOpen() { return DASH.detailOpen; }
+export function isAtsDetailOpen() { return state.view === 'diag'; }
 export function getAtsDetailJobKey() { return DASH.jobKey; }
 
-function syncDetailClass() {
-  const v = $('#v-ats');
-  if (v) v.classList.toggle('is-detail', DASH.detailOpen);
-}
-
 export function closeAtsDetail() {
-  DASH.detailOpen = false;
   DASH.jobKey = '';
   closeAtsPanel();
-  syncDetailClass();
   if (typeof hooks.renderQueue === 'function') hooks.renderQueue('ats');
 }
 
-export function closeAtsPasteModal() {
-  const m = $('#atsPasteMask');
-  if (!m) return;
-  m.classList.remove('on');
-  m.setAttribute('aria-hidden', 'true');
-}
-
-export function openAtsPasteModal() {
-  const m = $('#atsPasteMask');
-  if (!m) { openAtsDetail({ jobKey: '', openPanel: 'target' }); return; }
-  const resumes = confirmedResumes();
-  const note = $('#atsModalResNote');
-  if (note) {
-    if (resumes.length) {
-      const rid = getSelectedAtsResumeId();
-      const cur = resumes.find((r) => String(r.realId) === String(rid)) || resumes[0];
-      note.textContent = '使用简历：' + (cur && cur.name ? cur.name : '当前已确认简历');
-      note.classList.remove('warn');
-    } else {
-      note.textContent = '尚未确认简历：提交后保留此 JD，上传确认即可自动诊断';
-      note.classList.add('warn');
-    }
-  }
-  m.classList.add('on');
-  m.setAttribute('aria-hidden', 'false');
-  const pos = $('#atsModalPos');
-  const jd = $('#atsModalJd');
-  setTimeout(() => {
-    const focusEl = (pos && !pos.value.trim()) ? pos : jd;
-    if (focusEl) try { focusEl.focus(); } catch (e) {}
-  }, 40);
-}
-
-export function submitAtsPasteModal() {
-  const posEl = $('#atsModalPos');
-  const coEl = $('#atsModalCo');
-  const regEl = $('#atsModalReg');
-  const jdEl = $('#atsModalJd');
-  const targetPosition = posEl ? posEl.value.trim() : '';
-  const targetCompany = coEl ? coEl.value.trim() : '';
-  const targetRegion = regEl ? regEl.value.trim() : '';
-  const jdContent = jdEl ? jdEl.value.trim() : '';
-  if (!targetPosition) {
-    toast('请先填写目标岗位名称');
-    if (posEl) posEl.focus();
-    return false;
-  }
-  if (jdContent.length < 15) {
-    toast('请粘贴完整 JD 原文（至少 15 字），再开始诊断');
-    if (jdEl) jdEl.focus();
-    return false;
-  }
-  const rid = getSelectedAtsResumeId();
-  setTarget({
-    resumeId: rid || '',
-    jobId: 0,
-    targetPosition,
-    targetCompany,
-    targetRegion,
-    jdContent,
-  });
-  closeAtsPasteModal();
-  openAtsDetail({ jobKey: '' });
-  if (!confirmedResumes().length) {
-    toast('已暂存外部 JD，上传并确认简历后自动开始诊断');
-  }
-  return true;
-}
-
 export function openAtsDetail(opts) {
-  DASH.detailOpen = true;
   if (opts && opts.jobKey != null) DASH.jobKey = String(opts.jobKey || '');
-  syncDetailClass();
-  renderAtsView();
+  if (state.view !== 'diag' && typeof hooks.go === 'function') hooks.go('diag');
+  else renderAtsView();
   if (opts && opts.openPanel && confirmedResumes().length) openAtsPanel(opts.openPanel);
   try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
 }
@@ -135,7 +64,6 @@ export function openAtsDetailForJob(k) {
 }
 
 export function openAtsDetailFromRunner(opt) {
-  DASH.detailOpen = true;
   if (opt && opt.k) DASH.jobKey = String(opt.k);
   const cur = getTarget();
   const rid = getSelectedAtsResumeId() || (opt && opt.resumeId ? String(opt.resumeId) : '');
@@ -150,8 +78,8 @@ export function openAtsDetailFromRunner(opt) {
       jdContent: '',
     });
   }
-  syncDetailClass();
-  renderAtsView();
+  if (state.view !== 'diag' && typeof hooks.go === 'function') hooks.go('diag');
+  else renderAtsView();
 }
 
 export function renderAtsServerHistory() {
@@ -168,10 +96,22 @@ export function renderAtsServerHistory() {
     const sc = item.original_score != null && item.optimized_score != null
       ? item.original_score + ' → ' + item.optimized_score + ' 分'
       : (item.match_score != null ? '匹配 ' + item.match_score + '%' : '已保存');
-    return '<div class="ms-rep-row"><div class="ms-rep-main"><b>' + esc(title) + '</b>'
+    const histKey = (item.target_company && item.target_position) ? (item.target_company + '|' + item.target_position) : '';
+    const isOff = isJobOffline(histKey, item.job_id, item);
+    const diagOrSimBtn = isOff
+      ? similarJobBtnHTML({
+        jobId: item.job_id,
+        title: item.target_position,
+        company: item.target_company,
+        cls: 'ms-rep-btn is-sim',
+      })
+      : '<button type="button" class="ms-rep-btn" data-ats-hist-diag="' + esc(String(item.id)) + '">进入诊断</button>';
+    return '<div class="ms-rep-row' + (isOff ? ' is-off' : '') + '"><div class="ms-rep-main">'
+      + '<b>' + esc(title) + (isOff ? '<em class="ms-rep-off">已下线</em>' : '') + '</b>'
       + '<span>' + esc(sc) + (dt ? ' · ' + dt : '') + '</span></div>'
       + '<div class="ms-rep-acts">'
-      + '<button type="button" class="ms-rep-btn" data-ats-hist-diag="' + esc(String(item.id)) + '">进入诊断</button>'
+      + (Number(item.job_id) > 0 ? '<button type="button" class="ms-rep-btn jinfo-btn" data-job-info="' + esc(String(item.job_id)) + '">岗位信息</button>' : '')
+      + diagOrSimBtn
       + '<button type="button" class="ms-rep-btn primary" data-ats-hist-open="' + esc(String(item.id)) + '">查看对比</button>'
       + '</div></div>';
   }).join('');
@@ -195,6 +135,7 @@ const ICON = {
   doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3.2H7.4A2.2 2.2 0 0 0 5.2 5.4v13.2a2.2 2.2 0 0 0 2.2 2.2h9.2a2.2 2.2 0 0 0 2.2-2.2V8.6Z"/><path d="M14 3.2v5.4h4.6"/><path d="M8.6 13.4h6.8M8.6 16.8h4.4"/></svg>',
   spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 3.2 12.4 8l4.8 1.8-4.8 1.8-1.8 4.8-1.8-4.8L4 9.8 8.8 8Z"/><path d="m17.8 14.4.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9Z"/></svg>',
   bulb: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 17.4h5.2M10.2 20.4h3.6"/><path d="M12 3.4a5.8 5.8 0 0 0-3.4 10.5v3h6.8v-3A5.8 5.8 0 0 0 12 3.4Z"/></svg>',
+  brief: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="7" width="17" height="12.5" rx="2.2"/><path d="M9 7V5.4A1.4 1.4 0 0 1 10.4 4h3.2A1.4 1.4 0 0 1 15 5.4V7"/></svg>',
 };
 
 function paintAssistant(html) {
@@ -221,36 +162,179 @@ function fmtSize(n) {
   return (v / 1024 / 1024).toFixed(1) + ' MB';
 }
 
-function paintHead() {
-  const el = $('#atsBalTxt');
-  if (!el) return;
-  const credits = window.LXR && window.LXR.credits;
-  const bal = credits ? Number(credits.balance) : NaN;
-  el.textContent = Number.isFinite(bal) ? '剩余积分 ' + bal : '剩余积分 —';
+/* ---------- 诊断工作台下拉岗位候选（已收藏 + ATS 待优化列表，自动去重、过滤已下线） ---------- */
+
+export function buildDiagJobCandidates() {
+  const byId = new Map();
+  const order = [];
+  const savedSet = state.saved || new Set();
+  const favSynced = Boolean(state.bridgeApplied && state.bridgeApplied.favorites);
+
+  function upsert(item, srcTag) {
+    const jid = Number(item && (item.jobId || item.id) || 0);
+    if (!Number.isFinite(jid) || jid <= 0) return;
+    const company = String(item.targetCompany || item.company || item.c || '').trim();
+    const title = String(item.targetPosition || item.title || '').trim();
+    if (!title) return;
+    const k = item.k || (company && title ? jobKey({ c: company, title }) : '');
+    if (isJobOffline(k, jid)) return;
+    const region = String(item.targetRegion || item.region || countryLabel(item.cc) || ((item.city && item.city !== '—') ? item.city : '') || '').trim();
+    const existing = byId.get(jid);
+    if (existing) {
+      if (existing.sources.indexOf(srcTag) < 0) existing.sources.push(srcTag);
+      if (!existing.company && company) existing.company = company;
+      if (!existing.region && region) existing.region = region;
+      if (!existing.k && k) existing.k = k;
+      return;
+    }
+    const entry = {
+      jobId: jid,
+      company,
+      title,
+      region,
+      k,
+      sources: [srcTag],
+    };
+    byId.set(jid, entry);
+    order.push(entry);
+  }
+
+  // 1) ATS 待优化列表（未完成、未下线）
+  (state.que.ats || []).forEach((q) => {
+    if (!q || !q.k || q.s === 'done') return;
+    const j = findJob(q.k) || (state.matchCards && state.matchCards[q.k]) || q.meta || null;
+    if (!j) return;
+    upsert({
+      jobId: j.id || q.jobId,
+      company: j.c || j.company,
+      title: j.title,
+      cc: j.cc,
+      city: j.city,
+      region: j.region,
+      k: q.k,
+    }, 'ATS 待优化');
+  });
+
+  // 2) 已收藏岗位：先按服务端最新收藏顺序（/api/optimize/job-options），再补充前端实时 state.saved（零延迟）
+  (getAtsFavoriteOptions() || []).forEach((fav) => {
+    if (!fav || !fav.id) return;
+    const fk = (fav.company && fav.title) ? jobKey({ c: fav.company, title: fav.title }) : '';
+    if (favSynced && fk && findJob(fk) && !savedSet.has(fk)) return;
+    upsert({
+      jobId: fav.id,
+      company: fav.company,
+      title: fav.title,
+      region: fav.region,
+      k: fk,
+    }, '已收藏');
+  });
+
+  savedSet.forEach((sk) => {
+    const j = findJob(sk) || (state.matchCards && state.matchCards[sk]) || null;
+    if (!j) return;
+    upsert({
+      jobId: j.id,
+      company: j.c || j.company,
+      title: j.title,
+      cc: j.cc,
+      city: j.city,
+      region: j.region,
+      k: sk,
+    }, '已收藏');
+  });
+
+  lastDiagCandidates = order;
+  return order;
 }
 
-/* 引擎名必须来自诊断响应的 engine.name / version，不写死设计稿里的 Mainstream v2.4。 */
-function paintEngine(data) {
-  const el = $('#atsEngineBadge');
-  if (!el) return;
-  const e = (data && data.engine) || null;
-  if (!e || !e.name) {
-    el.hidden = true;
-    el.textContent = '';
-    return;
+function diagJobSelectHTML(currentTarget, opts) {
+  const candidates = buildDiagJobCandidates();
+  const options = candidates.map((c) => ({
+    value: String(c.jobId),
+    text: [c.company, c.title].filter(Boolean).join(' — '),
+    desc: [c.sources.join(' · '), c.region].filter(Boolean).join(' · '),
+  }));
+
+  const curId = Number(currentTarget && (currentTarget.jobId || currentTarget.id) || 0);
+  const curLabel = [
+    currentTarget && (currentTarget.targetCompany || currentTarget.company),
+    currentTarget && (currentTarget.targetPosition || currentTarget.position),
+  ].filter(Boolean).join(' — ');
+  let curValue = curId > 0 ? String(curId) : '';
+
+  if (curValue && !options.some((o) => o.value === curValue) && curLabel) {
+    options.unshift({
+      value: curValue,
+      text: curLabel,
+      desc: '当前诊断岗位',
+    });
+  } else if (!curValue && curLabel) {
+    curValue = '__current__';
+    options.unshift({
+      value: curValue,
+      text: curLabel,
+      desc: '当前诊断岗位',
+    });
   }
-  el.textContent = 'ATS 引擎：' + e.name + (e.version ? ' v' + e.version : '');
-  el.hidden = false;
+
+  return selectHTML({
+    id: (opts && opts.id) || 'diagJobSelect',
+    label: '切换目标岗位',
+    size: 'sm',
+    className: 'atsd-job-sel' + (opts && opts.className ? ' ' + opts.className : ''),
+    icon: ICON.brief,
+    value: curValue || (options[0] ? options[0].value : ''),
+    options,
+    placeholder: '暂无已收藏或待优化岗位',
+  });
+}
+
+export function bindDiagSelectEvents() {
+  if (diagSelectBound || typeof document === 'undefined') return;
+  diagSelectBound = true;
+  document.addEventListener('change', (e) => {
+    const el = e.target;
+    if (!el) return;
+    if (el.id === 'diagJobSelect') {
+      const val = String(el.value || '').trim();
+      if (!val || val === '__current__') return;
+      const numId = Number(val);
+      const list = lastDiagCandidates.length ? lastDiagCandidates : buildDiagJobCandidates();
+      const hit = list.find((c) => Number(c.jobId) === numId);
+      if (!hit) return;
+      DASH.jobKey = hit.k || '';
+      setTarget({
+        resumeId: getSelectedAtsResumeId(),
+        jobId: hit.jobId,
+        targetPosition: hit.title,
+        targetCompany: hit.company,
+        targetRegion: hit.region,
+        jdContent: '',
+      });
+      return;
+    }
+    if (el.id === 'diagResumeSelect') {
+      const rid = String(el.value || '').trim();
+      if (rid) setTargetResume(rid);
+    }
+  });
 }
 
 /* ---------- 各种状态 ---------- */
 
 function pickPromptHTML() {
+  const candidates = buildDiagJobCandidates();
+  if (candidates.length) {
+    return '<div class="atsd-card atsd-state">'
+      + '<h2>选择一个目标岗位开始诊断</h2>'
+      + '<p>从你的「已收藏」或「ATS 待优化」列表里选择目标岗位。诊断不调用模型、不扣积分，同一份简历 + 同一个 JD 永远得到同一口径评分。</p>'
+      + '<div class="atsd-state-pick">' + diagJobSelectHTML(null) + '</div>'
+      + '</div>';
+  }
   return '<div class="atsd-card atsd-state">'
-    + '<h2>选一个目标岗位开始诊断</h2>'
-    + '<p>从收藏 / 已投递里挑一个岗位，或直接粘贴外部 JD。诊断不调用模型、不扣积分，'
-    + '同一份简历 + 同一个 JD 永远得到同一个分数。</p>'
-    + '<div class="atsd-state-acts"><button type="button" class="btn-lime" data-atsd-target>选择目标岗位</button></div>'
+    + '<h2>先收藏或加入待优化岗位</h2>'
+    + '<p>诊断工作台自动同步你的「已收藏」与「ATS 待优化」列表。去岗位搜索挑一个感兴趣的岗位，就能零积分实时预览匹配度与缺口。</p>'
+    + '<div class="atsd-state-acts"><button type="button" class="btn-lime" data-go="jobs">去岗位搜索挑岗位</button></div>'
     + '</div>';
 }
 
@@ -263,29 +347,70 @@ function loadingHTML(t) {
 
 function errorHTML(err) {
   const msg = (err && (err.serverMessage || err.message)) || '诊断失败';
+  const t = getTarget();
+  const isOff = Boolean((err && (err.status === 404 || err.status === 410)) || /不存在|已下架|已下线/.test(String(msg)));
+  const candidates = buildDiagJobCandidates();
+  const pickerHTML = candidates.length
+    ? '<div class="atsd-state-pick"><label class="atsd-state-lbl">切换其他已收藏 / 待优化岗位</label>' + diagJobSelectHTML(t) + '</div>'
+    : '';
+  if (isOff) {
+    const sim = similarJobBtnHTML({
+      jobId: t && t.jobId,
+      title: t && t.targetPosition,
+      company: t && t.targetCompany,
+      cls: 'btn-lime',
+    });
+    return '<div class="atsd-card atsd-state atsd-state-err"><h2>该岗位已下线，无法继续诊断</h2>'
+      + '<p>目标岗位已从在招列表下架，可查看当前在招的相似岗位，或直接从下拉列表中切换到其他在招目标岗位。</p>'
+      + pickerHTML
+      + '<div class="atsd-state-acts">' + sim + '<button type="button" class="btn-ghost" data-go="jobs">去岗位搜索</button></div></div>';
+  }
   const retry = '<button type="button" class="btn-ghost" data-atsd-retry>重新诊断</button>';
-  const swap = '<button type="button" class="btn-ghost" data-atsd-target>换岗位</button>';
   return '<div class="atsd-card atsd-state atsd-state-err"><h2>这次没拿到诊断结果</h2>'
     + '<p>' + esc(msg) + '。诊断接口挂了就显示错误态，不会用示例分数顶替。</p>'
-    + '<div class="atsd-state-acts">' + retry + swap + '</div></div>';
+    + pickerHTML
+    + '<div class="atsd-state-acts">' + retry + '</div></div>';
 }
 
-/* ---------- 上下文条 ---------- */
+/* ---------- 上下文条（当前简历 + 下拉换岗位 + 岗位信息） ---------- */
 
 function ctxHTML(data) {
   const r = (data && data.resume) || {};
   const tg = (data && data.target) || {};
+  const t = getTarget() || {};
   const meta = [fmtSize(r.sizeBytes), r.pages ? r.pages + ' 页' : ''].filter(Boolean).join(' · ');
-  const jobLine = [tg.company, tg.position].filter(Boolean).join(' — ');
   const jdLine = tg.jdChars ? 'JD ' + tg.jdChars + ' 字 · ' + (tg.jdKeywordCount || 0) + ' 个关键词' : '';
+  const resumes = confirmedResumes();
+  const curRid = getSelectedAtsResumeId();
+  const resumeControl = resumes.length > 1
+    ? selectHTML({
+      id: 'diagResumeSelect',
+      label: '切换当前简历',
+      size: 'sm',
+      className: 'atsd-res-sel',
+      icon: ICON.doc,
+      value: curRid,
+      options: resumes.map((it) => ({ value: String(it.realId), text: it.name })),
+    })
+    : '<b class="atsd-res-name" title="' + esc(r.fileName || r.name || '') + '">' + esc(r.fileName || r.name || '未命名简历') + '</b>';
+
+  const activeTarget = {
+    jobId: Number(tg.jobId || t.jobId || 0),
+    targetCompany: tg.company || t.targetCompany || '',
+    targetPosition: tg.position || t.targetPosition || '',
+  };
+
   return '<div class="atsd-ctx">'
-    + '<div class="atsd-ctx-row"><span class="k">当前简历</span>'
-    + '<b title="' + esc(r.fileName || r.name || '') + '">' + esc(r.fileName || r.name || '未命名简历') + '</b>'
-    + (meta ? '<span class="m">' + esc(meta) + '</span>' : '') + '</div>'
-    + '<div class="atsd-ctx-row"><span class="k">目标岗位</span>'
-    + '<b title="' + esc(jobLine) + '">' + esc(jobLine || '未指定岗位') + '</b>'
-    + (jdLine ? '<span class="m">' + esc(jdLine) + '</span>' : '')
-    + '<button type="button" class="atsd-swap" data-atsd-target>换岗位</button></div>'
+    + '<div class="atsd-ctx-row atsd-ctx-res"><span class="k">当前简历</span>'
+    + '<div class="atsd-ctx-main">' + resumeControl + '</div>'
+    + (meta ? '<span class="m atsd-meta-pill">' + esc(meta) + '</span>' : '')
+    + '</div>'
+    + '<div class="atsd-ctx-row atsd-ctx-job"><span class="k">目标岗位</span>'
+    + '<div class="atsd-ctx-main">' + diagJobSelectHTML(activeTarget) + '</div>'
+    + '<span class="atsd-ctx-acts">'
+    + (jdLine ? '<span class="m atsd-meta-pill">' + esc(jdLine) + '</span>' : '')
+    + (activeTarget.jobId > 0 ? '<button type="button" class="atsd-swap jinfo-btn" data-job-info="' + esc(String(activeTarget.jobId)) + '">岗位信息</button>' : '')
+    + '</span></div>'
     + '</div>';
 }
 
@@ -443,71 +568,117 @@ function cardHTML(data, savedOpt) {
 function ensureDefaultTarget() {
   const rid = getSelectedAtsResumeId();
   if (!rid) return;
+  ensureAtsOptions();
   const t = getTarget();
   const resumes = confirmedResumes();
   if (t && t.resumeId && resumes.some((it) => String(it.realId) === String(t.resumeId))) return;
-  // 走到这里的目标可能是空状态里预选的岗位（没有简历），或简历已不可用的旧目标：接上当前简历。
   if (t) {
     setTarget({ resumeId: rid });
     return;
   }
-  ensureAtsOptions(); // 收藏 / 投递列表还没到，回来之后 hooks.renderAtsWorkspace 会再渲染一次
+  const candidates = buildDiagJobCandidates();
+  const waitFirst = candidates.find((c) => c.sources.indexOf('ATS 待优化') > -1);
+  if (waitFirst) {
+    DASH.jobKey = waitFirst.k || '';
+    setTarget({
+      resumeId: rid,
+      jobId: waitFirst.jobId,
+      targetPosition: waitFirst.title,
+      targetCompany: waitFirst.company,
+      targetRegion: waitFirst.region,
+      jdContent: '',
+    });
+    return;
+  }
   const auto = firstPickableJob();
   if (auto) {
     setTarget(Object.assign({ resumeId: rid }, auto));
-  } else if (optionsSettled()) {
-    // 收藏 / 投递为空：用最近一条优化历史的目标恢复诊断工作台，避免停在选岗空态。
-    restoreTargetFromHistory({ resumes, selectedResumeId: rid });
+    return;
   }
+  if (!optionsSettled()) return;
+  if (candidates.length) {
+    const first = candidates[0];
+    DASH.jobKey = first.k || '';
+    setTarget({
+      resumeId: rid,
+      jobId: first.jobId,
+      targetPosition: first.title,
+      targetCompany: first.company,
+      targetRegion: first.region,
+      jdContent: '',
+    });
+    return;
+  }
+  restoreTargetFromHistory({ resumes, selectedResumeId: rid });
 }
 
 export function renderAtsView() {
   if (busy) return;
   busy = true;
   try {
-    syncDetailClass();
-    renderAtsServerHistory();
-    if (!DASH.detailOpen) return;
-    paintHead();
-    paintEngine(getDiagnose());
+    if (state.view === 'ats') {
+      renderAtsServerHistory();
+      return;
+    }
+    if (state.view !== 'diag') return;
     const L = $('#atsDashL'), R = $('#atsDashR');
     if (!L || !R) return;
-    const empty = !confirmedResumes().length;
+    const dash = $('#atsDash');
+    const confirmed = confirmedResumes();
+    const cachedItems = (state.resData && Array.isArray(state.resData.items)) ? state.resData.items : [];
+    const hasCachedConfirmed = cachedItems.some((it) => it && it.realId && it.confirmed);
+    const resumesLoading = !isGuestSession() && window.LXR && window.LXR.resumesReady === false && !confirmed.length;
+    if (resumesLoading && hasCachedConfirmed) {
+      setAtsEmptyMode(false);
+      if (dash) dash.classList.add('is-single');
+      L.innerHTML = '<div class="atsd-card atsd-state">'
+        + '<h2>正在同步诊断工作台…</h2>'
+        + '<p>正在载入你已确认的简历与目标岗位诊断结果，请稍候。</p>'
+        + '<div class="atsd-skel" aria-hidden="true"><i></i><i></i><i></i></div>'
+        + '</div>';
+      R.innerHTML = '';
+      paintAssistant('');
+      renderAtsWorkspace();
+      return;
+    }
+    const empty = !confirmed.length;
     setAtsEmptyMode(empty);
     if (empty) {
+      if (dash) dash.classList.remove('is-single');
       paintAtsEmpty(L);
       R.innerHTML = '';
-      paintEngine(null);
       renderAtsWorkspace();
       return;
     }
     ensureDefaultTarget();
     const t = getTarget();
-    // 目标是持久化的（刷新 / 换视图回来）：有目标但还没有诊断结果时补一次请求。
     if (t && !getDiagnose() && !getDiagnoseError() && !isDiagnosing()) refreshDiagnose();
     const data = getDiagnose();
     const err = getDiagnoseError();
-    if (!t) {
+    const waitingOpts = !t && !optionsSettled();
+    const singleCol = !t || Boolean(err) || !data;
+    if (dash) dash.classList.toggle('is-single', singleCol);
+    if (waitingOpts) {
+      L.innerHTML = loadingHTML(null);
+      R.innerHTML = '';
+      paintAssistant('');
+    } else if (!t) {
       L.innerHTML = pickPromptHTML();
       R.innerHTML = '';
       paintAssistant('');
-      paintEngine(null);
     } else if (err) {
       L.innerHTML = errorHTML(err);
       R.innerHTML = '';
       paintAssistant('');
-      paintEngine(null);
     } else if (!data) {
       L.innerHTML = loadingHTML(t);
       R.innerHTML = '';
       paintAssistant('');
-      paintEngine(null);
     } else {
       const savedOpt = getSavedOptForTarget(t);
       L.innerHTML = ctxHTML(data) + savedOptBannerHTML(savedOpt) + cardHTML(data, savedOpt);
       R.innerHTML = renderAtsReport(data, savedOpt);
       paintAssistant(renderAtsAssistant());
-      paintEngine(data);
     }
     renderAtsWorkspace();
   } finally {
@@ -518,18 +689,7 @@ export function renderAtsView() {
 export function handleAtsDashClick(e) {
   if (e.target.closest('[data-ats-back-list]')) {
     closeAtsDetail();
-    return true;
-  }
-  if (e.target.closest('[data-atspaste-close]')) {
-    closeAtsPasteModal();
-    return true;
-  }
-  if (e.target.closest('#atsCustomOpen') || e.target.closest('[data-ats-custom]')) {
-    openAtsPasteModal();
-    return true;
-  }
-  if (e.target.closest('#atsOpenDash')) {
-    openAtsDetail({ jobKey: '' });
+    if (typeof hooks.go === 'function') hooks.go('ats');
     return true;
   }
   const histDiagBtn = e.target.closest('[data-ats-hist-diag]');
@@ -538,9 +698,14 @@ export function handleAtsDashClick(e) {
     const items = getAtsHistoryState().items || [];
     const rec = items.find((it) => String(it && it.id) === id);
     if (rec) {
+      const histKey = (rec.target_company && rec.target_position) ? (rec.target_company + '|' + rec.target_position) : '';
+      if (isJobOffline(histKey, rec.job_id, rec)) {
+        openSimilarJobs({ jobId: rec.job_id, title: rec.target_position, company: rec.target_company });
+        return true;
+      }
       const target = targetFromHistoryRecord(rec, confirmedResumes(), getSelectedAtsResumeId());
       if (target) setTarget(target);
-      openAtsDetail({ jobKey: '' });
+      openAtsDetail({ jobKey: histKey });
     }
     return true;
   }
@@ -573,17 +738,8 @@ export function handleAtsDashClick(e) {
     paintBringLabel();
     return true;
   }
-  if (e.target.closest('[data-atsd-target]')) {
-    openAtsPanel('target');
-    return true;
-  }
   if (e.target.closest('[data-atsd-hist]')) {
     openAtsPanel('history');
-    return true;
-  }
-  if (e.target.closest('[data-atsd-reupload]')) {
-    toast('去简历页重新上传并确认求职画像');
-    hooks.go('resume');
     return true;
   }
   if (e.target.closest('[data-atsd-open-saved]')) {

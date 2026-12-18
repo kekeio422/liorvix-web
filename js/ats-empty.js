@@ -61,6 +61,10 @@ const PAPER = '<svg class="atse-pg" viewBox="0 0 48 60" fill="none" aria-hidden=
 /* ---------- 小工具 ---------- */
 
 function resumeItems() { return (window.LXR && window.LXR.resumeItems) || []; }
+function activeParsingResume() {
+  return resumeItems().find((it) => it && it.realId && !it.confirmed
+    && it.processingStatus && SETTLED.indexOf(it.processingStatus) < 0) || null;
+}
 function validate(file) {
   if (!file) return '没有读到文件';
   const name = String(file.name || '');
@@ -96,15 +100,17 @@ function idleZoneHTML() {
     + '</div></div></div>';
 }
 
-function progressHTML() {
-  const idx = stageIndex(E.stage);
+function progressHTML(fileName, stage) {
+  const curStage = stage || E.stage || 'uploaded';
+  const curName = fileName || E.fileName || '简历';
+  const idx = stageIndex(curStage);
   const steps = STAGES.map((s, i) => (
     '<li class="atse-step' + (i < idx ? ' done' : i === idx ? ' on' : '') + '"'
     + (i === idx ? ' aria-current="step"' : '') + '><i></i><span>' + s[1] + '</span></li>'
   )).join('');
   return '<div class="atse-zone is-busy" data-atse-drop>'
-    + '<div class="atse-zone-in"><div class="atse-upf"><i class="ic">' + I.doc + '</i><b>' + esc(E.fileName) + '</b>'
-    + '<span id="atseUpStatus" aria-live="polite">' + esc(STAGE_TEXT[E.stage] || '正在处理…') + '</span></div>'
+    + '<div class="atse-zone-in"><div class="atse-upf"><i class="ic">' + I.doc + '</i><b>' + esc(curName) + '</b>'
+    + '<span id="atseUpStatus" aria-live="polite">' + esc(STAGE_TEXT[curStage] || '正在处理…') + '</span></div>'
     + '<ol class="atse-steps">' + steps + '</ol></div></div>';
 }
 
@@ -120,11 +126,12 @@ function errorZoneHTML() {
 }
 
 /* 阶段推进只做局部更新：整块重绘会打断焦点，也没必要。 */
-function paintStage() {
+function paintStage(stage) {
+  const nextStage = stage || E.stage;
   const box = $('#atseUpStatus');
   if (!box) return;
-  box.textContent = STAGE_TEXT[E.stage] || '正在处理…';
-  const idx = stageIndex(E.stage);
+  box.textContent = STAGE_TEXT[nextStage] || '正在处理…';
+  const idx = stageIndex(nextStage);
   $$('#atsDashL .atse-step').forEach((li, i) => {
     li.classList.toggle('done', i < idx);
     li.classList.toggle('on', i === idx);
@@ -134,8 +141,9 @@ function paintStage() {
 }
 
 /* 已有但还不能用的简历：待确认画像 / 解析中 / 解析失败，逐份给出下一步。 */
-function haveHTML() {
-  const uploading = (it) => E.mode === 'uploading' && (String(it.realId) === E.uploadId || it.name === E.fileName);
+function haveHTML(parsingItem) {
+  const uploading = (it) => (E.mode === 'uploading' && (String(it.realId) === E.uploadId || it.name === E.fileName))
+    || (parsingItem && String(it.realId) === String(parsingItem.realId));
   const items = resumeItems().filter((it) => it && it.realId && !it.confirmed && !uploading(it));
   if (!items.length) return '';
   const pending = items.filter((it) => it.needsConfirmation).length;
@@ -169,20 +177,22 @@ function targetHTML() {
     + '<span class="atse-target-k"><i class="ic">' + I.target + '</i>目标岗位<em>（可选）</em>：</span>'
     + '<div class="atse-target-f">'
     + '<button type="button" class="atse-target-btn' + (label ? ' on' : '') + '" data-atse-target' + (label ? ' title="' + esc(label) + '"' : '') + '>'
-    + '<span>' + esc(label ? '已预选：' + label : '选择、搜索或粘贴你想投递的岗位（如 Stripe — Backend Engineer）') + '</span>'
+    + '<span>' + esc(label ? '已预选：' + label : '从已收藏或站内岗位中预选你想投递的岗位（如 Stripe — Backend Engineer）') + '</span>'
     + '<i class="chev">' + I.chev + '</i></button>'
     + (label ? '<button type="button" class="atse-target-x" data-atse-target-clear aria-label="清除预选岗位">' + I.x + '</button>' : '')
     + '</div></div>';
 }
 
 function cardHTML() {
+  const parsing = E.mode === 'idle' ? activeParsingResume() : null;
   let zone = idleZoneHTML();
-  if (E.mode === 'uploading') zone = progressHTML();
+  if (E.mode === 'uploading') zone = progressHTML(E.fileName, E.stage);
   else if (E.mode === 'error') zone = errorZoneHTML();
+  else if (parsing) zone = progressHTML(parsing.name, parsing.processingStatus);
   return '<div class="atsd-card atse-up">'
     + '<h2 class="atse-up-h">上传或导入简历 · 开始 ATS 智能诊断</h2>'
     + '<p class="atse-up-sub">支持 PDF、DOCX、TXT 格式（最大 10MB）· 诊断零积分，同一份简历同一口径</p>'
-    + zone + haveHTML()
+    + zone + haveHTML(parsing)
     + '<div class="res-seg-panel" id="atsSegPanel" hidden></div>'
     + targetHTML()
     + '</div>';
@@ -238,8 +248,6 @@ export function setAtsEmptyMode(on) {
     const L = $('#atsDashL'); if (L) delete L.dataset.atseSig;
     const A = $('#atsDashA'); if (A) delete A.dataset.atsePromo;
   }
-  const re = document.querySelector('#v-ats [data-atsd-reupload]');
-  if (re) re.hidden = on;
 }
 
 export function paintAtsEmpty(L) {
@@ -333,7 +341,11 @@ function watchProcessing() {
   if (!window.LXR || typeof window.LXR.waitForResume !== 'function') return;
   watchId = id;
   let ok = true;
-  window.LXR.waitForResume(it.realId, () => {})
+  window.LXR.waitForResume(it.realId, (status) => {
+    if (!STAGE_TEXT[status]) return;
+    it.processingStatus = status;
+    paintStage(status);
+  })
     .catch(() => { ok = false; })
     .then(() => syncResumes())
     .then(() => {
@@ -362,7 +374,7 @@ export function handleAtsEmptyClick(e) {
 }
 
 export function bindAtsEmpty() {
-  const root = $('#v-ats');
+  const root = $('#v-diag') || $('#v-ats');
   if (!root) return;
   const zoneOf = (e) => e.target.closest('[data-atse-drop]');
   root.addEventListener('dragenter', (e) => {

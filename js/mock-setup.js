@@ -96,6 +96,7 @@ function wireMockLogos(root) {
 }
 
 export function isMockDetailOpen() { return ms.detailOpen; }
+export function getMockHistoryItems() { return Array.isArray(ms.history) ? ms.history : []; }
 
 function syncMockDetailClass() {
   const v = $('#v-mock');
@@ -220,6 +221,17 @@ function renderMockPickModal() {
   wireMockLogos(body);
 
   if (okBtn) okBtn.disabled = !pickModal.selectedJob;
+  const infoBtn = $('#mockPickJobInfo');
+  if (infoBtn) {
+    const selJobId = Number(pickModal.selectedJob && pickModal.selectedJob.id);
+    if (Number.isFinite(selJobId) && selJobId > 0) {
+      infoBtn.hidden = false;
+      infoBtn.setAttribute('data-job-info', String(selJobId));
+    } else {
+      infoBtn.hidden = true;
+      infoBtn.removeAttribute('data-job-info');
+    }
+  }
   if (sumEl) {
     if (pickModal.selectedJob) {
       const co = pickModal.company || pickModal.selectedJob.company || '';
@@ -353,6 +365,7 @@ export function refreshMockHistory() {
     ms.history = (data && Array.isArray(data.interviews)) ? data.interviews : [];
     ms.historyLoaded = true;
     renderMockSetup();
+    if (typeof hooks.refreshJobDialog === 'function') hooks.refreshJobDialog();
     return ms.history;
   }).catch(() => { ms.historyLoaded = true; return []; });
 }
@@ -585,7 +598,9 @@ function historyHTML() {
     const score = typeof item.overall_score === 'number' ? item.overall_score + ' 分' : '已评估';
     return '<div class="ms-rep-row"><div class="ms-rep-main"><b>' + esc(item.target_company || '模拟面试') + '</b>'
       + '<span>' + esc(item.mode === 'gauntlet' ? '多轮 Gauntlet' : '单轮专项') + ' · ' + esc(item.report_grade || 'B') + ' · ' + esc(score) + (dt ? ' · ' + dt : '') + '</span></div>'
-      + '<button type="button" class="ms-rep-btn" data-mock-history-id="' + esc(String(item.id)) + '">查看报告</button></div>';
+      + '<div class="ms-rep-acts">'
+      + (Number(item.job_id) > 0 ? '<button type="button" class="ms-rep-btn jinfo-btn" data-job-info="' + esc(String(item.job_id)) + '">岗位信息</button>' : '')
+      + '<button type="button" class="ms-rep-btn" data-mock-history-id="' + esc(String(item.id)) + '">查看报告</button></div></div>';
   }).join('');
   return { hidden: false, html: '<div class="ms-rep-head">最近面试报告</div>' + rows };
 }
@@ -644,7 +659,10 @@ function targetJobCardHTML() {
     + '<div class="ms-target-meta">' + esc([company, city].filter(Boolean).join(' · ') || '目标岗位') + '</div>'
     + dnaHintHTML()
     + '</div></div>'
+    + '<div class="ms-target-acts">'
+    + (Number(j.id) > 0 ? '<button type="button" class="btn-ghost ms-target-swap jinfo-btn" data-job-info="' + esc(String(j.id)) + '">岗位信息</button>' : '')
     + '<button type="button" class="btn-ghost ms-target-swap" data-mock-change-job>' + esc(swapLabel) + '</button>'
+    + '</div>'
     + '</div>';
 }
 

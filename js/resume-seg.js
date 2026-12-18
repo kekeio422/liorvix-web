@@ -79,14 +79,14 @@ function initDraftFrom(realId) {
 /* 确认面板默认画在简历页；在 ATS 空状态里点开的，就地画在上传卡内（#atsSegPanel）。
    人离开 ATS 后草稿跟着回到简历页，两边共用同一份 segDraft。 */
 function segHost() {
-  if (segView === 'ats' && state.view !== 'ats') segView = 'resume';
+  if (segView === 'ats' && state.view !== 'ats' && state.view !== 'diag') segView = 'resume';
   return segView === 'ats' ? $('#atsSegPanel') : $('#resSegPanel');
 }
 
 export function openSegPanel(realId) {
   if (!realId) return;
   segDismissedId = null;
-  segView = state.view === 'ats' && $('#atsSegPanel') ? 'ats' : 'resume';
+  segView = (state.view === 'ats' || state.view === 'diag') && $('#atsSegPanel') ? 'ats' : 'resume';
   initDraftFrom(realId);
   renderSegPanel();
   const box = segHost();
@@ -102,7 +102,7 @@ export function closeSegPanel() {
 
 /* ATS 空状态每次重绘都会换一个新的 #atsSegPanel 节点：确认面板还开着就把它画回去。 */
 export function restoreSegPanel() {
-  if (segDraft && segView === 'ats' && state.view === 'ats') renderSegPanel();
+  if (segDraft && segView === 'ats' && (state.view === 'ats' || state.view === 'diag')) renderSegPanel();
 }
 
 export function renderSegPanel() {
@@ -219,7 +219,7 @@ function submitSegPanel() {
     lsSet(K_RES_CUR, state.resCur);
     hooks.renderRes();
     hooks.paintMe();
-    if (state.view === 'ats' && hooks.renderAtsWorkspace) hooks.renderAtsWorkspace();
+    if ((state.view === 'ats' || state.view === 'diag') && hooks.renderAtsWorkspace) hooks.renderAtsWorkspace();
     toast('求职画像已确认，已解锁 AI 选岗 / ATS / Mock');
   }).catch((error) => {
     segBusy = false;
@@ -304,5 +304,77 @@ export function buildStructuredResumeHTML(item, fallbackMe) {
     out += '<div class="pvsec"><div class="pvh">求职意向与补充 · TARGET</div>'
       + intentLines.map((t) => '<div class="pvline">' + esc(t) + '</div>').join('') + '</div>';
   }
+  return out + '</div>';
+}
+
+export function buildOptimizedResumeHTML(record, fallbackMe) {
+  const rec = record || {};
+  const data = (rec.reviewed_content && typeof rec.reviewed_content === 'object')
+    ? rec.reviewed_content
+    : ((rec.optimized_content && typeof rec.optimized_content === 'object')
+      ? rec.optimized_content
+      : (rec.original_data && typeof rec.original_data === 'object' ? rec.original_data : {}));
+  const raw = rec.resume_id ? rawResumeOf(rec.resume_id) : null;
+  const info = (raw && raw.user_info) || {};
+  const d = fallbackMe || {};
+  const contact = (data.contact && typeof data.contact === 'object') ? data.contact : {};
+
+  const name = String(data.name || info.name || d.name || '').trim() || '未填写姓名';
+  const subParts = [
+    contact.email || info.email || d.mail,
+    contact.phone || info.phone,
+    contact.location || info.region || d.loc,
+    contact.linkedin,
+    contact.github,
+  ].filter(Boolean).map((x) => esc(String(x)));
+
+  const tags = ['ATS 优化版本'];
+  const targetTxt = [rec.target_company, rec.target_position].filter(Boolean).join(' · ');
+  if (targetTxt) tags.push(targetTxt);
+  const origScore = rec.score_comparison && rec.score_comparison.original && Number.isFinite(Number(rec.score_comparison.original.match_score))
+    ? Math.round(Number(rec.score_comparison.original.match_score))
+    : (Number.isFinite(Number(rec.original_score)) ? Math.round(Number(rec.original_score)) : null);
+  const optScore = rec.score_comparison && rec.score_comparison.optimized && Number.isFinite(Number(rec.score_comparison.optimized.match_score))
+    ? Math.round(Number(rec.score_comparison.optimized.match_score))
+    : (Number.isFinite(Number(rec.optimized_score)) ? Math.round(Number(rec.optimized_score)) : null);
+  if (origScore != null && optScore != null) tags.push('评分 ' + origScore + ' → ' + optScore + ' 分');
+  else if (optScore != null) tags.push('评分 ' + optScore + ' 分');
+
+  let out = '<div class="pvpaper"><div class="pvhd"><div class="pvnm">' + esc(name) + '</div>'
+    + (subParts.length ? '<div class="pvcx">' + subParts.join(' · ') + '</div>' : '')
+    + '<div class="pvtags">' + tags.map((t) => '<span>' + esc(t) + '</span>').join('') + '</div>'
+    + '</div>';
+
+  if (data.summary && String(data.summary).trim()) {
+    out += '<div class="pvsec"><div class="pvh">个人简介 · SUMMARY</div>'
+      + '<div class="pvline">' + esc(String(data.summary).trim()) + '</div></div>';
+  }
+
+  const eduList = Array.isArray(data.education)
+    ? data.education.map((e) => {
+      if (!e || typeof e !== 'object') return String(e || '').trim();
+      return [e.school, e.degree, e.major, e.period || [e.startYear, e.endYear].filter(Boolean).join('–'), e.gpa ? 'GPA ' + e.gpa : ''].filter(Boolean).join(' · ');
+    }).filter(Boolean)
+    : [];
+  if (eduList.length) {
+    out += '<div class="pvsec"><div class="pvh">教育经历 · EDUCATION</div>'
+      + eduList.map((t) => '<div class="pvline">' + esc(t) + '</div>').join('') + '</div>';
+  }
+
+  out += renderExpGroup('工作与实习经历 · EXPERIENCE', data.experience, false);
+  out += renderExpGroup('项目经历 · PROJECTS', data.projects, true);
+
+  const skills = Array.isArray(data.skills) ? data.skills.filter(Boolean) : [];
+  if (skills.length) {
+    out += '<div class="pvsec"><div class="pvh">技能栈 · SKILLS</div><div class="pvchips">'
+      + skills.map((s) => '<span>' + esc(String(s)) + '</span>').join('') + '</div></div>';
+  }
+
+  const certs = Array.isArray(data.certifications) ? data.certifications.filter(Boolean) : [];
+  if (certs.length) {
+    out += '<div class="pvsec"><div class="pvh">证书资质 · CERTIFICATIONS</div>'
+      + certs.map((c) => '<div class="pvline">' + esc(String(c)) + '</div>').join('') + '</div>';
+  }
+
   return out + '</div>';
 }

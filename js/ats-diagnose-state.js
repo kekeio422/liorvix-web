@@ -2,7 +2,8 @@
    唯一持有「当前目标（简历 + 岗位 / 外部 JD）」「诊断响应」「优先覆盖关键词」三份数据。
    诊断零 LLM、零积分、可复现（契约：docs/ats-diagnose-contract.md §1），所以可以放心
    在切目标、切简历时重跑；请求带序号，晚到的旧响应直接丢弃，不会覆盖新目标的诊断结果。 */
-import { hooks, lsGet, lsSet } from './state.js';
+import { state, hooks, lsGet, lsSet } from './state.js';
+import { markJobOffline } from './queue.js';
 
 const K_TARGET = 'lrx_app_atstarget';
 const MAX_JD = 20000;
@@ -168,6 +169,10 @@ function requestDiagnose() {
     D.loading = false;
     D.data = null;
     D.error = error || { message: '诊断失败' };
+    if (error && (error.status === 404 || error.status === 410) && t && Number(t.jobId) > 0) {
+      const k = (t.targetCompany && t.targetPosition) ? (t.targetCompany + '|' + t.targetPosition) : '';
+      markJobOffline(k, Number(t.jobId));
+    }
     notify();
   });
 }

@@ -338,17 +338,13 @@ export function exportAtsResume(kind, data, title) {
 }
 
 export function atsGuideHTML(hasResume, done, k) {
-  const title = !hasResume ? '先上传并确认一份简历，再做 ATS 优化'
-    : done ? '这份记录暂未缓存在本机' : '暂时不能开始 ATS 优化';
-  const note = !hasResume
-    ? 'ATS 优化需要一份已确认求职画像的简历：支持从收藏/投递选岗、搜索站内 JD 或手动粘贴外部 JD。'
-    : done
-      ? '请从上方「服务端优化历史」点击对应版本恢复完整左右对照，或点击下方重跑一次。'
-      : '优化接口暂时不可用，稍后重试；你可以切换其他岗位或粘贴完整 JD。';
+  const title = done ? '这份记录暂未缓存在本机' : '暂时不能开始 ATS 优化';
+  const note = done
+    ? '请从「历史优化记录」或「简历管理 → ATS 优化」点击对应版本恢复完整左右对照，或点击下方重跑一次。'
+    : '优化接口暂时不可用，请稍后重试，或返回诊断工作台切换其他目标岗位。';
   return '<div class="rsec"><h4>' + title + '</h4>'
     + '<p class="dnanote">' + note + '</p>'
     + '<div class="ractions">'
-    + (hasResume ? '' : '<button class="btn-lime" data-go="resume">去简历页</button>')
     + (hasResume && done && k ? '<button class="btn-lime" data-rerun="ats" data-k="' + esc(k) + '">重跑一次</button>' : '')
     + (hasResume && (!done || !k) ? '<button class="btn-lime" type="button" data-atsd-go>重新优化</button>' : '')
     + '<button class="btn-ghost" data-back="ats">返回诊断台</button></div></div>';

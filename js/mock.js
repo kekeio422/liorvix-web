@@ -4,6 +4,7 @@ import { realResumeId, confirmedResumeId, findJob } from './state.js';
 import { $, key, esc, toast } from './ui.js';
 import { markJobDone } from './queue.js';
 import { createAudioController } from './mock-audio.js';
+import { joinBilingualText } from './mock-pcm.js';
 import { riErrorText, mountReportIntoDialog } from './mock-report.js';
 import { refreshMockHistory, stopPreflightMedia } from './mock-setup.js';
 
@@ -269,7 +270,7 @@ function riSync() {
 
 function updateLiveSubtitle(confirmed, draft) {
   const box = $('#riAsrLive'); if (!box) return;
-  const full = [confirmed, draft].filter(Boolean).join(' ').trim();
+  const full = joinBilingualText(confirmed, draft);
   box.textContent = full || (ri && ri.audioReady ? '语音监听中，请直接开口作答（或使用下方文字框）…' : '语音暂未启用，可使用文字作答');
   const tb = $('#riText');
   if (tb && full && document.activeElement !== tb) tb.value = full;
@@ -319,11 +320,55 @@ function maybeInitRoomAudio(run) {
       riSync();
     }).catch(() => { if (wrap) wrap.hidden = true; });
   }
+  if (typeof run.audio.warmTts === 'function') run.audio.warmTts(run.sessionId);
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { run.audioReady = false; riSync(); return; }
   run.audio.initAsr({ sid: run.sessionId, lang: run.language || 'zh' }).then((mode) => {
     if (!riAlive(run)) return;
     run.audioReady = true; run.voiceMode = mode; riSync();
   }).catch(() => { if (!riAlive(run)) return; run.audioReady = false; riSync(); });
+}
+
+// Extract completed spoken clauses while interviewer.delta is streaming so
+// Doubao Seed TTS 3.0 starts playing the opening clause before the full reply finishes.
+function flushStreamedTtsClauses(run, forceAll) {
+  if (!run.audio || !run.ttsStreaming || typeof run.audio.enqueueTtsSegment !== 'function') return;
+  const text = run.qText || '';
+  if (forceAll) {
+    const tail = text.slice(run.ttsCursor || 0).trim();
+    run.ttsCursor = text.length;
+    if (tail) {
+      run.ttsChunkCount = (run.ttsChunkCount || 0) + 1;
+      run.audio.enqueueTtsSegment(tail);
+    }
+    return;
+  }
+  while (true) {
+    const cursor = run.ttsCursor || 0;
+    const pending = text.slice(cursor);
+    if (!pending) break;
+    const strong = pending.match(/^[\s\S]*?[。！？!?；;\n]/);
+    if (strong && strong[0].trim().length >= 5) {
+      const seg = strong[0].trim();
+      run.ttsCursor = cursor + strong[0].length;
+      run.ttsChunkCount = (run.ttsChunkCount || 0) + 1;
+      run.audio.enqueueTtsSegment(seg);
+      continue;
+    }
+    // Fast first-audio hook: emit the first natural clause on comma/dash once >= 14 chars
+    // so the candidate hears the interviewer's voice ~500ms after first tokens arrive.
+    const minSoft = (run.ttsChunkCount || 0) === 0 ? 14 : 36;
+    if (pending.length >= minSoft) {
+      const soft = pending.match(/^[\s\S]*?(?:[，,]|——|\.\.\.|……)/);
+      if (soft && soft[0].trim().length >= minSoft) {
+        const seg = soft[0].trim();
+        run.ttsCursor = cursor + soft[0].length;
+        run.ttsChunkCount = (run.ttsChunkCount || 0) + 1;
+        run.audio.enqueueTtsSegment(seg);
+        continue;
+      }
+    }
+    break;
+  }
 }
 
 function riOnEvent(run, ev) {
@@ -333,11 +378,14 @@ function riOnEvent(run, ev) {
 
   if (type === 'session.ready' || (!run.sessionId && ev.sessionId)) {
     if (ev.sessionId) run.sessionId = Number(ev.sessionId);
+    if (ev.language === 'en' || ev.language === 'zh') run.language = ev.language;
     const sess = $('#riSession'); if (sess) sess.textContent = run.sessionId ? '会话 #' + run.sessionId : '会话未建立';
     riPill('进行中', 'on'); riSetStatusSafe(run, '会话已建立，面试官准备开场…'); maybeInitRoomAudio(run); return;
   }
   if (type === 'turn.started') {
-    run.qText = ''; run.awaitingNextRound = false;
+    run.qText = ''; run.ttsCursor = 0; run.ttsChunkCount = 0; run.ttsStreaming = false;
+    run.awaitingNextRound = false;
+    if (ev.language === 'en' || ev.language === 'zh') run.language = ev.language;
     if (ev.round) run.currentRound = Number(ev.round);
     run.interviewer = ev.interviewer || {};
     run.interviewerName = run.interviewer.name ? String(run.interviewer.name) : '面试官';
@@ -345,6 +393,18 @@ function riOnEvent(run, ev) {
     if (ev.round && run.interviewerName) run.roundNames[Number(ev.round)] = run.interviewerName;
     run.answeredInRound = false; run.error = null;
     run.streamP = riMsg('ai', '', run.interviewerName);
+    if (run.audio && run.sessionId && !run.paused && typeof run.audio.beginTtsTurn === 'function') {
+      run.audio.beginTtsTurn({
+        sid: run.sessionId,
+        lang: run.language || 'zh',
+        speaker: run.interviewer && (run.interviewer.voice || run.interviewer.voiceSpeaker),
+        speechRate: run.interviewer && run.interviewer.speechRate,
+        loudnessRate: run.interviewer && run.interviewer.loudnessRate,
+        pitch: run.interviewer && run.interviewer.pitch,
+        voiceStyle: run.interviewer && run.interviewer.voiceStyle,
+      });
+      run.ttsStreaming = true;
+    }
     riQuestion('面试官正在提问…'); riPill('提问中', ''); riSetStatusSafe(run, run.interviewerName + ' 正在提问…'); riSync(); return;
   }
   if (type === 'interviewer.delta') {
@@ -352,10 +412,15 @@ function riOnEvent(run, ev) {
     if (!content) return;
     if (!run.streamP) run.streamP = riMsg('ai', '', run.interviewerName || '面试官');
     run.qText = (run.qText || '') + content; run.streamP.textContent = run.qText;
-    riQuestion(run.qText); riScroll(); return;
+    riQuestion(run.qText); riScroll();
+    flushStreamedTtsClauses(run, false);
+    return;
   }
   if (type === 'turn.completed') {
-    if (run.completed || run.summaryRequested) { riSync(); return; }
+    if (run.completed || run.summaryRequested) {
+      if (run.audio && run.ttsStreaming) { run.ttsStreaming = false; run.audio.cancelTts(); }
+      riSync(); return;
+    }
     run.busy = false; run.ready = true;
     if (run.qText) { riQuestion(run.qText); run.messages.push({ role: 'interviewer', interviewerName: run.interviewerName, content: run.qText }); }
     riPill('等你回答', 'wait');
@@ -364,11 +429,23 @@ function riOnEvent(run, ev) {
     riSync();
     if (run.audio) {
       if (run.qText) {
-        run.audio.speakTts({
-          sid: run.sessionId, text: run.qText, lang: run.language || 'zh',
-          speaker: run.interviewer && run.interviewer.voiceSpeaker, speechRate: run.interviewer && run.interviewer.speechRate,
-        }).then(() => {
-          if (!riAlive(run) || run.paused || !run.ready || !run.audioReady) return;
+        let ttsPromise;
+        if (run.ttsStreaming && typeof run.audio.endTtsTurn === 'function') {
+          flushStreamedTtsClauses(run, true);
+          run.ttsStreaming = false;
+          ttsPromise = run.audio.endTtsTurn();
+        } else {
+          ttsPromise = run.audio.speakTts({
+            sid: run.sessionId, text: run.qText, lang: run.language || 'zh',
+            speaker: run.interviewer && (run.interviewer.voice || run.interviewer.voiceSpeaker),
+            speechRate: run.interviewer && run.interviewer.speechRate,
+            loudnessRate: run.interviewer && run.interviewer.loudnessRate,
+            pitch: run.interviewer && run.interviewer.pitch,
+            voiceStyle: run.interviewer && run.interviewer.voiceStyle,
+          });
+        }
+        ttsPromise.then(() => {
+          if (!riAlive(run) || run.paused || !run.ready || !run.audioReady || run.awaitingNextRound) return;
           run.listening = true; run.audio.startListening(); riSync();
         });
       } else if (run.audioReady && !run.paused) { run.listening = true; run.audio.startListening(); riSync(); }
@@ -443,6 +520,11 @@ function launchRoom(cfg) {
   $('#riTile').textContent = j.i || String(j.company || j.c || 'A').charAt(0).toUpperCase();
   $('#riTitle').textContent = j.title || '模拟面试';
   $('#riSub').textContent = (j.c || j.company || '') + (j.city ? ' · ' + j.city : '');
+  const riInfoBtn = $('#riJobInfoBtn');
+  if (riInfoBtn) {
+    if (run.jobId > 0) { riInfoBtn.hidden = false; riInfoBtn.setAttribute('data-job-info', String(run.jobId)); }
+    else { riInfoBtn.hidden = true; riInfoBtn.removeAttribute('data-job-info'); }
+  }
   $('#riChat').innerHTML = ''; $('#riText').value = '';
   $('#riRep').hidden = true; $('#riRep').innerHTML = '';
   $('#riDlg').classList.remove('reported');
@@ -493,6 +575,8 @@ export function openHistoryInterview(id) {
   ri = run;
   $('#riTile').textContent = 'R'; $('#riTitle').textContent = '历史面试报告';
   $('#riSub').textContent = '记录 #' + id; $('#riSession').textContent = '会话 #' + id;
+  const riInfoBtn0 = $('#riJobInfoBtn');
+  if (riInfoBtn0) { riInfoBtn0.hidden = true; riInfoBtn0.removeAttribute('data-job-info'); }
   $('#riMask').classList.add('on'); $('#riDlg').classList.add('reported');
   const rep = $('#riRep'); rep.hidden = false; rep.innerHTML = '<div class="rirepsec">正在加载历史报告…</div>';
   document.body.style.overflow = 'hidden';
@@ -500,6 +584,11 @@ export function openHistoryInterview(id) {
     if (!riAlive(run)) return;
     const iv = res && res.interview ? res.interview : {};
     $('#riTitle').textContent = (iv.target_company || '模拟面试') + ' · 历史评估';
+    const riInfoBtn1 = $('#riJobInfoBtn');
+    if (riInfoBtn1 && Number(iv.job_id) > 0) {
+      riInfoBtn1.hidden = false;
+      riInfoBtn1.setAttribute('data-job-info', String(iv.job_id));
+    }
     run.messages = Array.isArray(iv.messages) ? iv.messages : [];
     showReportUI(run, iv.report || {}, true);
   }).catch((err) => {
@@ -538,7 +627,12 @@ export async function sendRealAnswer(overrideText, overrideSource) {
   let plan = null, planToken = null;
   if (window.LXR && typeof window.LXR.interviewTurnPlan === 'function') {
     try {
-      const tp = await window.LXR.interviewTurnPlan(run.sessionId, run.revision, answer);
+      // Bound pre-plan wait to 220 ms so slow networks never stall the interview;
+      // if it exceeds the budget, /api/interview/chat computes the exact same plan in-memory (<1 ms).
+      const tp = await Promise.race([
+        window.LXR.interviewTurnPlan(run.sessionId, run.revision, answer),
+        new Promise((resolve) => window.setTimeout(() => resolve(null), 220)),
+      ]);
       if (tp && tp.plan && tp.token) { plan = tp.plan; planToken = tp.token; }
     } catch (e) {}
   }

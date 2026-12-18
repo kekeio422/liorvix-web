@@ -1,4 +1,20 @@
-// Pure PCM16 downsampling and WAV encoding helpers for real-time ASR & fallback upload.
+// Pure PCM16 downsampling, fast chunked WAV encoding, and bilingual transcript joining
+// for real-time Doubao Seed-ASR 2.0 & HTTP fallback upload.
+
+const CJK_EDGE_RE = /[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/;
+
+export function joinBilingualText(left, right) {
+  const a = String(left || '').trim();
+  const b = String(right || '').trim();
+  if (!a) return b;
+  if (!b) return a;
+  const lastA = a[a.length - 1];
+  const firstB = b[0];
+  if (CJK_EDGE_RE.test(lastA) || CJK_EDGE_RE.test(firstB)) {
+    return a + b;
+  }
+  return a + ' ' + b;
+}
 
 export function downsampleToPCM16(input, inputSampleRate, outputSampleRate = 16000) {
   if (!input || !input.length) return new ArrayBuffer(0);
@@ -55,8 +71,11 @@ export function pcmToWavBase64(chunks, sampleRate = 16000) {
     dst.set(new Uint8Array(c), offset);
     offset += c.byteLength;
   });
-  let bin = '';
   const all = new Uint8Array(buf);
-  for (let i = 0; i < all.length; i++) bin += String.fromCharCode(all[i]);
-  return btoa(bin);
+  const parts = [];
+  const CHUNK = 8192;
+  for (let i = 0; i < all.length; i += CHUNK) {
+    parts.push(String.fromCharCode.apply(null, all.subarray(i, Math.min(i + CHUNK, all.length))));
+  }
+  return btoa(parts.join(''));
 }

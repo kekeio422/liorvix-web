@@ -42,6 +42,12 @@ const API_ORIGIN = (process.env.API_ORIGIN || 'http://127.0.0.1:5200').replace(/
 const UPSTREAM = new URL(API_ORIGIN);
 const UPSTREAM_LIB = UPSTREAM.protocol === 'https:' ? https : http;
 const UPSTREAM_PORT = UPSTREAM.port || (UPSTREAM.protocol === 'https:' ? 443 : 80);
+const UPSTREAM_AGENT = new UPSTREAM_LIB.Agent({
+  keepAlive: true,
+  keepAliveMsecs: 30_000,
+  maxSockets: 32,
+  maxFreeSockets: 16,
+});
 
 // Build output is served by a normal web server, not SSE: a stalled upstream
 // should fail in seconds, not hold a browser tab open until the OS gives up.
@@ -145,15 +151,8 @@ const PUBLIC_FILES = new Set([
 ]);
 const PUBLIC_DIRS = ['assets', 'js'];
 
-// `/about` used to be its own document; the content now lives inside the
-// homepage scroll (`/#about`). Redirect the old URL instead of keeping two
-// copies. 302 rather than 301 on purpose: this site ships by replacing files
-// in place, and a permanent redirect cached in a browser cannot be undone.
-const REDIRECTS = new Map([
-  ['/about', '/#about-us'],
-  ['/about/', '/#about-us'],
-  ['/about.html', '/#about-us'],
-]);
+// Pure redirects (currently none; `/about` is served as its own page via PAGE_ROUTES).
+const REDIRECTS = new Map();
 
 // Human-facing clean routes. `index.html` stays the workspace SPA because its
 // absolute asset URLs (/js/main.js, /style.css, /assets/*) must keep resolving from
@@ -307,6 +306,7 @@ function proxy(req, res, options) {
       method: req.method,
       path: req.url || '/',
       headers,
+      agent: wantsStream ? false : UPSTREAM_AGENT,
     },
     (upstreamRes) => {
       const responseHeaders = { ...upstreamRes.headers };
@@ -319,7 +319,7 @@ function proxy(req, res, options) {
 
       if (upstreamRes.socket) {
         upstreamRes.socket.setNoDelay(true);
-        upstreamRes.socket.setTimeout(0);
+        if (wantsStream) upstreamRes.socket.setTimeout(0);
       }
       if (res.socket) res.socket.setNoDelay(true);
 
@@ -328,7 +328,9 @@ function proxy(req, res, options) {
       res.flushHeaders();
 
       upstreamRes.on('error', () => res.destroy());
-      res.on('close', () => upstreamRes.destroy());
+      res.on('close', () => {
+        if (!res.writableEnded) upstreamRes.destroy();
+      });
       upstreamRes.pipe(res);
     }
   );
@@ -358,7 +360,9 @@ function proxy(req, res, options) {
   }
 
   req.on('error', () => upstreamReq.destroy());
-  res.on('close', () => upstreamReq.destroy());
+  res.on('close', () => {
+    if (!res.writableEnded) upstreamReq.destroy();
+  });
   req.pipe(upstreamReq);
 }
 

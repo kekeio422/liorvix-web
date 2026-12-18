@@ -4,14 +4,15 @@ import { freezeClock } from '../helpers/clock';
 import { getFreePort, injectWorkspaceConfig, startMockApi, stopProcess, waitForHttp } from '../helpers/stack';
 
 test.describe('工作台冒烟（mock 后端）', () => {
-  test('首页 200、标题与 7 个导航入口（无假消息/假设置开关/旧选岗页）', async ({ page, baseURL, diagnostics }) => {
+  test('首页 200、标题与 8 个导航入口（含独立诊断工作台，无假消息/假设置开关/旧选岗页）', async ({ page, baseURL, diagnostics }) => {
     const home = await page.goto(`${baseURL}/`);
     expect(home?.status(), 'GET /（首页）状态码').toBe(200);
 
     const response = await page.goto(`${baseURL}/app`);
     expect(response?.status(), 'GET /app（工作台）状态码').toBe(200);
     await expect(page).toHaveTitle('Liorvix · 工作台');
-    await expect(page.locator('#snav .nv'), '导航项总数').toHaveCount(7);
+    await expect(page.locator('#snav .nv'), '导航项总数').toHaveCount(8);
+    await expect(page.locator('#snav .nv[data-go="diag"]'), '诊断工作台导航可见').toBeVisible();
     await expect(page.locator('#v-match'), '已删除独立选岗视图').toHaveCount(0);
     await expect(page.locator('#nbMsg'), '移除硬编码消息徽标').toHaveCount(0);
     await expect(page.locator('#v-set [data-soon]'), '移除设置页即将开放假开关').toHaveCount(0);

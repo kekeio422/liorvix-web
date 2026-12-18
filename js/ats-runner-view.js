@@ -105,6 +105,9 @@ function compareHeadHTML(st, scopeHTML) {
     + '</div>'
     + '<div class="atsx-actions">'
     + scoreChipHTML(sc)
+    + (st && st.j && Number(st.j.id) > 0
+      ? '<button class="btn-ghost atsx-jobinfo jinfo-btn" type="button" data-job-info="' + esc(String(st.j.id)) + '">岗位信息</button>'
+      : '')
     + '<button class="btn-ghost atsx-regen" type="button" data-atsd-go title="按当前目标重新优化，会消耗积分">'
     + REGEN_ICON + '重新生成</button>'
     + (canExport && !isSavedCompare

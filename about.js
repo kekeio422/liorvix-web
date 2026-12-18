@@ -78,64 +78,49 @@
   window.addEventListener('hashchange',fromHash);
 })();
 
-/* ================= 关于页动效：数字累计 + 滚动入场 + 链路点亮 ================= */
+/* ================= 关于页动效：滚动入场 + 链路点亮 + 章节目录联动 ================= */
 (function(){
-  var reduce=false;
-  try{ reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
-  if(reduce) return;
+  /* 章节目录高亮联动（不依赖动效偏好） */
+  var tocLinks = [].slice.call(document.querySelectorAll('#about .about-toc a[href^="#"]'));
+  if(tocLinks.length){
+    var targets = tocLinks.map(function(a){
+      var id = a.getAttribute('href').slice(1);
+      return { link: a, el: document.getElementById(id) };
+    }).filter(function(item){ return !!item.el; });
 
-  /* 纸张抬起来（#about 拿到 .in）之后再开始：否则用户在首页看岗位时数字已经跑完了。
-     章节转场的脚本负责加 .in；这里再挂一个 IntersectionObserver 兜底。 */
-  function whenAboutIn(fn){
-    var host = document.getElementById('about');
-    if(!host || host.classList.contains('in')){ fn(); return; }
-    var done = false;
-    function fire(){ if(done) return; done = true; fn(); }
-    if(!('MutationObserver' in window)){ fire(); return; }
-    var mo = new MutationObserver(function(){
-      if(host.classList.contains('in')){ mo.disconnect(); fire(); }
+    function setActive(link){
+      tocLinks.forEach(function(a){ a.classList.toggle('on', a === link); });
+    }
+    tocLinks.forEach(function(a){
+      a.addEventListener('click', function(){ setActive(a); });
     });
-    mo.observe(host, {attributes:true, attributeFilter:['class']});
-    if('IntersectionObserver' in window){
-      var io = new IntersectionObserver(function(es){
-        if(es.some(function(e){ return e.isIntersecting; })){ io.disconnect(); mo.disconnect(); fire(); }
-      }, {threshold:0, rootMargin:'-40% 0px 0px 0px'});
-      io.observe(host.querySelector('.about-sheet') || host);
+    if(targets.length){
+      var syncToc = function(){
+        var y = window.scrollY + 140;
+        var current = targets[0].link;
+        for(var i = 0; i < targets.length; i++){
+          var top = targets[i].el.getBoundingClientRect().top + window.scrollY;
+          if(top <= y) current = targets[i].link;
+        }
+        setActive(current);
+      };
+      window.addEventListener('scroll', syncToc, { passive: true });
+      syncToc();
     }
   }
 
-  /* 1) Hero 数据累计 */
-  [].slice.call(document.querySelectorAll('.hero-stats b')).forEach(function(el, idx){
-    var txt = el.textContent || '';
-    var m = txt.match(/([0-9][0-9,]*)/);
-    if(!m) return;
-    var target = parseInt(m[1].replace(/,/g,''),10);
-    if(!target) return;
-    var pre = txt.slice(0, m.index);
-    var suf = txt.slice(m.index + m[1].length);
-    var comma = m[1].indexOf(',') > -1;
-    var dur = 1000 + idx*140, t0 = 0;
-    function fmt(v){ return comma ? v.toLocaleString('en-US') : String(v); }
-    el.textContent = pre + '0' + suf;
-    whenAboutIn(function(){
-      setTimeout(function(){
-        requestAnimationFrame(function step(ts){
-          if(!t0) t0 = ts;
-          var p = Math.min(1, (ts - t0) / dur);
-          var e = 1 - Math.pow(1 - p, 3);
-          el.textContent = pre + fmt(Math.round(target * e)) + suf;
-          if(p < 1) requestAnimationFrame(step);
-        });
-      }, 120 + idx*110);
-    });
-  });
+  var reduce=false;
+  try{ reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+  if(reduce){
+    var chR = document.getElementById('chain'); if(chR) chR.classList.add('in');
+    return;
+  }
 
-  /* 2) 区块逐项入场 */
+  /* 1) 首屏下方的区块逐项入场（#chain 位于首屏直接展示，不加隐藏态） */
   var groups = [
-    ['#why', ['.kick','h2','.note p','.sig','.prin']],
-    ['#chain', ['.kick','h2','.sec-sub']],
     ['#bounds', ['.kick','h2','.bd']],
     ['#sources', ['.kick','h2','.sec-sub','.src','.src-note']],
+    ['#demo', ['.kick','h2','.sec-sub']],
     ['.cta', ['.kick','h2','p','.cta-acts']]
   ];
   var items = [];
@@ -151,32 +136,33 @@
     });
     found.forEach(function(el, i){
       el.classList.add('rv');
-      el.style.setProperty('--d', Math.min(i,6)*70 + 'ms');
+      el.style.setProperty('--d', Math.min(i,6)*60 + 'ms');
       items.push(el);
     });
   });
 
   function show(el){ el.classList.add('in'); }
+  var vh = window.innerHeight || 900;
+  var pending = [];
+  items.forEach(function(el){
+    if(el.getBoundingClientRect().top < vh * 0.96){ show(el); }
+    else{ pending.push(el); }
+  });
+
   if(!('IntersectionObserver' in window)){
-    items.forEach(show);
+    pending.forEach(show);
     var ch0 = document.getElementById('chain'); if(ch0) ch0.classList.add('in');
     return;
   }
   var io = new IntersectionObserver(function(es){
     es.forEach(function(e){ if(e.isIntersecting){ show(e.target); io.unobserve(e.target); } });
-  }, {threshold:.12, rootMargin:'0px 0px -6% 0px'});
-  items.forEach(function(el){ io.observe(el); });
+  }, {threshold:.08, rootMargin:'0px 0px -4% 0px'});
+  pending.forEach(function(el){ io.observe(el); });
 
-  /* 3) 链路：进入视口后整条点亮 */
+  /* 2) 链路：首屏直接点亮 */
   var chain = document.getElementById('chain');
   if(chain){
-    if(chain.getBoundingClientRect().top < window.innerHeight*0.9){ chain.classList.add('in'); }
-    else{
-      var io2 = new IntersectionObserver(function(es){
-        es.forEach(function(e){ if(e.isIntersecting){ chain.classList.add('in'); io2.disconnect(); } });
-      }, {threshold:.2});
-      io2.observe(chain);
-    }
+    chain.classList.add('in');
   }
 })();
 

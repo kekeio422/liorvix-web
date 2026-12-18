@@ -1,7 +1,7 @@
 // Job detail drawer: metadata, structured sections, match score, similar jobs, and async verify.
-import { state, jobByKeyOrId, confirmedResumeId, JD_RECOMMEND_LABELS } from './state.js';
+import { state, hooks, findJob, jobByKeyOrId, confirmedResumeId, JD_RECOMMEND_LABELS } from './state.js';
 import { $, key, esc, IC, ago, fmtN, toast, companyMonogram, companyTone } from './ui.js';
-import { isSaved } from './queue.js';
+import { isSaved, atsStatusOfJob, mockStatusOfJob, markJobOffline } from './queue.js';
 import { formatJdBlocksHTML } from './jd-format.js';
 
 const JOB_SKELETON_DELAY = 600;
@@ -28,7 +28,10 @@ const JD_SECTION_ORDER = [
   'physical',
   'about',
 ];
-const JD_SIMILAR_REASON = { like_direction: '同方向', like_region: '同地区', same_company: '同公司' };
+const JD_SIMILAR_REASON = { like_direction: '同方向', like_region: '同地区', same_company: '同公司', keyword_match: '相似岗位' };
+const simJobCache = new Map();
+let simSeq = 0;
+let simAbort = null;
 
 let jobCtx = null;
 let jobSeq = 0;
@@ -473,19 +476,46 @@ function jobFactsHTML(detail, card) {
   return facts.length ? '<div class="jdfacts jdfacts-detail">' + facts.join('') + '</div>' : '';
 }
 
-function jobActionsHTML(detail, k) {
-  const sv = k ? isSaved(k) : false;
-  return '<div class="jdactbar">'
-    + '<button class="jdbtn primary" type="button" data-jdapply>投递官网'
+function jobActionButtonsHTML(detail, k) {
+  const detailCard = detail ? { id: String(detail.id || ''), c: detail.company || '', title: detail.title || '' } : null;
+  const favById = detail && detail.id && window.LXR && window.LXR.favoriteIds && typeof window.LXR.favoriteIds.has === 'function'
+    ? window.LXR.favoriteIds.has(Number(detail.id))
+    : false;
+  const sv = (k ? isSaved(k) : false) || favById;
+  const atsSt = k ? atsStatusOfJob(k, detailCard) : { tone: 'none', label: 'ATS 优化', title: '', action: 'start', historyId: '' };
+  const atsLabel = atsSt.tone === 'none' ? 'ATS 优化' : atsSt.label;
+  const atsIcon = atsSt.tone === 'done' ? IC.chk : IC.spark;
+  const atsCls = atsSt.tone !== 'none' ? ' is-' + atsSt.tone : '';
+  const mockSt = k ? mockStatusOfJob(k, detailCard) : { tone: 'none', label: 'AI Mock', title: '' };
+  const mockIcon = mockSt.tone === 'done' ? IC.chk : IC.chat;
+  const mockCls = mockSt.tone !== 'none' ? ' is-' + mockSt.tone : '';
+  return '<button class="jdbtn primary" type="button" data-jdapply>投递官网'
     + '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg>'
     + '</button>'
     + '<button class="jdbtn' + (sv ? ' on' : '') + '" type="button" data-jdsave aria-pressed="' + (sv ? 'true' : 'false') + '">'
     + '<span>' + (sv ? '已收藏' : '收藏') + '</span>'
     + '</button>'
-    + '<button class="jdbtn" type="button" data-jdats>' + IC.spark + 'ATS 优化</button>'
-    + '<button class="jdbtn" type="button" data-jdmock>' + IC.chat + 'AI Mock</button>'
+    + '<button class="jdbtn' + atsCls + '" type="button" data-jdats data-jdats-tone="' + atsSt.tone + '" data-jdats-act="' + atsSt.action + '"'
+    + (atsSt.historyId ? ' data-jdats-hist="' + esc(atsSt.historyId) + '"' : '')
+    + (atsSt.title ? ' title="' + esc(atsSt.title) + '"' : '') + '>'
+    + atsIcon + '<span>' + esc(atsLabel) + '</span></button>'
+    + '<button class="jdbtn' + mockCls + '" type="button" data-jdmock data-jdmock-tone="' + mockSt.tone + '"'
+    + (mockSt.title ? ' title="' + esc(mockSt.title) + '"' : '') + '>'
+    + mockIcon + '<span>' + esc(mockSt.label) + '</span></button>';
+}
+
+function jobActionsHTML(detail, k) {
+  return '<div class="jdactbar" id="jdActBar">'
+    + jobActionButtonsHTML(detail, k)
     + '</div>'
     + '<div class="jdmatch" id="jdMatch" aria-live="polite"></div>';
+}
+
+export function refreshJobDialogActions() {
+  if (!jobCtx || jobCtx.loading || !jobCtx.detail) return;
+  const bar = $('#jdActBar');
+  if (!bar) return;
+  bar.innerHTML = jobActionButtonsHTML(jobCtx.detail, jobCtx.k);
 }
 
 function jdSection(title, html) {
@@ -804,15 +834,217 @@ function jobDetailHTML(detail, card) {
     + '</div>';
 }
 
+function normalizeSimilarSearchJob(row) {
+  if (!row || !row.id) return null;
+  const c2 = row.card_v2 || null;
+  const companyName = (c2 && c2.company && c2.company.name) || row.company || '';
+  const locationLabel = (c2 && c2.location && c2.location.label) || row.region || '';
+  const skills = (c2 && Array.isArray(c2.skills) ? c2.skills : []).map((s) => (typeof s === 'string' ? { name: s } : s)).filter((s) => s && s.name);
+  return {
+    id: String(row.id),
+    title: String((c2 && c2.title) || row.title || '目标岗位').trim(),
+    company: { name: String(companyName || '').trim(), logoUrl: (c2 && c2.company && c2.company.logoUrl) || row.logo_url || '' },
+    location: { label: String(locationLabel || '').trim() },
+    salary: c2 && c2.salary ? c2.salary : null,
+    salaryText: row.salary_range ? String(row.salary_range) : '',
+    reason: 'keyword_match',
+    skills,
+  };
+}
+
+function cacheSimilarJobCard(job) {
+  if (!job || !job.id) return '';
+  const co = (job.company && job.company.name) ? String(job.company.name).trim() : '';
+  const title = String(job.title || '').trim();
+  const k = (co || '未知公司') + '|' + title;
+  simJobCache.set(String(job.id), {
+    id: String(job.id),
+    k,
+    c: co || '未知公司',
+    i: (co || title || 'J').charAt(0).toUpperCase(),
+    title,
+    city: (job.location && job.location.label) ? String(job.location.label).trim() : '',
+    level: '',
+    ind: '',
+    payText: jdSalaryText(job.salary) || job.salaryText || '',
+    logo: (job.company && job.company.logoUrl) || '',
+    logoFallback: (job.company && job.company.logoFallbackUrl) || '',
+  });
+  return k;
+}
+
+export function getCachedSimilarJob(id) {
+  return simJobCache.get(String(id || '')) || null;
+}
+
+function similarQueryKeywords(title) {
+  const cleaned = String(title || '')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[^A-Za-z0-9\u4e00-\u9fff+#\s-]/g, ' ')
+    .replace(/\b(senior|sr|junior|jr|staff|principal|lead|manager|intern|new|grad|ii|iii|iv|us|uk|remote|route|53|public|sector)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const words = cleaned.split(' ').filter((w) => w.length >= 2);
+  return words.slice(0, 3).join(' ') || String(title || '').trim().slice(0, 40);
+}
+
+async function fetchSimilarJobsList({ jobId, title, company, signal }) {
+  if (!window.LXR || typeof window.LXR.api !== 'function') return [];
+  const excludeId = Number(jobId || 0);
+  if (excludeId > 0) {
+    try {
+      const resp = await window.LXR.api(
+        '/api/jobs/' + encodeURIComponent(String(excludeId)) + '/similar?limit=' + JD_SIMILAR_LIMIT + '&allowInactive=1',
+        signal ? { signal } : {},
+      );
+      if (resp && resp.ok) {
+        const data = await resp.json();
+        const list = data && Array.isArray(data.jobs) ? data.jobs : [];
+        if (list.length) {
+          list.forEach(cacheSimilarJobCard);
+          return list;
+        }
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw e;
+    }
+  }
+  const queries = [];
+  const kw = similarQueryKeywords(title);
+  if (kw) queries.push(kw);
+  if (company && String(company).trim()) queries.push(String(company).trim());
+  for (let qi = 0; qi < queries.length; qi++) {
+    try {
+      const resp = await window.LXR.api(
+        '/api/jobs?limit=' + JD_SIMILAR_LIMIT + '&summary=1&lite=1&q=' + encodeURIComponent(queries[qi]),
+        signal ? { signal } : {},
+      );
+      if (resp && resp.ok) {
+        const data = await resp.json();
+        const rows = (data && Array.isArray(data.jobs) ? data.jobs : [])
+          .filter((r) => r && Number(r.id) !== excludeId)
+          .slice(0, JD_SIMILAR_LIMIT)
+          .map(normalizeSimilarSearchJob)
+          .filter(Boolean);
+        if (rows.length) {
+          rows.forEach(cacheSimilarJobCard);
+          return rows;
+        }
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw e;
+    }
+  }
+  return [];
+}
+
+function similarModalRowHTML(job) {
+  const id = job && job.id != null ? String(job.id) : '';
+  const title = job && job.title ? String(job.title).trim() : '';
+  if (!/^\d+$/.test(id) || !title) return '';
+  const company = job.company && job.company.name ? String(job.company.name).trim() : '';
+  const location = job.location && job.location.label ? String(job.location.label).trim() : '';
+  const salary = jdSalaryText(job.salary) || job.salaryText || '';
+  const reason = JD_SIMILAR_REASON[job.reason] || '相似岗位';
+  const skills = Array.isArray(job.skills) ? job.skills.filter((s) => s && s.name).slice(0, 3) : [];
+  return '<div class="sim-card">'
+    + '<div class="sim-main">'
+    + '<div class="sim-title-row"><b>' + esc(title) + '</b><span class="jdsimWhy">' + esc(reason) + '</span></div>'
+    + '<div class="sim-sub">' + esc([company, location].filter(Boolean).join(' · ') || '在招岗位') + '</div>'
+    + ((salary || skills.length)
+      ? '<div class="sim-tags">'
+        + (salary ? '<span class="jdsimPay">' + esc(salary) + '</span>' : '')
+        + skills.map((s) => '<span class="jdsimSk">' + esc(s.name) + '</span>').join('')
+        + '</div>'
+      : '')
+    + '</div>'
+    + '<div class="sim-acts">'
+    + '<button type="button" class="mini jinfo-btn" data-job-info="' + esc(id) + '">查看详情</button>'
+    + '<button type="button" class="act ats" data-similar-ats="' + esc(id) + '">ATS 诊断</button>'
+    + '</div></div>';
+}
+
+export function closeSimilarJobs() {
+  if (simAbort) { try { simAbort.abort(); } catch (e) {} simAbort = null; }
+  const mask = $('#similarMask');
+  if (!mask) return;
+  mask.classList.remove('on');
+  mask.setAttribute('aria-hidden', 'true');
+}
+
+export function openSimilarJobs(opts) {
+  const mask = $('#similarMask');
+  const body = $('#similarBody');
+  const sub = $('#similarSub');
+  if (!mask || !body) return;
+  if (simAbort) { try { simAbort.abort(); } catch (e) {} }
+  simAbort = typeof AbortController === 'function' ? new AbortController() : null;
+  const seq = ++simSeq;
+  const o = opts || {};
+  const label = [o.company, o.title].filter(Boolean).join(' · ') || '该已下线岗位';
+  if (sub) sub.textContent = '「' + label + '」已下线，以下为你推荐当前在招的相似岗位';
+  body.innerHTML = '<div class="sim-loading"><i class="jdspinner"></i>正在匹配在招相似岗位…</div>';
+  mask.classList.add('on');
+  mask.setAttribute('aria-hidden', 'false');
+  fetchSimilarJobsList({
+    jobId: o.jobId,
+    title: o.title,
+    company: o.company,
+    signal: simAbort ? simAbort.signal : undefined,
+  }).then((jobs) => {
+    if (seq !== simSeq) return;
+    if (!jobs.length) {
+      body.innerHTML = '<div class="sim-empty"><p>暂未找到高度匹配的在招相似岗位，可以前往岗位搜索查看更多机会。</p>'
+        + '<button type="button" class="btn-lime" data-sim-go-jobs>去岗位搜索</button></div>';
+      return;
+    }
+    body.innerHTML = '<div class="sim-list">' + jobs.map(similarModalRowHTML).filter(Boolean).join('') + '</div>';
+  }).catch((err) => {
+    if (err && err.name === 'AbortError') return;
+    if (seq !== simSeq) return;
+    body.innerHTML = '<div class="sim-empty"><p>相似岗位加载失败，请稍后重试或前往岗位搜索。</p>'
+      + '<button type="button" class="btn-lime" data-sim-go-jobs>去岗位搜索</button></div>';
+  });
+}
+
+function loadOfflineSimilarIntoDialog(id, card, seq) {
+  const box = $('#jdOfflineSimilar');
+  const list = $('#jdOfflineSimilarList');
+  if (!box || !list) return;
+  const signal = (jobCtx && jobCtx.seq === seq && jobCtx.abort) ? jobCtx.abort.signal : undefined;
+  fetchSimilarJobsList({
+    jobId: id,
+    title: card && card.title,
+    company: card && card.c,
+    signal,
+  }).then((jobs) => {
+    if (!jobCtx || jobCtx.seq !== seq) return;
+    const listNow = $('#jdOfflineSimilarList');
+    const boxNow = $('#jdOfflineSimilar');
+    if (!listNow || !boxNow) return;
+    if (!jobs.length) {
+      listNow.innerHTML = '<div class="jdmatch-line dim">暂未找到在招相似岗位，可去岗位搜索换一个机会。</div>';
+      return;
+    }
+    listNow.innerHTML = jobs.map(jdSimilarCardHTML).filter(Boolean).join('');
+    boxNow.hidden = false;
+  }).catch((err) => {
+    if (err && err.name === 'AbortError') return;
+    const listNow = $('#jdOfflineSimilarList');
+    if (listNow) listNow.innerHTML = '<div class="jdmatch-line dim">相似岗位暂时加载不到</div>';
+  });
+}
+
 function jobErrorHTML(error, card) {
   const status = error && error.status;
   const closed = status === 410;
   const missing = status === 404;
+  const offline = closed || missing;
   const title = closed ? '该岗位已下架' : missing ? '岗位不存在或已下线' : '岗位暂时打不开';
   const note = closed
-    ? '官网链接已经失效，这个岗位不能再投递。列表和收藏不受影响。'
+    ? '官网链接已经失效，这个岗位不能再投递或诊断。下方为你推荐在招相似岗位。'
     : missing
-      ? '这条岗位可能已经从源站撤下，换一个岗位看看。'
+      ? '这条岗位可能已经从源站撤下，已停用诊断；下方为你推荐当前在招的相似岗位。'
       : '网络或服务端出了点问题，列表和筛选都还在，可以重试。';
   const cardTitle = (card && card.title) || '';
   return jobHeadHTML(cardTitle ? { title: cardTitle, company: card && card.c, region: card && card.city } : null, card)
@@ -821,11 +1053,17 @@ function jobErrorHTML(error, card) {
     + '<div class="jderric">' + (closed ? '!' : '?') + '</div>'
     + '<h3>' + esc(title) + '</h3>'
     + '<p>' + esc(note) + '</p>'
-    + '<div class="jderrbtns">'
-    + ((!closed && !missing) ? '<button class="jdbtn primary" type="button" data-jdretry>重试</button>' : '')
-    + ((!closed) ? '<button class="jdbtn" type="button" data-jdapply>去官网</button>' : '')
+    + (!offline
+      ? '<div class="jderrbtns"><button class="jdbtn primary" type="button" data-jdretry>重试</button>'
+        + '<button class="jdbtn" type="button" data-jdapply>去官网</button></div>'
+      : '')
     + '</div>'
-    + '</div>'
+    + (offline
+      ? '<section class="jdsec jdsimilar jd-off-sim" id="jdOfflineSimilar">'
+        + '<h3>相似岗位推荐</h3>'
+        + '<div class="jdsimlist" id="jdOfflineSimilarList"><div class="jdmatch-line dim"><i class="jdspinner"></i>正在匹配在招相似岗位…</div></div>'
+        + '</section>'
+      : '')
     + '</div>';
 }
 
@@ -968,10 +1206,28 @@ export function openJob(id, trigger) {
     body.innerHTML = jobErrorHTML({ status: 500 }, card);
     return;
   }
-  window.LXR.jobDetail(id, ctx.abort ? { signal: ctx.abort.signal } : {}).then((detail) => {    if (!jobCtx || jobCtx.seq !== ctx.seq) return;
+  if (typeof hooks.ensureAtsHistory === 'function') hooks.ensureAtsHistory();
+  window.LXR.jobDetail(id, ctx.abort ? { signal: ctx.abort.signal } : {}).then((detail) => {
+    if (!jobCtx || jobCtx.seq !== ctx.seq) return;
     clearTimeout(ctx.skeletonTimer);
     ctx.loading = false;
+    ctx.detail = detail;
     if (!ctx.k) ctx.k = (detail.company || '') + '|' + (detail.title || '');
+    if (ctx.k && !findJob(ctx.k)) {
+      const co = String(detail.company || '').trim();
+      state.matchCards[ctx.k] = {
+        id: String(detail.id || id),
+        c: co || '未知公司',
+        i: co ? co.charAt(0).toUpperCase() : '?',
+        title: String(detail.title || '目标岗位').trim(),
+        city: String(detail.region || '').trim(),
+        level: '',
+        ind: '',
+        payText: String(detail.salary_range || '').trim(),
+        logo: String(detail.logo_url || ''),
+        logoFallback: String(detail.logo_fallback_url || ''),
+      };
+    }
     body.innerHTML = jobDetailHTML(detail, card);
     dlg.setAttribute('aria-busy', 'false');
     wireJobLogo();
@@ -982,8 +1238,19 @@ export function openJob(id, trigger) {
     if (!jobCtx || jobCtx.seq !== ctx.seq || (error && error.name === 'AbortError')) return;
     clearTimeout(ctx.skeletonTimer);
     ctx.loading = false;
-    body.innerHTML = jobErrorHTML(error, card);
+    const isOffErr = Boolean(error && (error.status === 404 || error.status === 410));
+    const fallbackCard = card || (() => {
+      const items = (typeof hooks.atsHistoryItems === 'function' ? hooks.atsHistoryItems() : []) || [];
+      const rec = items.find((r) => r && Number(r.job_id) === Number(id));
+      return rec ? { id: String(id), c: rec.target_company || '', title: rec.target_position || '', city: rec.target_region || '' } : null;
+    })();
+    if (isOffErr) {
+      const offKey = ctx.k || (fallbackCard && fallbackCard.c && fallbackCard.title ? (fallbackCard.c + '|' + fallbackCard.title) : '');
+      markJobOffline(offKey, Number(id));
+    }
+    body.innerHTML = jobErrorHTML(error, fallbackCard);
     dlg.setAttribute('aria-busy', 'false');
+    if (isOffErr) loadOfflineSimilarIntoDialog(id, fallbackCard, ctx.seq);
     focusJobDialog();
   });
 }

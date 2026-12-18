@@ -1,6 +1,6 @@
 import { K_OPT, findJob, hooks, lsSet, state } from './state.js';
 import { $, go, toast } from './ui.js';
-import { addQueue, isDone, paintBadges, persist, renderQueue } from './queue.js';
+import { addQueue, isAtsOptimized, isDone, markMockDismissed, paintBadges, persist, renderQueue } from './queue.js';
 
 let askCtx = null;
 let delCtx = null;
@@ -49,6 +49,7 @@ export function closeDel() {
 export function doRemove(type, k, verbose) {
   state.que[type] = state.que[type].filter((x) => x.k !== k);
   if (type === 'ats') { state.opt.delete(k); lsSet(K_OPT, Array.from(state.opt)); }
+  else { markMockDismissed(k); }
   persist(type);
   renderQueue(type);
   if (type === 'ats') renderQueue('mock');
@@ -112,7 +113,7 @@ export function guardGoAts() {
  */
 export function startMockJob(k, opts) {
   const skip = Boolean(opts && opts.skipGuard);
-  if (!skip && k && !isDone('ats', k) && !isDone('mock', k) && $('#gdMask')) {
+  if (!skip && k && !isAtsOptimized(k) && !isDone('mock', k) && $('#gdMask')) {
     if (openGuard(k)) return true;
   }
   if (k) addQueue('mock', k, 'wait');
@@ -164,9 +165,8 @@ export function doClear(type) {
   } else {
     const keys = state.que.mock.map((x) => x.k);
     state.que.mock = [];
+    keys.forEach((k) => { markMockDismissed(k); });
     persist('mock');
-    keys.forEach((k) => { state.opt.delete(k); });
-    lsSet(K_OPT, Array.from(state.opt));
     state.runCtx.mock = null;
     renderQueue('mock');
     hooks.renderJobs();

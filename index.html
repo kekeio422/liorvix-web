@@ -22,7 +22,7 @@
     document.documentElement.classList.add('no-side-anim');
   })();
 </script>
-<link rel="stylesheet" href="/style.css?v=20261217-queue-v2">
+<link rel="stylesheet" href="/style.css?v=20261218-diag-view-v4">
 <link rel="modulepreload" href="/js/main.js">
 <link rel="modulepreload" href="/js/state.js">
 <link rel="modulepreload" href="/js/ui.js">
@@ -77,6 +77,10 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <span>岗位搜索</span>
     </a>
+    <a class="nv" href="#diag" data-go="diag" aria-label="诊断工作台" title="诊断工作台">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5a8 8 0 1 1 15 0"/><path d="m12 14 3.6-4.2"/><circle cx="12" cy="14.5" r="1.4"/><path d="M8 20h8"/></svg>
+      <span>诊断工作台</span>
+    </a>
     <a class="nv" href="#ats" data-go="ats" aria-label="ATS 优化" title="ATS 优化">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="m9.5 15 1.8 1.8 3.2-3.6"/></svg>
       <span>ATS 优化</span>
@@ -128,7 +132,6 @@
       <div class="vhead">
         <div>
           <h1>岗位搜索</h1>
-          <div class="sub">按服务端校验结果标注 · 过期即下线 · 只收录 New Grad / Entry 与国际生可投</div>
         </div>
         <div class="vactions">
           <span class="today">今日新增 <b id="todayN" title="全站今日新增在招岗位，不受筛选条件影响">—</b> 个</span>
@@ -240,6 +243,24 @@
       </div>
     </section>
 
+    <!-- 诊断工作台（独立预览功能） -->
+    <section class="view" id="v-diag">
+      <div class="vhead diag-head">
+        <div>
+          <h1>诊断工作台</h1>
+          <div class="sub">按目标岗位 JD 实时预览简历匹配度、关键词缺口与优化建议，零积分随时切换对比</div>
+        </div>
+      </div>
+
+      <div class="atsd-dash" id="atsDash">
+        <div class="atsd-col atsd-col-l" id="atsDashL"></div>
+        <!-- 历史 / 预选辅助面板：展开时排在两栏下方整行 -->
+        <div class="ats-ws" id="atsWorkspace" hidden></div>
+        <div class="atsd-col atsd-col-r" id="atsDashR"></div>
+        <div class="atsd-col atsd-col-a" id="atsDashA" hidden></div>
+      </div>
+    </section>
+
     <!-- ATS 优化 -->
     <section class="view" id="v-ats">
       <div class="vhead ats-l1-head">
@@ -249,11 +270,6 @@
         </div>
         <div class="vactions">
           <span class="today">队列内 <b id="atsCnt">0</b> 份</span>
-          <button class="btn-ghost" id="atsCustomOpen" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-            粘贴外部 JD
-          </button>
-          <button class="btn-ghost" id="atsOpenDash" type="button">诊断工作台</button>
           <button class="btn-ghost" id="atsClear" type="button" hidden>清除全部</button>
         </div>
       </div>
@@ -298,36 +314,10 @@
             <p id="atsEmptyP">在岗位搜索里收藏岗位，或点「ATS 优化」选「稍后优化」，就会出现在这里。</p>
             <div class="empty-acts">
               <button class="btn-lime" type="button" data-go="jobs">去看岗位</button>
-              <button class="btn-ghost" type="button" data-ats-custom>粘贴外部 JD</button>
             </div>
           </div>
         </div>
         <div class="qpg" id="atsPager" hidden></div>
-      </div>
-
-      <!-- ATS 二级工作台（点进队列岗位或外部 JD 后展示） -->
-      <div class="atsd-head l2bar" id="atsL2Head">
-        <div class="l2bar-l">
-          <button class="back" type="button" data-ats-back-list>
-            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 5-7 7 7 7"/></svg>
-            返回列表
-          </button>
-          <span class="pil run" id="atsL2Pill"><i></i>诊断与优化</span>
-          <span class="atsd-engine" id="atsEngineBadge" hidden></span>
-        </div>
-        <div class="atsd-hacts">
-          <span class="atsd-bal"><i aria-hidden="true"></i><span id="atsBalTxt">剩余积分 —</span></span>
-          <button class="btn-ghost" type="button" data-atsd-hist>优化历史</button>
-          <button class="btn-ghost" type="button" data-atsd-reupload>重新上传简历</button>
-        </div>
-      </div>
-
-      <div class="atsd-dash" id="atsDash">
-        <div class="atsd-col atsd-col-l" id="atsDashL"></div>
-        <!-- 目标来源 / 历史面板是 dash 的直接子项：诊断台时排在两栏下方整行，空状态时紧跟上传卡 -->
-        <div class="ats-ws" id="atsWorkspace" hidden></div>
-        <div class="atsd-col atsd-col-r" id="atsDashR"></div>
-        <div class="atsd-col atsd-col-a" id="atsDashA" hidden></div>
       </div>
 
       <div class="card runner" id="atsRunner" hidden></div>
@@ -569,7 +559,7 @@
       <div class="vhead">
         <div>
           <h1>简历管理</h1>
-          <div class="sub">按文件夹归档；ATS 会用标着「ATS 使用中」的那一版，支持拖拽简历到文件夹分类</div>
+          <div class="sub">上传简历仅归档至「原始简历」；所有 ATS 优化后的版本会自动存入固定的「ATS 优化」文件夹</div>
         </div>
         <div class="vactions" id="resHeadActs"></div>
       </div>
@@ -583,8 +573,8 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V6"/><path d="m8.5 9.5 3.5-3.5 3.5 3.5"/><path d="M4 16.5v1.5A2.5 2.5 0 0 0 6.5 20.5h11a2.5 2.5 0 0 0 2.5-2.5v-1.5"/></svg>
           </div>
           <div class="rdrop-tx">
-            <span class="rdrop-main">拖拽 PDF / DOCX 简历到这里，或 <b>点击选择文件</b></span>
-            <span class="rdrop-sub">自动提取教育、经历与求职画像 · 支持多版本按文件夹管理</span>
+            <span class="rdrop-main">拖拽 PDF / DOCX 原始简历到这里，或 <b>点击选择文件</b></span>
+            <span class="rdrop-sub">仅上传至「原始简历」 · 自动提取教育、经历与求职画像 · ATS 优化版将自动归档至「ATS 优化」文件夹</span>
           </div>
         </div>
       </div>
@@ -615,6 +605,24 @@
 
   </div>
 </main>
+<script>
+  (function(){
+    try {
+      var h = (location.hash || '').replace(/^#/, '');
+      if (h.indexOf('jobs?') === 0 || h === 'match') h = 'jobs';
+      var v = (h && document.getElementById('v-' + h)) ? h : (localStorage.getItem('lrx_last_view_v1') || 'jobs');
+      if (!document.getElementById('v-' + v)) v = 'jobs';
+      if (v !== 'jobs') {
+        document.querySelectorAll('.view.on').forEach(function(el){ el.classList.remove('on'); });
+        var target = document.getElementById('v-' + v);
+        if (target) target.classList.add('on');
+        document.querySelectorAll('#snav .nv.on').forEach(function(el){ el.classList.remove('on'); });
+        var nav = document.querySelector('#snav .nv[data-go="' + v + '"]');
+        if (nav) nav.classList.add('on');
+      }
+    } catch (e) {}
+  })();
+</script>
 
 <!-- 筛选面板：放在 main 外，避免入场 transform 影响 fixed 定位；内部沿用线上 6 维服务端筛选逻辑 -->
 <div class="fdrawer" id="fdrawer" aria-hidden="true">
@@ -691,47 +699,21 @@
   </div>
 </div>
 
-<!-- 粘贴外部 JD 弹窗（ATS 一级页直接进入外部 JD 诊断） -->
-<div class="mask" id="atsPasteMask" aria-hidden="true">
-  <div class="dlg dlg-wide" role="dialog" aria-modal="true" aria-labelledby="atsPasteTitle">
+<!-- 相似岗位推荐弹窗（已下线岗位停用诊断后，推荐在招相似岗位） -->
+<div class="mask" id="similarMask" aria-hidden="true">
+  <div class="dlg dlg-wide" role="dialog" aria-modal="true" aria-labelledby="similarTitle">
     <div class="top">
-      <span class="badge">外部 JD 诊断</span>
-      <button class="x" type="button" data-atspaste-close aria-label="关闭">
+      <span class="badge">相似岗位推荐</span>
+      <button class="x" type="button" data-simclose aria-label="关闭">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
-    <h3 id="atsPasteTitle">粘贴外部岗位 JD</h3>
-    <p class="dlg-sub" id="atsPasteHint">粘贴任意外部招聘页面的岗位描述，直接进入 ATS 诊断工作台；诊断不扣积分。</p>
-    <form class="l1-form" id="atsPasteForm">
-      <div class="l1-grid2">
-        <label class="l1-field">
-          <span>目标岗位 <em>*</em></span>
-          <input class="fmin" id="atsModalPos" type="text" placeholder="例如 Software Engineer / Product Manager" required />
-        </label>
-        <label class="l1-field">
-          <span>目标公司</span>
-          <input class="fmin" id="atsModalCo" type="text" placeholder="例如 Stripe / ByteDance（可选）" />
-        </label>
-      </div>
-      <div class="l1-grid2">
-        <label class="l1-field">
-          <span>目标地区</span>
-          <input class="fmin" id="atsModalReg" type="text" placeholder="例如 US / UK / CN / SG（可选）" />
-        </label>
-        <div class="l1-field" id="atsModalResWrap">
-          <span>使用简历</span>
-          <div class="l1-res-note" id="atsModalResNote">将自动使用当前已确认简历</div>
-        </div>
-      </div>
-      <label class="l1-field">
-        <span>完整岗位描述（JD） <em>*</em></span>
-        <textarea class="l1-area" id="atsModalJd" rows="6" placeholder="把招聘页面里的岗位职责、任职要求、加分项直接粘贴到这里…"></textarea>
-      </label>
-      <div class="btns">
-        <button class="btn-ghost g" type="button" data-atspaste-close>取消</button>
-        <button class="btn-lime p" type="submit" id="atsModalSubmit">开始 ATS 诊断</button>
-      </div>
-    </form>
+    <h3 id="similarTitle">相似岗位推荐</h3>
+    <p class="dlg-sub" id="similarSub">原岗位已下线，以下为你推荐当前在招的相似岗位</p>
+    <div class="sim-body" id="similarBody"></div>
+    <div class="btns">
+      <button class="btn-ghost g" type="button" data-simclose>关闭</button>
+    </div>
   </div>
 </div>
 
@@ -750,6 +732,7 @@
     <div class="mpick-foot">
       <div class="mpick-picked" id="mockPickSummary">请先选择公司与岗位</div>
       <div class="mpick-foot-btns">
+        <button class="btn-ghost jinfo-btn" type="button" id="mockPickJobInfo" hidden>岗位信息</button>
         <button class="btn-ghost" type="button" data-mockpick-close>取消</button>
         <button class="btn-lime" type="button" id="mockPickConfirm" disabled>进入面试准备台</button>
       </div>
@@ -969,11 +952,11 @@
       <div class="ob-grp">
         <div class="ob-lbl">核心方向</div>
         <div class="ob-chips">
-          <button type="button" class="ob-chip" data-ob-func="engineering" aria-pressed="false">软件工程</button>
-          <button type="button" class="ob-chip" data-ob-func="data" aria-pressed="false">数据与 AI</button>
-          <button type="button" class="ob-chip" data-ob-func="product_design" aria-pressed="false">产品与设计</button>
-          <button type="button" class="ob-chip" data-ob-func="finance" aria-pressed="false">金融与量化</button>
-          <button type="button" class="ob-chip" data-ob-func="marketing" aria-pressed="false">市场与增长</button>
+          <button type="button" class="ob-chip" data-ob-func="engineering" aria-pressed="false">软件与工程研发</button>
+          <button type="button" class="ob-chip" data-ob-func="data" aria-pressed="false">数据科学与 AI</button>
+          <button type="button" class="ob-chip" data-ob-func="product_design" aria-pressed="false">产品管理与设计</button>
+          <button type="button" class="ob-chip" data-ob-func="finance" aria-pressed="false">金融与财务会计</button>
+          <button type="button" class="ob-chip" data-ob-func="marketing" aria-pressed="false">市场营销与品牌</button>
         </div>
       </div>
 
@@ -1036,6 +1019,7 @@
 
     <div class="rir-subbar">
       <span class="rir-k">当前岗位</span><b id="riTitle">—</b><b class="rir-company" id="riSub">—</b>
+      <button class="rir-jobinfo jinfo-btn" type="button" id="riJobInfoBtn" hidden>岗位信息</button>
       <i class="rir-sep" aria-hidden="true">·</i>
       <span class="rir-k">面试简历</span><b id="rirResumeName">—</b>
       <i class="rir-sep" aria-hidden="true">·</i>

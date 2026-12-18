@@ -1,6 +1,7 @@
 import { K_MINI, K_SET, PPL, hooks, lookupCompanyLogo, lsGet, lsSet, state } from './state.js';
 
 export const LAST_VIEW_KEY = 'lrx_last_view_v1';
+const viewScroll = {};
 
 export function $(s) {
   return document.querySelector(s);
@@ -171,21 +172,34 @@ export function go(v) {
     return false;
   }
   const prevView = state.view;
+  if (prevView && prevView !== v) {
+    viewScroll[prevView] = window.scrollY || document.documentElement.scrollTop || 0;
+  }
   if (prevView === 'mock' && v !== 'mock' && typeof hooks.cleanupMock === 'function') hooks.cleanupMock();
   state.view = v;
   $$('.view').forEach((s) => { s.classList.toggle('on', s.id === 'v-' + v); });
   $$('#snav .nv').forEach((a) => { a.classList.toggle('on', a.dataset.go === v); });
   const su = $('.suser');
   if (su) su.classList.toggle('on', v === 'me');
+  if (v === 'diag') {
+    if (typeof hooks.ensureAtsHistory === 'function') hooks.ensureAtsHistory();
+    hooks.renderAtsWorkspace();
+  }
   if (v === 'ats' || v === 'mock') hooks.renderQueue(v);
   if (v === 'ats') hooks.renderAtsWorkspace();
-  if (v === 'mock' && typeof hooks.renderMockSetup === 'function') hooks.renderMockSetup();
+  if (v === 'mock') {
+    if (typeof hooks.ensureAtsHistory === 'function') hooks.ensureAtsHistory();
+    if (typeof hooks.renderMockSetup === 'function') hooks.renderMockSetup();
+  }
   if (v === 'pts') renderPoints();
   if (v === 'me' && typeof hooks.paintMe === 'function') hooks.paintMe();
-  if (v === 'resume') hooks.renderRes();
+  if (v === 'resume') {
+    if (typeof hooks.ensureAtsHistory === 'function') hooks.ensureAtsHistory();
+    hooks.renderRes();
+  }
   try { localStorage.setItem(LAST_VIEW_KEY, v); } catch (e) {}
   try { history.replaceState(null, '', v === 'jobs' ? hooks.jobsHash() : '#' + v); } catch (e) {}
-  window.scrollTo(0, 0);
+  if (prevView !== v) window.scrollTo(0, viewScroll[v] || 0);
   return true;
 }
 

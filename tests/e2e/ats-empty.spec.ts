@@ -29,10 +29,9 @@ function seedSession(page: any) {
 }
 
 async function openAts(page: any) {
-  await page.goto('/app#ats');
+  await page.goto('/app#diag');
   await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
-  await expect(page.locator('#atsBox')).toBeVisible();
-  await page.locator('#atsOpenDash').click();
+  await expect(page.locator('#v-diag')).toHaveClass(/\bon\b/);
 }
 
 function noOverflow(page: any) {
@@ -58,8 +57,14 @@ test('ATS 空状态（没有任何简历）：上传 / 导入卡 + 目标岗位 
   await page.setViewportSize({ width: 1440, height: 900 });
   await openAts(page);
 
-  // 上传卡占满整行；旧的「先上传并确认一份求职画像简历」引导卡不再出现
+  // 上传卡占满整行（不可被双栏网格挤压到左侧 60%）；旧的引导卡不再出现
   await expect(page.locator('#atsDash')).toHaveClass(/\bis-empty\b/);
+  const dashBox = await page.locator('#atsDash').boundingBox();
+  const upBox = await page.locator('.atse-up').boundingBox();
+  const featsBox = await page.locator('.atse-feats').boundingBox();
+  expect(dashBox && upBox && featsBox).toBeTruthy();
+  expect(upBox!.width / dashBox!.width).toBeGreaterThan(0.95);
+  expect(featsBox!.width / dashBox!.width).toBeGreaterThan(0.95);
   await expect(page.locator('.atse-up .atse-up-h')).toHaveText('上传或导入简历 · 开始 ATS 智能诊断');
   await expect(page.locator('[data-atse-drop]')).toBeVisible();
   await expect(page.locator('.atse-zone-t')).toContainText('拖拽简历到此处');
@@ -74,9 +79,9 @@ test('ATS 空状态（没有任何简历）：上传 / 导入卡 + 目标岗位 
   await expect(page.locator('.atse-flow li')).toHaveCount(3);
   await expect(page.locator('.atse-flow')).toContainText('极简 3 步攻克 ATS 机筛');
 
-  // 页头：优化历史保留；没有简历时「重新上传简历」没有意义，收起
-  await expect(page.locator('[data-atsd-hist]').first()).toBeVisible();
-  await expect(page.locator('[data-atsd-reupload]')).toBeHidden();
+  // 独立诊断工作台页头简洁，无旧顶栏噪音
+  await expect(page.locator('#atsL2Head')).toHaveCount(0);
+  await expect(page.locator('[data-atsd-reupload]')).toHaveCount(0);
 
   // 简历管理里一份简历都没有：不假装能「导入」，按钮直接去简历管理
   await expect(page.locator('[data-atse-import]')).toHaveCount(0);
@@ -153,7 +158,7 @@ test('目标岗位预选 → 上传（服务端阶段驱动进度）→ 就地�
   // 预选写进本地目标：刷新后还在，也能清除
   await page.reload();
   await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
-  await page.locator('#atsOpenDash').click();
+  await expect(page.locator('#v-diag')).toHaveClass(/\bon\b/);
   await expect(page.locator('[data-atse-target]')).toContainText('已预选：Meridian AI');
   await page.locator('[data-atse-target-clear]').click();
   await expect(page.locator('[data-atse-target]')).not.toContainText('已预选');
@@ -188,7 +193,7 @@ test('目标岗位预选 → 上传（服务端阶段驱动进度）→ 就地�
   // 4) 解析完成 → 画像确认面板就地画在上传卡里，人还在 ATS 页
   await expect(page.locator('.atse-up #atsSegPanel')).toBeVisible();
   await expect(page.locator('#atsSegPanel')).toContainText('New_Resume.pdf');
-  await expect(page.locator('#v-ats')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#v-diag')).toHaveClass(/\bon\b/);
   await expect(page.locator('[data-atse-confirm="9200"]')).toBeVisible();
   await expect(page.locator('.atse-steps')).toHaveCount(0);
 
@@ -198,7 +203,7 @@ test('目标岗位预选 → 上传（服务端阶段驱动进度）→ 就地�
   await expect(page.locator('.atsd-ring-v b')).toHaveText('68');
   await expect(page.locator('#atsDashL .atsd-ctx')).toContainText('Meridian AI');
   await expect(page.locator('#atsDash')).not.toHaveClass(/\bis-empty\b/);
-  await expect(page.locator('[data-atsd-reupload]')).toBeVisible();
+  await expect(page.locator('.atsd-job-sel .lxsel-btn')).toBeVisible();
   await expect(page.locator('.atse-feat')).toHaveCount(0);
   expect(diagnoseBodies[0]).toMatchObject({ resumeId: 9200, jobId: 1003 });
 
@@ -231,15 +236,12 @@ test('ATS 空状态（已有简历但未确认）：列出待确认简历并可�
   await expect(page.locator('#v-resume #resSegPanel')).toBeVisible();
   await expect(page.locator('#v-resume #resSegPanel')).toContainText('示例简历.pdf');
 
-  // 没有已确认简历时点「优化历史」：显示服务端历史，不再退回引导卡
+  // 切回侧边栏「诊断工作台」保持原页面，切到「ATS 优化」仍能看到服务端历史记录
+  await page.locator('.nv[data-go="diag"]').click();
+  await expect(page.locator('#v-diag')).toHaveClass(/\bon\b/);
   await page.locator('.nv[data-go="ats"]').click();
   await expect(page.locator('#v-ats')).toHaveClass(/\bon\b/);
-  await expect(page.locator('#atsBox')).toBeVisible();
-  await page.locator('#atsOpenDash').click();
-  await page.locator('[data-atsd-hist]').first().click();
-  await expect(page.locator('#atsWorkspace')).toBeVisible();
-  await expect(page.locator('#atsHistoryList')).toContainText('68 → 84');
-  await expect(page.locator('#atsWorkspace .ats-gate')).toHaveCount(0);
+  await expect(page.locator('#atsServerHist')).toContainText('68 → 84');
 
   expect(diagnostics.pageErrors, '页面抛出未捕获异常').toEqual([]);
 });
@@ -280,5 +282,44 @@ test('上传校验与服务端拒绝：不支持的格式 / 超过 10MB 本地�
   await expect(page.locator('.atse-zone-t')).toContainText('拖拽简历到此处');
 
   // 这里不做 expectCleanConsole：413 响应本身会被浏览器记成一条资源加载失败的 console error。
+  expect(diagnostics.pageErrors, '页面抛出未捕获异常').toEqual([]);
+});
+
+test('解析中刷新或切回诊断工作台：全程保持统一上传/解析界面，不闪现旧版卡片', async ({ page, diagnostics }) => {
+  let polls = 0;
+  let releaseFinal: (() => void) | null = null;
+  await seedSession(page);
+  await page.route('**/api/resume', async (route: any) => {
+    polls += 1;
+    if (polls === 1) {
+      return route.fulfill({ json: { resumes: [{ ...newResume, processing_status: 'parsing' }] } });
+    }
+    if (polls === 2) {
+      return route.fulfill({ json: { resumes: [{ ...newResume, processing_status: 'extracting_profile' }] } });
+    }
+    if (polls === 3) {
+      await new Promise<void>((resolve) => { releaseFinal = resolve; });
+      return route.fulfill({ json: { resumes: [{ ...newResume, processing_status: 'needs_confirmation' }] } });
+    }
+    return route.fulfill({ json: { resumes: [{ ...newResume, processing_status: 'needs_confirmation' }] } });
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openAts(page);
+
+  // 直接展示在解析中的四步进度与三张能力卡，不出现旧版 .atsd-state 卡片
+  await expect(page.locator('#atsDash')).toHaveClass(/\bis-empty\b/);
+  await expect(page.locator('#atsDashL .atsd-state')).toHaveCount(0);
+  await expect(page.locator('.atse-upf b')).toHaveText('New_Resume.pdf');
+  await expect(page.locator('.atse-steps .atse-step')).toHaveCount(4);
+  await expect(page.locator('.atse-feat')).toHaveCount(3);
+  await expect(page.locator('.atse-rows .atse-row')).toHaveCount(0);
+
+  // 放行最终轮询 → 自动切回待确认状态
+  await expect.poll(() => Boolean(releaseFinal)).toBe(true);
+  releaseFinal!();
+  await expect(page.locator('[data-atse-confirm="9200"]')).toBeVisible();
+  await expect(page.locator('.atse-steps')).toHaveCount(0);
+
   expect(diagnostics.pageErrors, '页面抛出未捕获异常').toEqual([]);
 });

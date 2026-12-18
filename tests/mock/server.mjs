@@ -623,8 +623,14 @@ async function handle(req, res) {
       total: jobs.length,
       continents: [{ value: 'north_america', jobs: jobs.length, countries: 2 }],
       countries: [
-        { code: 'US', name: 'United States', continent: 'north_america', jobs: jobs.length },
+        { code: 'DE', name: 'Germany', continent: 'europe', jobs: 900 },
+        { code: 'AU', name: 'Australia', continent: 'oceania', jobs: 400 },
+        { code: 'SG', name: 'Singapore', continent: 'asia', jobs: 600 },
+        { code: 'HK', name: 'Hong Kong', continent: 'asia', jobs: 150 },
+        { code: 'CN', name: 'China', continent: 'asia', jobs: 550 },
+        { code: 'GB', name: 'United Kingdom', continent: 'europe', jobs: 850 },
         { code: 'CA', name: 'Canada', continent: 'north_america', jobs: jobs.length },
+        { code: 'US', name: 'United States', continent: 'north_america', jobs: jobs.length },
       ],
       subdivisions: [
         { country: 'CA', token: 'alberta', name: 'Alberta' },
@@ -1104,6 +1110,14 @@ async function handle(req, res) {
     const parsed = parseJsonBody(await readBody(req));
     sendJson(req, res, 200, {
       optimization: { id: Number(parsed.optimizationId) || 1201, reviewed: true },
+    });
+    return;
+  }
+  if (pathname === '/api/ai/optimize' && method === 'DELETE') {
+    const parsed = parseJsonBody(await readBody(req));
+    sendJson(req, res, 200, {
+      success: true,
+      optimization_id: Number(parsed.optimizationId) || 0,
     });
     return;
   }
