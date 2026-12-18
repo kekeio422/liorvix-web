@@ -1163,7 +1163,7 @@ export function closeJob(silent) {
   const mask = $('#jobMask'), dlg = $('#jobDlg');
   if (mask) { mask.classList.remove('on'); mask.setAttribute('aria-hidden', 'true'); }
   if (dlg) dlg.setAttribute('aria-busy', 'false');
-  document.body.style.overflow = '';
+  if (!$('#riMask')?.classList.contains('on')) document.body.style.overflow = '';
   if (!silent && ctx.trigger && document.documentElement.contains(ctx.trigger)) {
     try { ctx.trigger.focus({ preventScroll: true }); } catch (e) { try { ctx.trigger.focus(); } catch (e2) {} }
   }

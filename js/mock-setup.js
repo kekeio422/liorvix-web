@@ -853,10 +853,12 @@ export function handleMockSetupClick(e) {
     const focusAreas = (ms.dna && dnaCompany && dnaCompany === jobCompany && Array.isArray(ms.dna.focusAreas))
       ? ms.dna.focusAreas.map((f) => (f && f.dimension ? String(f.dimension) : '')).filter(Boolean)
       : [];
+    const jobTitle = String(ms.selectedJob.title || '').trim();
+    const queueKey = jobCompany && jobTitle ? (jobCompany + '|' + jobTitle) : '';
     stopPreflightMedia();
     if (typeof hooks.startConfiguredMock === 'function') {
       hooks.startConfiguredMock({
-        resumeId: Number(ms.resumeId), job: ms.selectedJob, mode: ms.mode,
+        resumeId: Number(ms.resumeId), job: ms.selectedJob, k: queueKey, mode: ms.mode,
         totalRounds: ms.mode === 'gauntlet' ? Number(ms.totalRounds) : 1,
         language: ms.language, interviewType: ms.interviewType, camEnabled,
         focusAreas, resumeName,

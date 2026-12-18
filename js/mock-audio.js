@@ -1,11 +1,9 @@
-// Full-duplex WebSocket ASR via Doubao Seed-ASR 2.0 (Silero v5 / RMS VAD with 640ms prebuffer,
-// 400ms trailing tail, 80ms subtitle throttle, + 120s HTTP WAV fallback),
+// Full-duplex WebSocket ASR via Doubao Seed-ASR 2.0 (continuous turn PCM streaming with
+// server pre-warm, 80ms subtitle throttle, + automatic 120s HTTP WAV fallback safety net),
 // pre-warmed Doubao Seed TTS 3.0 sentence-streaming PCM16 WS (dynamic sampleRate, contiguous scheduling,
 // instant cancel, + HTTP MP3 fallback), and local-only camera PiP lifecycle manager.
 import { downsampleToPCM16, pcmToWavBase64, joinBilingualText } from './mock-pcm.js';
 
-const PREBUFFER_MAX_FRAMES = 15; // ~640 ms pre-roll so opening syllables are never clipped
-const VAD_TRAILING_TAIL_MS = 400; // keep trailing acoustic decay so SAUC finalizes the last word cleanly
 const FALLBACK_MAX_CHUNKS = 2800; // ~120 seconds of 16 kHz PCM16 (~3.8 MB WAV)
 
 export function createAudioController(callbacks = {}) {
@@ -16,11 +14,11 @@ export function createAudioController(callbacks = {}) {
 
   let disposed = false, micStream = null, camStream = null, capCtx = null;
   let capSource = null, capProc = null, capGain = null, playCtx = null;
-  let asrWs = null, ttsWs = null, ttsConnecting = null, neuralVad = null;
+  let asrWs = null, ttsWs = null, ttsConnecting = null;
   let muted = false, listening = false, asrMode = 'realtime';
   let sessionId = null, language = 'zh', confirmedText = '', draftText = '';
-  let fallbackChunks = [], prebuffer = [], vadActive = false;
-  let vadEndTimer = 0, vadTailTimer = 0, lastSubEmit = 0, subFlushTimer = 0;
+  let fallbackChunks = [], turnPcmChunks = [], turnPeak = 0;
+  let lastSubEmit = 0, subFlushTimer = 0;
   let pingTimer = 0, ttsPingTimer = 0;
   let ttsNextTime = 0, ttsSampleRate = 24000, currentAudioEl = null;
   let activeTtsTurn = null;
@@ -52,6 +50,11 @@ export function createAudioController(callbacks = {}) {
     }
     if (playCtx && playCtx.state === 'suspended') playCtx.resume().catch(() => {});
     return playCtx;
+  }
+
+  function unlockAudio() {
+    ensurePlayCtx();
+    if (capCtx && capCtx.state === 'suspended') capCtx.resume().catch(() => {});
   }
 
   function closeAsrSocket() {
@@ -96,31 +99,17 @@ export function createAudioController(callbacks = {}) {
       const input = ev.inputBuffer.getChannelData(0);
       let peak = 0;
       for (let i = 0; i < input.length; i++) { const a = Math.abs(input[i]); if (a > peak) peak = a; }
+      if (peak > turnPeak) turnPeak = peak;
       onLevel(Math.min(100, Math.round(peak * 220)));
       const pcm = downsampleToPCM16(input, capCtx.sampleRate, 16000);
       if (!pcm.byteLength) return;
+      if (turnPcmChunks.length < FALLBACK_MAX_CHUNKS) turnPcmChunks.push(pcm);
       if (asrMode === 'asr_fallback') {
         if (fallbackChunks.length < FALLBACK_MAX_CHUNKS) fallbackChunks.push(pcm);
         return;
       }
-      if (!neuralVad) {
-        if (peak >= 0.014) {
-          if (!vadActive) {
-            vadActive = true;
-            if (asrWs && asrWs.readyState === WebSocket.OPEN && prebuffer.length) {
-              prebuffer.forEach((f) => asrWs.send(f));
-              prebuffer = [];
-            }
-          }
-          if (vadEndTimer) { clearTimeout(vadEndTimer); vadEndTimer = 0; }
-        } else if (vadActive && !vadEndTimer) {
-          vadEndTimer = window.setTimeout(() => { vadActive = false; vadEndTimer = 0; }, 1800);
-        }
-      }
-      if (vadActive && asrWs && asrWs.readyState === WebSocket.OPEN) asrWs.send(pcm);
-      else {
-        prebuffer.push(pcm);
-        if (prebuffer.length > PREBUFFER_MAX_FRAMES) prebuffer.shift();
+      if (asrWs && asrWs.readyState === WebSocket.OPEN) {
+        try { asrWs.send(pcm); } catch (e) {}
       }
     };
     return true;
@@ -137,26 +126,6 @@ export function createAudioController(callbacks = {}) {
     }
     if (disposed) return 'asr_fallback';
     if (!(await initCapturePipeline())) { switchToAsrFallback('no AudioContext'); return 'asr_fallback'; }
-    if (window.vad && typeof window.vad.MicVAD?.new === 'function' && !neuralVad) {
-      try {
-        neuralVad = await window.vad.MicVAD.new({
-          model: 'v5', baseAssetPath: '/vad/', onnxWASMBasePath: '/vad/',
-          positiveSpeechThreshold: 0.30, negativeSpeechThreshold: 0.16, redemptionMs: 1800,
-          preSpeechPadMs: 500, minSpeechMs: 150, submitUserSpeechOnPause: false,
-          onSpeechRealStart: () => {
-            if (vadTailTimer) { clearTimeout(vadTailTimer); vadTailTimer = 0; }
-            vadActive = true;
-            if (asrWs && asrWs.readyState === WebSocket.OPEN && prebuffer.length) {
-              prebuffer.forEach((f) => asrWs.send(f)); prebuffer = [];
-            }
-          },
-          onSpeechEnd: () => {
-            if (vadTailTimer) clearTimeout(vadTailTimer);
-            vadTailTimer = window.setTimeout(() => { vadActive = false; vadTailTimer = 0; }, VAD_TRAILING_TAIL_MS);
-          },
-        });
-      } catch { neuralVad = null; }
-    }
     try {
       const tk = await window.LXR.interviewRealtimeTicket(sessionId, 'asr');
       if (!tk || !tk.ticket) throw new Error('missing ticket');
@@ -164,14 +133,16 @@ export function createAudioController(callbacks = {}) {
       const ws = new WebSocket(wsProto + '//' + location.host + '/ws/interview/asr', ['rising-path-asr-v1', 'rising-path-auth.' + tk.ticket]);
       asrWs = ws;
       await new Promise((resolve, reject) => {
-        const tm = window.setTimeout(() => reject(new Error('asr timeout')), 6000);
+        let settled = false;
+        const doneOk = () => { if (settled) return; settled = true; clearTimeout(tm); resolve(); };
+        const doneErr = (err) => { if (settled) return; settled = true; clearTimeout(tm); reject(err); };
+        const tm = window.setTimeout(() => doneErr(new Error('asr timeout')), 6000);
         ws.onopen = () => ws.send(JSON.stringify({ type: 'start', language, sessionId }));
         ws.onmessage = (e) => {
           let d = null; try { d = JSON.parse(String(e.data)); } catch { return; }
           if (d.type === 'ready') {
-            clearTimeout(tm);
             pingTimer = window.setInterval(() => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ping' })); }, 25000);
-            asrMode = 'realtime'; onModeChange('realtime', '实时双工语音已连接'); resolve(); return;
+            asrMode = 'realtime'; onModeChange('realtime', '实时双工语音已连接'); doneOk(); return;
           }
           if (d.type === 'partial' || d.type === 'delta') {
             if (typeof d.confirmedText === 'string') confirmedText = d.confirmedText;
@@ -182,16 +153,27 @@ export function createAudioController(callbacks = {}) {
             else if (d.text) confirmedText = joinBilingualText(confirmedText, d.text);
             draftText = ''; emitSubtitleNow(true);
             if (commitResolve) { const fn = commitResolve; commitResolve = null; fn(); }
-          } else if (d.type === 'reconnecting') {
+          } else if (d.type === 'reconnecting' || d.type === 'pong' || d.type === 'speech_started' || d.type === 'speech_stopped') {
             return;
           } else if (d.type === 'error') {
-            clearTimeout(tm);
             if (commitResolve) { const fn = commitResolve; commitResolve = null; fn(); }
-            reject(new Error(d.error || 'asr error'));
+            if (!settled) doneErr(new Error(d.error || 'asr error'));
+            else switchToAsrFallback(d.error || '实时语音异常，已切换标准语音采集');
           }
         };
-        ws.onerror = () => { clearTimeout(tm); reject(new Error('asr ws error')); };
-        ws.onclose = () => { clearTimeout(tm); if (asrWs === ws && listening && asrMode === 'realtime') switchToAsrFallback('实时 ASR 连接关闭'); };
+        ws.onerror = () => {
+          if (!settled) doneErr(new Error('asr ws error'));
+          else if (asrWs === ws && asrMode === 'realtime') switchToAsrFallback('实时语音连接异常，已切换标准语音采集');
+        };
+        ws.onclose = () => {
+          if (!settled) doneErr(new Error('asr ws closed'));
+          else if (asrWs === ws) {
+            asrWs = null;
+            if (pingTimer) { clearInterval(pingTimer); pingTimer = 0; }
+            if (commitResolve) { const fn = commitResolve; commitResolve = null; fn(); }
+            if (asrMode === 'realtime') switchToAsrFallback('实时 ASR 连接关闭，已切换标准语音采集');
+          }
+        };
       });
     } catch (err) {
       switchToAsrFallback((err && err.message) || 'ASR 降级');
@@ -200,30 +182,35 @@ export function createAudioController(callbacks = {}) {
   }
 
   function startListening() {
-    listening = true; confirmedText = ''; draftText = ''; fallbackChunks = []; prebuffer = []; vadActive = false;
-    if (vadTailTimer) { clearTimeout(vadTailTimer); vadTailTimer = 0; }
+    listening = true; confirmedText = ''; draftText = ''; fallbackChunks = []; turnPcmChunks = []; turnPeak = 0;
+    if (capCtx && capCtx.state === 'suspended') capCtx.resume().catch(() => {});
     emitSubtitleNow(true);
     if (asrWs && asrWs.readyState === WebSocket.OPEN) {
-      try { asrWs.send(JSON.stringify({ type: 'reset' })); } catch (e) {}
+      try { asrWs.send(JSON.stringify({ type: 'listen' })); } catch (e) {}
+    } else if (asrMode === 'realtime' && sessionId && !disposed) {
+      // If realtime socket dropped while idle, use local turnPcmChunks fallback cleanly.
+      switchToAsrFallback('实时语音已断开，切换标准语音采集');
     }
-    if (neuralVad && typeof neuralVad.start === 'function') neuralVad.start().catch(() => {});
   }
 
   // 暂停面试用：只停止"继续收音/上传"，不清空已识别的字幕，恢复后 startListening() 接着录。
   function stopListening() {
-    listening = false; vadActive = false; prebuffer = [];
-    if (vadEndTimer) { clearTimeout(vadEndTimer); vadEndTimer = 0; }
-    if (vadTailTimer) { clearTimeout(vadTailTimer); vadTailTimer = 0; }
-    if (neuralVad && typeof neuralVad.pause === 'function') neuralVad.pause().catch(() => {});
+    listening = false;
+    onLevel(0);
   }
 
   async function finishListeningAndCollect() {
     listening = false;
-    if (vadTailTimer) { clearTimeout(vadTailTimer); vadTailTimer = 0; }
-    if (neuralVad && typeof neuralVad.pause === 'function') await neuralVad.pause().catch(() => {});
-    if (asrMode === 'asr_fallback' && fallbackChunks.length) {
-      const wavB64 = pcmToWavBase64(fallbackChunks, 16000);
+    onLevel(0);
+    const capturedChunks = turnPcmChunks;
+    const capturedPeak = turnPeak;
+    turnPcmChunks = [];
+    turnPeak = 0;
+    if (asrMode === 'asr_fallback') {
+      const chunks = fallbackChunks.length ? fallbackChunks : capturedChunks;
       fallbackChunks = [];
+      if (!chunks.length) return { text: confirmedText, source: 'asr_fallback' };
+      const wavB64 = pcmToWavBase64(chunks, 16000);
       const res = await window.LXR.interviewAsrFallback({ sessionId, audioBase64: wavB64, audioMimeType: 'audio/wav', fallback: true });
       const txt = (res && res.text) ? String(res.text).trim() : '';
       if (txt) confirmedText = txt;
@@ -233,15 +220,30 @@ export function createAudioController(callbacks = {}) {
     if (asrWs && asrWs.readyState === WebSocket.OPEN) {
       await new Promise((resolve) => {
         const done = () => { clearTimeout(waitTimer); if (commitResolve === done) commitResolve = null; resolve(); };
-        const waitTimer = window.setTimeout(done, 1100);
+        const waitTimer = window.setTimeout(done, 3500);
         commitResolve = done;
         try { asrWs.send(JSON.stringify({ type: 'commit' })); } catch (e) { done(); }
       });
     }
-    return {
-      text: joinBilingualText(confirmedText, draftText),
-      source: asrMode === 'realtime' ? 'asr' : 'asr_fallback',
-    };
+    let text = joinBilingualText(confirmedText, draftText);
+    let source = 'asr';
+    // Safety net: if realtime WS yielded empty text despite genuine captured speech,
+    // transparently transcribe the turn's local PCM buffer via one-shot /api/interview/asr.
+    if (!text && capturedChunks.length >= 6 && capturedPeak >= 0.004 && window.LXR && typeof window.LXR.interviewAsrFallback === 'function') {
+      try {
+        const wavB64 = pcmToWavBase64(capturedChunks, 16000);
+        const res = await window.LXR.interviewAsrFallback({ sessionId, audioBase64: wavB64, audioMimeType: 'audio/wav', fallback: true });
+        const fbTxt = (res && res.text) ? String(res.text).trim() : '';
+        if (fbTxt) {
+          confirmedText = fbTxt;
+          draftText = '';
+          emitSubtitleNow(true);
+          text = fbTxt;
+          source = 'asr_fallback';
+        }
+      } catch (e) {}
+    }
+    return { text, source };
   }
 
   // ---- Persistent pre-warmed Doubao Seed TTS 3.0 WebSocket + sentence streaming ----
@@ -538,15 +540,13 @@ export function createAudioController(callbacks = {}) {
   }
 
   function stopCamera() { if (camStream) { camStream.getTracks().forEach((t) => { try { t.stop(); } catch (e) {} }); camStream = null; } }
-  function toggleMute() { muted = !muted; return muted; }
+  function toggleMute() { muted = !muted; if (muted) onLevel(0); return muted; }
   function setSubtitleText(t) { confirmedText = String(t || ''); draftText = ''; emitSubtitleNow(true); }
 
   function dispose() {
     if (disposed) return; disposed = true; listening = false; cancelTts(); closeAsrSocket(); closeTtsSocket();
-    if (vadEndTimer) clearTimeout(vadEndTimer);
-    if (vadTailTimer) clearTimeout(vadTailTimer);
+    onLevel(0);
     if (subFlushTimer) clearTimeout(subFlushTimer);
-    if (neuralVad && typeof neuralVad.destroy === 'function') neuralVad.destroy().catch(() => {});
     if (capProc) try { capProc.disconnect(); } catch (e) {}
     if (capSource) try { capSource.disconnect(); } catch (e) {}
     if (capGain) try { capGain.disconnect(); } catch (e) {}
@@ -557,6 +557,7 @@ export function createAudioController(callbacks = {}) {
   }
 
   return {
+    unlockAudio,
     initAsr,
     warmTts,
     startListening,

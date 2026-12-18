@@ -30,7 +30,7 @@ import { closeDirty, keepOrigOpt, requestExit, discardOpt } from './ats-exit.js'
 import { handleAtsWorkspaceClick, getAtsHistoryState, loadMoreAtsHistory } from './ats-workspace.js';
 import { handleAtsDashClick, closeAtsDetail, openAtsDetailForJob, openAtsDetailFromRunner } from './ats-dashboard.js';
 import {
-  getRealInterview, openRealInterview, closeRealInterview, sendRealAnswer, endRealInterview,
+  getRealInterview, openRealInterview, startConfiguredMock, closeRealInterview, sendRealAnswer, endRealInterview,
   clickAskButton, pressAskButton, releaseAskButton,
   interruptInterviewer, toggleMockMute, nextGauntletRound,
   toggleInterviewCam, toggleInterviewPause, skipCurrentQuestion, toggleInterviewChat,
@@ -552,9 +552,11 @@ function handleMainClick(e) {
   if (e.target.closest('[data-riclose]')) { closeRealInterview(); return; }
   if (e.target.closest('[data-riagain]')) {
     const curRi = getRealInterview();
+    const riCfg = curRi && curRi.launchCfg ? curRi.launchCfg : null;
     const riK = curRi && curRi.k ? curRi.k : null;
     closeRealInterview();
-    if (riK) openRealInterview(riK);
+    if (riCfg) startConfiguredMock(riCfg);
+    else if (riK) openRealInterview(riK);
     return;
   }
   if (e.target.closest('#riSend')) { sendRealAnswer(); return; }
@@ -714,7 +716,7 @@ export function initEvents() {
   $('#jobMask').addEventListener('click', (e) => { if (e.target === $('#jobMask')) closeJob(); });
   $('#fmMask').addEventListener('click', (e) => { if (e.target === $('#fmMask')) closeFm(); });
   $('#dvMask').addEventListener('click', (e) => { if (e.target === $('#dvMask')) closeDirty(); });
-  $('#riMask').addEventListener('click', (e) => { if (e.target === $('#riMask')) closeRealInterview(); });
+  // 全真面试间是整页二级界面（#riMask 是页面底色而非弹窗遮罩），禁止点击空白背景误关面试。
 
   const riBox = $('#riText');
   if (riBox) {
@@ -726,14 +728,18 @@ export function initEvents() {
   // 「我要回答」支持按住说话：按下开录，松手（≥450ms）自动提交；短按则进入持续收音，再点一次提交。
   const askBtn = $('#riVoiceCommit');
   if (askBtn) {
-    askBtn.addEventListener('pointerdown', (e) => { if (e.button === 0 || e.pointerType !== 'mouse') pressAskButton(); });
-    askBtn.addEventListener('pointerup', () => releaseAskButton());
+    askBtn.addEventListener('pointerdown', (e) => {
+      if (e.button === 0 || e.pointerType !== 'mouse') {
+        try { askBtn.setPointerCapture(e.pointerId); } catch (err) {}
+        pressAskButton();
+      }
+    });
+    askBtn.addEventListener('pointerup', (e) => {
+      try { if (askBtn.hasPointerCapture(e.pointerId)) askBtn.releasePointerCapture(e.pointerId); } catch (err) {}
+      releaseAskButton();
+    });
     askBtn.addEventListener('pointercancel', () => releaseAskButton());
-    askBtn.addEventListener('pointerleave', () => releaseAskButton());
   }
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && getRealInterview()) closeRealInterview();
-  });
 
   window.addEventListener('scroll', (e) => {
     const t = e.target;
@@ -746,8 +752,12 @@ export function initEvents() {
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if ($('#authMask')?.classList.contains('on')) closeAuthModal(false);
-      if (getJobCtx()) closeJob();
+      if ($('#authMask')?.classList.contains('on')) { closeAuthModal(false); return; }
+      if (getJobCtx()) { closeJob(); return; }
+      const chatDrawer = $('#rirChatDrawer');
+      if (chatDrawer && !chatDrawer.hidden) { toggleInterviewChat(); return; }
+      // 进行中的实时面试不允许 Esc 误关；仅在已生成/历史报告视图允许 Esc 关闭报告。
+      if (getRealInterview() && $('#riDlg')?.classList.contains('reported')) { closeRealInterview(); return; }
       closeAsk();
       closeGuard();
       closeSimilarJobs();
