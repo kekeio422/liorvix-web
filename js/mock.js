@@ -2,7 +2,7 @@
 // instant interrupt, Gauntlet round switching, SVG radar report, history replay, and cleanup.
 import { realResumeId, confirmedResumeId, findJob } from './state.js';
 import { $, key, esc, toast } from './ui.js';
-import { markJobDone } from './queue.js';
+import { markJobDone, qItemOf, resolveJobId } from './queue.js';
 import { createAudioController } from './mock-audio.js';
 import { joinBilingualText } from './mock-pcm.js';
 import { riErrorText, mountReportIntoDialog } from './mock-report.js';
@@ -591,12 +591,13 @@ function launchRoom(cfg) {
   });
 }
 
-export function renderMockRunner(j, head) {
+export function renderMockRunner(j, head, k) {
   const box = $('#mockRunner'); if (!box) return;
   const resumeId = confirmedResumeId() || realResumeId();
+  const runKey = k || key(j);
   box.innerHTML = head + '<div class="meter"><div class="mrow"><span>全真 AI Mock</span><b class="num" style="font-size:16px">实时语音 + 雷达报告</b></div></div>'
     + (resumeId
-      ? '<div class="ractions"><button class="btn-dark" data-ristart="' + esc(key(j)) + '">进入全真面试间</button><button class="btn-ghost" data-back="mock">返回备场台</button></div>'
+      ? '<div class="ractions"><button class="btn-dark" data-ristart="' + esc(runKey) + '">进入全真面试间</button><button class="btn-ghost" data-back="mock">返回备场台</button></div>'
       : '<div class="rsec"><h4>请先确认一份简历后再开始</h4><div class="ractions"><button class="btn-lime" data-go="resume">去简历页</button><button class="btn-ghost" data-back="mock">返回列表</button></div></div>');
 }
 
@@ -605,7 +606,11 @@ export function startConfiguredMock(cfg) { launchRoom(cfg); }
 export function openRealInterview(k) {
   const j = findJob(k), resumeId = confirmedResumeId() || realResumeId();
   if (!j || !resumeId) { toast('需要已选岗位和已确认的简历'); return; }
-  launchRoom({ resumeId, job: j, k, mode: 'single', totalRounds: 1, language: 'zh', interviewType: 'mixed', camEnabled: false });
+  const qIt = qItemOf('mock', k) || qItemOf('ats', k);
+  const resolvedId = Number(resolveJobId(k, j, qIt) || j.id || (/^\d+$/.test(String(k || '').trim()) ? Number(k) : 0)) || 0;
+  if (!resolvedId) { toast('该岗位缺少在招编号，请返回列表后从「从公司库选岗」重新选择'); return; }
+  const jobObj = Number(j.id) > 0 ? j : Object.assign({}, j, { id: String(resolvedId) });
+  launchRoom({ resumeId, job: jobObj, k, mode: 'single', totalRounds: 1, language: 'zh', interviewType: 'mixed', camEnabled: false });
 }
 
 export function openHistoryInterview(id) {

@@ -1,4 +1,7 @@
-import { K_ATS, K_MOCK, K_MOCK_DISMISSED, K_OFF, K_OFF_IDS, K_SAVED, QPER, findJob, hooks, jobKey, lookupCompanyLogo, lsSet, rememberCompanyLogo, state } from './state.js';
+import {
+  K_ATS, K_MOCK, K_MOCK_DISMISSED, K_OFF, K_OFF_IDS, K_OPT, K_REAL_ATS, K_SAVED,
+  QPER, findJob, hooks, jobByKeyOrId, jobKey, lookupCompanyLogo, lsSet, rememberCompanyLogo, state,
+} from './state.js';
 import { $, esc, IC, jobMetaLine, tileLogoHTML, toast, wireTileLogos } from './ui.js';
 
 export const dOpen = { ats: true, mock: true };
@@ -223,6 +226,7 @@ export function applySaveLocal(k, next, note) {
   renderQueue('mock');
   paintBadges();
   hooks.renderJobs();
+  if (typeof hooks.renderRecPanel === 'function') hooks.renderRecPanel();
 }
 
 /* idOverride：选岗/详情里的岗位可能不在当前列表页，LXR.idByKey 查不到，
@@ -512,6 +516,7 @@ export function persist(type) {
   lsSet(type === 'ats' ? K_ATS : K_MOCK, state.que[type]);
   paintBadges();
   if ($('#rows')) hooks.renderJobs();
+  if (typeof hooks.renderRecPanel === 'function') hooks.renderRecPanel();
   if (typeof hooks.refreshJobDialog === 'function') hooks.refreshJobDialog();
 }
 
@@ -777,6 +782,164 @@ export function renderQueue(type) {
 }
 
 const logoHydrateTried = new Set();
+const numericHealTried = new Set();
+
+function rewriteKeyAcrossStores(oldKey, newKey, card) {
+  if (!oldKey || !newKey || oldKey === newKey) return false;
+  const meta = normalizeMetaObj(card, newKey);
+  const realId = String((meta && meta.id) || (card && card.id) || '');
+  let changed = false;
+
+  ['ats', 'mock'].forEach((ty) => {
+    const arr = state.que[ty] || [];
+    if (!arr.some((it) => it && it.k === oldKey)) return;
+    const next = [];
+    let existingTarget = arr.find((it) => it && it.k !== oldKey && sameFavJob(it.k, newKey)) || null;
+    arr.forEach((it) => {
+      if (!it) return;
+      if (it.k !== oldKey) {
+        next.push(it);
+        return;
+      }
+      changed = true;
+      if (existingTarget) {
+        if (it.s === 'done' && existingTarget.s !== 'done') {
+          existingTarget.s = 'done';
+          if (it.summary && !existingTarget.summary) existingTarget.summary = it.summary;
+        }
+        if (meta) {
+          existingTarget.meta = Object.assign({}, meta, existingTarget.meta || {}, {
+            id: existingTarget.meta?.id || meta.id,
+            logo: existingTarget.meta?.logo || meta.logo,
+            logoFallback: existingTarget.meta?.logoFallback || meta.logoFallback,
+            city: existingTarget.meta?.city || meta.city,
+          });
+        }
+        if (realId && !existingTarget.jobId) existingTarget.jobId = realId;
+        return;
+      }
+      it.k = newKey;
+      if (realId) it.jobId = realId;
+      if (meta) it.meta = meta;
+      existingTarget = it;
+      next.push(it);
+    });
+    state.que[ty] = next;
+    lsSet(ty === 'ats' ? K_ATS : K_MOCK, next);
+  });
+
+  if (state.saved.has(oldKey)) {
+    state.saved.delete(oldKey);
+    state.saved.add(newKey);
+    lsSet(K_SAVED, Array.from(state.saved));
+    changed = true;
+  }
+  if (state.opt.has(oldKey)) {
+    state.opt.delete(oldKey);
+    state.opt.add(newKey);
+    lsSet(K_OPT, Array.from(state.opt));
+    changed = true;
+  }
+  if (state.offJobs.has(oldKey)) {
+    state.offJobs.delete(oldKey);
+    state.offJobs.add(newKey);
+    lsSet(K_OFF, Array.from(state.offJobs));
+    changed = true;
+  }
+  if (state.mockDismissed.has(oldKey)) {
+    state.mockDismissed.delete(oldKey);
+    state.mockDismissed.add(newKey);
+    lsSet(K_MOCK_DISMISSED, Array.from(state.mockDismissed));
+    changed = true;
+  }
+  if (state.realAts && state.realAts[oldKey]) {
+    if (!state.realAts[newKey]) state.realAts[newKey] = state.realAts[oldKey];
+    delete state.realAts[oldKey];
+    lsSet(K_REAL_ATS, state.realAts);
+    changed = true;
+  }
+  return changed;
+}
+
+/* 自动修复历史遗留的纯数字 key（如旧版「为你推荐」写进队列/收藏的 "763172"）：
+   优先用已加载岗位库/缓存同步替换，未命中时用 /api/jobs/:id 回填真实公司、岗位名与 Logo。 */
+export function healNumericQueueKeys() {
+  const numericKeys = new Set();
+  ['ats', 'mock'].forEach((ty) => {
+    (state.que[ty] || []).forEach((it) => {
+      if (it && typeof it.k === 'string' && /^\d+$/.test(it.k.trim())) numericKeys.add(it.k.trim());
+    });
+  });
+  state.saved.forEach((k) => { if (typeof k === 'string' && /^\d+$/.test(k.trim())) numericKeys.add(k.trim()); });
+  state.opt.forEach((k) => { if (typeof k === 'string' && /^\d+$/.test(k.trim())) numericKeys.add(k.trim()); });
+  Object.keys(state.realAts || {}).forEach((k) => { if (/^\d+$/.test(k.trim())) numericKeys.add(k.trim()); });
+  if (!numericKeys.size) return false;
+
+  let syncChanged = false;
+  const needFetch = [];
+
+  numericKeys.forEach((nk) => {
+    let hit = jobByKeyOrId(nk);
+    if (!hit) {
+      const cards = Object.values(state.matchCards || {});
+      hit = cards.find((c) => c && String(c.id) === nk && c.c && c.title && !c.pendingHydrate) || null;
+    }
+    if (hit && hit.c && hit.title) {
+      const realKey = jobKey(hit);
+      if (window.LXR && window.LXR.idByKey) window.LXR.idByKey.set(realKey, String(hit.id || nk));
+      if (rewriteKeyAcrossStores(nk, realKey, hit)) syncChanged = true;
+      return;
+    }
+    if (!numericHealTried.has(nk)) needFetch.push(nk);
+  });
+
+  if (syncChanged) {
+    renderQueue('ats');
+    renderQueue('mock');
+    paintBadges();
+    if (hooks.renderJobs) hooks.renderJobs();
+    if (state.view === 'diag' && hooks.renderAtsWorkspace) hooks.renderAtsWorkspace();
+  }
+
+  if (needFetch.length && window.LXR && typeof window.LXR.jobDetail === 'function') {
+    needFetch.slice(0, 8).forEach((nk) => {
+      numericHealTried.add(nk);
+      window.LXR.jobDetail(nk).then((detail) => {
+        if (!detail) return;
+        const co = String(detail.company || '').trim();
+        const title = String(detail.title || '').trim();
+        if (!co || !title) return;
+        const card = {
+          id: String(detail.id || nk),
+          c: co,
+          i: co.charAt(0).toUpperCase() || '?',
+          title,
+          city: String(detail.region || '').trim(),
+          level: '',
+          ind: '',
+          payText: String(detail.salary_range || '').trim(),
+          logo: String(detail.logo_url || '').trim(),
+          logoFallback: String(detail.logo_fallback_url || '').trim(),
+        };
+        const realKey = jobKey(card);
+        state.matchCards[realKey] = card;
+        if (window.LXR && window.LXR.idByKey) window.LXR.idByKey.set(realKey, card.id);
+        if (rewriteKeyAcrossStores(nk, realKey, card)) {
+          renderQueue('ats');
+          renderQueue('mock');
+          paintBadges();
+          if (hooks.renderJobs) hooks.renderJobs();
+          if (state.view === 'diag' && hooks.renderAtsWorkspace) hooks.renderAtsWorkspace();
+        }
+      }).catch((err) => {
+        if (err && (err.status === 404 || err.status === 410)) {
+          markJobOffline(nk, Number(nk));
+        }
+      });
+    });
+  }
+  return syncChanged;
+}
 
 function hydrateQueueLogos(type) {
   if (!window.LXR || typeof window.LXR.interviewJobs !== 'function') return;

@@ -420,9 +420,12 @@ export function cmpHTML(st) {
   return '<div class="atsx">' + compareHeadHTML(st, scopeHTML) + body + '</div>';
 }
 
-export function buildRunnerHead(j, statusLabel, isDoneState) {
+export function buildRunnerHead(j, statusLabel, isDoneState, type) {
+  const isMock = type === 'mock';
+  const backTarget = isMock ? 'mock' : 'ats';
+  const backLabel = isMock ? '返回列表' : '返回诊断台';
   return '<div class="rhead">'
-    + '<button class="back" data-back="ats">' + BACK_ICON + '返回诊断台</button>'
+    + '<button class="back" data-back="' + backTarget + '">' + BACK_ICON + backLabel + '</button>'
     + '<span class="pil ' + (isDoneState ? 'done' : 'run') + '"><i></i>' + esc(statusLabel) + '</span></div>'
     + '<div class="rtop">' + tileLogoHTML(j) + '<div>'
     + '<h2>' + esc(j.title || '目标岗位') + '</h2>'

@@ -6,7 +6,7 @@ import {
   isGuestSession, guestShuffle, resetUserRuntimeState,
 } from './state.js';
 import { $, go, toast, renderPoints, initTheme, initSidebar, initSet, LAST_VIEW_KEY } from './ui.js';
-import { paintBadges, renderQueue, toggleSaved, isDone, enqueueAtsOptimizedToMock } from './queue.js';
+import { paintBadges, renderQueue, toggleSaved, isDone, enqueueAtsOptimizedToMock, healNumericQueueKeys } from './queue.js';
 import { openAsk, startMockJob } from './queue-modals.js';
 import {
   initAuthModal, openAuthModal, savePendingAction, resumePendingAction,
@@ -33,7 +33,7 @@ import {
 } from './me.js';
 import {
   maybeAutoPrefillFromResume, openRecommendations, markPrefillTouched,
-  resetPrefillRuntime, syncRecVisibility,
+  resetPrefillRuntime, syncRecVisibility, renderRecommendationsPanel,
 } from './jobs-recommend.js';
 import { initEvents } from './events.js';
 import { initSelects } from './select.js';
@@ -59,6 +59,7 @@ hooks.jobsHash = jobsHash;
 hooks.renderJobs = renderJobs;
 hooks.markPrefillTouched = markPrefillTouched;
 hooks.syncRecVisibility = syncRecVisibility;
+hooks.renderRecPanel = renderRecommendationsPanel;
 hooks.startOpt = startOpt;
 hooks.openRunner = openRunner;
 hooks.renderAtsWorkspace = renderAtsView;
@@ -242,6 +243,7 @@ function refreshBridgeState(mode) {
     });
     if (syncedFromAts && state.view === 'mock') renderQueue('mock');
   }
+  if (jobsArrived) healNumericQueueKeys();
   paintBadges();
   syncMeCard();
   if (state.view === 'pts') renderPoints();
@@ -311,6 +313,7 @@ function scheduleBridgeRefresh(mode) {
     enqueueAtsOptimizedToMock(it.k, it.meta || (it.jobId ? { id: it.jobId } : null), { respectDismissed: true });
   }
 });
+healNumericQueueKeys();
 
 const hashLink = parseJobsHash();
 if (hashLink) applyHashFilters(hashLink);

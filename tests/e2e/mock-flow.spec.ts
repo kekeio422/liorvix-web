@@ -628,3 +628,118 @@ test('跨页面「岗位信息」按钮弹出同款岗位详情，且抽屉内�
 
   await expectCleanConsole(diagnostics);
 });
+
+test('修复遗留纯数字岗位编号（如 763172）与「为你推荐」入口，AI Mock 绝不卡死在旧 runner 卡片', async ({ page, diagnostics }) => {
+  await seedSession(page);
+  await seedMediaMock(page);
+  await page.addInitScript(() => {
+    // 复现线上遗留脏数据：纯数字 key（无 meta、无 jobId）同时存在 ATS 与 Mock 队列及收藏里
+    localStorage.setItem('lrx_app_ats', JSON.stringify([{ k: '763172', s: 'wait', t: Date.now() - 60_000, src: 'fav' }]));
+    localStorage.setItem('lrx_app_mock', JSON.stringify([{ k: '763172', s: 'wait', t: Date.now() - 60_000, src: 'fav' }]));
+    localStorage.setItem('lrx_app_saved', JSON.stringify(['763172']));
+  });
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user: { id: 'u-heal-763172', email: '1326136510@qq.com', displayName: '已登录用户', avatarUrl: null, preferredRegion: 'us' },
+        hasResume: true,
+        onboardingCompleted: true,
+      },
+    }));
+  await page.route('**/api/resume', (route) => route.fulfill({ json: { resumes: [confirmedResume] } }));
+  await page.route('**/api/favorites', (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { favorites: [] } });
+    return route.fulfill({ json: { ok: true, favorites: [] } });
+  });
+  await page.route('**/api/jobs/763172', (route) =>
+    route.fulfill({
+      json: {
+        job: {
+          id: 763172,
+          company: 'Stripe',
+          title: 'Backend Engineer, Payments',
+          region: 'San Francisco, CA',
+          country_code: 'US',
+          salary_range: '$165K - $210K / yr',
+          description: 'Build distributed payments infrastructure.',
+          requirements: 'Distributed systems, Go or Java.',
+          is_active: true,
+        },
+      },
+    }));
+  await page.route('**/api/jobs/recommendations**', (route) =>
+    route.fulfill({
+      json: {
+        status: 'ready',
+        meta: { showScore: true },
+        items: [
+          {
+            id: 763172,
+            company: 'Stripe',
+            title: 'Backend Engineer, Payments',
+            region: 'San Francisco, CA',
+            country_code: 'US',
+            card_v2: {
+              id: 763172,
+              title: 'Backend Engineer, Payments',
+              company: { name: 'Stripe', industry: 'Fintech' },
+              location: { display: 'San Francisco, CA', countryCode: 'US', workModel: 'hybrid' },
+              role: { function: 'engineering', seniority: 'new_grad', employmentType: 'full_time' },
+              salary: { display: '$165K - $210K / yr', min: 165000, max: 210000, currency: 'USD', period: 'year' },
+              postedAt: new Date().toISOString(),
+            },
+            recommendation: { rank: 1, display_score: 91, reasons: ['后端技术栈高度匹配'] },
+          },
+        ],
+      },
+    }));
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`http://127.0.0.1:${webPort}/app#mock`);
+  await settle(page);
+
+  // 1) 启动后自动把脏 key "763172" 升级为真实岗位 "Stripe|Backend Engineer, Payments"
+  await expect(page.locator('#mockList .qit .jt').first()).toContainText('Backend Engineer, Payments');
+  await expect(page.locator('#mockList .qit .jc').first()).toContainText('Stripe');
+  await expect(page.locator('#mockRunner')).toBeHidden();
+
+  // 2) 点击「开始模拟」→ 直接进入新版 L2 准备台（绝不落入带「返回诊断台」的旧 #mockRunner）
+  await page.locator('#mockList [data-run="mock"]').first().click();
+  await expect(page.locator('#gdMask')).toHaveClass(/\bon\b/);
+  await page.locator('#gdMask [data-gdraw]').click();
+  await settle(page);
+
+  await expect(page.locator('#mockRunner')).toBeHidden();
+  await expect(page.locator('#mockSetup')).toBeVisible();
+  await expect(page.locator('#mockSetup .ms-target-card')).toContainText('Backend Engineer, Payments');
+  await expect(page.locator('#mockSetup .ms-target-card')).toContainText('Stripe');
+  await expect(page.locator('#mockSetup .ms-target-card [data-job-info="763172"]')).toBeVisible();
+
+  // 返回列表正常回到 L1 队列页
+  await page.locator('[data-mock-back-list]').click();
+  await expect(page.locator('#mockBox')).toBeVisible();
+  await expect(page.locator('#mockSetup')).toBeHidden();
+  await expect(page.locator('#mockRunner')).toBeHidden();
+
+  // 3) 切到「岗位搜索 → 为你推荐」，点「AI Mock」也能正常走规范 key 进入 L2 准备台
+  await page.locator('#snav [data-go="jobs"]').click();
+  await settle(page);
+  await page.locator('#btnForYou').click();
+  await expect(page.locator('#recPanel .rec-card').first()).toBeVisible();
+  await expect(page.locator('#recPanel .rec-card [data-save]').first()).toHaveAttribute('data-save', 'Stripe|Backend Engineer, Payments');
+  await expect(page.locator('#recPanel .rec-card [data-mock]').first()).toHaveAttribute('data-mock', 'Stripe|Backend Engineer, Payments');
+
+  await page.locator('#recPanel .rec-card [data-mock]').first().click();
+  await expect(page.locator('#askMask')).toHaveClass(/\bon\b/);
+  await page.locator('#askNow').click();
+  await expect(page.locator('#gdMask')).toHaveClass(/\bon\b/);
+  await page.locator('#gdMask [data-gdraw]').click();
+  await settle(page);
+
+  await expect(page.locator('#mockRunner')).toBeHidden();
+  await expect(page.locator('#mockSetup')).toBeVisible();
+  await expect(page.locator('#mockSetup .ms-target-card')).toContainText('Backend Engineer, Payments');
+
+  await expectCleanConsole(diagnostics);
+});

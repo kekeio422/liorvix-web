@@ -678,9 +678,26 @@ function fallbackQueueJob(k) {
         }
         return it.meta;
       }
-      const sep = String(k).indexOf('|');
-      const c = (sep > -1 ? k.slice(0, sep) : k).trim() || '未知公司';
-      const title = (sep > -1 ? k.slice(sep + 1) : '').trim() || c;
+      const rawK = String(k || '').trim();
+      if (/^\d+$/.test(rawK)) {
+        const nid = it.jobId ? String(it.jobId) : rawK;
+        return {
+          id: nid,
+          c: '岗位 #' + nid,
+          i: '#',
+          title: '正在加载岗位 #' + nid + '…',
+          city: '',
+          level: '',
+          ind: '',
+          payText: '',
+          logo: '',
+          logoFallback: '',
+          pendingHydrate: true,
+        };
+      }
+      const sep = rawK.indexOf('|');
+      const c = (sep > -1 ? rawK.slice(0, sep) : rawK).trim() || '未知公司';
+      const title = (sep > -1 ? rawK.slice(sep + 1) : '').trim() || c;
       const hit = lookupCompanyLogo(c);
       return {
         id: it.jobId ? String(it.jobId) : '',
@@ -700,13 +717,24 @@ function fallbackQueueJob(k) {
 }
 
 export function findJob(k) {
+  const keyStr = String(k == null ? '' : k).trim();
+  if (!keyStr) return null;
   for (let i = 0; i < state.jobs.length; i++) {
-    if (jobKey(state.jobs[i]) === k) return state.jobs[i];
+    if (jobKey(state.jobs[i]) === keyStr) return state.jobs[i];
   }
   for (let i = 0; i < state.favoriteJobs.length; i++) {
-    if (jobKey(state.favoriteJobs[i]) === k) return state.favoriteJobs[i];
+    if (jobKey(state.favoriteJobs[i]) === keyStr) return state.favoriteJobs[i];
   }
-  return state.matchCards[k] || fallbackQueueJob(k);
+  if (state.matchCards[keyStr]) return state.matchCards[keyStr];
+  if (/^\d+$/.test(keyStr)) {
+    const byId = jobByKeyOrId(keyStr);
+    if (byId) return byId;
+    const cards = Object.values(state.matchCards || {});
+    for (let i = 0; i < cards.length; i++) {
+      if (cards[i] && String(cards[i].id) === keyStr) return cards[i];
+    }
+  }
+  return fallbackQueueJob(keyStr);
 }
 
 export function jobIdOf(j) {

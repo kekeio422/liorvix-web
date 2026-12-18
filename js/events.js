@@ -214,8 +214,9 @@ function handleMainClick(e) {
   const save = e.target.closest('[data-save]');
   if (save) {
     const sk = save.dataset.save;
-    requireAuth({ type: 'save', k: sk }, '登录后即可跨设备收藏岗位并同步申请进度', () => {
-      toggleSaved(sk);
+    const saveId = save.dataset.saveId || undefined;
+    requireAuth({ type: 'save', k: sk, id: saveId }, '登录后即可跨设备收藏岗位并同步申请进度', () => {
+      toggleSaved(sk, null, saveId);
     });
     return;
   }

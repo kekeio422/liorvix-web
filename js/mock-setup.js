@@ -2,8 +2,9 @@
 // 以及「历史模拟记录」里的服务端面试报告。
 // 布局对齐设计稿：页头三枚状态胶囊 + 三列配置卡 + 全宽开始按钮 + 记录卡。
 import { hooks, confirmedResumeId, findJob, isGuestSession, lookupCompanyLogo, rememberCompanyLogo, state } from './state.js';
-import { $, esc, companyMonogram, companyTone } from './ui.js';
+import { $, esc, companyMonogram, companyTone, toast } from './ui.js';
 import { selectHTML } from './select.js';
+import { qItemOf, resolveJobId, markJobOffline } from './queue.js';
 
 const SV = (body, extra) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"' + (extra || '') + '>' + body + '</svg>';
 const ICON = {
@@ -98,7 +99,18 @@ function wireMockLogos(root) {
 export function isMockDetailOpen() { return ms.detailOpen; }
 export function getMockHistoryItems() { return Array.isArray(ms.history) ? ms.history : []; }
 
+function resetLegacyMockRunner() {
+  state.runCtx.mock = null;
+  const runner = $('#mockRunner');
+  if (runner) { runner.hidden = true; runner.innerHTML = ''; }
+  const setup = $('#mockSetup');
+  if (setup) setup.hidden = false;
+  const box = $('#mockBox');
+  if (box) box.hidden = false;
+}
+
 function syncMockDetailClass() {
+  resetLegacyMockRunner();
   const v = $('#v-mock');
   if (v) v.classList.toggle('is-detail', ms.detailOpen);
 }
@@ -425,27 +437,132 @@ export function ensureMockSetupLoaded() {
 }
 
 /**
- * 从岗位卡/队列点「立即开始」时，把该岗位预选到面试台，而不是弹老的 runner 卡片。
- * 设备自检仍然是硬门槛（麦克风没通过就不放行），所以这里只做预选 + 滚动定位。
+ * 从岗位卡/队列点「立即开始」时，把该岗位预选到 L2 面试准备台（绝不退回老的 #mockRunner 卡片）。
+ * 即使队列里是未加载到首页的跨页岗位或遗留纯数字 ID，也会自动补全真实 jobId 与岗位详情。
  */
 export function selectMockJob(k) {
+  resetLegacyMockRunner();
   const key = String(k == null ? '' : k).trim();
   if (!key) return false;
+  const qIt = qItemOf('mock', key) || qItemOf('ats', key);
   const j = findJob(key);
-  if (!j) return false;
-  const id = String(j.id || '');
-  if (!id) return false;
-  const company = j.c || j.company || '';
+  const numericKey = /^\d+$/.test(key) ? key : '';
+  let id = String(
+    resolveJobId(key, j, qIt)
+    || (j && j.id)
+    || numericKey
+    || '',
+  ).trim();
+  if (!id && j && j.title) {
+    const targetTitle = String(j.title).trim().toLowerCase();
+    const targetCo = String(j.c || j.company || '').trim().toLowerCase();
+    const hitFav = (ms.favorites || []).find((f) => f
+      && String(f.title || '').trim().toLowerCase() === targetTitle
+      && (!targetCo || !f.company || String(f.company).trim().toLowerCase() === targetCo));
+    if (hitFav && hitFav.id) id = String(hitFav.id);
+  }
+  if (!id) {
+    const co = String((j && (j.c || j.company)) || '').trim();
+    const title = String((j && j.title) || '').trim();
+    if (co && co !== '未知公司' && window.LXR && typeof window.LXR.interviewJobs === 'function') {
+      window.LXR.interviewJobs(co).then((data) => {
+        const jobs = (data && Array.isArray(data.jobs)) ? data.jobs : [];
+        const exact = jobs.find((r) => r && String(r.title || '').trim().toLowerCase() === title.toLowerCase());
+        if (exact && exact.id) {
+          const realId = String(exact.id);
+          const nextMeta = Object.assign({}, j || {}, {
+            id: realId,
+            c: co,
+            title: exact.title || title,
+            city: exact.region || (j && j.city) || '',
+            logo: exact.logo_url || (j && j.logo) || '',
+            logoFallback: exact.logo_fallback_url || (j && j.logoFallback) || '',
+          });
+          state.matchCards[key] = nextMeta;
+          if (window.LXR && window.LXR.idByKey) window.LXR.idByKey.set(key, realId);
+          if (qIt) {
+            qIt.jobId = realId;
+            qIt.meta = Object.assign({}, nextMeta, qIt.meta || {}, { id: realId });
+          }
+          selectMockJob(key);
+          return;
+        }
+        toast('未找到该岗位的在招编号（可能已下线），可直接点「从公司库选岗」');
+      }).catch(() => {
+        toast('暂未获取到该岗位信息，可直接点「从公司库选岗」');
+      });
+      return true;
+    }
+    return false;
+  }
+
+  const company = (j && !j.pendingHydrate && j.c !== id) ? String(j.c || j.company || '').trim() : '';
+  const title = (j && !j.pendingHydrate && j.title && j.title !== id) ? String(j.title).trim() : '';
+  const city = (j && j.city && j.city !== '—') ? String(j.city).trim() : '';
   ms.entrySource = 'queue';
   ms.selectedJob = {
-    id, title: j.title || '目标岗位', company, c: company, city: j.city || '',
-    logo: j.logo || '', logoFallback: j.logoFallback || '',
+    id,
+    title: title || ('正在加载岗位 #' + id + '…'),
+    company: company || (title ? '' : '正在同步岗位信息'),
+    c: company || '',
+    city,
+    logo: (j && j.logo) || '',
+    logoFallback: (j && j.logoFallback) || '',
   };
   ensureMockSetupLoaded();
   ms.detailOpen = true;
   syncMockDetailClass();
   renderMockSetup();
   if (company) loadDnaPreview(company);
+
+  if ((!title || !company) && window.LXR && typeof window.LXR.jobDetail === 'function') {
+    window.LXR.jobDetail(id).then((detail) => {
+      if (!detail) return;
+      const realCo = String(detail.company || '').trim();
+      const realTitle = String(detail.title || '').trim();
+      const realCity = String(detail.region || '').trim();
+      const realLogo = String(detail.logo_url || '').trim();
+      const realFb = String(detail.logo_fallback_url || '').trim();
+      if (realCo && realTitle) {
+        const realKey = realCo + '|' + realTitle;
+        state.matchCards[realKey] = {
+          id: String(detail.id || id),
+          c: realCo,
+          i: realCo.charAt(0).toUpperCase(),
+          title: realTitle,
+          city: realCity,
+          level: '',
+          ind: '',
+          payText: String(detail.salary_range || '').trim(),
+          logo: realLogo,
+          logoFallback: realFb,
+        };
+        if (window.LXR && window.LXR.idByKey) window.LXR.idByKey.set(realKey, String(detail.id || id));
+      }
+      if (ms.selectedJob && String(ms.selectedJob.id) === String(id)) {
+        ms.selectedJob = {
+          id: String(detail.id || id),
+          title: realTitle || '目标岗位',
+          company: realCo,
+          c: realCo,
+          city: realCity,
+          logo: realLogo,
+          logoFallback: realFb,
+        };
+        renderMockSetup();
+        if (realCo) loadDnaPreview(realCo);
+      }
+    }).catch((err) => {
+      if (err && (err.status === 404 || err.status === 410)) {
+        markJobOffline(key, Number(id));
+        if (ms.selectedJob && String(ms.selectedJob.id) === String(id)) {
+          closeMockDetail();
+          toast('该岗位已下线，无法开始模拟，已返回列表');
+        }
+      }
+    });
+  }
+
   try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
   return true;
 }

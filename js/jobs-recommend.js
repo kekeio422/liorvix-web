@@ -1,5 +1,5 @@
 // R-3b: "为你推荐" Top-30 panel inside #v-jobs (all states, skeleton, score & disclaimer).
-import { state, hooks, jobIdOf } from './state.js';
+import { state, hooks, jobIdOf, jobKey } from './state.js';
 import { $, esc, go, companyMonogram, companyTone } from './ui.js';
 import { inQueue, isSaved, isOpt } from './queue.js';
 import { openSegPanel } from './resume-seg.js';
@@ -122,14 +122,25 @@ function recEmptyStateHTML(title, body, ctaHtml) {
     + '</div></div>';
 }
 
+function recKeyOf(j) {
+  if (!j) return '';
+  if (j.k && String(j.k).indexOf('|') > -1) return String(j.k);
+  if (j.c && j.title) return jobKey(j);
+  return String(j.k || j.id || '');
+}
+
 function recCardHTML(j, showScore) {
   const r = j.rec || {};
   const rank = r.rank || '';
   const score = (showScore && typeof r.display_score === 'number') ? Math.round(r.display_score) : null;
   const reasons = Array.isArray(r.reasons) ? r.reasons.slice(0, 2) : [];
   const gap = typeof r.gap === 'string' && r.gap.trim() ? r.gap.trim() : '';
-  const k = String(j.id || j.k || '');
+  const k = recKeyOf(j);
   const jid = jobIdOf(j);
+  if (k && j) {
+    state.matchCards[k] = j;
+    if (jid && window.LXR && window.LXR.idByKey) window.LXR.idByKey.set(k, jid);
+  }
   const sv = isSaved(k);
   const od = isOpt(k);
   const atsQueued = inQueue('ats', k);
@@ -162,9 +173,9 @@ function recCardHTML(j, showScore) {
     + (gap ? '<div class="rec-gap"><span>提醒：</span>' + esc(gap) + '</div>' : '')
     + '<div class="rec-acts">'
     + '<button type="button" class="btn-ghost" data-view="' + esc(jid) + '">查看详情</button>'
-    + '<button type="button" class="btn-ghost' + (sv ? ' on' : '') + '" data-save="' + esc(k) + '">' + (sv ? '已收藏' : '收藏') + '</button>'
-    + '<button type="button" class="btn-ghost" data-ask="ats" data-k="' + esc(k) + '">' + (od ? '已优化' : atsQueued ? '待优化' : 'ATS 优化') + '</button>'
-    + '<button type="button" class="btn-ghost" data-ask="mock" data-k="' + esc(k) + '">' + (mockQueued ? '待模拟' : 'AI Mock') + '</button>'
+    + '<button type="button" class="btn-ghost' + (sv ? ' on' : '') + '" data-save="' + esc(k) + '"' + (jid ? ' data-save-id="' + esc(jid) + '"' : '') + '>' + (sv ? '已收藏' : '收藏') + '</button>'
+    + '<button type="button" class="btn-ghost' + (od ? ' done' : '') + '" data-ats="' + esc(k) + '">' + (od ? '已优化' : atsQueued ? '待优化' : 'ATS 优化') + '</button>'
+    + '<button type="button" class="btn-ghost" data-mock="' + esc(k) + '">' + (mockQueued ? '待模拟' : 'AI Mock') + '</button>'
     + '</div>'
     + '</article>';
 }
@@ -269,9 +280,12 @@ export function openRecommendations(options) {
       .then((res) => {
         recLoading = false;
         recData = res;
-        if (res && Array.isArray(res.items) && res.items.length && window.LXR && window.LXR.idByKey) {
+        if (res && Array.isArray(res.items) && res.items.length) {
           res.items.forEach((j) => {
-            if (j && j.k && j.id) window.LXR.idByKey.set(j.k, j.id);
+            const rk = recKeyOf(j);
+            if (!rk) return;
+            state.matchCards[rk] = j;
+            if (j.id && window.LXR && window.LXR.idByKey) window.LXR.idByKey.set(rk, j.id);
           });
         }
         renderRecommendationsPanel();

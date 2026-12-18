@@ -110,6 +110,7 @@ export function guardGoAts() {
 
 /**
  * Mock 的唯一入口：未做过 ATS 优化的岗位先弹出 #gdMask 引导，确认后进 L2 面试准备台。
+ * 不再回退到已废弃的 #mockRunner 卡片，避免岗位缺编号或按钮失灵导致界面卡死。
  */
 export function startMockJob(k, opts) {
   const skip = Boolean(opts && opts.skipGuard);
@@ -119,7 +120,13 @@ export function startMockJob(k, opts) {
   if (k) addQueue('mock', k, 'wait');
   go('mock');
   if (typeof hooks.selectMockJob === 'function' && hooks.selectMockJob(k)) return true;
-  hooks.openRunner('mock', k);
+  const runner = $('#mockRunner');
+  if (runner) { runner.hidden = true; runner.innerHTML = ''; }
+  const setup = $('#mockSetup');
+  if (setup) setup.hidden = false;
+  const box = $('#mockBox');
+  if (box) box.hidden = false;
+  toast('未找到该岗位的完整信息，可点击「从公司库选岗」重新选择');
   return false;
 }
 
@@ -168,6 +175,12 @@ export function doClear(type) {
     keys.forEach((k) => { markMockDismissed(k); });
     persist('mock');
     state.runCtx.mock = null;
+    const mRunner = $('#mockRunner');
+    if (mRunner) { mRunner.hidden = true; mRunner.innerHTML = ''; }
+    const mSetup = $('#mockSetup');
+    if (mSetup) mSetup.hidden = false;
+    const mBox = $('#mockBox');
+    if (mBox) mBox.hidden = false;
     renderQueue('mock');
     hooks.renderJobs();
     toast('已清空 AI Mock 列表，岗位恢复为「AI Mock」');

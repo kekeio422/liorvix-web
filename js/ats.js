@@ -564,13 +564,14 @@ export function openRunner(type, k) {
   state.runCtx[type] = k;
   const j = findJob(k);
   if (!j) return;
-  const head = buildRunnerHead(j, isDone(type, k) ? (type === 'ats' ? '已优化' : '已完成') : '待开始', isDone(type, k));
+  const head = buildRunnerHead(j, isDone(type, k) ? (type === 'ats' ? '已优化' : '已完成') : '待开始', isDone(type, k), type);
   if (type === 'ats') {
     closeAtsPanel();
     renderAts(j, k, head);
   } else {
+    if (typeof hooks.selectMockJob === 'function' && hooks.selectMockJob(k)) return;
     const ms = $('#mockSetup'); if (ms) ms.hidden = true;
-    hooks.renderMockEntry(j, head);
+    hooks.renderMockEntry(j, head, k);
     const box = $('#mockRunner'); if (box) box.hidden = false;
     const listBox = $('#mockBox'); if (listBox) listBox.hidden = true;
   }

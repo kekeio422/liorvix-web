@@ -51,11 +51,12 @@ export function openAtsDetailForJob(k) {
     return false;
   }
   const rid = getSelectedAtsResumeId();
+  const numK = /^\d+$/.test(String(k || '').trim()) ? Number(k) : 0;
   setTarget({
     resumeId: rid || '',
-    jobId: Number(j.id) || 0,
-    targetPosition: j.title || '',
-    targetCompany: j.c || '',
+    jobId: Number(j.id) || numK || 0,
+    targetPosition: j.pendingHydrate ? '' : (j.title || ''),
+    targetCompany: j.pendingHydrate ? '' : (j.c || ''),
     targetRegion: countryLabel(j.cc) || ((j.city && j.city !== '—') ? j.city : ''),
     jdContent: '',
   });
