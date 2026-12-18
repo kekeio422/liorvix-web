@@ -548,3 +548,71 @@ test('已下线岗位停用「进入诊断」并替换为「相似岗位推荐�
   await settle(page);
   expect(diagnostics.pageErrors, '页面抛出未捕获异常').toEqual([]);
 });
+
+test('ATS 队列分区头「待优化」与行内空白点击不会误把 data-open="1" 当成岗位 ID 打开详情弹窗', async ({ page, diagnostics }) => {
+  await seedSession(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('lrx_app_ats', JSON.stringify([
+      {
+        k: 'Jobgether|Esports Trading Analyst',
+        s: 'wait',
+        t: Date.now(),
+        jobId: 1001,
+        meta: {
+          id: 1001,
+          c: 'Jobgether',
+          i: 'J',
+          title: 'Esports Trading Analyst',
+          city: 'UK, United Kingdom',
+        },
+      },
+    ]));
+  });
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user: { id: 'u-ats', email: 'david@university.edu', displayName: 'David', avatarUrl: null, preferredRegion: 'uk' },
+        hasResume: true,
+        onboardingCompleted: true,
+      },
+    })
+  );
+  await page.route('**/api/resume', (route) => route.fulfill({ json: { resumes: [confirmedResume] } }));
+  await page.route('**/api/optimize/job-options', (route) => route.fulfill({ json: { favorites: [], applications: [] } }));
+  await page.route('**/api/ai/optimize**', (route) => route.fulfill({ json: { optimizations: [] } }));
+
+  const jobDetailHits: string[] = [];
+  await page.route('**/api/jobs/*', async (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (/^\/api\/jobs\/\d+$/.test(pathname)) jobDetailHits.push(pathname);
+    await route.continue();
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`http://127.0.0.1:${webPort}/app#ats`);
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await settle(page);
+
+  // 切到「全部」tab，使 .dsec[data-open="1"] 包裹「待优化 1 份」标题头与队列行
+  await page.locator('#atsSeg [data-sg="all"]').click();
+  const phead = page.locator('#atsList .dhead.phead');
+  await expect(phead).toBeVisible();
+  await expect(phead).toContainText('待优化 1 份');
+
+  // 点击「待优化 1 份」分区头和岗位标题本身，不应打开详情弹窗，更不应请求 /api/jobs/1
+  await phead.click();
+  await page.locator('#atsList .qit .jt').first().click();
+  await settle(page);
+  await expect(page.locator('#jobMask')).not.toHaveClass(/\bon\b/);
+  expect(jobDetailHits, '点击分区头/行内空白不应请求 /api/jobs/1').toEqual([]);
+
+  // 点击明确的「岗位信息」按钮应正常打开真实岗位 ID=1001 的详情抽屉
+  await page.locator('#atsList .qit [data-job-info="1001"]').click();
+  await expect(page.locator('#jobMask')).toHaveClass(/\bon\b/);
+  expect(jobDetailHits).toEqual(['/api/jobs/1001']);
+  await page.locator('#jobDlg [data-jdclose]').click();
+
+  await settle(page);
+  expectCleanConsole(diagnostics);
+});

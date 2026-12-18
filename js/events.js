@@ -342,7 +342,7 @@ function handleMainClick(e) {
     openJob(jdSim.dataset.jdsim, (ctxSim ? ctxSim.trigger : null) || jdSim);
     return;
   }
-  const openCard = e.target.closest('[data-open]');
+  const openCard = e.target.closest('.job[data-open], .rec-card[data-open]');
   if (openCard && openCard.dataset.open && !e.target.closest('button,a')) {
     openJob(openCard.dataset.open, openCard);
     return;
@@ -751,7 +751,7 @@ export function initEvents() {
 
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
-    const card = e.target && e.target.closest ? e.target.closest('.job[data-open]') : null;
+    const card = e.target && e.target.closest ? e.target.closest('.job[data-open], .rec-card[data-open]') : null;
     if (!card || e.target !== card) return;
     e.preventDefault();
     openJob(card.dataset.open, card);

@@ -161,7 +161,7 @@ function recCardHTML(j, showScore) {
       : '')
     + (gap ? '<div class="rec-gap"><span>提醒：</span>' + esc(gap) + '</div>' : '')
     + '<div class="rec-acts">'
-    + '<button type="button" class="btn-ghost" data-open="' + esc(jid) + '">查看详情</button>'
+    + '<button type="button" class="btn-ghost" data-view="' + esc(jid) + '">查看详情</button>'
     + '<button type="button" class="btn-ghost' + (sv ? ' on' : '') + '" data-save="' + esc(k) + '">' + (sv ? '已收藏' : '收藏') + '</button>'
     + '<button type="button" class="btn-ghost" data-ask="ats" data-k="' + esc(k) + '">' + (od ? '已优化' : atsQueued ? '待优化' : 'ATS 优化') + '</button>'
     + '<button type="button" class="btn-ghost" data-ask="mock" data-k="' + esc(k) + '">' + (mockQueued ? '待模拟' : 'AI Mock') + '</button>'
