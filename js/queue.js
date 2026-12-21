@@ -504,12 +504,45 @@ export function isDone(type, k) {
   return qState(type, k) === 'done';
 }
 
-export function markJobDone(type, k, summary) {
+export function markJobDone(type, k, summary, extra) {
   if (!k) return;
   const q = qItemOf(type, k);
-  if (q) { q.s = 'done'; q.t = q.t || Date.now(); q.summary = summary || ''; }
-  else state.que[type].push({ k, s: 'done', t: Date.now(), summary: summary || '' });
+  const sid = Number(extra && extra.sessionId);
+  const jid = Number(extra && extra.jobId);
+  if (q) {
+    q.s = 'done';
+    q.t = q.t || Date.now();
+    q.summary = summary || '';
+    if (Number.isFinite(sid) && sid > 0) q.lastSessionId = sid;
+    if (Number.isFinite(jid) && jid > 0 && !q.jobId) q.jobId = String(jid);
+  } else {
+    const entry = { k, s: 'done', t: Date.now(), summary: summary || '' };
+    if (Number.isFinite(sid) && sid > 0) entry.lastSessionId = sid;
+    if (Number.isFinite(jid) && jid > 0) entry.jobId = String(jid);
+    state.que[type].push(entry);
+  }
   persist(type);
+}
+
+function mockHistorySessionIdOf(it, j, infoId) {
+  const directSid = Number(it && it.lastSessionId);
+  if (Number.isFinite(directSid) && directSid > 0) return directSid;
+  const list = (typeof hooks.mockHistoryItems === 'function' ? hooks.mockHistoryItems() : []) || [];
+  if (!Array.isArray(list) || !list.length) return 0;
+  const numericJobId = Number(infoId || 0);
+  if (numericJobId > 0) {
+    const byJob = list.find((rec) => rec && Number(rec.job_id) === numericJobId);
+    if (byJob && Number(byJob.id) > 0) return Number(byJob.id);
+  }
+  const co = String((j && (j.c || j.company)) || '').trim().toLowerCase();
+  const title = String((j && j.title) || '').trim().toLowerCase();
+  if (co && title) {
+    const byTitle = list.find((rec) => rec
+      && String(rec.target_company || '').trim().toLowerCase() === co
+      && String(rec.job_title || '').trim().toLowerCase() === title);
+    if (byTitle && Number(byTitle.id) > 0) return Number(byTitle.id);
+  }
+  return 0;
 }
 
 export function persist(type) {
@@ -530,9 +563,12 @@ export function qItemHTML(type, it, plain) {
     : it.s === 'run'
       ? '<span class="pil run"><i></i>' + (type === 'ats' ? '优化中' : '模拟中') + '</span>'
       : '<span class="pil wait"><i></i>' + (type === 'ats' ? '待优化' : '待模拟') + '</span>';
-  const main = it.s === 'done' ? '查看结果' : it.s === 'run' ? '继续' : (type === 'ats' ? '开始优化' : '开始模拟');
+  const main = it.s === 'done'
+    ? (type === 'ats' ? '查看结果' : '再面一次')
+    : it.s === 'run' ? '继续' : (type === 'ats' ? '开始优化' : '开始模拟');
   const d = new Date(it.t);
   const infoId = resolveJobId(it.k, j, it);
+  const mockSid = (type === 'mock' && it.s === 'done') ? mockHistorySessionIdOf(it, j, infoId) : 0;
   const isOff = isJobOffline(it.k, infoId, it);
   const deco2 = isOff && !plain;
   return '<div class="qit' + (deco2 ? ' off' : '') + '">'
@@ -547,8 +583,9 @@ export function qItemHTML(type, it, plain) {
     + (type === 'mock' ? mockAtsPillHTML(it, j, isOff) : '')
     + pil
     + jobInfoBtnHTML(infoId, 'mini jinfo-btn')
+    + (mockSid > 0 ? '<button type="button" class="mini" data-mock-history-id="' + esc(String(mockSid)) + '">查看报告</button>' : '')
     + (type === 'ats' && isOff ? similarJobBtnHTML({ jobId: infoId, title: j.title, company: j.c, cls: 'mini is-sim' }) : '')
-    + '<button class="act ' + (type === 'ats' ? 'ats' : 'mock') + '" data-run="' + type + '" data-k="' + esc(it.k) + '"' + ((isOff && it.s !== 'done') ? ' disabled' : '') + '>' + (deco2 && it.s !== 'done' ? '已下线' : main) + '</button>'
+    + '<button class="act ' + (type === 'ats' ? 'ats' : 'mock') + '" data-run="' + type + '" data-k="' + esc(it.k) + '"' + ((isOff && (it.s !== 'done' || type === 'mock')) ? ' disabled' : '') + '>' + (deco2 && it.s !== 'done' ? '已下线' : main) + '</button>'
     + '<button class="ico" data-del="' + type + '" data-k="' + esc(it.k) + '" aria-label="移除">' + IC.trash + '</button>'
     + '</div>'
     + (deco2 ? '<div class="offcut"><i></i><b>该岗位已下线 · ' + (it.s === 'done' ? '不能再重跑' : '暂时不能开始') + '</b><i></i></div>' : '')
@@ -565,6 +602,7 @@ export function dItemHTML(type, it, plain) {
   const label = type === 'ats' ? 'ATS 优化' : 'AI 面试';
   const summary = it.summary || (type === 'ats' ? '优化结果已保存' : '面试报告已生成');
   const infoId = resolveJobId(it.k, j, it);
+  const mockSid = type === 'mock' ? mockHistorySessionIdOf(it, j, infoId) : 0;
   const isOff = isJobOffline(it.k, infoId, it);
   const deco2 = isOff && !plain;
   return '<div class="ditem' + (deco2 ? ' off' : '') + '">'
@@ -578,12 +616,13 @@ export function dItemHTML(type, it, plain) {
     + '<div class="dacts">'
     + (type === 'mock' ? mockAtsPillHTML(it, j, isOff) : '')
     + jobInfoBtnHTML(infoId, 'mini jinfo-btn')
+    + (mockSid > 0 ? '<button class="mini" type="button" data-mock-history-id="' + esc(String(mockSid)) + '">查看报告</button>' : '')
     + (type === 'ats'
       ? (isOff
         ? similarJobBtnHTML({ jobId: infoId, title: j.title, company: j.c, cls: 'mini is-sim' })
         : '<button class="mini" type="button" data-ats-diag-k="' + esc(it.k) + '">进入诊断</button>')
       : '')
-    + '<button class="act ' + (type === 'ats' ? 'ats' : 'mock') + ' done" data-run="' + type + '" data-k="' + esc(it.k) + '">'
+    + '<button class="act ' + (type === 'ats' ? 'ats' : 'mock') + ' done" data-run="' + type + '" data-k="' + esc(it.k) + '"' + ((type === 'mock' && isOff) ? ' disabled' : '') + '>'
     + (type === 'ats' ? '查看对比' : '再面一次') + '</button>'
     + (type === 'mock' && !isOff ? '<button class="mini" data-rerun="' + type + '" data-k="' + esc(it.k) + '">重跑</button>' : '')
     + '<button class="ico" data-del="' + type + '" data-k="' + esc(it.k) + '" aria-label="移除">' + IC.trash + '</button>'

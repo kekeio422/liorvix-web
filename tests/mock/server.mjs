@@ -956,16 +956,19 @@ async function handle(req, res) {
     sendJson(req, res, 200, { success: true, status: score < 6 ? 'pending_review' : 'high_quality' });
     return;
   }
-  if (pathname === '/api/dashboard' && method === 'GET') {
+  if ((pathname === '/api/dashboard' || pathname === '/api/dashboard/interviews') && method === 'GET') {
     sendJson(req, res, 200, {
       interviews: [
         {
           id: 901,
+          job_id: 101,
+          job_title: 'Senior Backend Engineer',
           target_company: 'Northwind Cloud',
           mode: 'gauntlet',
           total_rounds: 2,
           report_grade: 'A',
           overall_score: 88,
+          has_report: true,
           created_at: '2026-12-10T10:00:00Z',
         },
       ],

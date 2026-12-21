@@ -10,6 +10,7 @@ import {
 } from './mock-pcm.js';
 
 const FALLBACK_MAX_CHUNKS = 2800; // ~120 seconds of 16 kHz PCM16 (~3.8 MB WAV)
+const MAX_PENDING_WS_CHUNKS = 120; // ~5 seconds pre-handshake / reconnect PCM buffer
 export const K_MIC_DEVICE = 'lrx_mock_mic_id';
 
 export function getPreferredMicDeviceId() {
@@ -86,11 +87,11 @@ export function createAudioController(callbacks = {}) {
 
   let disposed = false, micStream = null, camStream = null, capCtx = null;
   let capSource = null, capProc = null, capGain = null, playCtx = null, playAnalyser = null;
-  let asrWs = null, asrConnecting = null, ttsWs = null, ttsConnecting = null;
+  let asrWs = null, asrWsReady = false, asrConnecting = null, ttsWs = null, ttsConnecting = null;
   let muted = false, listening = false, asrMode = 'realtime';
   let sessionId = null, language = 'zh', confirmedText = '', draftText = '';
   let activeDeviceId = '', activeDeviceLabel = '';
-  let fallbackChunks = [], turnPcmChunks = [], turnRawPeak = 0, turnBoostedPeak = 0;
+  let fallbackChunks = [], turnPcmChunks = [], pendingWsPcm = [], turnRawPeak = 0, turnBoostedPeak = 0;
   const agcState = { gain: 1 };
   let mediaRecorder = null, recorderChunks = [];
   let noSignalTimer = 0;
@@ -160,6 +161,7 @@ export function createAudioController(callbacks = {}) {
   function closeAsrSocket() {
     if (pingTimer) { clearInterval(pingTimer); pingTimer = 0; }
     asrConnecting = null;
+    asrWsReady = false;
     if (asrWs) {
       try { if (asrWs.readyState === WebSocket.OPEN) asrWs.send(JSON.stringify({ type: 'stop' })); asrWs.close(); } catch (e) {}
       asrWs = null;
@@ -231,8 +233,23 @@ export function createAudioController(callbacks = {}) {
         if (fallbackChunks.length < FALLBACK_MAX_CHUNKS) fallbackChunks.push(pcm);
         return;
       }
-      if (asrWs && asrWs.readyState === WebSocket.OPEN) {
+      if (asrWs && asrWs.readyState === WebSocket.OPEN && asrWsReady) {
+        if (pendingWsPcm.length) {
+          const queued = pendingWsPcm;
+          pendingWsPcm = [];
+          for (let i = 0; i < queued.length; i++) {
+            try { asrWs.send(queued[i]); } catch (e) {}
+          }
+        }
         try { asrWs.send(pcm); } catch (e) {}
+      } else if (asrMode === 'realtime' && sessionId && !disposed) {
+        if (pendingWsPcm.length >= MAX_PENDING_WS_CHUNKS) pendingWsPcm.shift();
+        pendingWsPcm.push(pcm);
+        if (!asrWs && !asrConnecting) {
+          connectAsrSocket(confirmedText ? 'resume' : 'listen').catch(() => {
+            switchToAsrFallback('实时语音连接已切换至标准语音采集');
+          });
+        }
       }
     };
     return true;
@@ -317,11 +334,12 @@ export function createAudioController(callbacks = {}) {
     }
   }
 
-  async function connectAsrSocket(sendListenOnReady) {
+  async function connectAsrSocket(readyAction) {
     if (disposed || !sessionId) return false;
-    if (asrWs && asrWs.readyState === WebSocket.OPEN) {
-      if (sendListenOnReady) {
-        try { asrWs.send(JSON.stringify({ type: 'listen' })); } catch {}
+    const actionType = readyAction === 'resume' ? 'resume' : readyAction ? 'listen' : '';
+    if (asrWs && asrWs.readyState === WebSocket.OPEN && asrWsReady) {
+      if (actionType) {
+        try { asrWs.send(JSON.stringify({ type: actionType })); } catch {}
       }
       return true;
     }
@@ -333,7 +351,9 @@ export function createAudioController(callbacks = {}) {
       if (disposed) return false;
       const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
       const ws = new WebSocket(wsProto + '//' + location.host + '/ws/interview/asr', ['rising-path-asr-v1', 'rising-path-auth.' + tk.ticket]);
+      ws.binaryType = 'arraybuffer';
       asrWs = ws;
+      asrWsReady = false;
       await new Promise((resolve, reject) => {
         let settled = false;
         const doneOk = () => { if (settled) return; settled = true; clearTimeout(tm); resolve(); };
@@ -343,12 +363,21 @@ export function createAudioController(callbacks = {}) {
         ws.onmessage = (e) => {
           let d = null; try { d = JSON.parse(String(e.data)); } catch { return; }
           if (d.type === 'ready') {
+            asrWsReady = true;
             if (pingTimer) clearInterval(pingTimer);
             pingTimer = window.setInterval(() => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ping' })); }, 25000);
             asrMode = 'realtime';
             onModeChange('realtime', '');
-            if (sendListenOnReady || listening) {
-              try { ws.send(JSON.stringify({ type: 'listen' })); } catch {}
+            const openAction = actionType || (listening ? (confirmedText ? 'resume' : 'listen') : '');
+            if (openAction) {
+              try { ws.send(JSON.stringify({ type: openAction })); } catch {}
+              if (listening && pendingWsPcm.length) {
+                const queued = pendingWsPcm;
+                pendingWsPcm = [];
+                for (let i = 0; i < queued.length; i++) {
+                  try { ws.send(queued[i]); } catch {}
+                }
+              }
             }
             doneOk();
             return;
@@ -363,7 +392,7 @@ export function createAudioController(callbacks = {}) {
             if (typeof d.confirmedText === 'string') confirmedText = d.confirmedText;
             else if (d.text) confirmedText = joinBilingualText(confirmedText, d.text);
             draftText = ''; emitSubtitleNow(true);
-            if (commitResolve) { const fn = commitResolve; commitResolve = null; fn(); }
+            if (commitResolve && d.commitAck !== false) { const fn = commitResolve; commitResolve = null; fn(); }
           } else if (d.type === 'reconnecting' || d.type === 'pong' || d.type === 'speech_started' || d.type === 'speech_stopped') {
             return;
           } else if (d.type === 'error') {
@@ -380,9 +409,11 @@ export function createAudioController(callbacks = {}) {
         };
         ws.onclose = () => {
           if (!settled) {
+            asrWsReady = false;
             doneErr(new Error('asr ws closed'));
           } else if (asrWs === ws) {
             asrWs = null;
+            asrWsReady = false;
             if (pingTimer) { clearInterval(pingTimer); pingTimer = 0; }
             if (commitResolve) { const fn = commitResolve; commitResolve = null; fn(); }
           }
@@ -451,19 +482,25 @@ export function createAudioController(callbacks = {}) {
     }, 4500);
   }
 
-  function startListening() {
-    listening = true; confirmedText = ''; draftText = '';
-    fallbackChunks = []; turnPcmChunks = []; turnRawPeak = 0; turnBoostedPeak = 0;
-    agcState.gain = 1;
+  function startListening(opts = {}) {
+    const preserve = Boolean(opts && opts.preserve);
+    listening = true;
+    pendingWsPcm = [];
+    if (!preserve) {
+      confirmedText = ''; draftText = '';
+      fallbackChunks = []; turnPcmChunks = []; turnRawPeak = 0; turnBoostedPeak = 0;
+      agcState.gain = 1;
+    }
     if (capCtx && capCtx.state === 'suspended') capCtx.resume().catch(() => {});
     startMediaRecorderBackup();
     armNoSignalWatch();
     emitSubtitleNow(true);
-    if (asrWs && asrWs.readyState === WebSocket.OPEN) {
-      try { asrWs.send(JSON.stringify({ type: 'listen' })); } catch (e) {}
+    const wsAction = preserve ? 'resume' : 'listen';
+    if (asrWs && asrWs.readyState === WebSocket.OPEN && asrWsReady) {
+      try { asrWs.send(JSON.stringify({ type: wsAction })); } catch (e) {}
     } else if (asrMode === 'realtime' && sessionId && !disposed) {
       // Self-heal if socket closed between turns while keeping local PCM chunks from ms 0.
-      connectAsrSocket(true).catch(() => {
+      connectAsrSocket(wsAction).catch(() => {
         switchToAsrFallback('实时语音连接已切换至标准语音采集');
       });
     }
@@ -473,9 +510,16 @@ export function createAudioController(callbacks = {}) {
     listening = false;
     clearNoSignalTimer();
     stopMediaRecorderBackupSync();
-    recorderChunks = [];
+    pendingWsPcm = [];
+    if (!preserveTranscript) {
+      recorderChunks = [];
+      confirmedText = '';
+      draftText = '';
+      fallbackChunks = [];
+      turnPcmChunks = [];
+    }
     onLevel(0);
-    if (asrWs && asrWs.readyState === WebSocket.OPEN) {
+    if (asrWs && asrWs.readyState === WebSocket.OPEN && asrWsReady) {
       try { asrWs.send(JSON.stringify({ type: preserveTranscript ? 'pause' : 'reset' })); } catch {}
     }
   }
@@ -509,13 +553,28 @@ export function createAudioController(callbacks = {}) {
       return { text: confirmedText, source: 'asr_fallback' };
     }
 
-    if (asrWs && asrWs.readyState === WebSocket.OPEN) {
+    if (asrConnecting) {
+      await Promise.race([
+        asrConnecting.catch(() => false),
+        new Promise((r) => window.setTimeout(r, 1200)),
+      ]);
+    }
+    if (asrWs && asrWs.readyState === WebSocket.OPEN && asrWsReady) {
+      if (pendingWsPcm.length) {
+        const queued = pendingWsPcm;
+        pendingWsPcm = [];
+        for (let i = 0; i < queued.length; i++) {
+          try { asrWs.send(queued[i]); } catch (e) {}
+        }
+      }
       await new Promise((resolve) => {
         const done = () => { clearTimeout(waitTimer); if (commitResolve === done) commitResolve = null; resolve(); };
         const waitTimer = window.setTimeout(done, 3000);
         commitResolve = done;
         try { asrWs.send(JSON.stringify({ type: 'commit' })); } catch (e) { done(); }
       });
+    } else {
+      pendingWsPcm = [];
     }
 
     let text = joinBilingualText(confirmedText, draftText);
@@ -578,7 +637,16 @@ export function createAudioController(callbacks = {}) {
         ttsNextTime = at + buf.duration;
         turn.hasAudio = true;
       };
-      if (ev.data instanceof Blob) { ev.data.arrayBuffer().then(schedule).catch(() => {}); }
+      if (ev.data instanceof Blob) {
+        turn.pendingBlobDecodes = (turn.pendingBlobDecodes || 0) + 1;
+        ev.data.arrayBuffer()
+          .then(schedule)
+          .catch(() => {})
+          .finally(() => {
+            turn.pendingBlobDecodes = Math.max(0, (turn.pendingBlobDecodes || 1) - 1);
+            maybeFinishTtsTurn(turn);
+          });
+      }
       else schedule(ev.data);
       return;
     }
@@ -615,6 +683,7 @@ export function createAudioController(callbacks = {}) {
       if (disposed) throw new Error('disposed');
       const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
       const ws = new WebSocket(wsProto + '//' + location.host + '/ws/interview/tts', ['rising-path-tts-v1', 'rising-path-auth.' + tk.ticket]);
+      ws.binaryType = 'arraybuffer';
       await new Promise((res, rej) => {
         const t = window.setTimeout(() => rej(new Error('tts ws timeout')), 5000);
         ws.onopen = () => { clearTimeout(t); res(); };
@@ -708,7 +777,7 @@ export function createAudioController(callbacks = {}) {
 
   function maybeFinishTtsTurn(turn) {
     if (!turn || turn.finished || turn.cancelled) return;
-    if (!turn.closed || turn.enqueuingCount > 0 || turn.wsPendingCount > 0) return;
+    if (!turn.closed || turn.enqueuingCount > 0 || turn.wsPendingCount > 0 || (turn.pendingBlobDecodes || 0) > 0) return;
     if (turn.wsFailed && !turn.hasAudio) {
       void runHttpMp3Fallback(turn);
       return;
@@ -760,6 +829,7 @@ export function createAudioController(callbacks = {}) {
       wsSentIds: new Set(),
       wsPendingCount: 0,
       enqueuingCount: 0,
+      pendingBlobDecodes: 0,
       wsFailed: !ctx,
       hasAudio: false,
       fallbackTexts: [],
@@ -839,6 +909,17 @@ export function createAudioController(callbacks = {}) {
     return endTtsTurn();
   }
 
+  function waitForActiveTts(maxWaitMs = 4500) {
+    const turn = activeTtsTurn;
+    if (!turn || turn.finished || turn.cancelled) return Promise.resolve();
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = () => { if (settled) return; settled = true; clearTimeout(tm); resolve(); };
+      const tm = window.setTimeout(finish, Math.max(200, Number(maxWaitMs) || 4500));
+      turn.donePromise.then(finish, finish);
+    });
+  }
+
   async function startCamera(videoEl) {
     if (camStream || !navigator.mediaDevices?.getUserMedia) return Boolean(camStream);
     camStream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false });
@@ -850,6 +931,7 @@ export function createAudioController(callbacks = {}) {
   function toggleMute() { muted = !muted; if (muted) { clearNoSignalTimer(); onLevel(0); } else if (listening) { armNoSignalWatch(); } return muted; }
   function isMuted() { return muted; }
   function getActiveMic() { return { deviceId: activeDeviceId, label: activeDeviceLabel }; }
+  function getTranscript() { return { confirmedText, draftText }; }
   function setSubtitleText(t) { confirmedText = String(t || ''); draftText = ''; emitSubtitleNow(true); }
 
   function dispose() {
@@ -871,6 +953,7 @@ export function createAudioController(callbacks = {}) {
     initAsr,
     switchMicrophone,
     getActiveMic,
+    getTranscript,
     warmTts,
     startListening,
     stopListening,
@@ -879,6 +962,7 @@ export function createAudioController(callbacks = {}) {
     enqueueTtsSegment,
     endTtsTurn,
     speakTts,
+    waitForActiveTts,
     cancelTts,
     startCamera,
     stopCamera,

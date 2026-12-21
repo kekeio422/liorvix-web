@@ -1261,7 +1261,9 @@
             var message = (data && (data.error || data.message)) || 'HTTP ' + response.status + ' ' + path;
             var error = new Error(message);
             error.status = response.status;
+            error.serverMessage = message;
             if (data && data.code) error.code = data.code;
+            if (data && typeof data.revision === 'number') error.revision = data.revision;
             // 429 的 Retry-After 交给调用方做倒计时，避免前端自己猜等待时间。
             var retryAfter = Number(response.headers.get('Retry-After'));
             if (Number.isFinite(retryAfter) && retryAfter > 0) error.retryAfter = retryAfter;
@@ -1280,6 +1282,7 @@
             var error = new Error((data && data.error) || '面试接口没有返回流式数据');
             error.status = response.status;
             if (data && data.code) error.code = data.code;
+            if (data && typeof data.revision === 'number') error.revision = data.revision;
             throw error;
           });
         }
@@ -1379,9 +1382,18 @@
   }
 
   function dashboardInterviews() {
-    return api('/api/dashboard').then(function (r) {
-      return r.json();
-    });
+    return api('/api/dashboard/interviews')
+      .then(function (r) {
+        return r.json();
+      })
+      .catch(function (err) {
+        if (err && err.status === 404) {
+          return api('/api/dashboard').then(function (r2) {
+            return r2.json();
+          });
+        }
+        throw err;
+      });
   }
 
   function dashboardInterviewDetail(id) {

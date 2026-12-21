@@ -10,6 +10,7 @@ const TYPE_LABELS = {
   technical: '技术深挖',
   behavioral: '行为面（BQ）',
   hr: 'HR 终面',
+  case: '案例面试',
 };
 
 const SKIP_MARKERS = new Set(['（跳过本题）', '(Skipped this question)']);
@@ -481,7 +482,17 @@ export function bindReportFeedbackEvents(container, getSessionId, onSubmitted, o
             container._onFbSubmitted({ score: curScore, text: feedbackText, submitted: true, status: res && res.status });
           }
         })
-        .catch((err) => { if (submitBtn) submitBtn.disabled = false; toast(riErrorText(err)); });
+        .catch((err) => {
+          if (err && err.status === 409) {
+            toast('本场面试的真实度反馈已记录');
+            if (typeof container._onFbSubmitted === 'function') {
+              container._onFbSubmitted({ score: curScore, text: feedbackText, submitted: true, status: 'recorded' });
+            }
+            return;
+          }
+          if (submitBtn) submitBtn.disabled = false;
+          toast(riErrorText(err));
+        });
     }
   });
 }

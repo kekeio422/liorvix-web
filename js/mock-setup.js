@@ -391,12 +391,23 @@ export function refreshMockHistory() {
   }).catch(() => { ms.historyLoaded = true; return []; });
 }
 
+const dnaCache = new Map();
+
 function loadDnaPreview(company) {
   const name = String(company || '').trim();
-  if (!name || name === ms.dnaCompany || !window.LXR || typeof window.LXR.companyDna !== 'function') return;
+  if (!name || !window.LXR || typeof window.LXR.companyDna !== 'function') return;
+  if (dnaCache.has(name)) {
+    ms.dnaCompany = name;
+    ms.dnaLoading = false;
+    ms.dna = dnaCache.get(name);
+    renderMockSetup();
+    return;
+  }
+  if (name === ms.dnaCompany && ms.dnaLoading) return;
   ms.dnaCompany = name; ms.dnaLoading = true; ms.dna = null;
   renderMockSetup();
   window.LXR.companyDna(name).then((data) => {
+    dnaCache.set(name, data || null);
     if (ms.dnaCompany !== name) return;
     ms.dnaLoading = false; ms.dna = data || null; renderMockSetup();
   }).catch(() => {
@@ -508,6 +519,7 @@ export function selectMockJob(k) {
   const company = (j && !j.pendingHydrate && j.c !== id) ? String(j.c || j.company || '').trim() : '';
   const title = (j && !j.pendingHydrate && j.title && j.title !== id) ? String(j.title).trim() : '';
   const city = (j && j.city && j.city !== '—') ? String(j.city).trim() : '';
+  const needsHydrate = Boolean((!title || !company) && window.LXR && typeof window.LXR.jobDetail === 'function');
   ms.entrySource = 'queue';
   ms.selectedJob = {
     id,
@@ -517,6 +529,7 @@ export function selectMockJob(k) {
     city,
     logo: (j && j.logo) || '',
     logoFallback: (j && j.logoFallback) || '',
+    hydrating: needsHydrate,
   };
   ensureMockSetupLoaded();
   ms.detailOpen = true;
@@ -557,6 +570,7 @@ export function selectMockJob(k) {
           city: realCity,
           logo: realLogo,
           logoFallback: realFb,
+          hydrating: false,
         };
         renderMockSetup();
         if (realCo) loadDnaPreview(realCo);
@@ -568,6 +582,11 @@ export function selectMockJob(k) {
           closeMockDetail();
           toast('该岗位已下线，无法开始模拟，已返回列表');
         }
+        return;
+      }
+      if (ms.selectedJob && String(ms.selectedJob.id) === String(id) && ms.selectedJob.hydrating) {
+        ms.selectedJob.hydrating = false;
+        renderMockSetup();
       }
     });
   }
@@ -738,7 +757,7 @@ function dnaHintHTML() {
   if (ms.dnaLoading) return '<p class="ms-hint"><span class="ms-ic">' + ICON.bulb + '</span>正在读取「' + esc(company) + '」企业面试基因…</p>';
   const d = ms.dna;
   if (!d || d.available === false) {
-    return '<p class="ms-hint"><span class="ms-ic">' + ICON.bulb + '</span>' + esc(company || '目标企业') + ' 暂无精调面试基因 · 开场时自动生成</p>';
+    return '<p class="ms-hint"><span class="ms-ic">' + ICON.bulb + '</span>' + esc(company || '目标企业') + ' 暂无精调面试基因 · 开场时将按该岗位 JD 与公司业务场景定制出题</p>';
   }
   const lead = (d.focusAreas && d.focusAreas[0] && d.focusAreas[0].dimension) ? d.focusAreas[0].dimension : '';
   const text = [lead, d.tagline].filter(Boolean).join(' · ') || '已加载企业面试基因，开场时按公司风格出题';
@@ -781,18 +800,39 @@ function deviceHTML() {
     + (ms.camError ? '<p class="ms-err">' + esc(ms.camError) + '</p>' : '');
 }
 
+function resumableBannerHTML() {
+  const snap = typeof hooks.getResumableInterview === 'function' ? hooks.getResumableInterview() : null;
+  if (!snap || !snap.sessionId) return '';
+  const co = String((snap.j && (snap.j.company || snap.j.c)) || '').trim();
+  const title = String((snap.j && snap.j.title) || '模拟面试').trim();
+  const label = [co, title].filter(Boolean).join(' · ');
+  return '<div class="ms-resume-bar" data-mock-resumable>'
+    + '<div class="ms-resume-main"><b>未结束的模拟面试 · 会话 #' + esc(String(snap.sessionId)) + '</b>'
+    + '<span>' + esc(label) + ' · 第 ' + esc(String(snap.currentRound || 1)) + '/' + esc(String(snap.totalRounds || 1)) + ' 轮</span></div>'
+    + '<div class="ms-resume-acts">'
+    + '<button type="button" class="btn-lime ms-resume-go" data-mock-resume-session>回到面试间继续</button>'
+    + '<button type="button" class="btn-ghost ms-resume-end" data-mock-finish-session>直接结束并出报告</button>'
+    + '<button type="button" class="ms-rep-btn" data-mock-discard-session>忽略</button>'
+    + '</div></div>';
+}
+
 function historyHTML() {
-  if (isGuestSession() || !ms.history.length) return { hidden: true, html: '' };
+  const resumeBar = resumableBannerHTML();
+  if (isGuestSession() || (!ms.history.length && !resumeBar)) return { hidden: true, html: '' };
   const rows = ms.history.slice(0, 8).map((item) => {
     const dt = item.created_at ? String(item.created_at).slice(0, 10) : '';
-    const score = typeof item.overall_score === 'number' ? item.overall_score + ' 分' : '已评估';
-    return '<div class="ms-rep-row"><div class="ms-rep-main"><b>' + esc(item.target_company || '模拟面试') + '</b>'
-      + '<span>' + esc(item.mode === 'gauntlet' ? '多轮 Gauntlet' : '单轮专项') + ' · ' + esc(item.report_grade || 'B') + ' · ' + esc(score) + (dt ? ' · ' + dt : '') + '</span></div>'
+    const hasReport = item.has_report !== false && (Boolean(item.report_grade) || typeof item.overall_score === 'number' || item.has_report === true);
+    const score = typeof item.overall_score === 'number' ? item.overall_score + ' 分' : (hasReport ? '已评估' : '待生成报告');
+    const gradePart = hasReport ? (' · ' + esc(item.report_grade || 'B')) : '';
+    const titleSuffix = item.job_title ? (' · ' + item.job_title) : '';
+    return '<div class="ms-rep-row"><div class="ms-rep-main"><b>' + esc((item.target_company || '模拟面试') + titleSuffix) + '</b>'
+      + '<span>' + esc(item.mode === 'gauntlet' ? '多轮 Gauntlet' : '单轮专项') + gradePart + ' · ' + esc(score) + (dt ? ' · ' + dt : '') + '</span></div>'
       + '<div class="ms-rep-acts">'
       + (Number(item.job_id) > 0 ? '<button type="button" class="ms-rep-btn jinfo-btn" data-job-info="' + esc(String(item.job_id)) + '">岗位信息</button>' : '')
-      + '<button type="button" class="ms-rep-btn" data-mock-history-id="' + esc(String(item.id)) + '">查看报告</button></div></div>';
+      + '<button type="button" class="ms-rep-btn" data-mock-history-id="' + esc(String(item.id)) + '">' + (hasReport ? '查看报告' : '生成报告') + '</button></div></div>';
   }).join('');
-  return { hidden: false, html: '<div class="ms-rep-head">最近面试报告</div>' + rows };
+  const histSection = ms.history.length ? ('<div class="ms-rep-head">最近面试报告</div>' + rows) : '';
+  return { hidden: false, html: resumeBar + histSection };
 }
 
 function creditsText() {
@@ -822,6 +862,9 @@ function paintTopPills() {
 // 积分由 bridge 异步加载，到了再补一次「剩余积分」胶囊，避免首帧显示占位符。
 window.addEventListener('lxr:credits', () => {
   if ($('#mockCreditPill')) paintTopPills();
+});
+window.addEventListener('lxr:mock-resumable', () => {
+  renderMockSetup();
 });
 
 /* ---------------------------------------------------------------- 整页渲染 */
@@ -881,12 +924,16 @@ export function renderMockSetup() {
   if (!root || !ms.detailOpen) return;
   syncMockSetupState();
   const confirmed = getConfirmedResumes(), hasConfirmed = confirmed.length > 0;
-  const canStart = Boolean(hasConfirmed && ms.resumeId && ms.selectedJob && ms.micState === 'ready');
+  const isHydratingJob = Boolean(ms.selectedJob && ms.selectedJob.hydrating);
+  const canStartBase = Boolean(hasConfirmed && ms.resumeId && ms.selectedJob && !isHydratingJob);
+  const canStart = Boolean(canStartBase && ms.micState === 'ready');
   const startReason = !hasConfirmed ? '请先在简历页确认简历分层'
     : !ms.selectedJob ? '请先选择一个目标岗位'
-      : ms.micState !== 'ready' ? '请先完成右侧麦克风检测' : '';
+      : isHydratingJob ? '正在同步岗位信息…'
+        : ms.micState !== 'ready' ? '请先完成右侧麦克风检测（或使用免麦纯文字练习）' : '';
 
   root.innerHTML = '<section class="card ms-stage ms-stage-v2">'
+    + resumableBannerHTML()
     + targetJobCardHTML()
     + '<div class="ms-grid2">'
     + '<section class="ms-pane">'
@@ -911,6 +958,7 @@ export function renderMockSetup() {
         { value: 'mixed', text: '综合能力考查', desc: '技术、行为与动机按比例混合' },
         { value: 'technical', text: '技术深挖', desc: '围绕 JD 与项目细节追问' },
         { value: 'behavioral', text: '行为面（BQ）', desc: '按 STAR 结构追问经历' },
+        { value: 'case', text: '案例面试（Case）', desc: '围绕真实业务痛点拆解框架与估算' },
         { value: 'hr', text: 'HR 终面', desc: '动机、稳定性与期望' },
       ],
     }) + '</div>'
@@ -924,8 +972,14 @@ export function renderMockSetup() {
     + '<footer class="ms-footer">'
     + '<div class="ms-footer-note"><span>预计 12–15 分钟 · 结束后 1 分钟内生成多维度分析报告</span>'
     + (startReason ? '<span class="ms-cta-reason">' + esc(startReason) + '</span>' : '') + '</div>'
+    + '<div class="ms-footer-acts">'
+    + (ms.micState !== 'ready'
+      ? '<button type="button" class="btn-ghost ms-start-text" data-mock-start-text'
+        + (canStartBase ? '' : ' disabled') + '>免麦纯文字练习</button>'
+      : '')
     + '<button type="button" class="btn-lime ms-start-v2" data-mock-start-configured'
     + (canStart ? '' : ' disabled') + '><span class="ms-start-ic">' + ICON.spark + '</span>开始全真视听面试</button>'
+    + '</div>'
     + '</footer>'
     + '</section>';
 
@@ -1042,8 +1096,41 @@ export function handleMockSetupClick(e) {
   if (ms.menu && !e.target.closest('.ms-resume')) closeMenu();
   if (e.target.closest('[data-mock-mic-test]')) { runMicPreflight(); return true; }
   if (e.target.closest('[data-mock-cam-toggle]')) { toggleCamPreflight(); return true; }
+  if (e.target.closest('[data-mock-resume-session]')) {
+    if (typeof hooks.resumeSavedInterview === 'function') hooks.resumeSavedInterview();
+    return true;
+  }
+  if (e.target.closest('[data-mock-finish-session]')) {
+    if (typeof hooks.finishSavedInterview === 'function') hooks.finishSavedInterview();
+    return true;
+  }
+  if (e.target.closest('[data-mock-discard-session]')) {
+    if (typeof hooks.discardSavedInterview === 'function') hooks.discardSavedInterview();
+    return true;
+  }
+  if (e.target.closest('[data-mock-start-text]')) {
+    if (!ms.resumeId || !ms.selectedJob || ms.selectedJob.hydrating) return true;
+    const resumeNameT = (resumeOptions().find((o) => o.id === String(ms.resumeId)) || {}).name || '';
+    const dnaCompanyT = String(ms.dnaCompany || '').trim();
+    const jobCompanyT = String(ms.selectedJob.company || ms.selectedCompany || '').trim();
+    const focusAreasT = (ms.dna && dnaCompanyT && dnaCompanyT === jobCompanyT && Array.isArray(ms.dna.focusAreas))
+      ? ms.dna.focusAreas.map((f) => (f && f.dimension ? String(f.dimension) : '')).filter(Boolean)
+      : [];
+    const jobTitleT = String(ms.selectedJob.title || '').trim();
+    const queueKeyT = jobCompanyT && jobTitleT ? (jobCompanyT + '|' + jobTitleT) : '';
+    stopPreflightMedia();
+    if (typeof hooks.startConfiguredMock === 'function') {
+      hooks.startConfiguredMock({
+        resumeId: Number(ms.resumeId), job: ms.selectedJob, k: queueKeyT, mode: ms.mode,
+        totalRounds: ms.mode === 'gauntlet' ? Number(ms.totalRounds) : 1,
+        language: ms.language, interviewType: ms.interviewType, camEnabled: false, textOnly: true,
+        micDeviceId: '', focusAreas: focusAreasT, resumeName: resumeNameT,
+      });
+    }
+    return true;
+  }
   if (e.target.closest('[data-mock-start-configured]')) {
-    if (!ms.resumeId || !ms.selectedJob || ms.micState !== 'ready') return true;
+    if (!ms.resumeId || !ms.selectedJob || ms.selectedJob.hydrating || ms.micState !== 'ready') return true;
     const camEnabled = ms.camOn;
     const resumeName = (resumeOptions().find((o) => o.id === String(ms.resumeId)) || {}).name || '';
     // 企业面试基因是按「当前选中岗位所属公司」加载的：公司和岗位对不上时不要把别的公司维度带进面试间。

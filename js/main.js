@@ -24,7 +24,16 @@ import { startCustomOpt, openHistoryOpt, refreshAtsCompareView } from './ats.js'
 import { bindAtsWorkspaceInputs, getAtsHistoryState, refreshAtsHistory, syncAtsFavoriteOption } from './ats-workspace.js';
 import { renderAtsView, bindDiagSelectEvents } from './ats-dashboard.js';
 import { bindAtsEmpty } from './ats-empty.js';
-import { renderMockRunner, startConfiguredMock, openHistoryInterview, closeRealInterview } from './mock.js';
+import {
+  renderMockRunner,
+  startConfiguredMock,
+  openHistoryInterview,
+  closeRealInterview,
+  getResumableInterview,
+  resumeSavedInterview,
+  finishSavedInterview,
+  discardSavedInterview,
+} from './mock.js';
 import { ensureMockSetupLoaded, bindMockSetupInputs, stopPreflightMedia, selectMockJob, getMockHistoryItems } from './mock-setup.js';
 import { refreshJobDialogActions } from './detail.js';
 import { renderRes } from './resume.js';
@@ -80,6 +89,10 @@ hooks.renderMockSetup = ensureMockSetupLoaded;
 hooks.selectMockJob = selectMockJob;
 hooks.startConfiguredMock = startConfiguredMock;
 hooks.openHistoryInterview = openHistoryInterview;
+hooks.getResumableInterview = getResumableInterview;
+hooks.resumeSavedInterview = resumeSavedInterview;
+hooks.finishSavedInterview = finishSavedInterview;
+hooks.discardSavedInterview = discardSavedInterview;
 hooks.cleanupMock = () => { stopPreflightMedia(); closeRealInterview(); };
 hooks.meData = meData;
 hooks.paintMe = paintMe;

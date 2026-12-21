@@ -1569,6 +1569,10 @@
     position:fixed;inset:0;z-index:70;display:none;place-items:center;padding:24px;
     background:rgba(4,15,18,.52);
   }
+  #mockPickMask{z-index:76}
+  #similarMask,#dvMask{z-index:86}
+  #askMask,#gdMask,#delMask,#clrMask{z-index:88}
+  #authMask{z-index:92}
   .mask.on{display:grid;animation:fade var(--t-in) var(--ease-out) both}
   @keyframes fade{from{opacity:0}to{opacity:1}}
   .dlg{
@@ -6192,8 +6196,34 @@ html[data-theme="dark"] .rirep-guide-card{background:#14161a;border-color:rgba(2
   #riRep .ri-tr-row.me{margin-left:8px}
   .rirep-empty-acts .rirep-cta-grad,.rirep-empty-acts .rirep-cta-dark{flex:1 1 100%}
 }
+.ms-footer-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ms-start-text{height:44px;padding:0 18px;border-radius:12px;font-size:13px;font-weight:600}
+.ms-resume-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  padding:14px 18px;margin-bottom:14px;border-radius:14px;
+  border:1px solid rgba(196,106,74,.32);background:rgba(196,106,74,.08);
+}
+.ms-resume-main{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ms-resume-main b{font-size:13.5px;font-weight:600;color:var(--ink)}
+.ms-resume-main span{font-size:12px;color:var(--muted)}
+.ms-resume-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ms-resume-acts .btn-lime,.ms-resume-acts .btn-ghost{height:34px;padding:0 14px;font-size:12px;border-radius:10px}
 @media print{
+  html,body{overflow:visible!important;height:auto!important;background:#fff!important}
+  body:has(#riMask.rir-mask.is-report.on) > :not(#riMask){display:none!important}
+  #riMask.rir-mask.is-report{
+    background:#fff!important;position:static!important;inset:auto!important;
+    display:block!important;padding:0!important;overflow:visible!important;height:auto!important;
+  }
+  #riMask.rir-mask.is-report .rir-dialog{
+    width:100%!important;max-width:none!important;height:auto!important;max-height:none!important;
+    border:0!important;box-shadow:none!important;overflow:visible!important;background:#fff!important;
+  }
+  #riMask.rir-mask.is-report .rir-dialog > :not(#riRep){display:none!important}
+  #riMask.rir-mask.is-report #riRep{
+    position:static!important;overflow:visible!important;height:auto!important;background:#fff!important;
+  }
+  #riRep .ri-tr-details > .ri-tr-list{display:flex!important}
   .rirep-topbar-acts,.rirep-tabs,.ri-fb-box,#riRep .rirepfoot{display:none!important}
-  #riMask.rir-mask.is-report{background:#fff!important;position:static!important;overflow:visible!important}
   .rirep-hero,.rirep-card,#riRep .ri-comm-item{box-shadow:none!important;break-inside:avoid}
 }
