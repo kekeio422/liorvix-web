@@ -255,6 +255,7 @@ test('历史全真面试报告回看：从服务端列表加载完整 SVG 雷达
 
 test('面试间二级界面：顶栏进程/考察维度/暂停与跳过/对话抽屉，1440+390 无横向溢出', async ({ page, diagnostics }) => {
   let skipCalls = 0;
+  let skipInputSource = '';
 
   await seedSession(page);
   await seedMediaMock(page);
@@ -274,8 +275,19 @@ test('面试间二级界面：顶栏进程/考察维度/暂停与跳过/对话�
   });
   await page.route('**/api/interview/chat', async (route) => {
     const body = route.request().postDataJSON() || {};
+    if (body.endInterview) {
+      await route.fulfill({
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+        body: sseResponse([
+          { type: 'session.completed', sessionId: 501, revision: 3 },
+        ]),
+      });
+      return;
+    }
     if (body.skipQuestion) {
       skipCalls += 1;
+      skipInputSource = String(body.inputSource || '');
       await route.fulfill({
         status: 200,
         headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
@@ -296,6 +308,13 @@ test('面试间二级界面：顶栏进程/考察维度/暂停与跳过/对话�
         { type: 'interviewer.delta', content: '聊聊你在长文本微调里怎么优化注意力机制与显存限制。' },
         { type: 'turn.completed', revision: 1 },
       ]),
+    });
+  });
+  await page.route('**/api/interview/summary', async (route) => {
+    await route.fulfill({
+      status: 200,
+      headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+      body: sseResponse([{ done: true, skipped: true }]),
     });
   });
 
@@ -347,10 +366,11 @@ test('面试间二级界面：顶栏进程/考察维度/暂停与跳过/对话�
   await expect(page.locator('#rirPauseLabel')).toHaveText('暂停面试');
   await expect(page.locator('#riSend')).toBeEnabled();
 
-  // 跳过此问：走 /api/interview/chat 的 skipQuestion 推进，而不是本地假装换题或整轮超时 409
+  // 跳过此问：走 /api/interview/chat 的 skipQuestion 推进（inputSource 为 typed 防止 DB COMMIT_FAILED）
   await page.click('[data-ri-skip]');
   await expect(page.locator('#riQ')).toContainText('QPS');
   expect(skipCalls).toBe(1);
+  expect(skipInputSource).toBe('typed');
   await expect(page.locator('#rirChatN')).toHaveText(/^[1-9]\d*$/);
 
   // 对话记录抽屉开合
@@ -367,6 +387,16 @@ test('面试间二级界面：顶栏进程/考察维度/暂停与跳过/对话�
   const mobOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(mobOverflow).toBeLessThanOrEqual(1);
   await expect(page.locator('#riWaveCanvas')).toBeVisible();
+
+  // 无有效作答直接结束面试：进入全屏暖纸结束摘要页（不再是黑底孤岛小卡片），390/1440 均无横向溢出
+  await page.click('[data-riend]');
+  await expect(page.locator('#riMask')).toHaveClass(/\bis-report\b/);
+  await expect(page.locator('#riRep .rirep-empty-hero')).toBeVisible();
+  await expect(page.locator('#riRep .rirep-guide-card')).toHaveCount(3);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await settle(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 
   await expectCleanConsole(diagnostics);
 });

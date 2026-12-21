@@ -550,7 +550,7 @@ function handleMainClick(e) {
 
   const riStart = e.target.closest('[data-ristart]');
   if (riStart) { openRealInterview(riStart.dataset.ristart || riStart.dataset.k || state.runCtx.mock); return; }
-  if (e.target.closest('[data-riclose]')) { closeRealInterview(); return; }
+  if (e.target.closest('[data-riclose]') || e.target.closest('[data-ri-back]')) { closeRealInterview(); return; }
   if (e.target.closest('[data-riagain]')) {
     const curRi = getRealInterview();
     const riCfg = curRi && curRi.launchCfg ? curRi.launchCfg : null;

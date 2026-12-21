@@ -5,7 +5,13 @@ import { $, key, esc, toast } from './ui.js';
 import { markJobDone, qItemOf, resolveJobId } from './queue.js';
 import { createAudioController, listAudioInputDevices, getPreferredMicDeviceId } from './mock-audio.js';
 import { joinBilingualText } from './mock-pcm.js';
-import { riErrorText, mountReportIntoDialog, mountSkippedSummaryIntoDialog } from './mock-report.js';
+import {
+  riErrorText,
+  mountReportIntoDialog,
+  mountSkippedSummaryIntoDialog,
+  mountReportLoadingIntoDialog,
+  mountReportErrorIntoDialog,
+} from './mock-report.js';
 import { refreshMockHistory, stopPreflightMedia } from './mock-setup.js';
 
 let ri = null;
@@ -419,8 +425,12 @@ function riEnsureSummary(run) {
   if (!riAlive(run) || run.summaryRequested) return;
   if (!run.sessionId) { riSetStatusSafe(run, '会话还没建立，无法生成报告'); return; }
   run.summaryRequested = true; run.busy = true; run.ready = false;
+  if (run.timerResumedAt) { run.elapsedBase = roomElapsed(run); run.timerResumedAt = 0; }
+  stopRoomClock();
+  stopWaveCanvas();
   if (run.audio) run.audio.cancelTts();
   riSync(); riPill('生成报告', 'wait'); riSetStatusSafe(run, '正在生成多维雷达评估报告…');
+  mountReportLoadingIntoDialog(run, '正在汇总你的逐轮回答、计算六维能力雷达并生成针对性行动建议…');
   let ctrl = null;
   try { ctrl = new AbortController(); run.aborts.push(ctrl); } catch (e) { ctrl = null; }
   window.LXR.interviewSummary(run.sessionId, run.language || 'zh', (ev) => {
@@ -435,19 +445,26 @@ function riEnsureSummary(run) {
       riSync();
       riPill('未生成', 'wait');
       riSetStatusSafe(run, '本次有效作答过少，暂未生成报告');
-      mountSkippedSummaryIntoDialog();
+      mountSkippedSummaryIntoDialog(run);
       return;
     }
     if (typeof ev.error === 'string' && ev.error) {
       run.busy = false; run.summaryRequested = false; riSync();
       riPill('报告失败', 'err'); riSetStatusSafe(run, '报告生成失败：' + ev.error + '（可点击重试生成报告）', 'err');
+      mountReportErrorIntoDialog(run, ev.error, () => riEnsureSummary(run));
       return;
     }
-    if (ev.phase === 'writing') riSetStatusSafe(run, '正在撰写多维评估与行动计划…');
+    if (ev.phase === 'writing') {
+      riSetStatusSafe(run, '正在撰写多维评估与行动计划…');
+      const loadMsg = $('#riRepLoadingMsg');
+      if (loadMsg) loadMsg.textContent = '面试官委员会正在撰写多维评估、关键时刻回放与行动计划…';
+    }
   }, ctrl ? { signal: ctrl.signal } : undefined).catch((err) => {
     if (!riAlive(run) || (err && err.name === 'AbortError')) return;
     run.busy = false; run.summaryRequested = false; riSync();
-    riPill('报告失败', 'err'); riSetStatusSafe(run, '报告生成失败：' + riErrorText(err) + '（可点击重试生成报告）', 'err');
+    const errText = riErrorText(err);
+    riPill('报告失败', 'err'); riSetStatusSafe(run, '报告生成失败：' + errText + '（可点击重试生成报告）', 'err');
+    mountReportErrorIntoDialog(run, errText, () => riEnsureSummary(run));
   });
 }
 
@@ -750,6 +767,7 @@ function launchRoom(cfg) {
   $('#riChat').innerHTML = ''; $('#riText').value = '';
   $('#riRep').hidden = true; $('#riRep').innerHTML = '';
   $('#riDlg').classList.remove('reported');
+  $('#riMask').classList.remove('is-report');
   $('#riSession').textContent = '会话未建立';
   const wrap = $('#riCamWrap'); if (wrap) wrap.hidden = true;
   const micMenu = $('#riMicMenu'); if (micMenu) { micMenu.hidden = true; micMenu.innerHTML = ''; }
@@ -806,13 +824,16 @@ export function openHistoryInterview(id) {
   $('#riSub').textContent = '记录 #' + id; $('#riSession').textContent = '会话 #' + id;
   const riInfoBtn0 = $('#riJobInfoBtn');
   if (riInfoBtn0) { riInfoBtn0.hidden = true; riInfoBtn0.removeAttribute('data-job-info'); }
-  $('#riMask').classList.add('on'); $('#riDlg').classList.add('reported');
-  const rep = $('#riRep'); rep.hidden = false; rep.innerHTML = '<div class="rirepsec">正在加载历史报告…</div>';
+  $('#riMask').classList.add('on', 'is-report'); $('#riDlg').classList.add('reported');
+  mountReportLoadingIntoDialog(run, '正在加载历史面试评估报告…');
   document.body.style.overflow = 'hidden';
   window.LXR.dashboardInterviewDetail(id).then((res) => {
     if (!riAlive(run)) return;
     const iv = res && res.interview ? res.interview : {};
     $('#riTitle').textContent = (iv.target_company || '模拟面试') + ' · 历史评估';
+    run.company = iv.target_company || '';
+    run.jobTitle = iv.interview_type ? (TYPE_LABEL[iv.interview_type] || iv.interview_type) : '';
+    run.interviewType = iv.interview_type || 'mixed';
     const riInfoBtn1 = $('#riJobInfoBtn');
     if (riInfoBtn1 && Number(iv.job_id) > 0) {
       riInfoBtn1.hidden = false;
@@ -823,7 +844,7 @@ export function openHistoryInterview(id) {
     showReportUI(run, iv.report || {}, true);
   }).catch((err) => {
     if (!riAlive(run)) return;
-    rep.innerHTML = '<div class="rirepsec"><p class="rirepempty">' + esc(riErrorText(err)) + '</p><button class="btn-dark" data-riclose>关闭</button></div>';
+    mountReportErrorIntoDialog(run, riErrorText(err), () => openHistoryInterview(id));
   });
 }
 
@@ -834,7 +855,7 @@ export function closeRealInterview() {
   stopWaveCanvas();
   if (run.audio) try { run.audio.dispose(); } catch (e) {}
   (run.aborts || []).forEach((c) => { try { c.abort(); } catch (e) {} });
-  const mask = $('#riMask'); if (mask) mask.classList.remove('on');
+  const mask = $('#riMask'); if (mask) mask.classList.remove('on', 'is-report');
   const dlg = $('#riDlg'); if (dlg) dlg.classList.remove('reported');
   const rep = $('#riRep'); if (rep) { rep.hidden = true; rep.innerHTML = ''; }
   const drawer = $('#rirChatDrawer'); if (drawer) drawer.hidden = true;
@@ -1091,7 +1112,7 @@ export function skipCurrentQuestion() {
   updateLiveSubtitle('', '');
   riMsg('sys', '（已跳过此问，等待下一个问题）');
   riStartChat(run, 'skip', {
-    sessionId: run.sessionId, revision: run.revision, inputSource: 'system',
+    sessionId: run.sessionId, revision: run.revision, inputSource: 'typed',
     clientRequestId: riRand(), jobId: run.jobId, resumeId: run.resumeId,
     language: run.language, mode: run.mode, totalRounds: run.totalRounds, skipQuestion: true,
   });
