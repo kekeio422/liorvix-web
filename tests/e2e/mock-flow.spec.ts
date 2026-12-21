@@ -315,19 +315,24 @@ test('面试间二级界面：顶栏进程/考察维度/暂停与跳过/对话�
   await expect(page.locator('#riMask')).toHaveClass(/\bon\b/);
   await expect(page.locator('#riQ')).toContainText('注意力机制');
 
-  // 二级界面骨架：顶栏（岗位/简历/计时/连接）+ 右侧进程 + 控制坞
+  // 经典视频面试间骨架：顶栏（岗位/简历/轮次/计时/字幕开关/结束）+ 双 16:9 视频卡片（声波画布 + 摄像头）+ 底部语音控制
   await expect(page.locator('#riTitle')).toContainText('Software Engineer, New Grad');
   await expect(page.locator('#rirResumeName')).toContainText('Mock_Ready_Resume.pdf');
   await expect(page.locator('#rirTimer')).toHaveText(/^\d{2}:\d{2}$/);
   await expect(page.locator('#riVoicePill')).toContainText('实时连接');
-  await expect(page.locator('#rirRounds li')).toHaveCount(1);
-  await expect(page.locator('#rirPct')).toHaveText('0%');
-  await expect(page.locator('#rirDims li')).toHaveCount(3);
-  await expect(page.locator('#rirTags')).toContainText('Backend Engineer');
+  await expect(page.locator('#rirRoundBars .rir-rbar')).toHaveCount(1);
+  await expect(page.locator('#riWaveCanvas')).toBeVisible();
+  await expect(page.locator('#riCamPlaceholder')).toBeVisible();
   await expect(page.locator('#rirAgent')).toContainText(/等待你的回答|正在听你作答/);
-  await expect(page.locator('#rirConfig')).toContainText('单轮专项');
   await expect(page.locator('#riNextRound')).toBeHidden();
   await expect(page.locator('#riInterrupt')).toBeHidden();
+
+  // 字幕开关：默认开启，点击可隐藏与重新开启
+  await expect(page.locator('#riSubtitleBox')).toBeVisible();
+  await page.click('[data-ri-subtoggle]');
+  await expect(page.locator('#riSubtitleBox')).toBeHidden();
+  await page.click('[data-ri-subtoggle]');
+  await expect(page.locator('#riSubtitleBox')).toBeVisible();
 
   // 暂停：计时冻结、作答入口禁用、状态与文案同步；继续后恢复
   await page.click('[data-ri-pause]');
@@ -361,7 +366,7 @@ test('面试间二级界面：顶栏进程/考察维度/暂停与跳过/对话�
   await settle(page);
   const mobOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(mobOverflow).toBeLessThanOrEqual(1);
-  await expect(page.locator('#rirPct')).toBeVisible();
+  await expect(page.locator('#riWaveCanvas')).toBeVisible();
 
   await expectCleanConsole(diagnostics);
 });

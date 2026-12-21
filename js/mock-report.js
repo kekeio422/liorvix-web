@@ -5,10 +5,10 @@ import { $, esc, toast } from './ui.js';
 export function riErrorText(error) {
   const st = error && error.status;
   const raw = (error && (error.serverMessage || error.message)) || '';
-  if (st === 402) return '积分不足：请先前往积分页查看余额';
-  if (st === 403) return '当前账号没有面试权限';
+  if (st === 402) return raw || '积分不足：请先前往积分页查看余额';
+  if (st === 403) return raw || '当前账号没有面试权限';
   if (st === 409) return raw || '面试状态已更新，请重试';
-  if (st === 429) return '请求太频繁，请稍后再试';
+  if (st === 429) return raw || '请求太频繁，请稍后再试';
   if (st >= 500) return '面试服务暂时不可用（HTTP ' + st + '）';
   return raw || '网络中断，请稍后重试';
 }

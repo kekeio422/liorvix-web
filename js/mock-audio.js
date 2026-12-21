@@ -85,7 +85,7 @@ export function createAudioController(callbacks = {}) {
   const onMicChanged = callbacks.onMicChanged || (() => {});
 
   let disposed = false, micStream = null, camStream = null, capCtx = null;
-  let capSource = null, capProc = null, capGain = null, playCtx = null;
+  let capSource = null, capProc = null, capGain = null, playCtx = null, playAnalyser = null;
   let asrWs = null, asrConnecting = null, ttsWs = null, ttsConnecting = null;
   let muted = false, listening = false, asrMode = 'realtime';
   let sessionId = null, language = 'zh', confirmedText = '', draftText = '';
@@ -124,8 +124,28 @@ export function createAudioController(callbacks = {}) {
       const Ctor = window.AudioContext || window.webkitAudioContext;
       if (Ctor) playCtx = new Ctor();
     }
+    if (playCtx && !playAnalyser && typeof playCtx.createAnalyser === 'function') {
+      try {
+        playAnalyser = playCtx.createAnalyser();
+        playAnalyser.fftSize = 128;
+        playAnalyser.smoothingTimeConstant = 0.78;
+        playAnalyser.connect(playCtx.destination);
+      } catch {
+        playAnalyser = null;
+      }
+    }
     if (playCtx && playCtx.state === 'suspended') playCtx.resume().catch(() => {});
     return playCtx;
+  }
+
+  function getOutputFrequencyData(out) {
+    if (!playAnalyser || !playCtx || playCtx.state !== 'running' || !out) return false;
+    try {
+      playAnalyser.getByteFrequencyData(out);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   function unlockAudio() {
@@ -550,7 +570,7 @@ export function createAudioController(callbacks = {}) {
         for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 0x8000;
         const src = ctx.createBufferSource();
         src.buffer = buf;
-        src.connect(ctx.destination);
+        src.connect(playAnalyser || ctx.destination);
         const at = Math.max(ctx.currentTime + 0.015, ttsNextTime);
         src.onended = () => activeSources.delete(src);
         activeSources.add(src);
@@ -821,7 +841,7 @@ export function createAudioController(callbacks = {}) {
 
   async function startCamera(videoEl) {
     if (camStream || !navigator.mediaDevices?.getUserMedia) return Boolean(camStream);
-    camStream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, facingMode: 'user' } });
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false });
     if (videoEl) { videoEl.srcObject = camStream; videoEl.play().catch(() => {}); }
     return true;
   }
@@ -839,6 +859,7 @@ export function createAudioController(callbacks = {}) {
     onLevel(0);
     if (subFlushTimer) clearTimeout(subFlushTimer);
     teardownCaptureGraph();
+    if (playAnalyser) { try { playAnalyser.disconnect(); } catch (e) {} playAnalyser = null; }
     if (playCtx) try { playCtx.close(); } catch (e) {}
     if (micStream) micStream.getTracks().forEach((t) => { try { t.stop(); } catch (e) {} });
     stopCamera();
@@ -846,6 +867,7 @@ export function createAudioController(callbacks = {}) {
 
   return {
     unlockAudio,
+    getOutputFrequencyData,
     initAsr,
     switchMicrophone,
     getActiveMic,

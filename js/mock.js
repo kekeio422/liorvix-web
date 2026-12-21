@@ -11,6 +11,65 @@ import { refreshMockHistory, stopPreflightMedia } from './mock-setup.js';
 let ri = null;
 let riSeq = 0;
 let roomTimer = 0;
+let waveRaf = 0;
+
+function stopWaveCanvas() {
+  if (waveRaf) {
+    cancelAnimationFrame(waveRaf);
+    waveRaf = 0;
+  }
+}
+
+// 经典 56 柱水平声波图（#C46A4A → #B5BEB0）：真实 TTS 频谱驱动，静音或未播放时回退自然波形
+function startWaveCanvas(run) {
+  stopWaveCanvas();
+  const canvas = $('#riWaveCanvas');
+  if (!canvas || typeof canvas.getContext !== 'function') return;
+  const ctx2d = canvas.getContext('2d');
+  if (!ctx2d) return;
+  const dataArr = new Uint8Array(64);
+  const render = () => {
+    if (!riAlive(run)) { waveRaf = 0; return; }
+    waveRaf = requestAnimationFrame(render);
+    const W = canvas.width || 560;
+    const H = canvas.height || 128;
+    ctx2d.clearRect(0, 0, W, H);
+    let hasFreq = false;
+    if (run.speaking && run.audio && typeof run.audio.getOutputFrequencyData === 'function') {
+      hasFreq = run.audio.getOutputFrequencyData(dataArr);
+      if (hasFreq) {
+        let peak = 0;
+        for (let k = 0; k < dataArr.length; k += 1) if (dataArr[k] > peak) peak = dataArr[k];
+        if (peak < 4) hasFreq = false;
+      }
+    }
+    const bars = 56;
+    const gap = 3;
+    const bw = (W - gap * (bars - 1)) / bars;
+    const t = Date.now() / 1000;
+    const grad = ctx2d.createLinearGradient(0, 0, W, 0);
+    grad.addColorStop(0, '#C46A4A');
+    grad.addColorStop(1, '#B5BEB0');
+    ctx2d.fillStyle = grad;
+    for (let i = 0; i < bars; i += 1) {
+      let amp;
+      if (hasFreq) {
+        const idx = Math.min(dataArr.length - 1, Math.floor(Math.pow(i / bars, 1.5) * dataArr.length));
+        amp = Math.max(dataArr[idx] / 255, 0.05);
+      } else if (run.speaking) {
+        amp = 0.25 + 0.55 * Math.abs(Math.sin(t * 3.2 + i * 0.32)) * (0.5 + 0.5 * Math.sin(t * 1.3 + i * 0.11));
+      } else if (run.listening && !run.muted) {
+        const lv = Math.min(1, Math.max(0.06, (run.micLevel || 0) / 100));
+        amp = 0.06 + lv * 0.45 * Math.abs(Math.sin(t * 2.4 + i * 0.28));
+      } else {
+        amp = 0.05 + 0.015 * Math.sin(t * 1.5 + i * 0.4);
+      }
+      const h = Math.max(3, amp * H * 0.92);
+      ctx2d.fillRect(i * (bw + gap), (H - h) / 2, bw, h);
+    }
+  };
+  render();
+}
 
 export function getRealInterview() { return ri; }
 function riAlive(run) { return !!ri && !!run && ri.id === run.id && !run.closed; }
@@ -49,6 +108,7 @@ function paintRoomClock(run) {
 
 function startRoomClock(run) {
   stopRoomClock();
+  stopWaveCanvas();
   run.elapsedBase = 0;
   run.timerResumedAt = Date.now();
   paintRoomClock(run);
@@ -118,11 +178,20 @@ function roomProgress(run) {
 }
 
 function paintRoomRounds(run) {
-  const box = $('#rirRounds');
-  if (!box) return;
   const total = Math.max(1, Number(run.totalRounds) || 1);
   const round = Math.min(Math.max(1, Number(run.currentRound) || 1), total);
   const finished = Boolean(run.completed || run.ended || run.summaryRequested);
+  const bars = $('#rirRoundBars');
+  if (bars) {
+    let html = '';
+    for (let i = 1; i <= total; i += 1) {
+      const cls = finished || i < round ? 'done' : i === round ? 'on' : '';
+      html += '<span class="rir-rbar ' + cls + '"></span>';
+    }
+    bars.innerHTML = html;
+  }
+  const box = $('#rirRounds');
+  if (!box) return;
   const rows = [];
   for (let i = 1; i <= total; i += 1) {
     const who = run.roundNames && run.roundNames[i] ? String(run.roundNames[i]) : '';
@@ -181,6 +250,17 @@ function paintRoom(run) {
     noteEl.textContent = '第 ' + round + '/' + total + ' 轮 · 已回答 ' + answered + ' 题';
   }
   paintRoomRounds(run);
+  const iv = run.interviewer || {};
+  const ivName = run.interviewerName || 'AI 面试官';
+  const ivCompany = String(iv.company || (run.j && (run.j.c || run.j.company)) || '').trim();
+  const ivTitle = iv.title
+    ? (run.language === 'en' ? (iv.title.en || iv.title.zh || '') : (iv.title.zh || iv.title.en || ''))
+    : '';
+  const topName = $('#riInterviewerTop'); if (topName) topName.textContent = ivName;
+  const midName = $('#riInterviewerName'); if (midName) midName.textContent = ivName;
+  const subWho = $('#riSubWho'); if (subWho) subWho.textContent = ivName;
+  const badge = $('#riInterviewerBadge');
+  if (badge) badge.textContent = [ivTitle, ivName, ivCompany].filter(Boolean).join(' · ') || '面试官';
   const agent = $('#rirAgent'); if (agent) agent.textContent = roomAgentText(run);
   const agentRow = agent && agent.parentElement ? agent.parentElement : null;
   if (agentRow) agentRow.classList.toggle('paused', Boolean(run.paused));
@@ -218,15 +298,23 @@ function riSync() {
   if (end) {
     end.disabled = !run.sessionId || (run.ended && run.reportDone) || run.summaryRequested;
     const endSpan = end.querySelector('span');
-    if (endSpan) endSpan.textContent = (run.ended && !run.reportDone && !run.summaryRequested) ? '重试生成报告' : '结束面试并生成报告';
+    if (endSpan) endSpan.textContent = (run.ended && !run.reportDone && !run.summaryRequested) ? '重试生成报告' : '结束面试';
   }
-  if (commit) commit.disabled = !canAnswer;
+  if (commit) commit.disabled = !canAnswer && !run.speaking;
   if (intr) intr.hidden = !run.speaking;
   if (mute) mute.disabled = !run.audioReady;
   const micSwitch = $('#riMicSwitchBtn');
   if (micSwitch) micSwitch.disabled = !run.audioReady;
   const camFoot = $('#riCamFoot');
-  if (camFoot) camFoot.textContent = run.muted ? '您 (Candidate) · 已静音' : '您 (Candidate) · 音频已开启';
+  if (camFoot) camFoot.textContent = run.muted ? '你 · 已静音' : '你';
+  const recBadge = $('#riRecBadge');
+  if (recBadge) recBadge.hidden = !(run.listening && !run.muted && !run.paused);
+  const camWrap = $('#riCamWrap'), camPh = $('#riCamPlaceholder');
+  if (camWrap) camWrap.hidden = !run.camOn;
+  if (camPh) camPh.hidden = Boolean(run.camOn);
+  const camToggle = $('#rirCamToggle'), camToggleLbl = $('#rirCamToggleLabel');
+  if (camToggle) camToggle.classList.toggle('on', Boolean(run.camOn));
+  if (camToggleLbl) camToggleLbl.textContent = run.camOn ? '关闭摄像头' : '开启摄像头';
   if (nxt) nxt.hidden = !run.awaitingNextRound;
   const rndEl = $('#riRoundPill');
   if (rndEl) rndEl.textContent = '第 ' + (run.currentRound || 1) + '/' + (run.totalRounds || 1) + ' 轮';
@@ -266,13 +354,17 @@ function riSync() {
 
   if (commit) {
     commit.classList.toggle('listening', Boolean(run.listening && !run.muted));
+    commit.classList.toggle('speaking', Boolean(run.speaking && !run.listening));
+    commit.classList.toggle('busy', Boolean(run.busy || run.committing));
     const askLabel = $('#rirAskLabel');
     if (askLabel) {
       askLabel.textContent = run.committing ? '正在识别并提交…'
-        : !run.audioReady ? '语音通道未就绪 · 可文字作答'
-          : run.muted ? '已静音 · 点此解除静音并回答'
-            : run.listening ? '回答中 · 点此提交语音回答'
-              : '我要回答（按住或点击开始发言）';
+        : run.busy ? '面试官思考中…'
+          : run.speaking ? '面试官正在说话 · 点击按钮可随时打断'
+            : !run.audioReady ? '语音通道未就绪 · 可直接下方文字作答'
+              : run.muted ? '麦克风已静音 · 点击按钮解除静音并回答'
+                : run.listening ? '正在收音 · 点击红色按钮结束作答并提交'
+                  : '点击按钮开始语音作答';
     }
   }
 
@@ -606,7 +698,7 @@ function launchRoom(cfg) {
     closed: false, reportDone: false, qText: '', streamP: null, aborts: [], messages: [],
     // 面试间（二级界面）状态：暂停、收音、摄像头、计时、本轮是否已作答、按轮记录面试官
     paused: false, listening: false, committing: false, camOn: false, error: null, roundNames: {},
-    answeredInRound: false, elapsedBase: 0, timerResumedAt: 0,
+    answeredInRound: false, elapsedBase: 0, timerResumedAt: 0, micLevel: 0, showSubtitle: true,
     askHeldAt: 0, askStartedOnDown: false, askSkipClick: false, lastSyncedAsr: '',
     launchCfg: Object.assign({}, cfg, { job: Object.assign({}, j) }),
   };
@@ -615,6 +707,7 @@ function launchRoom(cfg) {
     onModeChange: (m, reason) => { if (!riAlive(run)) return; run.voiceMode = m; riSync(); if (reason && m === 'asr_fallback') toast(reason); },
     onSpeakingChange: (sp) => { if (riAlive(run)) { run.speaking = sp; updateLiveSubtitle('', ''); riSync(); } },
     onLevel: (lv) => {
+      run.micLevel = Number(lv) || 0;
       if (lv >= 12 && run.noSignalWarn) { run.noSignalWarn = false; updateLiveSubtitle('', ''); }
       const bar = $('#riMicBar');
       if (bar) bar.style.width = Math.max(4, lv) + '%';
@@ -636,9 +729,11 @@ function launchRoom(cfg) {
   if (typeof run.audio.unlockAudio === 'function') run.audio.unlockAudio();
   ri = run;
 
-  $('#riTile').textContent = j.i || String(j.company || j.c || 'A').charAt(0).toUpperCase();
   $('#riTitle').textContent = j.title || '模拟面试';
   $('#riSub').textContent = (j.c || j.company || '') + (j.city ? ' · ' + j.city : '');
+  const subBox = $('#riSubtitleBox'), subTgl = $('#riSubToggle');
+  if (subBox) subBox.hidden = false;
+  if (subTgl) { subTgl.classList.add('on'); subTgl.textContent = '字幕已开'; subTgl.setAttribute('aria-pressed', 'true'); }
   const muteBtn = $('#riMuteBtn');
   if (muteBtn) {
     muteBtn.classList.remove('on');
@@ -666,6 +761,7 @@ function launchRoom(cfg) {
   riStatus('正在建立全真面试会话…');
   paintRoomStatic(run);
   startRoomClock(run);
+  startWaveCanvas(run);
   riSync();
   $('#riMask').classList.add('on');
   document.body.style.overflow = 'hidden';
@@ -706,7 +802,7 @@ export function openHistoryInterview(id) {
   if (ri) closeRealInterview();
   const run = { id: (riSeq += 1), sessionId: Number(id), closed: false, aborts: [], messages: [], reportDone: false };
   ri = run;
-  $('#riTile').textContent = 'R'; $('#riTitle').textContent = '历史面试报告';
+  $('#riTitle').textContent = '历史面试报告';
   $('#riSub').textContent = '记录 #' + id; $('#riSession').textContent = '会话 #' + id;
   const riInfoBtn0 = $('#riJobInfoBtn');
   if (riInfoBtn0) { riInfoBtn0.hidden = true; riInfoBtn0.removeAttribute('data-job-info'); }
@@ -735,6 +831,7 @@ export function closeRealInterview() {
   if (!ri) return;
   const run = ri; ri = null; run.closed = true;
   stopRoomClock();
+  stopWaveCanvas();
   if (run.audio) try { run.audio.dispose(); } catch (e) {}
   (run.aborts || []).forEach((c) => { try { c.abort(); } catch (e) {} });
   const mask = $('#riMask'); if (mask) mask.classList.remove('on');
@@ -1000,6 +1097,20 @@ export function skipCurrentQuestion() {
   });
 }
 
+export function toggleSubtitle() {
+  const run = ri;
+  const box = $('#riSubtitleBox'), btn = $('#riSubToggle');
+  if (!box) return;
+  const next = box.hidden;
+  box.hidden = !next;
+  if (run) run.showSubtitle = next;
+  if (btn) {
+    btn.classList.toggle('on', next);
+    btn.textContent = next ? '字幕已开' : '字幕已关';
+    btn.setAttribute('aria-pressed', next ? 'true' : 'false');
+  }
+}
+
 export function toggleInterviewChat() {
   const run = ri;
   if (!run) return;
@@ -1062,6 +1173,7 @@ export function clickAskButton() {
   if (run.askSkipClick) { run.askSkipClick = false; return; }
   if (run.committing) return;
   if (run.paused) { toast('面试已暂停，继续后再回答'); return; }
+  if (run.speaking && !run.listening) { interruptInterviewer(); return; }
   if (!run.audioReady) { toast('语音通道还没就绪：可以先用下方文字作答'); return; }
   if (!run.ready) { toast('等面试官问完这一题再开始回答'); return; }
   if (run.muted) {

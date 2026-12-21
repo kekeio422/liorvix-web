@@ -33,7 +33,7 @@ import {
   getRealInterview, openRealInterview, startConfiguredMock, closeRealInterview, sendRealAnswer, endRealInterview,
   clickAskButton, pressAskButton, releaseAskButton,
   interruptInterviewer, toggleMockMute, toggleRoomMicMenu, pickRoomMicDevice, closeRoomMicMenu, nextGauntletRound,
-  toggleInterviewCam, toggleInterviewPause, skipCurrentQuestion, toggleInterviewChat,
+  toggleInterviewCam, toggleInterviewPause, skipCurrentQuestion, toggleInterviewChat, toggleSubtitle,
 } from './mock.js';
 import { handleMockSetupClick, closeMockPickModal } from './mock-setup.js';
 import {
@@ -571,6 +571,7 @@ function handleMainClick(e) {
   if (e.target.closest('[data-ri-cam]')) { toggleInterviewCam(); return; }
   if (e.target.closest('[data-ri-pause]')) { toggleInterviewPause(); return; }
   if (e.target.closest('[data-ri-skip]')) { skipCurrentQuestion(); return; }
+  if (e.target.closest('[data-ri-subtoggle]')) { toggleSubtitle(); return; }
   if (e.target.closest('[data-ri-chat]') || e.target.closest('[data-ri-chat-close]')) { toggleInterviewChat(); return; }
   if (e.target.closest('[data-ri-nextround]')) { nextGauntletRound(); return; }
   if (e.target.closest('[data-riend]')) { endRealInterview(); return; }
