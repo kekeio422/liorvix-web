@@ -452,6 +452,23 @@ function jobSkeletonHTML(card) {
     + '</div>';
 }
 
+const JD_EDUCATION_LABELS = {
+  phd: '博士',
+  master: '硕士及以上',
+  bachelor: '本科及以上',
+  associate: '大专及以上',
+  high_school: '高中及以上',
+};
+
+function jdEducationText(detail) {
+  const facets = detail && detail.requirements_structured && detail.requirements_structured.facets;
+  if (!facets || typeof facets !== 'object') return null;
+  const label = facets.education_level ? JD_EDUCATION_LABELS[String(facets.education_level).toLowerCase()] : '';
+  if (!label) return null;
+  const field = typeof facets.education_field === 'string' ? facets.education_field.trim() : '';
+  return { text: label, note: field && field.length <= 36 ? field : '' };
+}
+
 function jobFactsHTML(detail, card) {
   const facts = [];
   const salary = detail.salary_range;
@@ -472,6 +489,10 @@ function jobFactsHTML(detail, card) {
   const mode = jdWorkplaceText(detail.workplace_type) || jdWords(detail.employment_type);
   if (mode) {
     facts.push(jdFactHTML('工作方式', mode, '', ''));
+  }
+  if (facts.length < 4) {
+    const edu = jdEducationText(detail);
+    if (edu) facts.push(jdFactHTML('学历要求', edu.text, edu.note, ''));
   }
   return facts.length ? '<div class="jdfacts jdfacts-detail">' + facts.join('') + '</div>' : '';
 }
@@ -522,6 +543,23 @@ function jdSection(title, html) {
   return html ? '<section class="jdsec"><h3>' + esc(title) + '</h3>' + html + '</section>' : '';
 }
 
+function hasTrustedStructuredSections(structured, llm) {
+  if (!structured || !structured.sections || typeof structured.sections !== 'object') return false;
+  const gate = structured.quality && typeof structured.quality === 'object' ? String(structured.quality.gate || '') : '';
+  const trustedEngine = Boolean(llm)
+    || structured.engine === 'native-v2'
+    || gate === 'v2'
+    || gate === 'v1.1';
+  if (!trustedEngine) return false;
+  let itemCount = 0;
+  Object.values(structured.sections).forEach((items) => {
+    if (Array.isArray(items)) {
+      itemCount += items.filter((item) => typeof item === 'string' && item.trim()).length;
+    }
+  });
+  return Boolean(llm) ? itemCount >= 1 : itemCount >= 2;
+}
+
 function jobSectionsHTML(detail) {
   const out = [];
   const structured = detail.requirements_structured;
@@ -540,16 +578,20 @@ function jobSectionsHTML(detail) {
   }
 
   let hasStructured = false;
-  if (llm && structured && structured.sections && typeof structured.sections === 'object') {
+  const renderedSections = new Set();
+  if (hasTrustedStructuredSections(structured, llm)) {
     const keys = Object.keys(structured.sections);
     const orderedKeys = JD_SECTION_ORDER.filter((k) => keys.includes(k))
       .concat(keys.filter((k) => !JD_SECTION_ORDER.includes(k)));
     orderedKeys.forEach((name) => {
       const items = structured.sections[name];
       if (!Array.isArray(items) || !items.length) return;
+      const cleanItems = items.filter((item) => typeof item === 'string' && item.trim());
+      if (!cleanItems.length) return;
       hasStructured = true;
+      renderedSections.add(name);
       const label = JD_SECTION_LABELS[name] || name;
-      out.push(jdSection(label, '<ul class="jdlist">' + items.map((item) => '<li>' + esc(item) + '</li>').join('') + '</ul>'));
+      out.push(jdSection(label, '<ul class="jdlist">' + cleanItems.map((item) => '<li>' + esc(item) + '</li>').join('') + '</ul>'));
     });
   }
   if (!hasStructured) {
@@ -560,7 +602,9 @@ function jobSectionsHTML(detail) {
       if (detail.nice_to_have) out.push(jdSection('加分项', formatJdBlocksHTML(detail.nice_to_have, esc)));
     }
   } else {
-    if (detail.nice_to_have) out.push(jdSection('加分项', formatJdBlocksHTML(detail.nice_to_have, esc)));
+    if (detail.nice_to_have && !renderedSections.has('preferred')) {
+      out.push(jdSection('加分项', formatJdBlocksHTML(detail.nice_to_have, esc)));
+    }
     if (detail.description) {
       out.push('<details class="jdsec jdorig"><summary>查看官网完整原文</summary>'
         + '<div class="jdorig-body">' + formatJdBlocksHTML(detail.description, esc) + '</div></details>');

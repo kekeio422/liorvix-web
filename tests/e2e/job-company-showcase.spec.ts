@@ -115,3 +115,66 @@ test('公司展示卡边界：unknown 不误标未上市、缺失档案不渲染
   await settle(page);
   expectCleanConsole(diagnostics);
 });
+
+test('零 AI 原生结构化（native-v2）：无 llm 块也能直接分栏展示并折叠原文（1440/390 亮暗双主题）', async ({ page, diagnostics }) => {
+  await page.route('**/api/jobs/*', async (route) => {
+    const reqUrl = route.request().url();
+    if (/\/api\/jobs\/\d+(?:\?|$)/.test(reqUrl)) {
+      const resp = await route.fetch();
+      const json = await resp.json();
+      if (json && json.job) {
+        json.job.description = 'About the role\n- Build scalable cloud APIs\nRequirements\n- 3+ years of Python experience';
+        json.job.requirements_structured = {
+          engine: 'native-v2',
+          item_count: 5,
+          section_count: 3,
+          quality: { gate: 'v2', dropped: [], reason: '' },
+          facets: {
+            skills: ['Python', 'TypeScript', 'Kubernetes'],
+            education_level: 'bachelor',
+            education_field: 'Computer Science',
+          },
+          sections: {
+            responsibilities: ['Build resilient cloud APIs and data pipelines', 'Collaborate with product and security teams'],
+            requirements: ['3+ years of backend engineering experience in Python', 'Strong SQL and distributed systems knowledge'],
+            benefits: ['Comprehensive health insurance and equity package'],
+          },
+        };
+      }
+      await route.fulfill({ response: resp, json });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`http://127.0.0.1:${webPort}/app#jobs`);
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await page.waitForFunction(() => Boolean((window as any).LXR?.jobsReady));
+
+  await page.locator('#rows .job').first().click();
+  const dlg = page.locator('#jobDlg');
+  await expect(dlg).toHaveAttribute('aria-busy', 'false');
+
+  await expect(dlg.locator('.jdskills .jdchips span')).toHaveCount(3);
+  await expect(dlg.locator('.jdsec h3', { hasText: '工作职责' })).toBeVisible();
+  await expect(dlg.locator('.jdsec h3', { hasText: '任职要求' })).toBeVisible();
+  await expect(dlg.locator('.jdsec h3', { hasText: '福利待遇' })).toBeVisible();
+  await expect(dlg.locator('.jdorig summary')).toContainText('查看官网完整原文');
+  await expect(dlg.locator('.jdorig')).not.toHaveAttribute('open', '');
+  await dlg.locator('.jdorig summary').click();
+  await expect(dlg.locator('.jdorig')).toHaveAttribute('open', '');
+
+  // Switch to dark theme and mobile 390px and verify zero horizontal overflow
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const darkMobileOverflow = await page.evaluate(() => {
+    const dlgEl = document.getElementById('jobDlg');
+    return dlgEl ? dlgEl.scrollWidth - dlgEl.clientWidth : 0;
+  });
+  expect(darkMobileOverflow, '暗色 390px 抽屉无横向溢出').toBeLessThanOrEqual(1);
+
+  await dlg.locator('[data-jdclose]').click();
+  await settle(page);
+  expectCleanConsole(diagnostics);
+});
