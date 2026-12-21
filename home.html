@@ -113,11 +113,18 @@
     --nfg-hover:rgba(0,29,33,.05);
     --h-accent:#55600A;
     --h-live:#77830A;
-    --h-live-glow:rgba(119,131,10,.20);
+    --h-live-glow:rgba(119,131,10,.22);
     --h-spark:#77830A;
     --h-spark-glow:rgba(119,131,10,.16);
     --h-spark-h:#4E5900;
     --h-dot:#77830A;
+    --h-spec-title:rgba(0,29,33,.80);
+    --h-spec-sub:rgba(0,29,33,.40);
+    --h-spec-rule:rgba(0,29,33,.10);
+    --h-wave-top:rgba(119,131,10,.21);
+    --h-wave-mid:rgba(119,131,10,.06);
+    --h-wave-bot:rgba(119,131,10,0);
+    --h-cursor:rgba(0,29,33,.20);
   }
 
   /* ---------- 深色主题：同一套令牌整体翻面（首屏与页脚本就深色，不受影响） ---------- */
@@ -197,13 +204,20 @@
     --f-hover:#E4F222;
     --nfg-line:rgba(249,249,247,.22);
     --nfg-hover:rgba(255,255,255,.06);
-    --h-accent:rgba(228,242,34,.78);
+    --h-accent:rgba(228,242,34,.82);
     --h-live:#E4F222;
     --h-live-glow:rgba(228,242,34,.55);
-    --h-spark:rgba(228,242,34,.9);
-    --h-spark-glow:rgba(228,242,34,.2);
+    --h-spark:rgba(228,242,34,.92);
+    --h-spark-glow:rgba(228,242,34,.22);
     --h-spark-h:#EDF94E;
     --h-dot:#EDF94E;
+    --h-spec-title:rgba(249,249,247,.86);
+    --h-spec-sub:rgba(249,249,247,.50);
+    --h-spec-rule:rgba(249,249,247,.12);
+    --h-wave-top:rgba(228,242,34,.23);
+    --h-wave-mid:rgba(228,242,34,.065);
+    --h-wave-bot:rgba(228,242,34,0);
+    --h-cursor:rgba(249,249,247,.26);
   }
 
   /* ---------- 中间岗位看板：永远保持浅色纸面，不随主题翻转 ---------- */
@@ -280,7 +294,10 @@
     position:relative;width:320px;flex:0 0 320px;
     display:block;text-decoration:none;
   }
-  .scrow{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin-top:26px}
+  .scrow{
+    display:flex;align-items:flex-start;justify-content:space-between;gap:24px;
+    margin-top:16px;padding-top:16px;border-top:1px solid var(--h-grid);
+  }
   .sc{flex:0 1 auto;min-width:0;padding:0}
   .sc-lg{flex:0 0 100%;padding:0}
   .sc-label{
@@ -329,42 +346,77 @@
   }
   .spark-wrap:hover .tip{opacity:1;transform:none}
 
-  /* 增量：降权，只留信息 */
-  .sc-delta{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12px;color:var(--h-dim);min-width:0}
-  .sc-delta svg{width:13px;height:13px;flex:0 0 13px;color:var(--h-dim2)}
-  .sc-delta b{font-weight:500;color:var(--h-strong);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-  .sc-delta span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* 增量：无框编辑感排版，克制利落 */
+  .sc-delta{display:flex;align-items:center;gap:7px;margin-top:13px;font-size:12px;color:var(--h-dim);min-width:0}
+  .sc-delta svg{width:13px;height:13px;flex:0 0 13px;color:var(--h-accent)}
+  .sc-delta b{font-family:var(--mono);font-size:13px;font-weight:500;color:var(--h-strong);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .sc-delta-lbl{font-size:12px;color:var(--h-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-  /* 机制：切成短语，不写长句 */
-  .tags{display:flex;align-items:center;gap:8px;margin-top:12px;white-space:nowrap;
-    font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--h-dim3)}
-  .tags em{font-style:normal;color:var(--h-em)}
+  /* 核验机制三栏细线铭牌：无塑料胶囊、无冗余图标，纯瑞士网格中英双语排版 */
+  .sc-specs{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+    margin-top:16px;padding:12px 0;
+    border-top:1px solid var(--h-spec-rule);
+    border-bottom:1px solid var(--h-spec-rule);
+  }
+  .sc-spec{
+    display:flex;flex-direction:column;gap:4px;min-width:0;
+    padding:0 10px 0 12px;
+    border-left:1px solid var(--h-spec-rule);
+  }
+  .sc-spec:first-child{padding-left:0;border-left:0}
+  .sc-spec:last-child{padding-right:0}
+  .sc-spec-k{
+    font-family:var(--font);font-size:12px;font-weight:500;line-height:1.2;letter-spacing:.01em;
+    color:var(--h-spec-title);white-space:nowrap;
+    transition:color .18s var(--ease);
+  }
+  .sc-spec-e{
+    font-family:var(--mono);font-size:9px;font-weight:400;line-height:1.1;letter-spacing:.11em;
+    text-transform:uppercase;color:var(--h-spec-sub);white-space:nowrap;
+  }
+  .scg:hover .sc-spec-k{color:var(--h-fg-strong)}
   /* 示例数据标识：保留角标，文案写清「非实时」 */
   .demo-note{margin-top:8px;font-family:var(--mono);font-size:12px;line-height:16px;letter-spacing:.02em;color:var(--h-dim2)}
   .demo-flag{display:inline-flex;align-items:center;height:20px;padding:0 8px;margin-left:4px;border-radius:4px;
     border:1px solid rgba(0,29,33,.24);background:var(--sur-2);color:var(--muted);
     font-family:var(--mono);font-size:12px;letter-spacing:.04em;text-transform:none}
 
-  /* 增长曲线：不套框，只有细线和一层向下淡出的面积，作为数字的注脚 */
-  .growth{margin-top:20px}
+  /* 每日新增波浪曲线：平滑单调三次样条 + 向下淡出渐变面积 + 悬停按日读数 */
+  .growth{margin-top:18px}
   .growth-meta{
     display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px;
-    font-size:12px;letter-spacing:.01em;color:var(--h-dim2);
+    font-size:11.5px;letter-spacing:.01em;color:var(--h-dim2);
   }
+  .growth-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .16s var(--ease)}
+  .growth.is-hover .growth-title{color:var(--h-strong)}
   .growth-meta b{
-    font-family:var(--mono);font-weight:500;font-size:12px;letter-spacing:.02em;
-    color:var(--h-accent);
+    font-family:var(--mono);font-weight:500;font-size:11.5px;letter-spacing:.01em;
+    color:var(--h-accent);white-space:nowrap;
   }
-  .growth-chart{display:block;width:100%;height:46px;overflow:visible}
+  .growth-chart{display:block;width:100%;height:68px;overflow:visible;cursor:crosshair}
+  .g-stop-top{stop-color:var(--h-wave-top)}
+  .g-stop-mid{stop-color:var(--h-wave-mid)}
+  .g-stop-bot{stop-color:var(--h-wave-bot)}
   .g-grid line{stroke:var(--h-grid);stroke-width:1;vector-effect:non-scaling-stroke;stroke-dasharray:2 4}
+  .g-area{fill:url(#gAreaGrad);pointer-events:none}
   .g-line{
-    stroke:var(--h-spark);stroke-width:1.3;fill:none;
+    stroke:var(--h-spark);stroke-width:1.65;fill:none;
     stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke;
-    filter:drop-shadow(0 0 5px var(--h-spark-glow));
+    filter:drop-shadow(0 1px 6px var(--h-spark-glow));
+    transition:stroke .18s var(--ease);
   }
-  .g-dot{filter:drop-shadow(0 0 7px var(--h-spark-glow))}
-  .g-halo{animation:breathe 2.6s ease-in-out infinite}
+  .g-node{fill:var(--h-spark);opacity:.32;pointer-events:none;transition:opacity .14s}
+  .growth.is-hover .g-node{opacity:.52}
+  .g-cursor{stroke:var(--h-cursor);stroke-width:1;stroke-dasharray:2 3;vector-effect:non-scaling-stroke;pointer-events:none}
+  .g-hover-dot{fill:var(--h-dot);stroke:var(--paper);stroke-width:1.6;vector-effect:non-scaling-stroke;pointer-events:none}
+  .g-dot{filter:drop-shadow(0 0 7px var(--h-spark-glow));pointer-events:none}
+  .g-halo{animation:breathe 2.6s ease-in-out infinite;pointer-events:none}
   .scg:hover .g-line{stroke:var(--h-spark-h)}
+  .growth-axis{
+    display:flex;align-items:center;justify-content:space-between;margin-top:6px;
+    font-family:var(--mono);font-size:10px;letter-spacing:.04em;color:var(--h-dim2);opacity:.85;
+  }
 
   /* 底部两格：数字放大、提亮，但低于主数字 */
   .sc-valrow{display:flex;align-items:baseline;gap:4px;margin-top:8px}
@@ -1146,24 +1198,58 @@
           <span class="sc-value"><span class="num" id="nTotal">—</span><span class="u">个在招</span></span>
         </div>
         <div class="sc-delta">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h7.5A2.5 2.5 0 0 1 17 9.5V17" /><path d="m7 17 6.46-6.46" /></svg>
-          <b id="nToday" class="num">—</b><span>今日新增</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M9 7h8v8"/></svg>
+          <b id="nToday" class="num">—</b>
+          <span class="sc-delta-lbl">今日新增</span>
         </div>
-        <div class="tags"><span>15min 轮询</span><em>·</em><span>过期即下线</span><em>·</em><span>无薪资已折叠</span></div>
+        <div class="sc-specs" aria-label="岗位数据核验机制">
+          <div class="sc-spec">
+            <span class="sc-spec-k">官网直采</span>
+            <span class="sc-spec-e">DIRECT</span>
+          </div>
+          <div class="sc-spec">
+            <span class="sc-spec-k">实时同步</span>
+            <span class="sc-spec-e">LIVE SYNC</span>
+          </div>
+          <div class="sc-spec">
+            <span class="sc-spec-k">过期下线</span>
+            <span class="sc-spec-e">AUTO-EXPIRE</span>
+          </div>
+        </div>
 
-        <div class="growth">
-          <div class="growth-meta"><span>近 24 小时</span><b class="num" id="gDelta">—</b></div>
-          <svg class="growth-chart" viewBox="0 0 320 46" aria-hidden="true">
+        <div class="growth" id="growthBox">
+          <div class="growth-meta">
+            <span class="growth-title" id="gTitle">每日新增 · 近 14 天</span>
+            <b class="num" id="gDelta">—</b>
+          </div>
+          <svg class="growth-chart" id="gSvg" viewBox="0 0 320 68" aria-hidden="true">
+            <defs>
+              <linearGradient id="gAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" class="g-stop-top"/>
+                <stop offset="68%" class="g-stop-mid"/>
+                <stop offset="100%" class="g-stop-bot"/>
+              </linearGradient>
+            </defs>
             <g class="g-grid">
-              <line x1="6" y1="45" x2="314" y2="45"/>
-              <line x1="83" y1="12" x2="83" y2="45"/>
-              <line x1="160" y1="12" x2="160" y2="45"/>
-              <line x1="237" y1="12" x2="237" y2="45"/>
+              <line x1="6" y1="62" x2="314" y2="62"/>
+              <line x1="6" y1="36" x2="314" y2="36"/>
+              <line x1="83" y1="10" x2="83" y2="62"/>
+              <line x1="160" y1="10" x2="160" y2="62"/>
+              <line x1="237" y1="10" x2="237" y2="62"/>
             </g>
+            <path class="g-area" id="gArea" d=""/>
             <path class="g-line" id="gLine" d=""/>
-            <circle class="g-halo" id="gHalo" r="5.5" fill="none" stroke="rgba(228,242,34,.38)" cx="0" cy="0"/>
-            <circle class="g-dot" id="gDot" r="2.6" fill="var(--h-dot)" cx="0" cy="0"/>
+            <g class="g-nodes" id="gNodes"></g>
+            <line class="g-cursor" id="gCursor" x1="0" y1="8" x2="0" y2="62" opacity="0"/>
+            <circle class="g-hover-dot" id="gHoverDot" r="3.4" cx="0" cy="0" opacity="0"/>
+            <circle class="g-halo" id="gHalo" r="6" fill="none" stroke="var(--h-live-glow)" stroke-width="1.2" cx="0" cy="0" opacity="0"/>
+            <circle class="g-dot" id="gDot" r="2.8" fill="var(--h-dot)" cx="0" cy="0" opacity="0"/>
           </svg>
+          <div class="growth-axis" id="gAxis" aria-hidden="true">
+            <span id="gAxisStart">—</span>
+            <span id="gAxisMid">—</span>
+            <span id="gAxisEnd">今日</span>
+          </div>
         </div>
       </div>
       <div class="scrow">
@@ -1331,6 +1417,7 @@ const API_BASE = ((window.WORKSPACE_CONFIG && window.WORKSPACE_CONFIG.apiBase) |
 const JOBS_LIMIT = 16;
 const POLL_MS = 60_000;
 let JOBS = [], JOBS_TOTAL = 0, TODAY_COUNT = null, GEO_COUNT = null;
+let DAILY_TREND = null, GROWTH_PTS = [], GROWTH_HOVER_IDX = -1;
 let JOBS_STATE = 'loading', JOBS_ERR = '';
 let LAST_SYNC_TS = null, LAST_JOB_TS = null;
 
@@ -1428,44 +1515,143 @@ function ping(el){
   setTimeout(()=>el.classList.remove('tick'),760);
 }
 
-/* 近 24 小时走势曲线：基于真实入库时间戳与 24h 新增量绘制，末端对齐当前在招总数 */
-function drawGrowth(){
-  const $gl=$('#gLine'), $gd=$('#gDot'), $gh=$('#gHalo'), $gdl=$('#gDelta');
-  if(!$gl) return;
-  const total = JOBS_TOTAL || 0;
-  const delta = TODAY_COUNT!=null ? TODAY_COUNT : JOBS.filter(j=>j.fresh).length;
-  const buckets = new Array(24).fill(0);
-  const now = Date.now();
-  JOBS.forEach(j=>{
-    if(j.ts==null) return;
-    const hrs = Math.floor((now - j.ts) / 3_600_000);
-    if(hrs >= 0 && hrs < 24) buckets[23 - hrs] += 1;
-  });
-  const sampleSum = buckets.reduce((a,b)=>a+b,0);
-  let series;
-  if(sampleSum > 0 && delta > 0){
-    const scale = delta / sampleSum;
-    series = buckets.map(v => v * scale);
-  } else {
-    const base = delta > 0 ? delta / 24 : 0;
-    series = buckets.map((_,i) => base * (0.65 + (i / 23) * 0.7));
+/* 单调三次样条（Fritsch-Carlson）：生成平滑不越界的波浪曲线 */
+function monotoneWavePath(pts){
+  if(!pts.length) return '';
+  if(pts.length === 1) return 'M'+pts[0][0].toFixed(1)+' '+pts[0][1].toFixed(1);
+  if(pts.length === 2) return 'M'+pts[0][0].toFixed(1)+' '+pts[0][1].toFixed(1)+' L'+pts[1][0].toFixed(1)+' '+pts[1][1].toFixed(1);
+  const n = pts.length;
+  const dx = new Array(n - 1), dy = new Array(n - 1), m = new Array(n - 1);
+  for(let i = 0; i < n - 1; i++){
+    dx[i] = pts[i + 1][0] - pts[i][0];
+    dy[i] = pts[i + 1][1] - pts[i][1];
+    m[i] = dx[i] ? dy[i] / dx[i] : 0;
   }
-  const sum = series.reduce((a,b)=>a+b,0);
-  const vals = [Math.max(0, total - sum)];
-  let acc = 0;
-  for(let i=0;i<series.length;i++){ acc += series[i]; vals.push(Math.max(0, total - sum + acc)); }
-  const mn=Math.min.apply(null,vals), mx=Math.max.apply(null,vals), span=Math.max(1,mx-mn);
-  const lo=mn-span*.52, hi=mx+span*.14, use=Math.max(1,hi-lo);
-  const GW=320, GH=46, GX=6, GY=8;
-  const stepX=(GW-GX*2-4)/(vals.length-1);
-  const pts=vals.map((v,i)=>[GX+i*stepX, GH-GY-((v-lo)/use)*(GH-GY*2)]);
-  const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
-  $gl.setAttribute('d',d);
-  const e=pts[pts.length-1];
-  if($gd){ $gd.setAttribute('cx',e[0]); $gd.setAttribute('cy',e[1]); }
-  if($gh){ $gh.setAttribute('cx',e[0]); $gh.setAttribute('cy',e[1]); }
-  if($gdl) $gdl.textContent = TODAY_COUNT!=null ? '+'+fmtN(TODAY_COUNT) : '—';
+  const t = new Array(n);
+  t[0] = m[0];
+  t[n - 1] = m[n - 2];
+  for(let i = 1; i < n - 1; i++){
+    if(m[i - 1] * m[i] <= 0) t[i] = 0;
+    else {
+      const w1 = 2 * dx[i] + dx[i - 1];
+      const w2 = dx[i] + 2 * dx[i - 1];
+      t[i] = (w1 + w2) / (w1 / m[i - 1] + w2 / m[i]);
+    }
+  }
+  let d = 'M' + pts[0][0].toFixed(1) + ' ' + pts[0][1].toFixed(1);
+  for(let i = 0; i < n - 1; i++){
+    const h = dx[i] / 3;
+    const c1x = pts[i][0] + h, c1y = pts[i][1] + t[i] * h;
+    const c2x = pts[i + 1][0] - h, c2y = pts[i + 1][1] - t[i + 1] * h;
+    d += ' C' + c1x.toFixed(1) + ' ' + c1y.toFixed(1)
+      + ' ' + c2x.toFixed(1) + ' ' + c2y.toFixed(1)
+      + ' ' + pts[i + 1][0].toFixed(1) + ' ' + pts[i + 1][1].toFixed(1);
+  }
+  return d;
 }
+
+function paintGrowthMeta(hoverIdx){
+  const $gt=$('#gTitle'), $gdl=$('#gDelta'), $box=$('#growthBox');
+  const $cur=$('#gCursor'), $hdot=$('#gHoverDot');
+  const series = DAILY_TREND && Array.isArray(DAILY_TREND.series) ? DAILY_TREND.series : null;
+  if(!series || !series.length){
+    if($box) $box.classList.remove('is-hover');
+    if($cur) $cur.setAttribute('opacity','0');
+    if($hdot) $hdot.setAttribute('opacity','0');
+    if($gt) $gt.textContent = '每日新增 · 近 14 天';
+    if($gdl) $gdl.textContent = TODAY_COUNT!=null ? '今日 +'+fmtN(TODAY_COUNT) : '—';
+    return;
+  }
+  if(hoverIdx >= 0 && hoverIdx < series.length && GROWTH_PTS[hoverIdx]){
+    const item = series[hoverIdx];
+    const pt = GROWTH_PTS[hoverIdx];
+    if($box) $box.classList.add('is-hover');
+    if($gt) $gt.textContent = item.isToday ? '今日新增 ('+item.label+')' : item.label + ' 当日新增';
+    if($gdl) $gdl.textContent = '+' + fmtN(item.count);
+    if($cur){ $cur.setAttribute('x1', pt[0].toFixed(1)); $cur.setAttribute('x2', pt[0].toFixed(1)); $cur.setAttribute('opacity', '1'); }
+    if($hdot){ $hdot.setAttribute('cx', pt[0].toFixed(1)); $hdot.setAttribute('cy', pt[1].toFixed(1)); $hdot.setAttribute('opacity', '1'); }
+    return;
+  }
+  if($box) $box.classList.remove('is-hover');
+  if($cur) $cur.setAttribute('opacity','0');
+  if($hdot) $hdot.setAttribute('opacity','0');
+  if($gt) $gt.textContent = '每日新增 · 近 '+series.length+' 天';
+  if($gdl){
+    const avg = DAILY_TREND.avgDaily;
+    $gdl.textContent = avg!=null ? '日均 +'+fmtN(avg) : (TODAY_COUNT!=null ? '今日 +'+fmtN(TODAY_COUNT) : '—');
+  }
+}
+
+/* 每日新增走势波浪图：基于 /api/jobs/trend 返回的真实自然日新增量绘制 */
+function drawGrowth(){
+  const $gl=$('#gLine'), $ga=$('#gArea'), $gn=$('#gNodes'), $gd=$('#gDot'), $gh=$('#gHalo');
+  const $as=$('#gAxisStart'), $am=$('#gAxisMid'), $ae=$('#gAxisEnd');
+  if(!$gl) return;
+  const series = DAILY_TREND && Array.isArray(DAILY_TREND.series) && DAILY_TREND.series.length >= 2
+    ? DAILY_TREND.series
+    : null;
+  if(!series){
+    GROWTH_PTS = [];
+    paintGrowthMeta(-1);
+    return;
+  }
+  const counts = series.map(p => Math.max(0, Number(p.count) || 0));
+  const mx = Math.max(1, Math.max.apply(null, counts));
+  const GW = 320, BASE_Y = 62, TOP_Y = 12, GX = 6;
+  const usableH = BASE_Y - TOP_Y;
+  const stepX = (GW - GX * 2 - 4) / (counts.length - 1);
+  const pts = counts.map((v, i) => {
+    const ratio = v / mx;
+    // Slight floor lift (2px) for non-zero days so small values remain cleanly visible above baseline.
+    const y = v > 0 ? Math.min(BASE_Y - 2, BASE_Y - ratio * usableH) : BASE_Y;
+    return [GX + i * stepX, y];
+  });
+  GROWTH_PTS = pts;
+
+  const lineD = monotoneWavePath(pts);
+  $gl.setAttribute('d', lineD);
+  if($ga){
+    const first = pts[0], last = pts[pts.length - 1];
+    $ga.setAttribute('d', lineD + ' L' + last[0].toFixed(1) + ' ' + BASE_Y + ' L' + first[0].toFixed(1) + ' ' + BASE_Y + ' Z');
+  }
+  if($gn){
+    $gn.innerHTML = pts.slice(0, -1).map(p =>
+      '<circle class="g-node" cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="1.45"/>'
+    ).join('');
+  }
+  const e = pts[pts.length - 1];
+  if($gd){ $gd.setAttribute('cx', e[0].toFixed(1)); $gd.setAttribute('cy', e[1].toFixed(1)); $gd.setAttribute('opacity', '1'); }
+  if($gh){ $gh.setAttribute('cx', e[0].toFixed(1)); $gh.setAttribute('cy', e[1].toFixed(1)); $gh.setAttribute('opacity', '1'); }
+  if($as) $as.textContent = series[0].label || '—';
+  if($am) $am.textContent = series[Math.floor((series.length - 1) / 2)].label || '—';
+  if($ae) $ae.textContent = '今日';
+  paintGrowthMeta(GROWTH_HOVER_IDX);
+}
+
+(()=>{
+  const svg = $('#gSvg');
+  if(!svg) return;
+  const pickIdx = (clientX) => {
+    if(!GROWTH_PTS.length) return -1;
+    const rect = svg.getBoundingClientRect();
+    if(!rect.width) return -1;
+    const x = ((clientX - rect.left) / rect.width) * 320;
+    let best = 0, bestDist = Infinity;
+    for(let i = 0; i < GROWTH_PTS.length; i++){
+      const dist = Math.abs(GROWTH_PTS[i][0] - x);
+      if(dist < bestDist){ bestDist = dist; best = i; }
+    }
+    return best;
+  };
+  svg.addEventListener('mousemove', e => {
+    const idx = pickIdx(e.clientX);
+    if(idx !== GROWTH_HOVER_IDX){ GROWTH_HOVER_IDX = idx; paintGrowthMeta(idx); }
+  });
+  svg.addEventListener('mouseleave', () => {
+    GROWTH_HOVER_IDX = -1;
+    paintGrowthMeta(-1);
+  });
+})();
 
 function paintCheckClock(){
   const $a=$('#liveAgo'); if(!$a) return;
@@ -1630,10 +1816,25 @@ async function loadAll(silent){
     }
   }
 
-  /* 辅助统计：近 24 小时新增、覆盖国家/地区、最近同步时间。拿不到就留「—」，不编造数字 */
+  /* 辅助统计：近 14 天每日新增波浪曲线、今日新增、覆盖国家/地区、最近同步时间。拿不到就留「—」，不编造数字 */
+  fetch(API_BASE+'/api/jobs/trend?days=14',{headers,cache:'no-store'})
+    .then(r=>r.ok?r.json():null)
+    .then(d=>{
+      if(!d || !Array.isArray(d.series) || !d.series.length) return;
+      DAILY_TREND = d;
+      if(typeof d.today === 'number' && isFinite(d.today)){
+        const changed = silent && TODAY_COUNT!=null && TODAY_COUNT!==d.today;
+        TODAY_COUNT = d.today;
+        const a=$('#nToday'); if(a){ a.textContent='+'+fmtN(d.today); if(changed) ping(a); }
+        const b=$('#nTodayBoard'); if(b) b.textContent=fmtN(d.today);
+      }
+      drawGrowth();
+    }).catch(()=>{});
+
   fetch(API_BASE+'/api/jobs?limit=1&summary=1&posted=24h',{headers,cache:'no-store'})
     .then(r=>r.ok?r.json():null)
     .then(d=>{
+      if(DAILY_TREND && typeof DAILY_TREND.today === 'number') return;
       const n=d&&d.pagination&&d.pagination.total;
       if(n==null) return;
       const changed = silent && TODAY_COUNT!=null && TODAY_COUNT!==n;

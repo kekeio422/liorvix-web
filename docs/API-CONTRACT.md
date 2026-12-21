@@ -230,6 +230,32 @@
 - 失败（如 401/503）：前端顶栏显示 `—`，保留已有真实值时只在同一业务日展示；不根据当前
   已加载列表回退计数，也不因统计请求失败清空岗位列表。
 
+### 2.1e `GET /api/jobs/trend` — 每日新增岗位趋势（首页波浪图）
+
+- 调用点：`home.html` 的 `loadAll()`，默认 `GET /api/jobs/trend?days=14`（后端夹到 7..30）。
+  访客放行策略与 `/api/jobs/filters` 一致（受 `isGuestJobBrowseEnabled()` 与 IP 限流保护）。
+- 200：
+
+```json
+{
+  "days": 14,
+  "date": "2026-12-21",
+  "timeZone": "Asia/Shanghai",
+  "today": 538,
+  "totalAdded": 83585,
+  "avgDaily": 5970,
+  "peak": { "date": "2026-12-17", "label": "12/17", "count": 8810 },
+  "series": [
+    { "date": "2026-12-08", "label": "12/08", "count": 8392, "isToday": false }
+  ],
+  "generated_at": "2026-12-21T05:00:00.000Z"
+}
+```
+
+  `series` 每日计数均基于 `jobs_v3_active_created_idx` 做 `Asia/Shanghai` 自然日精确 `count=exact`。
+  历史日内存缓存 15 分钟，完整响应缓存 60 秒（跨自然日自动失效）。
+- 失败：首页不编造曲线，保留占位态且不阻塞岗位列表渲染。
+
 ### 2.2 `GET /api/jobs/{id}` — 岗位详情
 
 - 调用点：`bridge.js:377` `jobDetail()`；只在打开详情抽屉时调用，30s 内存缓存，

@@ -13,9 +13,10 @@ test.describe('首页展示页回归（参考稿布局 + 实时岗位 + 展示�
     await expect(page.locator('#nGeo'), '覆盖国家/地区已接入接口').not.toHaveText('—');
     await expect(page.locator('#cTotal'), '看板底部总数已接入接口').not.toHaveText('—');
 
-    // 24h 走势曲线已绘制
-    const curvePath = await page.locator('#gLine').getAttribute('d');
-    expect(curvePath || '', '近 24 小时走势曲线有路径').toMatch(/^M/);
+    // 每日新增波浪曲线与面积已绘制
+    await expect(page.locator('#gLine'), '每日新增波浪曲线有路径').toHaveAttribute('d', /^M/);
+    await expect(page.locator('#gArea'), '每日新增波浪面积有路径').toHaveAttribute('d', /^M/);
+    await expect(page.locator('#gAxisStart'), '日期横轴已填入起始日期').not.toHaveText('—');
 
     // 岗位行包含 ATS 优化、AI Mock、收藏按钮
     const firstRow = page.locator('#rows .row').first();

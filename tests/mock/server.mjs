@@ -536,6 +536,39 @@ async function handle(req, res) {
     return;
   }
 
+  if (pathname === '/api/jobs/trend' && method === 'GET') {
+    const rawDays = Number.parseInt(url.searchParams.get('days') || '14', 10);
+    const days = Number.isFinite(rawDays) ? Math.min(30, Math.max(7, rawDays)) : 14;
+    const pattern = [420, 510, 480, 540, 390, 120, 260, 590, 620, 580, 640, 460, 150, MOCK_TODAY_COUNT];
+    const series = [];
+    for (let i = 0; i < days; i++) {
+      const dayNum = 25 - (days - 1 - i);
+      const dd = String(Math.max(1, dayNum)).padStart(2, '0');
+      const isToday = i === days - 1;
+      const count = isToday ? MOCK_TODAY_COUNT : pattern[i % pattern.length];
+      series.push({
+        date: `2026-12-${dd}`,
+        label: `12/${dd}`,
+        count,
+        isToday,
+      });
+    }
+    const totalAdded = series.reduce((sum, p) => sum + p.count, 0);
+    const peak = series.reduce((best, p) => (!best || p.count > best.count ? p : best), null);
+    sendJson(req, res, 200, {
+      days: series.length,
+      date: series[series.length - 1].date,
+      timeZone: 'Asia/Shanghai',
+      today: MOCK_TODAY_COUNT,
+      totalAdded,
+      avgDaily: Math.round(totalAdded / series.length),
+      peak: peak ? { date: peak.date, label: peak.label, count: peak.count } : null,
+      series,
+      generated_at: new Date().toISOString(),
+    });
+    return;
+  }
+
   if (pathname === '/api/jobs' && method === 'GET') {
     const filtered = filterJobs(url.searchParams);
     /* 与生产路由统一默认 40 条，同时保留显式 ?limit=1..200。 */
