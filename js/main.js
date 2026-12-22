@@ -20,9 +20,9 @@ import {
 import { renderJobs, scheduleSkeleton, clearSkeleton, cancelPageFetch } from './jobs.js';
 import { initFilterDock } from './filter-dock.js';
 import { startOpt, openRunner } from './ats.js';
-import { startCustomOpt, openHistoryOpt, refreshAtsCompareView } from './ats.js';
+import { startCustomOpt, openHistoryOpt, refreshAtsCompareView, getAtsVersion } from './ats.js';
 import { bindAtsWorkspaceInputs, getAtsHistoryState, refreshAtsHistory, syncAtsFavoriteOption } from './ats-workspace.js';
-import { renderAtsView, bindDiagSelectEvents } from './ats-dashboard.js';
+import { renderAtsView, bindDiagSelectEvents, openAtsForJobTarget } from './ats-dashboard.js';
 import { bindAtsEmpty } from './ats-empty.js';
 import {
   renderMockRunner,
@@ -34,7 +34,7 @@ import {
   finishSavedInterview,
   discardSavedInterview,
 } from './mock.js';
-import { ensureMockSetupLoaded, bindMockSetupInputs, stopPreflightMedia, selectMockJob, getMockHistoryItems } from './mock-setup.js';
+import { ensureMockSetupLoaded, bindMockSetupInputs, stopPreflightMedia, selectMockJob, getMockHistoryItems, onAtsHistoryUpdatedForMock } from './mock-setup.js';
 import { refreshJobDialogActions } from './detail.js';
 import { renderRes } from './resume.js';
 import {
@@ -84,6 +84,9 @@ hooks.ensureAtsHistory = () => {
 };
 hooks.startCustomOpt = startCustomOpt;
 hooks.openHistoryOpt = openHistoryOpt;
+hooks.getCurrentAtsVersion = getAtsVersion;
+hooks.openAtsForMockTarget = openAtsForJobTarget;
+hooks.onAtsHistoryUpdated = onAtsHistoryUpdatedForMock;
 hooks.renderAtsRunner = refreshAtsCompareView;
 hooks.renderMockEntry = renderMockRunner;
 hooks.renderMockSetup = ensureMockSetupLoaded;

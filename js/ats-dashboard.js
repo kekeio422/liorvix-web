@@ -64,6 +64,42 @@ export function openAtsDetailForJob(k) {
   return true;
 }
 
+export function openAtsForJobTarget(opts) {
+  const o = opts || {};
+  const j = o.job || null;
+  const rid = String(o.resumeId || getSelectedAtsResumeId() || '').trim();
+  const jobId = Number(j && j.id) || 0;
+  const targetCompany = String((j && (j.company || j.c)) || '').trim();
+  const targetPosition = String((j && j.title) || '').trim();
+  const targetRegion = String((j && (j.city || j.region)) || '').trim();
+  const k = String(o.jobKey || (targetCompany && targetPosition ? (targetCompany + '|' + targetPosition) : '')).trim();
+  if (k && j && jobId > 0 && !state.matchCards[k]) {
+    state.matchCards[k] = {
+      id: String(jobId),
+      c: targetCompany,
+      i: (targetCompany || targetPosition || 'A').charAt(0).toUpperCase(),
+      title: targetPosition,
+      city: targetRegion,
+      level: '',
+      ind: '',
+      payText: '',
+      logo: j.logo || j.logo_url || '',
+      logoFallback: j.logoFallback || j.logo_fallback_url || '',
+    };
+    if (window.LXR && window.LXR.idByKey) window.LXR.idByKey.set(k, String(jobId));
+  }
+  setTarget({
+    resumeId: rid,
+    jobId,
+    targetPosition,
+    targetCompany,
+    targetRegion: targetRegion === '—' ? '' : targetRegion,
+    jdContent: '',
+  });
+  openAtsDetail({ jobKey: k });
+  return true;
+}
+
 export function openAtsDetailFromRunner(opt) {
   if (opt && opt.k) DASH.jobKey = String(opt.k);
   const cur = getTarget();

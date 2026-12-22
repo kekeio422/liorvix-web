@@ -46,7 +46,13 @@ function seedSession(page: any) {
 function seedMediaMock(page: any) {
   return page.addInitScript(() => {
     (window as any).__mockAllowMic = false;
+    (window as any).__mockAllowCam = false;
     const fakeGetUserMedia = async (constraints: any) => {
+      if (constraints && constraints.video && !(window as any).__mockAllowCam) {
+        const err = new Error('Requested device not found');
+        (err as any).name = 'NotFoundError';
+        throw err;
+      }
       if (constraints && constraints.audio && !(window as any).__mockAllowMic) {
         const err = new Error('Permission denied');
         (err as any).name = 'NotAllowedError';
@@ -175,16 +181,22 @@ test('AI Mock 备场与全真语音面试闭环：企业基因预览 -> 拒权�
   await expect(page.locator('#mockSetup .ms-hint')).toContainText('重视高并发工程落地');
   await expect(page.locator('[data-mock-start-configured]')).toBeDisabled();
 
+  // Camera unavailable shows non-blocking notice and does not block voice interview
+  await page.click('[data-mock-cam-toggle]');
+  await expect(page.locator('[data-mock-cam-notice]')).toContainText('不影响开始面试');
+  await expect(page.locator('[data-mock-start-configured]')).toBeDisabled();
+
   // Mic denied blocks start with explicit warning
   await page.click('[data-mock-mic-test]');
   await expect(page.locator('[data-mock-mic-error]')).toContainText('麦克风权限被拒绝');
   await expect(page.locator('[data-mock-start-configured]')).toBeDisabled();
 
-  // Allow mic & pass preflight
+  // Allow mic & pass preflight (camera still unavailable -> start enabled in voice mode)
   await page.evaluate(() => { (window as any).__mockAllowMic = true; });
   await page.click('[data-mock-mic-test]');
   await expect(page.locator('#mockDevicePill')).toContainText('设备自检：良好');
   await expect(page.locator('[data-mock-start-configured]')).toBeEnabled();
+  await expect(page.locator('[data-mock-start-configured]')).toContainText('开始全真语音面试');
 
   // Enter room & receive opening question
   await page.click('[data-mock-start-configured]');
@@ -775,6 +787,195 @@ test('修复遗留纯数字岗位编号（如 763172）与「为你推荐」入�
   await expect(page.locator('#mockRunner')).toBeHidden();
   await expect(page.locator('#mockSetup')).toBeVisible();
   await expect(page.locator('#mockSetup .ms-target-card')).toContainText('Backend Engineer, Payments');
+
+  await expectCleanConsole(diagnostics);
+});
+
+test('AI Mock 简历版本识别：默认使用本岗位 ATS 优化版、切换原始简历提示回切、无优化岗位引导去 ATS 且入场透传 optimizationId', async ({ page, diagnostics }) => {
+  const chatOpenPayloads: any[] = [];
+  const diagnosePayloads: any[] = [];
+  const secondResume = {
+    id: 712,
+    file_name: 'Alex_Backup_Resume.pdf',
+    processing_status: 'ready',
+    segmentation_confirmed: true,
+    is_primary: false,
+    updated_at: '2026-12-09T10:00:00+00:00',
+    user_info: { name: 'David Chen', email: 'david@university.edu', region: 'Seattle, US' },
+    segmentation: { careerStage: 'senior', schoolTier: 1, majorMatch: 'aligned', regions: ['us'] },
+    profile: { skills: ['Python', 'SQL'], intention: { roles: ['Data Engineer'] } },
+  };
+
+  await seedSession(page);
+  await seedMediaMock(page);
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user: { id: 'u-mock', email: 'david@university.edu', displayName: 'David', avatarUrl: null, preferredRegion: 'us' },
+        hasResume: true,
+        onboardingCompleted: true,
+      },
+    }));
+  await page.route('**/api/resume', (route) => route.fulfill({ json: { resumes: [confirmedResume, secondResume] } }));
+  await page.route('**/api/favorites', (route) => route.fulfill({ json: { favorites: [] } }));
+  await page.route('**/api/interview/jobs**', (route) => {
+    const url = new URL(route.request().url());
+    const co = url.searchParams.get('company');
+    if (co === 'Northrop Grumman') {
+      return route.fulfill({
+        json: {
+          jobs: [
+            { id: 8801, title: 'Principal Engineer Industrial', company: 'Northrop Grumman', region: 'United States-Ohio-Beavercreek' },
+            { id: 8802, title: 'Staff Systems Architect', company: 'Northrop Grumman', region: 'United States-California' },
+          ],
+        },
+      });
+    }
+    return route.fulfill({
+      json: {
+        companies: ['Northrop Grumman'],
+        companyLogos: {},
+      },
+    });
+  });
+  await page.route('**/api/ai/optimize?**', (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    return route.fulfill({
+      json: {
+        optimizations: [
+          {
+            id: 9001,
+            resume_id: 711,
+            job_id: 8801,
+            target_company: 'Northrop Grumman',
+            target_position: 'Principal Engineer Industrial',
+            target_region: 'United States',
+            original_score: 68,
+            optimized_score: 89,
+            updated_at: '2026-12-21T09:00:00Z',
+            created_at: '2026-12-21T09:00:00Z',
+            reviewed_content: { name: 'David Chen', skills: ['Lean', 'Six Sigma'] },
+            original_data: { name: 'David Chen', skills: ['Go'] },
+            change_items: [],
+          },
+          {
+            id: 9002,
+            resume_id: 712,
+            job_id: 7777,
+            target_company: 'Stripe',
+            target_position: 'Backend Engineer',
+            target_region: 'United States',
+            original_score: 71,
+            optimized_score: 92,
+            updated_at: '2026-12-19T09:00:00Z',
+            created_at: '2026-12-19T09:00:00Z',
+            reviewed_content: { name: 'David Chen', skills: ['Go', 'Distributed Systems'] },
+            original_data: { name: 'David Chen', skills: ['Python'] },
+            change_items: [],
+          },
+        ],
+        hasMore: false,
+      },
+    });
+  });
+  await page.route('**/api/ai/optimize/diagnose', async (route) => {
+    const body = route.request().postDataJSON() || {};
+    diagnosePayloads.push(body);
+    await route.fulfill({
+      status: 200,
+      json: {
+        engine: { name: 'Liorvix ATS', version: '1.0', mode: 'engine' },
+        resume: { id: 711, fileName: 'Mock_Ready_Resume.pdf' },
+        target: {
+          jobId: Number(body.jobId) || 8802,
+          company: String(body.targetCompany || 'Northrop Grumman'),
+          position: String(body.targetPosition || 'Staff Systems Architect'),
+          region: String(body.targetRegion || 'United States'),
+        },
+        score: { overall: 64, grade: 'risk', label: '待优化', breakdown: { ats: 72, keywords: 54, experience: 68, evidence: 60, region: 70, profile_fit: 62 } },
+        keywords: { hard: { matched: ['Systems'], missing: ['MBSE', 'SysML'], matchedCount: 1, missingCount: 2, total: 3 }, soft: { matched: [], missing: [] } },
+        format: { score: 85, checks: [] },
+        bullets: { total: 4, issues: [] },
+        suggestions: [],
+      },
+    });
+  });
+  await page.route('**/api/interview/chat', async (route) => {
+    const body = route.request().postDataJSON() || {};
+    if (!body.sessionId) chatOpenPayloads.push(body);
+    await route.fulfill({
+      status: 200,
+      headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+      body: sseResponse([
+        { type: 'session.ready', sessionId: 601, revision: 1 },
+        { type: 'turn.started', round: 1, interviewer: { name: 'Hiring Manager' }, revision: 1 },
+        { type: 'interviewer.delta', content: '请先介绍你简历中主导产线优化的核心项目。' },
+        { type: 'turn.completed', revision: 1 },
+      ]),
+    });
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`http://127.0.0.1:${webPort}/app#mock`);
+  await settle(page);
+
+  // 1) 选择已有 ATS 优化版的岗位 8801 → 自动默认使用本岗位 ATS 优化版
+  await page.click('#mockCustomOpen');
+  await expect(page.locator('#mockPickMask')).toHaveClass(/\bon\b/);
+  await page.click('#mockPickConfirm');
+  await settle(page);
+
+  await expect(page.locator('#mockSetup .ms-ver-ind.is-ats')).toContainText('本岗位 ATS 优化版');
+  await expect(page.locator('#mockSetup .ms-resume-btn.is-ats')).toContainText('Mock_Ready_Resume.pdf');
+  await expect(page.locator('#mockSetup .ms-resume-btn.is-ats')).toContainText('ATS 优化版 · 本岗位');
+  await expect(page.locator('#mockSetup .ms-resume-btn.is-ats')).toContainText('68 → 89 分 (+21)');
+  await expect(page.locator('[data-mock-resume-banner="ats-job"]')).toBeVisible();
+
+  // 2) 展开下拉框确认分组清晰，并手动切回原始简历 → 立即提示已有优化版可一键切回
+  await page.click('#mockSetup .ms-resume-btn');
+  await expect(page.locator('#mockSetup .ms-menu')).toBeVisible();
+  await expect(page.locator('#mockSetup .ms-menu-grp')).toHaveCount(3);
+  await page.click('#mockSetup [data-ms-pick="resume-orig"][data-ms-value="711"]');
+
+  await expect(page.locator('#mockSetup .ms-ver-ind.is-orig')).toContainText('原始简历');
+  await expect(page.locator('#mockSetup .ms-resume-btn.is-orig')).toContainText('原始简历');
+  await expect(page.locator('[data-mock-resume-banner="has-job-ats"]')).toBeVisible();
+
+  // 一键切回 ATS 优化版
+  await page.click('[data-mock-use-job-ats="9001"]');
+  await expect(page.locator('#mockSetup .ms-resume-btn.is-ats')).toBeVisible();
+
+  // 3) 免麦纯文字入场：请求体透传 optimizationId=9001，且面试间顶栏清晰标出「ATS 优化版」
+  await page.click('[data-mock-start-text]');
+  await expect(page.locator('#riMask')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#rirResumeName')).toContainText('Mock_Ready_Resume.pdf');
+  await expect(page.locator('#rirResumeName .rir-res-tag.is-ats')).toContainText('ATS 优化版');
+  expect(chatOpenPayloads.length).toBe(1);
+  expect(chatOpenPayloads[0].resumeId).toBe(711);
+  expect(chatOpenPayloads[0].optimizationId).toBe(9001);
+
+  // 退出面试间并忽略未结束会话
+  await page.click('[data-riclose]');
+  await page.click('#mockSetup [data-mock-discard-session]');
+
+  // 4) 换到未做过 ATS 的岗位 8802 → 不乱套用别家岗位的 ATS 版，默认用原始简历 + 显示去 ATS 引导
+  await page.click('[data-mock-change-job]');
+  await expect(page.locator('#mockPickMask')).toHaveClass(/\bon\b/);
+  await page.click('[data-mpick-job="8802"]');
+  await page.click('#mockPickConfirm');
+  await settle(page);
+
+  await expect(page.locator('#mockSetup .ms-ver-ind.is-orig')).toContainText('原始简历');
+  await expect(page.locator('#mockSetup .ms-resume-btn.is-orig')).toContainText('原始简历');
+  await expect(page.locator('[data-mock-resume-banner="suggest-ats"]')).toContainText('要不要先做 ATS 优化');
+
+  // 点击「去 ATS 优化 →」直接跳进诊断工作台并带入岗位 8802 与当前简历 711
+  await page.click('[data-mock-go-ats]');
+  await settle(page);
+  await expect(page.locator('#v-diag')).toBeVisible();
+  await expect(page.locator('#v-diag')).toContainText('Staff Systems Architect');
+  expect(diagnosePayloads.some((p) => Number(p.jobId) === 8802 && Number(p.resumeId) === 711)).toBe(true);
 
   await expectCleanConsole(diagnostics);
 });

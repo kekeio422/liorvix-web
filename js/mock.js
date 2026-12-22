@@ -245,7 +245,12 @@ function paintRoomStatic(run) {
   const roundLine = $('#rirStageLine');
   if (roundLine) roundLine.textContent = TYPE_LABEL[run.interviewType] || '综合能力考查';
   const resumeEl = $('#rirResumeName');
-  if (resumeEl) resumeEl.textContent = resumeLabelOf(run);
+  if (resumeEl) {
+    const isAts = Boolean(run.optimizationId || run.resumeSourceKind === 'ats_optimized');
+    const tag = run.resumeVersionTag || (isAts ? 'ATS 优化版' : '原始简历');
+    resumeEl.innerHTML = esc(resumeLabelOf(run))
+      + '<span class="rir-res-tag ' + (isAts ? 'is-ats' : 'is-orig') + '">' + esc(tag) + '</span>';
+  }
   const cfgEl = $('#rirConfig');
   if (cfgEl) {
     cfgEl.textContent = [
@@ -564,7 +569,14 @@ function maybeInitRoomAudio(run) {
       run.camOn = Boolean(ok);
       if (wrap) wrap.hidden = !ok;
       riSync();
-    }).catch(() => { if (wrap) wrap.hidden = true; });
+    }).catch(() => {
+      if (!riAlive(run)) return;
+      run.camOn = false;
+      run.camEnabled = false;
+      if (wrap) wrap.hidden = true;
+      toast('摄像头未能打开，已自动切换为纯语音模式继续面试');
+      riSync();
+    });
   }
   if (typeof run.audio.warmTts === 'function') run.audio.warmTts(run.sessionId);
   if (run.textOnly) {
@@ -930,6 +942,9 @@ function launchRoom(cfg) {
   const j = cfg.job || {};
   const run = {
     id: (riSeq += 1), j, k: cfg.k || '', resumeId: Number(cfg.resumeId), jobId: Number(j.id) || 0,
+    optimizationId: Number(cfg.optimizationId) > 0 ? Number(cfg.optimizationId) : null,
+    resumeSourceKind: (Number(cfg.optimizationId) > 0 || cfg.resumeSourceKind === 'ats_optimized') ? 'ats_optimized' : 'original',
+    resumeVersionTag: cfg.resumeVersionTag ? String(cfg.resumeVersionTag) : (Number(cfg.optimizationId) > 0 ? 'ATS 优化版' : '原始简历'),
     mode: cfg.mode === 'gauntlet' ? 'gauntlet' : 'single',
     totalRounds: cfg.mode === 'gauntlet' ? Math.max(2, Number(cfg.totalRounds) || 2) : 1,
     currentRound: 1, language: cfg.language === 'en' ? 'en' : 'zh',
@@ -1017,13 +1032,18 @@ function launchRoom(cfg) {
   $('#riMask').classList.add('on');
   document.body.style.overflow = 'hidden';
 
-  riMsg('sys', '已按「' + (j.title || '目标岗位') + '」发起 ' + (run.mode === 'gauntlet' ? run.totalRounds + ' 轮 Gauntlet' : '单轮专项') + ' 模拟面试。');
-  riStartChat(run, 'open', {
+  const resVersionDesc = run.optimizationId
+    ? ('ATS 优化版简历（' + resumeLabelOf(run) + '）')
+    : ('原始简历（' + resumeLabelOf(run) + '）');
+  riMsg('sys', '已按「' + (j.title || '目标岗位') + '」使用' + resVersionDesc + '发起 ' + (run.mode === 'gauntlet' ? run.totalRounds + ' 轮 Gauntlet' : '单轮专项') + ' 模拟面试。');
+  const openPayload = {
     sessionId: null, inputSource: 'system', jobId: run.jobId, resumeId: run.resumeId,
     language: run.language, mode: run.mode, totalRounds: run.totalRounds,
     interviewType: run.interviewType, targetCompany: j.c || j.company || '',
     practiceMode: 'fresh', evaluationMode: 'dual',
-  });
+  };
+  if (run.optimizationId) openPayload.optimizationId = run.optimizationId;
+  riStartChat(run, 'open', openPayload);
 }
 
 export function renderMockRunner(j, head, k) {
@@ -1135,6 +1155,9 @@ export function closeRealInterview() {
       j: Object.assign({}, run.j || {}),
       k: run.k || '',
       resumeId: run.resumeId,
+      optimizationId: run.optimizationId || null,
+      resumeSourceKind: run.resumeSourceKind || 'original',
+      resumeVersionTag: run.resumeVersionTag || '',
       jobId: run.jobId,
       mode: run.mode,
       totalRounds: run.totalRounds,
@@ -1185,6 +1208,9 @@ export function resumeSavedInterview() {
   const extraPause = snap.pausedAtExit ? Math.max(0, Date.now() - snap.pausedAtExit) : 0;
   const run = {
     id: (riSeq += 1), j, k: snap.k || '', resumeId: Number(snap.resumeId), jobId: Number(snap.jobId) || 0,
+    optimizationId: Number(snap.optimizationId) > 0 ? Number(snap.optimizationId) : null,
+    resumeSourceKind: snap.resumeSourceKind || (Number(snap.optimizationId) > 0 ? 'ats_optimized' : 'original'),
+    resumeVersionTag: snap.resumeVersionTag || '',
     mode: snap.mode === 'gauntlet' ? 'gauntlet' : 'single',
     totalRounds: snap.totalRounds || 1,
     currentRound: snap.currentRound || 1,

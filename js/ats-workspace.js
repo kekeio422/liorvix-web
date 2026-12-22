@@ -140,6 +140,7 @@ export function refreshAtsHistory() {
     }
     if (state.view === 'resume' && typeof hooks.renderRes === 'function') hooks.renderRes();
     if (typeof hooks.renderQueue === 'function') hooks.renderQueue('mock');
+    if (typeof hooks.onAtsHistoryUpdated === 'function') hooks.onAtsHistoryUpdated();
     if (typeof hooks.refreshJobDialog === 'function') hooks.refreshJobDialog();
   }).catch(() => {
     WS.historyLoading = false;

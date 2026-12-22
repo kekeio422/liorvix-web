@@ -6252,11 +6252,192 @@ html[data-theme="dark"] .rirep-guide-card{background:#14161a;border-color:rgba(2
   padding:14px 18px;margin-bottom:14px;border-radius:14px;
   border:1px solid rgba(196,106,74,.32);background:rgba(196,106,74,.08);
 }
-.ms-resume-main{display:flex;flex-direction:column;gap:3px;min-width:0}
-.ms-resume-main b{font-size:13.5px;font-weight:600;color:var(--ink)}
-.ms-resume-main span{font-size:12px;color:var(--muted)}
+.ms-resume-bar .ms-resume-main{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ms-resume-bar .ms-resume-main b{font-size:13.5px;font-weight:600;color:var(--ink)}
+.ms-resume-bar .ms-resume-main span{font-size:12px;color:var(--muted)}
 .ms-resume-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ms-resume-acts .btn-lime,.ms-resume-acts .btn-ghost{height:34px;padding:0 14px;font-size:12px;border-radius:10px}
+
+/* --- AI Mock 简历版本识别（ATS 优化版优先 + 原始简历明确标识与引导） --- */
+.ms-flbl-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ms-ver-ind{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:11.5px;font-weight:600;line-height:1.2;
+}
+.ms-ver-ind i{width:6px;height:6px;border-radius:9999px;flex:none}
+.ms-ver-ind.is-ats{color:var(--ms-ok)}
+.ms-ver-ind.is-ats i{background:var(--ms-ok)}
+.ms-ver-ind.is-ats-other{color:var(--wait-fg)}
+.ms-ver-ind.is-ats-other i{background:#D98A17}
+.ms-ver-ind.is-orig{color:var(--ms-muted)}
+.ms-ver-ind.is-orig i{background:var(--line-strong)}
+
+.ms-resume-btn.is-ats{
+  border-color:var(--ms-ok-line);
+  background:color-mix(in oklab,var(--ms-ok-bg) 52%,var(--ms-surface));
+  box-shadow:inset 3px 0 0 var(--ms-ok),0 1px 2px rgba(0,29,33,.035);
+}
+.ms-resume-btn.is-ats:hover{border-color:var(--ms-ok)}
+.ms-resume-btn.is-ats-other{
+  border-color:var(--wait-bd);
+  background:color-mix(in oklab,var(--wait-bg) 55%,var(--ms-surface));
+  box-shadow:inset 3px 0 0 #D98A17,0 1px 2px rgba(0,29,33,.035);
+}
+.ms-resume-btn.is-orig{
+  border-color:var(--field-line);
+  background:var(--ms-surface);
+}
+.ms-resume-btn .ms-resume-main,
+.ms-menu-item .ms-resume-main{
+  display:flex;flex-direction:column;gap:3px;min-width:0;flex:1;
+}
+.ms-resume-title-row{
+  display:flex;align-items:center;gap:7px;min-width:0;flex-wrap:wrap;
+}
+.ms-resume-title-row b{
+  font-size:13px;font-weight:600;color:var(--ms-ink);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
+}
+.ms-resume-btn .ms-resume-main small,
+.ms-menu-item .ms-resume-main small{
+  font-size:11.5px;color:var(--ms-muted-2);line-height:1.4;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.ms-resume-badge-ic{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:34px;height:34px;border-radius:10px;flex:none;
+}
+.ms-resume-badge-ic svg{width:17px;height:17px;display:block}
+.ms-resume-badge-ic.is-ats{
+  background:var(--ms-ok-bg);border:1px solid var(--ms-ok-line);color:var(--ms-ok);
+}
+.ms-resume-badge-ic.is-ats-other{
+  background:var(--wait-bg);border:1px solid var(--wait-bd);color:var(--wait-fg);
+}
+.ms-resume-badge-ic.is-orig{
+  background:var(--sur-2);border:1px solid var(--line);color:var(--ms-muted);
+}
+.ms-ver-tag{
+  display:inline-flex;align-items:center;flex:none;
+  padding:2px 8px;border-radius:9999px;font-size:10.5px;font-weight:600;line-height:1.35;white-space:nowrap;
+}
+.ms-ver-tag.is-ats{
+  background:var(--ms-ok-bg);border:1px solid var(--ms-ok-line);color:var(--tag-a-fg);
+}
+.ms-ver-tag.is-ats-other{
+  background:var(--wait-bg);border:1px solid var(--wait-bd);color:var(--wait-fg);
+}
+.ms-ver-tag.is-orig{
+  background:var(--sur-2);border:1px solid var(--line);color:var(--ms-muted);
+}
+.ms-resume-switch{
+  flex:none;font-size:11.5px;font-weight:500;color:var(--ms-muted-2);margin-left:auto;padding-left:4px;
+}
+.ms-resume-btn .ms-chev{margin-left:0}
+
+.ms-menu{
+  z-index:80;max-height:310px;padding:7px;
+  border-color:var(--line-strong);
+  box-shadow:0 16px 38px rgba(0,22,26,.16),0 2px 8px rgba(0,22,26,.08);
+  overscroll-behavior:contain;
+}
+html[data-theme="dark"] .ms-menu{
+  box-shadow:0 18px 44px rgba(0,0,0,.52),0 2px 10px rgba(0,0,0,.32);
+}
+.ms-menu-grp{
+  padding:7px 10px 4px;font-size:10.5px;font-weight:600;letter-spacing:.03em;
+  color:var(--ms-muted-2);
+}
+.ms-menu-grp:not(:first-child){
+  margin-top:5px;padding-top:9px;border-top:1px solid var(--line-soft);
+}
+.ms-menu-grp.is-ats{color:var(--ms-ok)}
+.ms-mi-ic{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:28px;height:28px;border-radius:8px;flex:none;
+}
+.ms-mi-ic svg{width:15px;height:15px;display:block}
+.ms-mi-ic.is-ats{background:var(--ms-ok-bg);color:var(--ms-ok)}
+.ms-mi-ic.is-ats-other{background:var(--wait-bg);color:var(--wait-fg)}
+.ms-mi-ic.is-orig{background:var(--sur-2);color:var(--ms-muted)}
+
+.ms-ats-banner{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  margin-top:8px;padding:10px 13px;border-radius:12px;border:1px solid var(--line);
+  background:var(--sur-2);
+}
+.ms-ats-banner.is-ats{
+  background:color-mix(in oklab,var(--ms-ok-bg) 62%,var(--ms-surface));
+  border-color:var(--ms-ok-line);
+}
+.ms-ats-banner.is-nudge{
+  background:color-mix(in oklab,var(--ms-lime) 14%,var(--ms-surface));
+  border-color:color-mix(in oklab,var(--lime-deep) 35%,var(--line));
+}
+.ms-ats-banner.is-switch{
+  background:color-mix(in oklab,var(--ms-ok-bg) 52%,var(--ms-surface));
+  border-color:var(--ms-ok-line);
+}
+.ms-ats-banner.is-other{
+  background:color-mix(in oklab,var(--wait-bg) 65%,var(--ms-surface));
+  border-color:var(--wait-bd);
+}
+.ms-ats-btxt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 220px}
+.ms-ats-btxt b{font-size:12px;font-weight:600;color:var(--ms-ink);line-height:1.4}
+.ms-ats-btxt span{font-size:11.5px;color:var(--ms-muted-2);line-height:1.45}
+.ms-ats-bact{
+  flex:none;height:31px;padding:0 12px;border-radius:9px;
+  border:1px solid var(--line-strong);background:var(--ms-surface);color:var(--ms-ink);
+  font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;
+  transition:background var(--t-hover) var(--ease),border-color var(--t-hover) var(--ease);
+}
+.ms-ats-bact:hover{border-color:var(--ms-ink);background:var(--sur-h)}
+.ms-ats-bact.primary{
+  background:var(--ms-lime);border-color:var(--lime-deep);color:var(--ms-on-lime);
+}
+.ms-ats-bact.primary:hover{background:var(--lime-2)}
+.ms-ats-bact.ghost{
+  background:transparent;border-color:var(--ms-ok-line);color:var(--tag-a-fg);
+}
+.ms-ats-bact.ghost:hover{background:var(--ms-ok-bg)}
+
+.ms-dev-text{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.ms-dev-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.ms-dev-top b{min-width:0}
+.ms-dev-badge{
+  flex:none;padding:2px 7px;border-radius:9999px;font-size:10.5px;font-weight:600;line-height:1.35;white-space:nowrap;
+}
+.ms-dev-badge.is-req{
+  background:color-mix(in oklab,var(--ms-lime) 26%,transparent);
+  border:1px solid color-mix(in oklab,var(--lime-deep) 40%,var(--line));
+  color:var(--ms-ink);
+}
+.ms-dev-badge.is-opt{
+  background:var(--sur-2);border:1px solid var(--line);color:var(--ms-muted-2);
+}
+.ms-dev-badge.is-ok{
+  background:var(--ms-ok-bg);border:1px solid var(--ms-ok-line);color:var(--tag-a-fg);
+}
+.ms-dev-info{
+  margin:0;padding:8px 10px;border-radius:9px;
+  background:var(--sur-2);border:1px solid var(--line);
+  color:var(--ms-muted);font-size:11.5px;line-height:1.5;
+}
+.rir-res-tag{
+  display:inline-flex;align-items:center;margin-left:6px;padding:1px 7px;border-radius:9999px;
+  font-size:10.5px;font-weight:600;line-height:1.4;vertical-align:middle;
+}
+.rir-res-tag.is-ats{
+  background:rgba(47,158,98,.2);border:1px solid rgba(89,201,141,.42);color:#7EE2AA;
+}
+.rir-res-tag.is-orig{
+  background:rgba(161,161,170,.16);border:1px solid rgba(161,161,170,.32);color:#D4D4D8;
+}
+@media (max-width:600px){
+  .ms-ats-banner{align-items:stretch}
+  .ms-ats-bact{width:100%;justify-content:center}
+  .ms-resume-switch{display:none}
+}
 @media print{
   html,body{overflow:visible!important;height:auto!important;background:#fff!important}
   body:has(#riMask.rir-mask.is-report.on) > :not(#riMask){display:none!important}
