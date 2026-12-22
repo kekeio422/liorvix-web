@@ -335,20 +335,24 @@
   `404 简历不存在或无权访问`；`401`；`500`。服务端会连带清理 `ai_matches`、
   `applications` 和对象存储里的原文件。
 
-### 2.8 `GET /api/credits` — 积分账户与流水
+### 2.8 `GET /api/credits` — 积分账户与流水（v2 不可变账本）
 
-- 调用点：`bridge.js:750` `loadCredits()`（启动时与 `LXR.refreshCredits()`）。
+- 调用点：`bridge.js` `loadCredits()`（启动时与 `LXR.refreshCredits()`）。支持分页参数 `?page=1&pageSize=50`（上限 100）。
 - 200：
 
 ```json
-{ "data": { "balance": 120, "lifetimeGranted": 200, "lifetimeSpent": 80,
+{ "data": { "balance": 180, "frozenBalance": 0, "lifetimeGranted": 300, "lifetimeSpent": 120,
+            "lifetimeRefunded": 0, "totalSpendCount": 3, "totalSpentCredits": 120,
             "updatedAt": "…",
-            "prices": [ { "metric": "ats_optimize", "displayName": "…", "creditCost": 10, … } ],
-            "ledger": [ { "id": 1, "entry_type": "spend", "delta": -10, "balance_after": 120,
-                          "metric": "ats_optimize", "reason": "…", "metadata": { }, "created_at": "…" } ] },
+            "prices": [ { "metric": "interview_minute", "display_name": "AI 模拟面试", "unit_name": "分钟", "creditCost": 10, … } ],
+            "ledger": [ { "id": 1, "ledger_version": 2, "entry_type": "consume", "delta": -40, "balance_after": 240,
+                          "metric": "interview_minute", "biz_type": "interview_session", "biz_id": "123", "units": 4,
+                          "reason": "AI 模拟面试 · Northwind Labs（4 分钟）", "metadata": { }, "created_at": "…" } ],
+            "pagination": { "page": 1, "pageSize": 50, "total": 4, "hasMore": false } },
   "error": null }
 ```
 
+- `entry_type`（v2 正交枚举）：`signup_grant` / `admin_grant` / `purchase` / `purchase_refund` / `consume` / `consume_refund` / `admin_adjust`（兼容读取历史 v1 行；服务端默认过滤历史 v1 的 `0` 变动噪音与成对抵消预扣退回）。
 - 错误：`401`、`500 { "data": null, "error": { "code": "CREDIT_QUERY_FAILED", … } }`
   （这个接口是**嵌套信封**，不是 `{error:"…"}`，前端按 `payload.data` 取）。
 - 响应头 `Cache-Control: private, no-store`。首次访问会补发注册赠送积分。

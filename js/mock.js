@@ -488,6 +488,7 @@ function riEnsureSummary(run) {
     if (!riAlive(run) || !ev || typeof ev !== 'object') return;
     if (ev.done === true && ev.report) {
       if (typeof ev.score === 'number') run.overallScore = ev.score;
+      if (window.LXR && typeof window.LXR.refreshCredits === 'function') window.LXR.refreshCredits().catch(() => {});
       showReportUI(run, ev.report, Boolean(run.isHistory));
       return;
     }
@@ -496,6 +497,7 @@ function riEnsureSummary(run) {
       riSync();
       riPill('未生成', 'wait');
       riSetStatusSafe(run, '本次有效作答过少，暂未生成报告');
+      if (window.LXR && typeof window.LXR.refreshCredits === 'function') window.LXR.refreshCredits().catch(() => {});
       mountSkippedSummaryIntoDialog(run);
       return;
     }
@@ -822,6 +824,7 @@ function riOnEvent(run, ev) {
     run.completed = true; run.ready = false; run.busy = false; run.awaitingNextRound = false; run.listening = false;
     clearResumableIfMatches(run.sessionId);
     if (run.audio) run.audio.stopListening(false);
+    if (window.LXR && typeof window.LXR.refreshCredits === 'function') window.LXR.refreshCredits().catch(() => {});
     riSync();
     riPill('已结束', 'done');
     if (ev.endedReason === 'manual' || run.ended) {

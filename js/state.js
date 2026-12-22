@@ -226,6 +226,8 @@ export const state = {
   matchCards: lsGet(K_MATCH_CARDS, {}) || {},
   bridgeApplied: { favorites: false, credits: false, resumes: false, profile: false },
   pts: null,
+  ptsSummary: null,
+  ptsPrices: [],
   plog: [],
   pLogPage: 1,
   S: {
@@ -415,23 +417,121 @@ if (applyBridgeFavorites()) state.bridgeApplied.favorites = true;
 export function applyCredits(credits) {
   if (!credits) return;
   const METRIC_LABEL = {
-    resume_parse: '简历解析', resume_optimize: '简历优化', resume_score: '简历评分',
-    ai_match: 'AI 选岗', interview_turn: 'AI 模拟面试', asr_minutes: '语音识别', tts_minutes: '语音合成',
-    application_profile: '求职档案', application_prefill: '网申预填', career_plan_refine: '求职规划',
+    resume_parse: '简历解析与画像',
+    resume_optimize: 'ATS 简历优化',
+    resume_score: 'ATS 简历评分',
+    resume_translate: '简历中英翻译',
+    ai_match: 'AI 选岗',
+    interview_minute: 'AI 模拟面试',
+    interview_turn: 'AI 模拟面试',
+    asr_minutes: '语音识别',
+    tts_minutes: '语音合成',
+    application_profile: '求职档案生成',
+    application_prefill: '网申智能预填',
+    career_plan_refine: '求职规划',
     networking_recommendation: 'Networking 建议',
   };
+  const CATEGORY_LABEL = {
+    signup_welcome: '注册赠送',
+    campaign: '活动赠送',
+    beta_reward: '内测福利',
+    referral: '邀请奖励',
+    vip_bonus: '合作专属',
+    compensation: '服务补偿',
+    consume_refund: '异常退回',
+    purchase: '充值购买',
+    purchase_refund: '退款扣回',
+    manual_grant: '官方发放',
+    system_rounding: '精度补足',
+    admin_adjust: '账务调整',
+  };
+  const classifyEntry = (entry) => {
+    const entryType = String(entry.entry_type || '').trim();
+    const metric = String(entry.metric || '').trim();
+    const reason = String(entry.reason || '').trim();
+    const meta = (entry.metadata && typeof entry.metadata === 'object') ? entry.metadata : {};
+    const source = typeof meta.source === 'string' ? meta.source.trim() : '';
+    const metaCat = typeof meta.grant_category === 'string' ? meta.grant_category.trim() : '';
+
+    if (entry.category && entry.category_label) {
+      return { category: String(entry.category), label: String(entry.category_label) };
+    }
+    if (entryType === 'consume' || entryType === 'reserve') {
+      return { category: 'consume', label: METRIC_LABEL[metric] || '功能消耗' };
+    }
+    if (entryType === 'signup_grant' || source === 'signup_welcome') {
+      return { category: 'signup_welcome', label: CATEGORY_LABEL.signup_welcome };
+    }
+    if (entryType === 'purchase') {
+      return { category: 'purchase', label: CATEGORY_LABEL.purchase };
+    }
+    if (entryType === 'purchase_refund') {
+      return { category: 'purchase_refund', label: CATEGORY_LABEL.purchase_refund };
+    }
+    if (entryType === 'consume_refund' || entryType === 'refund') {
+      return { category: 'consume_refund', label: CATEGORY_LABEL.consume_refund };
+    }
+    if (entryType === 'admin_adjust' || entryType === 'adjustment') {
+      if (source === 'migration_0199_ceil' || /向上取整/.test(reason)) {
+        return { category: 'system_rounding', label: CATEGORY_LABEL.system_rounding };
+      }
+      return { category: 'admin_adjust', label: CATEGORY_LABEL.admin_adjust };
+    }
+    if (entryType === 'admin_grant' || entryType === 'grant') {
+      if (metaCat && CATEGORY_LABEL[metaCat]) {
+        return { category: metaCat, label: CATEGORY_LABEL[metaCat] };
+      }
+      if (/新用户注册|开通账户|注册礼遇|注册赠送/.test(reason)) return { category: 'signup_welcome', label: CATEGORY_LABEL.signup_welcome };
+      if (/内测|体验官|反馈奖励|灰度/.test(reason)) return { category: 'beta_reward', label: CATEGORY_LABEL.beta_reward };
+      if (/邀请|推荐好友|拉新/.test(reason)) return { category: 'referral', label: CATEGORY_LABEL.referral };
+      if (/校园|合作|机构|大使|专属/.test(reason)) return { category: 'vip_bonus', label: CATEGORY_LABEL.vip_bonus };
+      if (/补偿|赔偿|故障|异常退回/.test(reason)) return { category: 'compensation', label: CATEGORY_LABEL.compensation };
+      if (/活动|福利|节日|礼包|抽奖/.test(reason)) return { category: 'campaign', label: CATEGORY_LABEL.campaign };
+      return { category: 'manual_grant', label: CATEGORY_LABEL.manual_grant };
+    }
+    return { category: 'admin_adjust', label: METRIC_LABEL[metric] || '积分变动' };
+  };
+  const badgeKindOf = (category, metric) => {
+    if (category === 'consume') {
+      if (/interview|asr|tts/.test(metric)) return 'mock';
+      if (/optimi|score|resume/.test(metric)) return 'ats';
+      return 'other';
+    }
+    if (category === 'signup_welcome') return 'signup';
+    if (category === 'campaign' || category === 'beta_reward' || category === 'referral' || category === 'vip_bonus') return 'promo';
+    if (category === 'compensation' || category === 'consume_refund') return 'refund';
+    if (category === 'purchase') return 'purchase';
+    if (category === 'manual_grant') return 'grant';
+    if (category === 'system_rounding' || category === 'admin_adjust' || category === 'purchase_refund') return 'adjust';
+    return 'other';
+  };
   state.pts = Number(credits.balance) || 0;
+  state.ptsSummary = {
+    frozenBalance: Number(credits.frozenBalance) || 0,
+    totalSpendCount: Number(credits.totalSpendCount) || 0,
+    totalSpentCredits: Number(credits.totalSpentCredits ?? credits.lifetimeSpent) || 0,
+    lifetimeGranted: Number(credits.lifetimeGranted) || 0,
+  };
+  if (Array.isArray(credits.prices)) {
+    state.ptsPrices = credits.prices.slice();
+  }
   state.plog = (credits.ledger || []).map((entry) => {
     const delta = Number(entry.delta) || 0;
     const metric = String(entry.metric || '');
-    const label = METRIC_LABEL[metric] || (entry.entry_type === 'grant' ? '注册赠送' : '积分变动');
-    const kind = entry.entry_type === 'grant' ? 'gift' : /interview/.test(metric) ? 'mock' : /optimi|score/.test(metric) ? 'ats' : 'other';
+    const { category, label } = classifyEntry(entry);
+    const kind = badgeKindOf(category, metric);
+    const defaultReason = category === 'signup_welcome'
+      ? '新用户注册赠送积分'
+      : category === 'purchase'
+        ? '套餐充值购买积分'
+        : label;
     return {
       ts: entry.created_at ? new Date(entry.created_at).getTime() : Date.now(),
       kind,
+      category,
       cost: -delta,
       bal: Number(entry.balance_after) || 0,
-      job: entry.entry_type === 'grant' ? '注册赠送' : (entry.reason || label),
+      job: entry.reason || defaultReason,
       c: '',
       label,
     };
@@ -559,6 +659,7 @@ export function resetUserRuntimeState() {
   state.matchCards = {};
   state.bridgeApplied = { favorites: false, credits: false, resumes: false, profile: false };
   state.pts = null;
+  state.ptsSummary = null;
   state.plog = [];
   state.pLogPage = 1;
   state.resData = { folders: [{ id: 'f0', name: '默认' }], items: [] };

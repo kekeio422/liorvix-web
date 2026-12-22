@@ -17,7 +17,7 @@ import {
   syncVisaUI, jobsHash,
   parseJobsHash, applyHashFilters, applyServerFilters, activeFilters,
 } from './filters.js';
-import { renderJobs, scheduleSkeleton, clearSkeleton } from './jobs.js';
+import { renderJobs, scheduleSkeleton, clearSkeleton, cancelPageFetch } from './jobs.js';
 import { initFilterDock } from './filter-dock.js';
 import { startOpt, openRunner } from './ats.js';
 import { startCustomOpt, openHistoryOpt, refreshAtsCompareView } from './ats.js';
@@ -66,6 +66,7 @@ hooks.renderQueue = renderQueue;
 hooks.renderRes = renderRes;
 hooks.jobsHash = jobsHash;
 hooks.renderJobs = renderJobs;
+hooks.cancelPageFetch = cancelPageFetch;
 hooks.markPrefillTouched = markPrefillTouched;
 hooks.syncRecVisibility = syncRecVisibility;
 hooks.renderRecPanel = renderRecommendationsPanel;
@@ -184,6 +185,7 @@ let bridgeRefreshMode = 'data';
 let lastJobsRef = null;
 let lastFavSize = -1;
 let lastFavJobsRef = null;
+let lastCreditsRef = null;
 
 function refreshBridgeState(mode) {
   const lxr = window.LXR;
@@ -207,8 +209,9 @@ function refreshBridgeState(mode) {
   }
   const favChanged = favSyncedNow || state.saved.size !== lastFavSize;
   lastFavSize = state.saved.size;
-  if (lxr.creditsReady && lxr.credits && !state.bridgeApplied.credits) {
+  if (lxr.creditsReady && lxr.credits && (!state.bridgeApplied.credits || mode === 'credits' || lxr.credits !== lastCreditsRef)) {
     state.bridgeApplied.credits = true;
+    lastCreditsRef = lxr.credits;
     applyCredits(lxr.credits);
   }
   if (lxr.resumesReady && !state.bridgeApplied.resumes) {

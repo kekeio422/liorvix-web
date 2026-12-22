@@ -1506,7 +1506,15 @@
   .pk svg{width:12px;height:12px;flex:0 0 auto}
   .pk.ats{background:var(--lime);border-color:var(--lime);color:#14171A;gap:5px}
   .pk.mock{background:var(--ink);border-color:var(--ink);color:var(--sur);gap:5px}
-  .pk.gift{background:transparent;border-style:dashed;color:var(--muted)}
+  .pk.gift,.pk.signup{background:transparent;border-style:dashed;color:var(--muted)}
+  .pk.promo{background:rgba(217,119,6,.10);border-color:rgba(217,119,6,.32);color:#9A5404}
+  .pk.refund{background:rgba(14,116,144,.09);border-color:rgba(14,116,144,.28);color:#0E647B}
+  .pk.purchase{background:var(--sur-2);border-color:var(--ink);color:var(--ink)}
+  .pk.grant{background:rgba(22,101,52,.08);border-color:rgba(22,101,52,.26);color:#166534}
+  .pk.adjust{background:var(--field);border-color:var(--line-mid);color:var(--muted)}
+  [data-theme="dark"] .pk.promo{background:rgba(245,158,11,.14);border-color:rgba(245,158,11,.34);color:#FCD34D}
+  [data-theme="dark"] .pk.refund{background:rgba(34,211,238,.12);border-color:rgba(34,211,238,.30);color:#67E8F9}
+  [data-theme="dark"] .pk.grant{background:rgba(74,222,128,.12);border-color:rgba(74,222,128,.28);color:#86EFAC}
   .pwho{font-size:14.5px;color:var(--ink);line-height:1.45;min-width:0}
   .pwho span{display:block;font-size:13px;color:var(--muted);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pwho b{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
@@ -1529,6 +1537,44 @@
   .plogfoot .cnt{font-size:12.5px;color:var(--muted)}
   .plogfoot .cnt b{font-family:var(--mono);font-weight:500;color:var(--ink)}
   .plogfoot .pager{margin-left:0}
+
+  /* 积分收费规则表 */
+  .pts-rules-jump{flex:0 0 auto;height:36px;padding:0 14px;font-size:13px}
+  .pts-rules{margin-top:18px;overflow:hidden}
+  .prules-head{
+    padding:18px 24px 16px;border-bottom:1px solid var(--line-soft);
+    background:linear-gradient(180deg,var(--sur-2),var(--sur));
+  }
+  .prules-head h3{font-size:12px;letter-spacing:.13em;color:var(--muted);font-family:var(--mono);text-transform:uppercase;font-weight:500}
+  .prules-head .sub{margin-top:7px;font-size:13.5px;color:var(--muted);line-height:1.55}
+  .prules-wrap{overflow-x:auto}
+  .prules-table{width:100%;border-collapse:collapse;font-size:13.5px}
+  .prules-table th{
+    text-align:left;font-size:12px;font-weight:500;color:var(--muted);letter-spacing:.02em;
+    padding:11px 24px;border-bottom:1px solid var(--line-soft);background:var(--sur-2);white-space:nowrap;
+  }
+  .prules-table td{padding:14px 24px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+  .prules-table tbody tr:last-child td{border-bottom:0}
+  .prules-table tbody tr:hover{background:var(--sur-h)}
+  .prules-name{white-space:nowrap;min-width:150px}
+  .prules-name b{font-weight:500;color:var(--ink)}
+  .prules-cost{white-space:nowrap;min-width:136px;font-family:var(--mono);font-variant-numeric:tabular-nums}
+  .prules-cost b{font-size:16px;font-weight:600;color:var(--ink);margin-right:4px}
+  .prules-cost span{font-size:12.5px;color:var(--muted);font-family:var(--font)}
+  .prules-desc{color:var(--muted);line-height:1.55}
+  .prules-foot{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;
+    padding:16px 24px 18px;border-top:1px solid var(--line-soft);background:var(--sur-2);
+  }
+  .prules-note{display:flex;align-items:flex-start;gap:10px;font-size:12.5px;color:var(--muted);line-height:1.6}
+  .prules-note b{color:var(--ink);font-weight:500}
+  .prules-note p{margin:0}
+  .prules-tag{
+    flex:0 0 auto;display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;
+    font-size:11.5px;font-weight:500;margin-top:1px;border:1px solid var(--line-mid);
+  }
+  .prules-tag.free{background:var(--lime);border-color:var(--lime);color:#14171A}
+  .prules-tag.source{background:var(--sur);color:var(--ink)}
 
   .rlist2{display:flex;flex-direction:column}
   .rit{display:grid;grid-template-columns:40px 1fr auto;gap:16px;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line-soft)}
@@ -1884,6 +1930,9 @@
     .rname{overflow-wrap:anywhere}
     .plogfoot{padding:12px 16px 16px}
     .pts-bal b{font-size:36px}
+    .prules-head{padding:16px}
+    .prules-table th,.prules-table td{padding:11px 14px}
+    .prules-foot{grid-template-columns:1fr;padding:14px 16px 16px}
     .snav{gap:1px}
   }
 

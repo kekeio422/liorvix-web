@@ -53,8 +53,13 @@ export function ago(m) {
   return Math.round(d / 7) + ' 周前';
 }
 
+const NUM_FMT = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
+
 export function fmtN(n) {
-  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const num = Number(n);
+  if (!Number.isFinite(num)) return String(n ?? '');
+  const rounded = Math.abs(num - Math.round(num)) < 1e-6 ? Math.round(num) : Math.round(num * 100) / 100;
+  return NUM_FMT.format(rounded);
 }
 
 export function fmtTs(ts) {
@@ -95,9 +100,69 @@ export function renderPlgPager(total, page) {
   pg.innerHTML = html;
 }
 
+const RULE_ORDER = [
+  'interview_minute',
+  'resume_optimize',
+  'resume_parse',
+  'resume_score',
+  'resume_translate',
+  'application_profile',
+  'application_prefill',
+  'networking_recommendation',
+];
+
+const RULE_DEFAULT_NOTES = {
+  interview_minute: '按有效活跃面试时长计费（含语音识别与合成），整场结束汇总扣 1 笔；未有效作答不扣费',
+  resume_optimize: '针对目标岗位生成定制优化版简历与逐条改动对比',
+  resume_parse: '解析上传简历并生成结构化经历画像与分层评估',
+  resume_score: '重新计算同口径 ATS 匹配分（命中本地快照时免费）',
+  resume_translate: '将简历内容整体翻译为地道中/英文求职表达',
+  application_profile: '根据主简历生成结构化网申档案，便于后续自动填写',
+  application_prefill: '针对网申页面未识别字段进行 AI 智能预填',
+  networking_recommendation: '生成针对目标岗位与地区的五阶段 Networking 行动建议',
+};
+
+const FALLBACK_PRICE_RULES = [
+  { metric: 'interview_minute', display_name: 'AI 模拟面试', unit_name: '分钟', creditCost: 10, notes: RULE_DEFAULT_NOTES.interview_minute },
+  { metric: 'resume_optimize', display_name: 'ATS 简历优化', unit_name: '次', creditCost: 15, notes: RULE_DEFAULT_NOTES.resume_optimize },
+  { metric: 'resume_parse', display_name: '简历解析与画像', unit_name: '份', creditCost: 20, notes: RULE_DEFAULT_NOTES.resume_parse },
+  { metric: 'resume_score', display_name: 'ATS 简历评分', unit_name: '次', creditCost: 5, notes: RULE_DEFAULT_NOTES.resume_score },
+  { metric: 'resume_translate', display_name: '简历中英翻译', unit_name: '次', creditCost: 5, notes: RULE_DEFAULT_NOTES.resume_translate },
+  { metric: 'application_profile', display_name: '求职档案生成', unit_name: '次', creditCost: 20, notes: RULE_DEFAULT_NOTES.application_profile },
+  { metric: 'application_prefill', display_name: '网申智能预填', unit_name: '次', creditCost: 8, notes: RULE_DEFAULT_NOTES.application_prefill },
+  { metric: 'networking_recommendation', display_name: 'Networking 人脉建议', unit_name: '次', creditCost: 3, notes: RULE_DEFAULT_NOTES.networking_recommendation },
+];
+
+export function renderPointsRules() {
+  const body = $('#ptsRulesBody');
+  if (!body) return;
+  const raw = Array.isArray(state.ptsPrices) && state.ptsPrices.length
+    ? state.ptsPrices
+    : FALLBACK_PRICE_RULES;
+  const orderOf = (m) => {
+    const idx = RULE_ORDER.indexOf(String(m || ''));
+    return idx === -1 ? 999 : idx;
+  };
+  const rows = raw
+    .filter((item) => item && Number(item.creditCost ?? item.credit_cost) > 0)
+    .slice()
+    .sort((a, b) => orderOf(a.metric) - orderOf(b.metric));
+  body.innerHTML = rows.map((rule) => {
+    const cost = Number(rule.creditCost ?? rule.credit_cost) || 0;
+    const unit = String(rule.unit_name || '次').trim() || '次';
+    const note = String(rule.notes || RULE_DEFAULT_NOTES[rule.metric] || '按实际成功调用计费').trim();
+    return '<tr>'
+      + '<td class="prules-name"><b>' + esc(rule.display_name || rule.metric) + '</b></td>'
+      + '<td class="prules-cost"><b>' + fmtN(cost) + '</b><span>积分 / ' + esc(unit) + '</span></td>'
+      + '<td class="prules-desc">' + esc(note) + '</td>'
+      + '</tr>';
+  }).join('');
+}
+
 export function renderPoints() {
   const balEl = $('#ptsBal');
   if (!balEl) return;
+  renderPointsRules();
   const PTS = state.pts;
   const PLOG = state.plog;
   balEl.textContent = PTS === null ? '—' : fmtN(PTS);
@@ -116,13 +181,23 @@ export function renderPoints() {
   }
   if (empty) empty.hidden = true;
   if (foot) foot.hidden = false;
+  const summary = state.ptsSummary;
   let spendN = 0, spendSum = 0;
-  PLOG.forEach((x) => { if (x.cost > 0) { spendN++; spendSum += x.cost; } });
+  if (summary && Number.isFinite(summary.totalSpendCount)) {
+    spendN = summary.totalSpendCount;
+    spendSum = summary.totalSpentCredits;
+  } else {
+    PLOG.forEach((x) => { if (x.cost > 0) { spendN++; spendSum += x.cost; } });
+  }
+  const frozenBal = summary && summary.frozenBalance > 0 ? summary.frozenBalance : 0;
   const hintEl = $('#ptsHint');
   if (hintEl) {
-    hintEl.innerHTML = spendN
+    const baseText = spendN
       ? '累计使用 <b>' + spendN + '</b> 次 · 共扣 <b>' + fmtN(spendSum) + '</b> 分'
       : '还没有扣分记录';
+    hintEl.innerHTML = frozenBal > 0
+      ? baseText + ' · 进行中冻结 <b>' + fmtN(frozenBal) + '</b> 分'
+      : baseText;
   }
   const totalP = Math.max(1, Math.ceil(PLOG.length / PPL));
   if (state.pLogPage > totalP) state.pLogPage = totalP;
@@ -133,17 +208,18 @@ export function renderPoints() {
   if (cntEl) cntEl.innerHTML = '第 ' + (from0 + 1) + '–' + (from0 + pageRows.length) + ' 条 · 共 <b>' + PLOG.length + '</b> 条';
   if (list) {
     list.innerHTML = pageRows.map((x) => {
-      const cls = x.kind === 'ats' ? 'ats' : x.kind === 'mock' ? 'mock' : 'gift';
-      const lbl = x.label || (x.kind === 'ats' ? 'ATS 优化' : x.kind === 'mock' ? 'AI Mock' : x.kind === 'gift' ? '赠送' : '积分变动');
-      const ico = x.kind === 'ats'
+      const allowedKinds = new Set(['ats', 'mock', 'signup', 'promo', 'refund', 'purchase', 'grant', 'adjust', 'other']);
+      const cls = allowedKinds.has(x.kind) ? x.kind : (x.kind === 'gift' ? 'signup' : 'other');
+      const lbl = x.label || (x.kind === 'ats' ? 'ATS 优化' : x.kind === 'mock' ? 'AI Mock' : '积分变动');
+      const ico = cls === 'ats'
         ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.6"/></svg>'
-        : x.kind === 'mock'
+        : cls === 'mock'
           ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>'
           : '';
       const cost = x.cost < 0 ? '+' + fmtN(Math.abs(x.cost)) : '−' + fmtN(x.cost);
-      const who = x.kind === 'gift' ? '账户开通赠送' : (x.job || '');
+      const who = x.job || lbl;
       return '<div class="pitem">'
-        + '<span class="pk ' + cls + '">' + ico + lbl + '</span>'
+        + '<span class="pk ' + cls + '">' + ico + esc(lbl) + '</span>'
         + '<div class="pwho"><b>' + esc(who) + '</b>' + (x.c ? '<span>' + esc(x.c) + '</span>' : '') + '</div>'
         + '<span class="pcost ' + (x.cost < 0 ? 'plus' : '') + '">' + cost + '</span>'
         + '<div class="pmt">' + fmtTs(x.ts) + '<b>余额 ' + fmtN(x.bal) + '</b></div>'
@@ -190,8 +266,12 @@ export function go(v) {
   if (v === 'mock') {
     if (typeof hooks.ensureAtsHistory === 'function') hooks.ensureAtsHistory();
     if (typeof hooks.renderMockSetup === 'function') hooks.renderMockSetup();
+    if (window.LXR && typeof window.LXR.refreshCredits === 'function') window.LXR.refreshCredits().catch(() => {});
   }
-  if (v === 'pts') renderPoints();
+  if (v === 'pts') {
+    renderPoints();
+    if (window.LXR && typeof window.LXR.refreshCredits === 'function') window.LXR.refreshCredits().catch(() => {});
+  }
   if (v === 'me' && typeof hooks.paintMe === 'function') hooks.paintMe();
   if (v === 'resume') {
     if (typeof hooks.ensureAtsHistory === 'function') hooks.ensureAtsHistory();

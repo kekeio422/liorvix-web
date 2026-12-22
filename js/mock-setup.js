@@ -837,9 +837,16 @@ function historyHTML() {
 
 function creditsText() {
   const c = window.LXR && window.LXR.credits;
-  const balance = c ? Number((c.data && c.data.balance) != null ? c.data.balance : c.balance) : NaN;
+  const payload = c && c.data ? c.data : c;
+  const balance = payload && payload.balance != null ? Number(payload.balance) : NaN;
   if (!Number.isFinite(balance)) return '剩余积分 —';
-  return '剩余积分 <b>' + balance + '</b>';
+  const prices = Array.isArray(payload && payload.prices) ? payload.prices : [];
+  const ivRule = prices.find((p) => p && p.metric === 'interview_minute');
+  const rate = ivRule && Number(ivRule.creditCost) > 0 ? Math.round(Number(ivRule.creditCost)) : 10;
+  const displayBal = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }).format(
+    Math.abs(balance - Math.round(balance)) < 1e-6 ? Math.round(balance) : Math.round(balance * 100) / 100,
+  );
+  return '剩余积分 <b>' + displayBal + '</b> · ' + rate + ' 分/分钟';
 }
 
 function paintTopPills() {
