@@ -1,5 +1,5 @@
 // Interview evaluation report & post-interview debrief studio renderer:
-// Full-page warm editorial layout matching the classic terracotta-sage (#C46A4A -> #B5BEB0)
+// Full-page editorial layout aligned with Liorvix theme tokens (Obsidian / Warm Alabaster / Electric Lime),
 // identity, covering: full evaluation report (Committee + Training Coach tabs, SVG 6-axis radar,
 // verdict stats, committee key moments, highlights, 3-column action plan, annotated transcript,
 // 1-10 realism feedback), skipped/ended-early debrief view, generating state, and retry error state.
@@ -52,6 +52,42 @@ function scoreToGrade(score) {
   if (n >= 60) return 'C+';
   if (n >= 50) return 'C';
   return 'D';
+}
+
+function gradeToFallbackScore(grade) {
+  const g = String(grade || '').trim().toUpperCase();
+  if (g === 'S' || g === 'A+') return 95;
+  if (g === 'A') return 88;
+  if (g === 'A-') return 83;
+  if (g === 'B+') return 78;
+  if (g === 'B') return 72;
+  if (g === 'B-') return 66;
+  if (g === 'C+') return 62;
+  if (g === 'C') return 55;
+  if (g === 'D' || g === 'F') return 40;
+  return 0;
+}
+
+function gradeRingHTML(grade, rawOverall) {
+  const pct = typeof rawOverall === 'number' && Number.isFinite(rawOverall)
+    ? Math.max(0, Math.min(100, Math.round(rawOverall)))
+    : gradeToFallbackScore(grade);
+  const r = 46;
+  const c = 2 * Math.PI * r;
+  const offset = c * (1 - pct / 100);
+  return '<div class="rirep-grade-box ' + gradeTone(grade) + '">'
+    + '<div class="rirep-ring">'
+    + '<svg viewBox="0 0 108 108" aria-hidden="true">'
+    + '<circle class="rirep-ring-bg" cx="54" cy="54" r="' + r + '"/>'
+    + '<circle class="rirep-ring-fg" cx="54" cy="54" r="' + r + '" stroke-dasharray="' + c.toFixed(2) + '" stroke-dashoffset="' + offset.toFixed(2) + '"/>'
+    + '</svg>'
+    + '<div class="rirep-ring-in">'
+    + '<b>' + esc(grade) + '</b>'
+    + (typeof rawOverall === 'number' ? '<span class="rirep-grade-score">' + esc(String(Math.round(rawOverall))) + ' / 100</span>' : '')
+    + '</div>'
+    + '</div>'
+    + '<span class="rirep-grade-lbl">综合评级</span>'
+    + '</div>';
 }
 
 function computeSessionMeta(options = {}) {
@@ -309,11 +345,7 @@ export function buildReportHTML(report, options = {}) {
     + (meta.typeLabel ? '<span class="rirep-pill">' + esc(meta.typeLabel) + '</span>' : '')
     + '</div>'
     + '</div>'
-    + '<div class="rirep-grade-box ' + gradeTone(grade) + '">'
-    + '<span class="rirep-grade-lbl">综合评级</span>'
-    + '<b>' + esc(grade) + '</b>'
-    + (typeof rawOverall === 'number' ? '<span class="rirep-grade-score">' + esc(String(Math.round(rawOverall))) + ' / 100</span>' : '')
-    + '</div>'
+    + gradeRingHTML(grade, rawOverall)
     + '</div>'
     + '<blockquote class="rirep-headline">' + esc(headline) + '</blockquote>'
     + (stats.length ? '<div class="rirep-stat-grid">' + stats.map((s) => (
