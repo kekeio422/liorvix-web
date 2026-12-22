@@ -377,6 +377,14 @@ test('ATS 服务端历史版本回看：从「优化历史」恢复完整 Diff �
   await expect(page.locator('#atsRunner .cmp')).toBeVisible();
   await expect(page.locator('#atsScoreCard')).toContainText('历史评分快照已恢复');
 
+  // 点击历史对比页的「去 AI Mock 模拟该岗位 →」：必须正常切到 AI Mock 准备页且无 ReferenceError
+  const toMockBtn = page.locator('#atsScoreCard [data-ats-to-mock]');
+  await expect(toMockBtn).toBeVisible();
+  await toMockBtn.click();
+  await expect(page.locator('#v-mock')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#v-mock')).toHaveClass(/\bis-detail\b/);
+  await expect(page.locator('#mockSetup')).toContainText('Backend Engineer');
+
   await settle(page);
   expectCleanConsole(diagnostics);
 });

@@ -41,6 +41,27 @@ export function jobKeyForId(jobId) {
   return hit ? jobKey(hit) : '';
 }
 
+function resolveOptJobKey(jobId, company, position, region) {
+  const fromList = jobKeyForId(jobId);
+  if (fromList) return fromList;
+  const nid = Number(jobId);
+  const co = String(company || '').trim();
+  const pos = String(position || '').trim();
+  if (co && pos) {
+    const k = jobKey({ c: co, title: pos });
+    if (Number.isFinite(nid) && nid > 0) {
+      if (window.LXR && window.LXR.idByKey && !window.LXR.idByKey.get(k)) {
+        window.LXR.idByKey.set(k, String(nid));
+      }
+      if (!state.matchCards[k]) {
+        state.matchCards[k] = makeTargetJob(String(nid), co, pos, region || '', '');
+      }
+    }
+    return k;
+  }
+  return (Number.isFinite(nid) && nid > 0) ? String(nid) : '';
+}
+
 function formatScoreSummary(before, after) {
   const b = Number(before);
   const a = Number(after);
@@ -123,7 +144,7 @@ export function getSavedOptForTarget(target) {
       beforeScore: sc.beforeScore,
       afterScore: sc.afterScore,
       comparison: sc.comparison,
-      k: jobKeyForId(rec.job_id),
+      k: resolveOptJobKey(rec.job_id, rec.target_company, rec.target_position, rec.target_region),
       jobId: Number(rec.job_id) || 0,
       fromMemory: false,
       record: rec,
@@ -362,7 +383,7 @@ export function openHistoryOpt(record) {
     acc[c.id] = c.status === 'skipped' ? 0 : 1;
   });
   atsOpt = {
-    j, k: jobKeyForId(record.job_id), head: buildRunnerHead(j, '历史版本', true), real: true,
+    j, k: resolveOptJobKey(record.job_id, record.target_company, record.target_position, record.target_region), head: buildRunnerHead(j, '历史版本', true), real: true,
     realData: record, resumeData, optimizationId: record.id,
     sections: mapped.sections, changes: mapped.changes, acc,
     saved: { real: true, name: '优化版本 #' + record.id },
