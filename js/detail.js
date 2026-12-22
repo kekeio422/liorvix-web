@@ -1256,6 +1256,25 @@ export function openJob(id, trigger) {
     clearTimeout(ctx.skeletonTimer);
     ctx.loading = false;
     ctx.detail = detail;
+    const detailSig = detail && detail.sponsorship_signal && typeof detail.sponsorship_signal === 'object'
+      ? detail.sponsorship_signal
+      : null;
+    if (card && detailSig && detailSig.kind && detailSig.kind !== card.sponsor) {
+      card.sponsor = detailSig.kind;
+      card.sponsorSignal = detailSig;
+      card.visa = detailSig.kind === 'explicit' || detailSig.kind === 'likely';
+      if (window.LXR && Array.isArray(window.LXR.jobs)) {
+        const matchInBridge = window.LXR.jobs.find((item) => item && String(item.id) === String(detail.id || id));
+        if (matchInBridge && matchInBridge !== card) {
+          matchInBridge.sponsor = detailSig.kind;
+          matchInBridge.sponsorSignal = detailSig;
+          matchInBridge.visa = card.visa;
+        }
+      }
+      if (typeof hooks.renderJobs === 'function' && state.view === 'jobs') {
+        hooks.renderJobs();
+      }
+    }
     if (!ctx.k) ctx.k = (detail.company || '') + '|' + (detail.title || '');
     if (ctx.k && !findJob(ctx.k)) {
       const co = String(detail.company || '').trim();
