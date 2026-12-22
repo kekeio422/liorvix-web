@@ -100,37 +100,22 @@ export function renderPlgPager(total, page) {
   pg.innerHTML = html;
 }
 
-const RULE_ORDER = [
+const VISIBLE_PRICE_METRICS = [
   'interview_minute',
   'resume_optimize',
   'resume_parse',
-  'resume_score',
-  'resume_translate',
-  'application_profile',
-  'application_prefill',
-  'networking_recommendation',
 ];
 
 const RULE_DEFAULT_NOTES = {
-  interview_minute: '按有效活跃面试时长计费（含语音识别与合成），整场结束汇总扣 1 笔；未有效作答不扣费',
+  interview_minute: '按有效活跃面试时长计费（含语音识别与合成），整场结束汇总扣 1 笔；未提交有效回答不扣费',
   resume_optimize: '针对目标岗位生成定制优化版简历与逐条改动对比',
-  resume_parse: '解析上传简历并生成结构化经历画像与分层评估',
-  resume_score: '重新计算同口径 ATS 匹配分（命中本地快照时免费）',
-  resume_translate: '将简历内容整体翻译为地道中/英文求职表达',
-  application_profile: '根据主简历生成结构化网申档案，便于后续自动填写',
-  application_prefill: '针对网申页面未识别字段进行 AI 智能预填',
-  networking_recommendation: '生成针对目标岗位与地区的五阶段 Networking 行动建议',
+  resume_parse: '上传一份简历并生成结构化画像与分层评估',
 };
 
 const FALLBACK_PRICE_RULES = [
   { metric: 'interview_minute', display_name: 'AI 模拟面试', unit_name: '分钟', creditCost: 10, notes: RULE_DEFAULT_NOTES.interview_minute },
   { metric: 'resume_optimize', display_name: 'ATS 简历优化', unit_name: '次', creditCost: 15, notes: RULE_DEFAULT_NOTES.resume_optimize },
   { metric: 'resume_parse', display_name: '简历解析与画像', unit_name: '份', creditCost: 20, notes: RULE_DEFAULT_NOTES.resume_parse },
-  { metric: 'resume_score', display_name: 'ATS 简历评分', unit_name: '次', creditCost: 5, notes: RULE_DEFAULT_NOTES.resume_score },
-  { metric: 'resume_translate', display_name: '简历中英翻译', unit_name: '次', creditCost: 5, notes: RULE_DEFAULT_NOTES.resume_translate },
-  { metric: 'application_profile', display_name: '求职档案生成', unit_name: '次', creditCost: 20, notes: RULE_DEFAULT_NOTES.application_profile },
-  { metric: 'application_prefill', display_name: '网申智能预填', unit_name: '次', creditCost: 8, notes: RULE_DEFAULT_NOTES.application_prefill },
-  { metric: 'networking_recommendation', display_name: 'Networking 人脉建议', unit_name: '次', creditCost: 3, notes: RULE_DEFAULT_NOTES.networking_recommendation },
 ];
 
 export function renderPointsRules() {
@@ -139,20 +124,20 @@ export function renderPointsRules() {
   const raw = Array.isArray(state.ptsPrices) && state.ptsPrices.length
     ? state.ptsPrices
     : FALLBACK_PRICE_RULES;
-  const orderOf = (m) => {
-    const idx = RULE_ORDER.indexOf(String(m || ''));
-    return idx === -1 ? 999 : idx;
-  };
+  const visibleSet = new Set(VISIBLE_PRICE_METRICS);
+  const orderOf = (m) => VISIBLE_PRICE_METRICS.indexOf(String(m || ''));
   const rows = raw
-    .filter((item) => item && Number(item.creditCost ?? item.credit_cost) > 0)
+    .filter((item) => item && visibleSet.has(String(item.metric || '')) && Number(item.creditCost ?? item.credit_cost) > 0)
     .slice()
     .sort((a, b) => orderOf(a.metric) - orderOf(b.metric));
-  body.innerHTML = rows.map((rule) => {
+  const list = rows.length ? rows : FALLBACK_PRICE_RULES;
+  body.innerHTML = list.map((rule) => {
     const cost = Number(rule.creditCost ?? rule.credit_cost) || 0;
     const unit = String(rule.unit_name || '次').trim() || '次';
-    const note = String(rule.notes || RULE_DEFAULT_NOTES[rule.metric] || '按实际成功调用计费').trim();
+    const displayName = rule.metric === 'resume_optimize' ? 'ATS 简历优化' : (rule.display_name || rule.metric);
+    const note = String(RULE_DEFAULT_NOTES[rule.metric] || rule.notes || '按实际成功调用计费').trim();
     return '<tr>'
-      + '<td class="prules-name"><b>' + esc(rule.display_name || rule.metric) + '</b></td>'
+      + '<td class="prules-name"><b>' + esc(displayName) + '</b></td>'
       + '<td class="prules-cost"><b>' + fmtN(cost) + '</b><span>积分 / ' + esc(unit) + '</span></td>'
       + '<td class="prules-desc">' + esc(note) + '</td>'
       + '</tr>';

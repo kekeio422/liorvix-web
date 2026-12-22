@@ -470,13 +470,8 @@ export const credits = {
     updatedAt: '2026-12-08T02:00:00+00:00',
     prices: [
       { metric: 'interview_minute', display_name: 'AI 模拟面试', unit_name: '分钟', creditCost: 10, maxUnitsPerRequest: 120, notes: '按有效活跃面试时长计费（含语音识别与合成），整场结束汇总扣 1 笔；未提交有效回答不扣费' },
-      { metric: 'resume_optimize', display_name: 'ATS 简历优化', unit_name: '次', creditCost: 15, maxUnitsPerRequest: 1, notes: '针对目标岗位生成定制优化版简历与逐条对比' },
-      { metric: 'resume_parse', display_name: '简历解析与画像', unit_name: '份', creditCost: 20, maxUnitsPerRequest: 1, notes: '上传一份简历并生成结构化画像' },
-      { metric: 'resume_score', display_name: 'ATS 简历评分', unit_name: '次', creditCost: 5, maxUnitsPerRequest: 1, notes: '同口径重评匹配分' },
-      { metric: 'resume_translate', display_name: '简历中英翻译', unit_name: '次', creditCost: 5, maxUnitsPerRequest: 1, notes: '将简历内容整体翻译为中文或英文' },
-      { metric: 'application_profile', display_name: '求职档案生成', unit_name: '次', creditCost: 20, maxUnitsPerRequest: 1, notes: '根据简历生成完整网申档案' },
-      { metric: 'application_prefill', display_name: '网申智能预填', unit_name: '次', creditCost: 8, maxUnitsPerRequest: 1, notes: '按一次未解析字段的 AI 预填请求计费' },
-      { metric: 'networking_recommendation', display_name: 'Networking 人脉建议', unit_name: '次', creditCost: 3, maxUnitsPerRequest: 1, notes: '生成一套五阶段 Networking 建议' },
+      { metric: 'resume_optimize', display_name: 'ATS 简历优化', unit_name: '次', creditCost: 15, maxUnitsPerRequest: 1, notes: '针对目标岗位生成定制优化版简历与逐条改动对比' },
+      { metric: 'resume_parse', display_name: '简历解析与画像', unit_name: '份', creditCost: 20, maxUnitsPerRequest: 1, notes: '上传一份简历并生成结构化画像与分层评估' },
     ],
     ledger: [
       {
