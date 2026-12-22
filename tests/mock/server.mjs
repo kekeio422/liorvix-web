@@ -570,7 +570,24 @@ async function handle(req, res) {
   }
 
   if (pathname === '/api/jobs' && method === 'GET') {
-    const filtered = filterJobs(url.searchParams);
+    const filtered = filterJobs(url.searchParams).slice();
+    const sort = String(url.searchParams.get('sort') || '').trim().toLowerCase();
+    if (sort === 'posted' || sort === 'new' || sort === 'latest') {
+      const tsOf = (j) => {
+        const raw = j && (j.posted_at || j.card_v2?.postedAt || j.first_seen_at || j.created_at);
+        const ms = raw ? Date.parse(raw) : NaN;
+        return Number.isFinite(ms) ? ms : -Infinity;
+      };
+      filtered.sort((a, b) => tsOf(b) - tsOf(a) || Number(b.id || 0) - Number(a.id || 0));
+    } else if (sort === 'salary') {
+      const hasSal = (j) => Boolean(j && (j.card_v2?.salary || j.salary_range));
+      const tsOf = (j) => {
+        const raw = j && (j.posted_at || j.card_v2?.postedAt || j.first_seen_at || j.created_at);
+        const ms = raw ? Date.parse(raw) : NaN;
+        return Number.isFinite(ms) ? ms : -Infinity;
+      };
+      filtered.sort((a, b) => (hasSal(b) ? 1 : 0) - (hasSal(a) ? 1 : 0) || tsOf(b) - tsOf(a));
+    }
     /* 与生产路由统一默认 40 条，同时保留显式 ?limit=1..200。 */
     const limit = Math.max(1, Math.min(Number(url.searchParams.get('limit')) || 40, 200));
     const rawOffset = url.searchParams.get('offset');

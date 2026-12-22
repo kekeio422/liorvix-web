@@ -547,8 +547,10 @@
     var name = company.name || job.company || '未知公司';
     var salary = mapSalary(card.salary);
     var mode = card.location && card.location.workModel;
-    var posted = card.postedAt || job.posted_at || job.first_seen_at;
-    var ago = posted ? Math.max(1, Math.round((Date.now() - new Date(posted).getTime()) / 60000)) : 0;
+    var posted = card.postedAt || job.posted_at || job.first_seen_at || job.created_at || null;
+    var postedMs = posted ? Date.parse(posted) : NaN;
+    var postedTs = Number.isFinite(postedMs) ? postedMs : null;
+    var ago = postedTs !== null ? Math.max(1, Math.round((Date.now() - postedTs) / 60000)) : 0;
     var industry = Array.isArray(company.industry) ? company.industry[0] : company.industry;
     var industryText = industry || '';
     if (company.fundingStage) industryText += (industryText ? ' · ' : '') + company.fundingStage;
@@ -615,8 +617,10 @@
           : '',
       pay: salary.pay,
       payText: salary.payText || job.salary_range || '面议',
+      postedAt: posted,
+      postedTs: postedTs,
       ago: ago,
-      fresh: ago < 1440,
+      fresh: postedTs !== null && ago > 0 && ago < 1440,
       visa: card.sponsorship && (card.sponsorship.kind === 'explicit' || card.sponsorship.kind === 'likely'),
       sponsor: sponsorKind,
       sponsorSignal: card.sponsorship || null,
@@ -1686,10 +1690,13 @@
 
   function cleanFilters(opts) {
     opts = opts || {};
+    var sort = typeof opts.sort === 'string' ? opts.sort.trim().toLowerCase() : '';
+    if (sort === 'relevance') sort = '';
     var filters = {
       search: String(opts.search || '').trim(),
       sponsorship: opts.sponsorship || '',
       posted: opts.posted || '',
+      sort: sort,
     };
     DIM_KEYS.forEach(function (key) {
       filters[key] = (opts[key] || []).filter(function (value) {
@@ -1704,6 +1711,7 @@
       filters.search ||
         filters.sponsorship ||
         filters.posted ||
+        filters.sort ||
         DIM_KEYS.some(function (key) { return filters[key].length; })
     );
   }
@@ -1720,6 +1728,7 @@
     });
     if (filters.sponsorship) params.set('sponsorship', filters.sponsorship);
     if (filters.posted) params.set('posted', filters.posted);
+    if (filters.sort) params.set('sort', filters.sort);
     return params;
   }
 
@@ -2628,6 +2637,7 @@
       directions: [],
       sponsorship: '',
       posted: '',
+      sort: '',
     },
     serverActive: false,
     jobsReady: false,

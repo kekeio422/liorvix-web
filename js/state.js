@@ -127,6 +127,13 @@ export const SORTS = [
   { k: 'pay', t: '薪资从高到低' },
 ];
 
+/* 将前端排序键映射到 /api/jobs 的服务端 sort 参数；默认综合推荐保持空串不传。 */
+export function serverSortOf(sort) {
+  if (sort === 'new' || sort === 'fresh') return 'posted';
+  if (sort === 'pay') return 'salary';
+  return '';
+}
+
 export const JD_RECOMMEND_LABELS = {
   apply_now: '现在就能投',
   improve_then_apply: '先补一项再投',

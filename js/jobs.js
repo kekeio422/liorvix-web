@@ -6,7 +6,7 @@ import {
 import { $, $$, key, esc, IC, ago, toast, syncSearchUI, companyMonogram, companyTone } from './ui.js';
 import { inQueue, isSaved, isOpt, paintBadges } from './queue.js';
 import {
-  jobFiltered, activeFilters, renderAutoBar, renderFilterBar, writeJobsHash,
+  jobFiltered, sortJobsList, activeFilters, renderAutoBar, renderFilterBar, writeJobsHash,
 } from './filters.js';
 
 let skeletonTimer = 0;
@@ -257,11 +257,8 @@ function diversify(list) {
 }
 
 function orderedJobs(list) {
-  const S = state.S, out = list.slice();
-  if (S.sort === 'new') out.sort((a, b) => a.ago - b.ago);
-  else if (S.sort === 'fresh') out.sort((a, b) => (b.fresh ? 1 : 0) - (a.fresh ? 1 : 0) || a.ago - b.ago);
-  else if (S.sort === 'pay') out.sort((a, b) => (b.pay || -1) - (a.pay || -1));
-  out.sort((a, b) => (state.offJobs.has(key(a)) ? 1 : 0) - (state.offJobs.has(key(b)) ? 1 : 0));
+  const S = state.S;
+  const out = sortJobsList(list.slice(), S.sort);
   if (S.tab === 'saved') return out;
   return S.sort === 'rec' ? diversify(out) : out;
 }

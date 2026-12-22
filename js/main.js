@@ -2,7 +2,7 @@
 import {
   state, hooks, K_ATS, K_MOCK, K_MOCK_DISMISSED, K_SAVED, K_OPT, K_REAL_ATS, K_OFF, K_OFF_IDS, K_RES, K_RES_CUR,
   lsGet, lsSet, setJobs, replaceSet, loadVocab, buildDims, applyBridgeFavorites,
-  applyCredits, applyBridgeResumes, resetList, loadFilters, hasServerFilterSelection,
+  applyCredits, applyBridgeResumes, resetList, loadFilters, hasServerFilterSelection, serverSortOf,
   isGuestSession, guestShuffle, resetUserRuntimeState,
 } from './state.js';
 import { $, go, toast, renderPoints, initTheme, initSidebar, initSet, LAST_VIEW_KEY } from './ui.js';
@@ -199,7 +199,7 @@ function refreshBridgeState(mode) {
   const jobsChanged = lxr.jobs !== lastJobsRef;
   lastJobsRef = lxr.jobs;
   setJobs(Array.isArray(lxr.jobs) ? lxr.jobs : (Array.isArray(window.LRX_JOBS) ? window.LRX_JOBS.slice() : []));
-  if (isGuestSession() && !hasServerFilterSelection() && state.S.tab === 'all' && !activeFilters().length) {
+  if (isGuestSession() && !hasServerFilterSelection() && !serverSortOf(state.S.sort) && state.S.tab === 'all' && !activeFilters().length) {
     setJobs(guestShuffle(state.jobs));
   }
   buildDims();
@@ -243,10 +243,13 @@ function refreshBridgeState(mode) {
     || favChanged
     || resumeAutoTriggered
     || !jobsArrived;
+  const wantServerSort = serverSortOf(state.S.sort);
+  const curServerSort = String((lxr.filters && lxr.filters.sort) || '');
+  const needsServerQuery = hasServerFilterSelection() || wantServerSort !== curServerSort;
   if (!jobsArrived) {
     scheduleSkeleton();
     renderJobs();
-  } else if (jobsMode && lxr.jobsReady && hasServerFilterSelection() && lxr.filterJobs) {
+  } else if (jobsMode && lxr.jobsReady && needsServerQuery && lxr.filterJobs) {
     applyServerFilters();
   } else if (state.serverFilterPending === 0 && shouldPaintJobs) {
     renderJobs();
@@ -335,8 +338,8 @@ function scheduleBridgeRefresh(mode) {
 healNumericQueueKeys();
 
 const hashLink = parseJobsHash();
+loadFilters();
 if (hashLink) applyHashFilters(hashLink);
-else loadFilters();
 syncVisaUI();
 if (state.S.sort === 'match') state.S.sort = 'new';
 

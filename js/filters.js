@@ -1,7 +1,7 @@
 // Job list filtering, chips, URL hash sync, and server query dispatch.
 import {
-  state, hooks, DIMS, DIM_BY_ST,
-  setJobs, dimText, selectedOf,
+  state, hooks, DIMS, DIM_BY_ST, SORTS,
+  setJobs, dimText, selectedOf, serverSortOf,
   buildDims, resetList, normalizeSelection, relaxAutoFilters,
   visibleTotal, payRangeText, expRangeText, isContiguousBands,
 } from './state.js';
@@ -69,6 +69,43 @@ export function matchQuery(j) {
   return hay.toLowerCase().indexOf(q) > -1;
 }
 
+function postedRank(j) {
+  if (!j) return { has: 0, ts: -Infinity, ago: Infinity };
+  if (typeof j.postedTs === 'number' && Number.isFinite(j.postedTs)) {
+    return { has: 2, ts: j.postedTs, ago: j.ago > 0 ? j.ago : Infinity };
+  }
+  if (j.postedAt) {
+    const ts = Date.parse(j.postedAt);
+    if (Number.isFinite(ts)) return { has: 2, ts, ago: j.ago > 0 ? j.ago : Infinity };
+  }
+  if (typeof j.ago === 'number' && Number.isFinite(j.ago) && j.ago > 0) {
+    return { has: 1, ts: -Infinity, ago: j.ago };
+  }
+  return { has: 0, ts: -Infinity, ago: Infinity };
+}
+
+export function compareByNewest(a, b) {
+  const ra = postedRank(a);
+  const rb = postedRank(b);
+  if (ra.has === 2 && rb.has === 2) return rb.ts - ra.ts;
+  if (ra.has === 0 && rb.has === 0) return 0;
+  if (ra.has === 0) return 1;
+  if (rb.has === 0) return -1;
+  return ra.ago - rb.ago;
+}
+
+export function sortJobsList(list, sort) {
+  if (sort === 'new') {
+    list.sort(compareByNewest);
+  } else if (sort === 'fresh') {
+    list.sort((a, b) => ((b.fresh ? 1 : 0) - (a.fresh ? 1 : 0)) || compareByNewest(a, b));
+  } else if (sort === 'pay') {
+    list.sort((a, b) => ((b.pay || -1) - (a.pay || -1)) || compareByNewest(a, b));
+  }
+  list.sort((a, b) => (state.offJobs.has(key(a)) ? 1 : 0) - (state.offJobs.has(key(b)) ? 1 : 0));
+  return list;
+}
+
 export function jobFiltered() {
   const S = state.S;
   let l = baseList().filter(matchQuery).filter(matchJob);
@@ -76,11 +113,7 @@ export function jobFiltered() {
     const k = key(j);
     return !state.offJobs.has(k) || isSaved(k) || isOpt(k) || inQueue('ats', k) || inQueue('mock', k);
   });
-  if (S.sort === 'new') l.sort((a, b) => a.ago - b.ago);
-  if (S.sort === 'fresh') l.sort((a, b) => (b.fresh ? 1 : 0) - (a.fresh ? 1 : 0) || a.ago - b.ago);
-  if (S.sort === 'pay') l.sort((a, b) => (b.pay || -1) - (a.pay || -1));
-  l.sort((a, b) => (state.offJobs.has(key(a)) ? 1 : 0) - (state.offJobs.has(key(b)) ? 1 : 0));
-  return l;
+  return sortJobsList(l, S.sort);
 }
 
 export function activeFilters() {
@@ -231,7 +264,7 @@ export function clearFilters(keepQuery) {
 
 export function serverParams() {
   const S = state.S;
-  const out = { search: S.q.trim(), sponsorship: '', posted: '' };
+  const out = { search: S.q.trim(), sponsorship: '', posted: '', sort: serverSortOf(S.sort) };
   DIMS.forEach((d) => {
     if (!d.server || !d.param) return;
     if (d.st === 'continent' && S.country.length) return;
@@ -253,6 +286,7 @@ export function jobsHash() {
   });
   if (S.payMin) parts.push('payMin=' + S.payMin);
   if (S.payMax) parts.push('payMax=' + S.payMax);
+  if (S.sort && S.sort !== 'rec') parts.push('sort=' + encodeURIComponent(S.sort));
   return '#jobs' + (parts.length ? '?' + parts.join('&') : '');
 }
 
@@ -290,6 +324,8 @@ export function applyHashFilters(input) {
   S.q = (input.q && input.q[0]) || '';
   S.payMin = Math.max(0, Number(input.payMin && input.payMin[0]) || 0);
   S.payMax = Math.max(0, Number(input.payMax && input.payMax[0]) || 0);
+  const hashSort = input.sort && input.sort[0];
+  if (hashSort && SORTS.some((item) => item.k === hashSort)) S.sort = hashSort;
   normalizeSelection();
   S.auto = false;
   const qi = $('#q'); if (qi) qi.value = S.q;

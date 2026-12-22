@@ -447,4 +447,162 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     await settle(page);
     expectCleanConsole(diagnostics);
   });
+
+  test('筛选后切换「最新发布」：请求服务端 sort=posted、严格按发布时间倒序（缺时间沉底）并保持跨页与刷新一致', async ({ page, diagnostics }) => {
+    const requests: Array<{ sort: string; sponsorship: string; search: string; offset: number }> = [];
+
+    const makeTimedJob = (id: number, company: string, title: string, postedAt: string | null) => ({
+      id,
+      title,
+      company,
+      region: 'San Francisco, CA, United States',
+      country_code: 'US',
+      employment_kind: '校招',
+      sponsorship: 'yes',
+      is_active: true,
+      is_closed: false,
+      posted_at: postedAt,
+      first_seen_at: postedAt,
+      card_v2: {
+        id: String(id),
+        title,
+        company: { name: company, industry: 'Tech', listedStatus: 'private' },
+        location: { label: 'San Francisco, CA, United States', workModel: 'remote' },
+        employment: '校招',
+        level: 'entry',
+        sponsorship: { kind: 'explicit' },
+        skills: [{ name: 'TypeScript' }],
+        postedAt,
+        isActive: true,
+      },
+    });
+
+    // 模拟真实线上场景：默认按入库顺序（relevance）返回一批较旧岗位 + 一条缺发布时间岗位；
+    // 只有带 sort=posted 时，服务端才返回按 posted_at DESC NULLS LAST 排好序的最新岗位。
+    const baseMs = Date.parse('2026-12-22T08:00:00Z');
+    const defaultSlice = [
+      makeTimedJob(5001, 'OldBatch Alpha', 'Stale Role 4 Months Ago', '2026-08-20T10:00:00Z'),
+      makeTimedJob(5002, 'OldBatch Beta', 'Missing Date Role', null),
+      makeTimedJob(5003, 'OldBatch Gamma', 'Stale Role 2 Weeks Ago', '2026-12-08T10:00:00Z'),
+    ];
+    const newestAll = [
+      ...Array.from({ length: 45 }, (_, idx) =>
+        makeTimedJob(
+          6000 + idx,
+          `FreshCo ${idx + 1}`,
+          `Fresh Role #${idx + 1}`,
+          new Date(baseMs - (idx + 1) * 15 * 60_000).toISOString(),
+        ),
+      ),
+      makeTimedJob(6999, 'UnknownTime Co', 'Missing Date Should Be Last', null),
+    ];
+
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'liorvix.auth.session.v1',
+        JSON.stringify({
+          access_token: 'sort-tok-1',
+          refresh_token: 'sort-ref-1',
+          expires_at: Math.floor(Date.now() / 1000) + 3600,
+          user: { id: 'u-sort', email: 'sort@example.com' },
+        }),
+      );
+    });
+    await page.route('**/api/auth/me', (route) =>
+      route.fulfill({
+        json: {
+          authenticated: true,
+          user: { id: 'u-sort', email: 'sort@example.com', displayName: 'Sort User', avatarUrl: null },
+          hasResume: false,
+          onboardingCompleted: true,
+        },
+      }),
+    );
+    await page.route('**/api/jobs?*', async (route) => {
+      const u = new URL(route.request().url());
+      const sort = u.searchParams.get('sort') || '';
+      const sponsorship = u.searchParams.get('sponsorship') || '';
+      const search = u.searchParams.get('search') || '';
+      const offset = Number(u.searchParams.get('offset') || 0);
+      const limit = Number(u.searchParams.get('limit') || 40);
+      requests.push({ sort, sponsorship, search, offset });
+
+      const pool = sort === 'posted' ? newestAll : defaultSlice;
+      const slice = pool.slice(offset, offset + limit);
+      await route.fulfill({
+        json: {
+          jobs: slice,
+          pagination: {
+            offset,
+            limit,
+            returned: slice.length,
+            total: pool.length,
+            total_is_estimate: false,
+            total_is_unknown: false,
+            has_more: offset + slice.length < pool.length,
+          },
+        },
+      });
+    });
+
+    await openJobs(page);
+
+    // 1. 先加筛选条件（签证友好 -> sponsorship=supported）
+    requests.length = 0;
+    await page.locator('#visaFriendly').click();
+    await expect(page.locator('#rows .job').first()).toContainText('Stale Role');
+    expect(requests.some((r) => r.sponsorship === 'supported' && r.sort === '')).toBe(true);
+
+    // 2. 筛选后点击排序 -> 「最新发布」：必须带 sponsorship=supported & sort=posted 请求服务端
+    requests.length = 0;
+    await page.locator('#sortBtn').click();
+    await page.locator('#sortPop [data-sort="new"]').click();
+    await expect(page.locator('#sortLabel')).toHaveText('最新发布');
+    await expect(page.locator('#rows .job').first()).toContainText('Fresh Role #1');
+    expect(requests.some((r) => r.sponsorship === 'supported' && r.sort === 'posted' && r.offset === 0)).toBe(true);
+
+    // 验证第 1 页严格按发布时间倒序（#1 -> #2 -> #3 ...）
+    const page1Ids = await page.locator('#rows .job').evaluateAll((els) =>
+      els.map((el) => Number(el.getAttribute('data-open') || 0)),
+    );
+    expect(page1Ids.slice(0, 5)).toEqual([6000, 6001, 6002, 6003, 6004]);
+
+    // 3. 跳到第 3 页（触发服务端 fetchPage）：必须携带 sort=posted，且缺时间岗位排在最后而非第一
+    requests.length = 0;
+    await page.locator('#pager [data-pg="3"]').click();
+    await expect(page.locator('#pager .pg.on')).toHaveText('3');
+    await expect(page.locator('#rows .job').first()).toContainText('Fresh Role #41');
+    await expect(page.locator('#rows .job').last()).toContainText('Missing Date Should Be Last');
+    expect(requests.some((r) => r.sponsorship === 'supported' && r.sort === 'posted' && r.offset === 40)).toBe(true);
+
+    // 4. 在「最新发布」状态下再叠加搜索筛选：请求继续保留 sort=posted
+    requests.length = 0;
+    await page.locator('#q').fill('Fresh');
+    await page.locator('#q').press('Enter');
+    await expect(page.locator('#rows .job').first()).toContainText('Fresh Role #1');
+    expect(requests.some((r) => r.search === 'Fresh' && r.sponsorship === 'supported' && r.sort === 'posted')).toBe(true);
+
+    // 5. 切回「综合推荐」：必须重新请求服务端并去掉 sort=posted
+    requests.length = 0;
+    await page.locator('#sortBtn').click();
+    await page.locator('#sortPop [data-sort="rec"]').click();
+    await expect(page.locator('#sortLabel')).toHaveText('综合推荐');
+    await expect(page.locator('#rows .job').first()).toContainText('OldBatch');
+    expect(requests.some((r) => r.sort === '')).toBe(true);
+
+    // 6. 再次切回「最新发布」并刷新页面：重载后自动按 sort=posted 拉取最新岗位
+    await page.locator('#sortBtn').click();
+    await page.locator('#sortPop [data-sort="new"]').click();
+    await expect(page.locator('#rows .job').first()).toContainText('Fresh Role #1');
+
+    requests.length = 0;
+    await page.reload();
+    await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+    await expect(page.locator('#sortLabel')).toHaveText('最新发布');
+    await expect(page.locator('#rows .job').first()).toContainText('Fresh Role #1');
+    expect(requests.some((r) => r.sort === 'posted')).toBe(true);
+
+    await settle(page);
+    expectCleanConsole(diagnostics);
+  });
 });

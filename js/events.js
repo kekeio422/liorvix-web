@@ -1,6 +1,7 @@
 // Global click, input, keyboard, scroll, and modal event bindings for the workspace.
 import {
-  state, K_SET, K_REAL_ATS, K_RES_CUR, PER, PPL, lsGet, lsSet, resById, isGuestSession,
+  state, K_SET, K_REAL_ATS, K_RES_CUR, PER, PPL, SORTS, lsGet, lsSet, resById, isGuestSession,
+  saveFilters, serverSortOf,
 } from './state.js';
 import { $, $$, go, toast, renderPoints, syncSearchUI } from './ui.js';
 import { requireAuth, openAuthModal, closeAuthModal } from './auth-modal.js';
@@ -48,6 +49,8 @@ import { handleRecClick, closeRecommendations } from './jobs-recommend.js';
 function closeFloating() {
   const sp = $('#sortPop');
   if (sp && sp.classList.contains('on')) sp.classList.remove('on');
+  const sb = $('#sortBtn');
+  if (sb) sb.setAttribute('aria-expanded', 'false');
 }
 
 function handleMainClick(e) {
@@ -405,7 +408,10 @@ function handleMainClick(e) {
     closeRecommendations(true);
     const wasSaved = S.tab === 'saved';
     if (S.tab !== 'all') { S.tab = 'all'; S.page = 1; }
-    if (wasSaved && window.LXR && window.LXR.filterJobs && S.q.trim() !== String(window.LXR.query || '').trim()) {
+    const curServerSort = String((window.LXR && window.LXR.filters && window.LXR.filters.sort) || '');
+    const needSync = S.q.trim() !== String((window.LXR && window.LXR.query) || '').trim()
+      || serverSortOf(S.sort) !== curServerSort;
+    if (wasSaved && window.LXR && window.LXR.filterJobs && needSync) {
       applyServerFilters();
     } else {
       renderJobs();
@@ -430,7 +436,10 @@ function handleMainClick(e) {
         window.LXR.favorites();
       }
     }
-    if (nextTab === 'all' && window.LXR && window.LXR.filterJobs && S.q.trim() !== String(window.LXR.query || '').trim()) {
+    const curServerSort = String((window.LXR && window.LXR.filters && window.LXR.filters.sort) || '');
+    const needSync = S.q.trim() !== String((window.LXR && window.LXR.query) || '').trim()
+      || serverSortOf(S.sort) !== curServerSort;
+    if (nextTab === 'all' && window.LXR && window.LXR.filterJobs && needSync) {
       applyServerFilters();
     } else {
       renderJobs();
@@ -608,9 +617,28 @@ function handleMainClick(e) {
   }
 
   const sortB = e.target.closest('#sortPop button[data-sort]');
-  if (sortB) { S.sort = sortB.dataset.sort; S.page = 1; S.foldOpen = {}; $('#sortPop').classList.remove('on'); renderJobs(); return; }
+  if (sortB) {
+    S.sort = sortB.dataset.sort || 'rec';
+    S.page = 1;
+    S.foldOpen = {};
+    closeFloating();
+    const sortLabel = $('#sortLabel');
+    if (sortLabel) sortLabel.textContent = (SORTS.filter((s) => s.k === S.sort)[0] || { t: '综合推荐' }).t;
+    $$('#sortPop button').forEach((b) => { b.classList.toggle('on', b.dataset.sort === S.sort); });
+    saveFilters();
+    const curServerSort = String((window.LXR && window.LXR.filters && window.LXR.filters.sort) || '');
+    const wantServerSort = serverSortOf(S.sort);
+    const needServerFetch = S.tab === 'all' && window.LXR && window.LXR.filterJobs && (
+      wantServerSort !== curServerSort
+      || state.serverFilterPending > 0
+      || (Number(window.LXR.jobsOffset) || 0) > 0
+    );
+    if (needServerFetch) applyServerFilters();
+    else renderJobs();
+    return;
+  }
 
-  if (!e.target.closest('#sortPop') && !e.target.closest('#sortBtn')) $('#sortPop').classList.remove('on');
+  if (!e.target.closest('#sortPop') && !e.target.closest('#sortBtn')) closeFloating();
 }
 
 function activateResumeItem(it) {
@@ -763,14 +791,9 @@ export function initEvents() {
     askBtn.addEventListener('pointercancel', () => releaseAskButton());
   }
 
-  window.addEventListener('scroll', (e) => {
-    const t = e.target;
-    if (t && t.nodeType === 1 && t.closest && t.closest('#sortPop')) return;
-    closeFloating();
-  }, { passive: true, capture: true });
+  // #sortPop 采用 position:absolute 锚定在 .sortwrap 内随页面自然跟随，不在页面滚动时误关，
+  // 避免分页平滑滚动或触控板惯性滚动把刚点开的排序菜单瞬间收起。
   window.addEventListener('resize', closeFloating);
-  const frowEl = $('#frow');
-  if (frowEl) frowEl.addEventListener('scroll', closeFloating, { passive: true });
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
@@ -786,7 +809,7 @@ export function initEvents() {
       closeGuard();
       closeSimilarJobs();
       closeMockPickModal();
-      $('#sortPop').classList.remove('on');
+      closeFloating();
       if ($('#clrMask').classList.contains('on')) closeClear();
     }
     if (e.key === '/' && !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) {
