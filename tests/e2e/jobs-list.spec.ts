@@ -339,4 +339,112 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     await settle(page);
     expectCleanConsole(diagnostics);
   });
+
+  test('大页码跳转：直接按目标 offset 单次请求，不卡死、不循环拉取，可瞬间切回第 1 页', async ({ page, diagnostics }) => {
+    const HUGE_TOTAL = 200_000;
+    const LAST_PAGE = HUGE_TOTAL / FIRST_SCREEN; // 10000
+    const seenOffsets: number[] = [];
+
+    const makeFakePageJobs = (offset: number, count: number) =>
+      Array.from({ length: count }, (_, idx) => {
+        const n = offset + idx + 1;
+        return {
+          id: 500_000 + n,
+          title: `Deep Page Role #${n}`,
+          company: `DeepCo ${((n - 1) % 15) + 1}`,
+          region: 'San Francisco, CA, United States',
+          country_code: 'US',
+          continent: 'north_america',
+          direction: 'SDE',
+          job_type: '校招',
+          employment_kind: '校招',
+          posted_at: '2026-12-18T08:00:00Z',
+          card_v2: {
+            id: String(500_000 + n),
+            title: `Deep Page Role #${n}`,
+            company: { name: `DeepCo ${((n - 1) % 15) + 1}`, industry: ['Software'] },
+            location: { label: 'US - San Francisco, CA', workModel: 'hybrid' },
+            employment: '校招',
+            level: 'entry',
+            sponsorship: { kind: 'explicit' },
+            skills: [{ name: 'TypeScript' }],
+            postedAt: '2026-12-18T08:00:00Z',
+            isActive: true,
+          },
+        };
+      });
+
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'liorvix.auth.session.v1',
+        JSON.stringify({
+          access_token: 'deep-page-tok',
+          refresh_token: 'deep-page-ref',
+          expires_at: Math.floor(Date.now() / 1000) + 3600,
+          user: { id: 'u-deep', email: 'deep@example.com' },
+        }),
+      );
+    });
+    await page.route('**/api/auth/me', (route) =>
+      route.fulfill({
+        json: {
+          authenticated: true,
+          user: { id: 'u-deep', email: 'deep@example.com', displayName: 'Deep User', avatarUrl: null },
+          hasResume: false,
+          onboardingCompleted: true,
+        },
+      }),
+    );
+    await page.route('**/api/jobs?*', async (route) => {
+      const u = new URL(route.request().url());
+      const offset = Number(u.searchParams.get('offset') || 0);
+      const limit = Number(u.searchParams.get('limit') || 40);
+      seenOffsets.push(offset);
+      const remaining = Math.max(0, HUGE_TOTAL - offset);
+      const count = Math.min(limit, remaining);
+      await route.fulfill({
+        json: {
+          jobs: makeFakePageJobs(offset, count),
+          pagination: {
+            offset,
+            limit,
+            returned: count,
+            total: HUGE_TOTAL,
+            total_is_estimate: false,
+            total_is_unknown: false,
+            has_more: offset + count < HUGE_TOTAL,
+          },
+        },
+      });
+    });
+
+    await openJobs(page);
+    await expect(page.locator('#pager [data-pg="10000"]')).toBeVisible();
+    seenOffsets.length = 0;
+
+    // 1. 直接点击末页按钮 10000：只能发 1 次 offset=199980 请求，立刻渲染末页卡片
+    await page.locator('#pager [data-pg="10000"]').click();
+    await expect(page.locator('#pager .pg.on')).toHaveText(String(LAST_PAGE));
+    await expect(page.locator('#rows .job').first()).toContainText('Deep Page Role #199981');
+    await expect(page.locator('#cShown')).toContainText('200,000 / 共 200,000 条');
+    expect(seenOffsets, '点击第 10000 页应只发 1 次定向请求').toEqual([199_980]);
+
+    // 2. 通过输入框回车跳到第 500 页：同样单次 offset=9980 请求
+    seenOffsets.length = 0;
+    await page.locator('#pgJump').fill('500');
+    await page.locator('#pgJump').press('Enter');
+    await expect(page.locator('#pager .pg.on')).toHaveText('500');
+    await expect(page.locator('#rows .job').first()).toContainText('Deep Page Role #9981');
+    expect(seenOffsets, '输入 500 回车应只发 1 次定向请求').toEqual([9_980]);
+
+    // 3. 点回第 1 页：命中前端缓存，0 次额外请求，立即回到第 1 页
+    seenOffsets.length = 0;
+    await page.locator('#pager [data-pg="1"]').click();
+    await expect(page.locator('#pager .pg.on')).toHaveText('1');
+    await expect(page.locator('#rows .job').first()).toContainText('Deep Page Role #1');
+    expect(seenOffsets, '回到第 1 页应命中缓存，不发新请求').toEqual([]);
+
+    await settle(page);
+    expectCleanConsole(diagnostics);
+  });
 });

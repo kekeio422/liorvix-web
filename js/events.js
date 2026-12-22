@@ -24,7 +24,7 @@ import {
 } from './detail.js';
 import {
   getAtsOpt, startOpt, saveRealOpt, toggleChange, setChangeAcceptance, setModuleAcceptance,
-  setCompareTab, setCompareScope, setCompareSection, openRunner, openHistoryOpt, cancelRealOpt, runAtsScore, exportCurrentAts,
+  setCompareTab, setCompareScope, setCompareSection, openRunner, closeRunner, openHistoryOpt, cancelRealOpt, runAtsScore, exportCurrentAts,
 } from './ats.js';
 import { closeDirty, keepOrigOpt, requestExit, discardOpt } from './ats-exit.js';
 import { handleAtsWorkspaceClick, getAtsHistoryState, loadMoreAtsHistory } from './ats-workspace.js';
@@ -131,8 +131,15 @@ function handleMainClick(e) {
   if (e.target.closest('[data-ats-score]')) { runAtsScore(); return; }
   const atsToMock = e.target.closest('[data-ats-to-mock]');
   if (atsToMock) {
-    const mk = String(atsToMock.dataset.atsToMock || '');
-    if (getAtsOpt()) closeRunner('ats');
+    const mk = String(atsToMock.dataset.atsToMock || '').trim();
+    const curOpt = getAtsOpt();
+    if (mk && curOpt && curOpt.j && Number(curOpt.j.id) > 0) {
+      if (!state.matchCards[mk]) state.matchCards[mk] = Object.assign({}, curOpt.j, { id: String(curOpt.j.id) });
+      if (window.LXR && window.LXR.idByKey && !window.LXR.idByKey.get(mk)) {
+        window.LXR.idByKey.set(mk, String(curOpt.j.id));
+      }
+    }
+    if (curOpt) closeRunner('ats');
     if (mk) startMockJob(mk, { skipGuard: true });
     else go('mock');
     return;
@@ -531,6 +538,12 @@ function handleMainClick(e) {
     return;
   }
 
+  if (e.target.closest('[data-pts-rules-jump]')) {
+    const card = $('#ptsRulesCard');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+
   const ppg = e.target.closest('#ptsPager [data-ppg]');
   if (ppg && !ppg.disabled) {
     const tp = Math.max(1, Math.ceil(state.plog.length / PPL));
@@ -783,6 +796,15 @@ export function initEvents() {
         e.preventDefault();
         setTimeout(() => { target.focus(); }, 30);
       }
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    if (e.target && e.target.id === 'pgJump') {
+      e.preventDefault();
+      const goBtn = $('#pgGo');
+      if (goBtn) goBtn.click();
     }
   });
 

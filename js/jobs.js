@@ -3,7 +3,7 @@ import {
   state, hooks, PER, SORTS,
   countryLabel, dimText, DIM_BY_ST, filterSig, saveFilters, jobIdOf, setJobs, isGuestSession,
 } from './state.js';
-import { $, $$, key, esc, IC, ago, syncSearchUI, companyMonogram, companyTone } from './ui.js';
+import { $, $$, key, esc, IC, ago, toast, syncSearchUI, companyMonogram, companyTone } from './ui.js';
 import { inQueue, isSaved, isOpt, paintBadges } from './queue.js';
 import {
   jobFiltered, activeFilters, renderAutoBar, renderFilterBar, writeJobsHash,
@@ -270,13 +270,19 @@ function totalInfo(deduped) {
   const lxr = window.LXR, S = state.S;
   const localOnly = S.skills.length || S.payMin || S.payMax;
   const hasMore = !!(lxr && lxr.pagination && lxr.pagination.has_more);
+  const windowOffset = !localOnly && S.tab === 'all' && lxr && Number.isFinite(lxr.jobsOffset)
+    ? Math.max(0, lxr.jobsOffset)
+    : 0;
   const guestPreviewCapped = isGuestSession() && !localOnly && S.tab === 'all'
     && lxr && ((Number(lxr.total) || 0) > state.jobs.length || lxr.totalUnknown);
   if (guestPreviewCapped) {
     return { n: Math.max(deduped.length, Number(lxr.total) || 0), unknown: Boolean(lxr.totalUnknown) };
   }
   if (lxr && lxr.totalUnknown && hasMore && !localOnly && S.tab === 'all') {
-    return { n: Math.max(deduped.length, Number(lxr.total) || 0), unknown: true };
+    return { n: Math.max(windowOffset + deduped.length, Number(lxr.total) || 0), unknown: true };
+  }
+  if (windowOffset > 0 && !localOnly && S.tab === 'all') {
+    return { n: Math.max(windowOffset + deduped.length, Number(lxr && lxr.total) || 0), unknown: false };
   }
   const loadedAll = !lxr || !lxr.total || (state.jobs.length >= lxr.total) || !hasMore;
   if (loadedAll || localOnly || S.tab !== 'all') return { n: deduped.length, unknown: false };
@@ -383,7 +389,7 @@ function jobsSkeletonHTML() {
     + '</div>';
 }
 
-function renderJobsSkeleton() {
+function renderJobsSkeleton(keepPager) {
   const rows = $('#rows');
   if (!rows) return;
   lastRowsHTML = '';
@@ -391,17 +397,59 @@ function renderJobsSkeleton() {
   rows.setAttribute('aria-busy', 'true');
   const jerr = $('#jerror'); if (jerr) jerr.hidden = true;
   const jempty = $('#jempty'); if (jempty) jempty.hidden = true;
-  const pager = $('#pager'); if (pager) pager.hidden = true;
+  if (!keepPager) {
+    const pager = $('#pager'); if (pager) pager.hidden = true;
+  }
 }
 
-let pageFetching = false;
+let pageFetchSeq = 0;
+let pageFetchingTarget = 0;
+let lastRenderedPage = 1;
 
-function fetchPageFor(page) {
-  pageFetching = true;
-  renderJobsSkeleton();
+export function cancelPageFetch() {
+  pageFetchSeq += 1;
+  pageFetchingTarget = 0;
+}
+
+function fetchPageFor(page, prevPage, opts) {
+  const seq = ++pageFetchSeq;
+  const retriedClamp = Boolean(opts && opts.retriedClamp);
+  pageFetchingTarget = page;
+  renderJobsSkeleton(true);
+
+  if (window.LXR && typeof window.LXR.fetchPage === 'function') {
+    window.LXR.fetchPage(page, PER).then((res) => {
+      if (seq !== pageFetchSeq) return;
+      pageFetchingTarget = 0;
+      const incoming = Array.isArray(window.LXR.jobs) ? window.LXR.jobs.slice() : [];
+      if (!incoming.length && page > 1 && res && res.total > 0) {
+        const lastValidPage = Math.max(1, Math.ceil(res.total / PER));
+        if (!retriedClamp && lastValidPage < page) {
+          state.S.page = lastValidPage;
+          toast('当前共 ' + lastValidPage.toLocaleString() + ' 页，已自动跳转到最后一页');
+          fetchPageFor(lastValidPage, prevPage, { retriedClamp: true });
+          return;
+        }
+      }
+      setJobs(incoming);
+      renderJobs();
+    }).catch((err) => {
+      if (seq !== pageFetchSeq) return;
+      pageFetchingTarget = 0;
+      if (err && err.name === 'AbortError') return;
+      if (Number.isFinite(prevPage) && prevPage >= 1 && prevPage !== state.S.page) {
+        state.S.page = prevPage;
+      }
+      toast('该页加载失败，请稍后重试');
+      renderJobs();
+    });
+    return page;
+  }
+
   window.LXR.loadMore().then((res) => {
+    if (seq !== pageFetchSeq) return;
+    pageFetchingTarget = 0;
     setJobs(Array.isArray(window.LXR.jobs) ? window.LXR.jobs.slice() : state.jobs);
-    pageFetching = false;
     if (!res || !res.added) {
       const S = state.S;
       const maxPage = Math.max(1, Math.ceil(dedupe(jobFiltered()).length / PER));
@@ -409,7 +457,11 @@ function fetchPageFor(page) {
     }
     renderJobs();
   }).catch(() => {
-    pageFetching = false;
+    if (seq !== pageFetchSeq) return;
+    pageFetchingTarget = 0;
+    if (Number.isFinite(prevPage) && prevPage >= 1 && prevPage !== state.S.page) {
+      state.S.page = prevPage;
+    }
     toast('加载失败，请重试');
     renderJobs();
   });
@@ -460,7 +512,8 @@ export function renderJobs() {
   const totalMeta = totalInfo(deduped);
   const total = totalMeta.n;
   const totalLabel = totalMeta.unknown ? total.toLocaleString() + '+' : total.toLocaleString();
-  const totalPages = Math.max(1, Math.ceil(total / PER));
+  const hasMore = Boolean(window.LXR && window.LXR.pagination && window.LXR.pagination.has_more);
+  const totalPages = Math.max(1, Math.ceil(total / PER), (totalMeta.unknown && hasMore) ? S.page + 1 : 1);
   if (S.page > totalPages) S.page = totalPages;
   if (S.page < 1) S.page = 1;
   const localOnly = Boolean(S.skills.length || S.payMin || S.payMax);
@@ -468,25 +521,41 @@ export function renderJobs() {
     const guestPages = Math.max(1, Math.ceil(GUEST_PREVIEW_CAP / PER));
     if (S.page > guestPages) S.page = guestPages;
   }
+  const serverPaged = !localOnly && S.tab === 'all' && !isGuestSession()
+    && window.LXR && typeof window.LXR.fetchPage === 'function';
+  const windowOffset = serverPaged && Number.isFinite(window.LXR.jobsOffset)
+    ? Math.max(0, window.LXR.jobsOffset)
+    : 0;
   const canFetch = !localOnly && S.tab === 'all' && !isGuestSession()
-    && window.LXR && typeof window.LXR.loadMore === 'function'
-    && window.LXR.pagination && window.LXR.pagination.has_more;
+    && window.LXR && (typeof window.LXR.fetchPage === 'function' || typeof window.LXR.loadMore === 'function');
+  let pageStart = (S.page - 1) * PER;
   let pageEnd = Math.min(S.page * PER, total);
-  if (ordered.length < pageEnd && canFetch) {
-    if (!pageFetching) fetchPageFor(S.page);
+  const relStart = pageStart - windowOffset;
+  const relEnd = pageEnd - windowOffset;
+  const needFetch = total > 0 && canFetch && (serverPaged
+    ? (relStart < 0 || (relStart > 0 && (relStart >= ordered.length || (ordered.length < relEnd && hasMore))))
+    : (ordered.length < pageEnd && hasMore));
+  if (needFetch) {
+    if (pageFetchingTarget !== S.page) fetchPageFor(S.page, lastRenderedPage);
+    renderPager(total, totalPages, totalMeta.unknown, windowOffset + ordered.length, pageEnd);
     return;
   }
-  if (ordered.length < pageEnd && !canFetch) {
+  if (!serverPaged && ordered.length < pageEnd && !hasMore) {
     const maxPage = Math.max(1, Math.ceil(ordered.length / PER));
     if (S.page > maxPage) S.page = maxPage;
+    pageStart = (S.page - 1) * PER;
     pageEnd = Math.min(S.page * PER, total);
   }
-  const shown = Math.max(0, Math.min(pageEnd, ordered.length));
+  const sliceStart = serverPaged ? Math.max(0, relStart) : pageStart;
+  const sliceEnd = serverPaged
+    ? Math.min(ordered.length, Math.max(sliceStart, relEnd))
+    : Math.max(0, Math.min(pageEnd, ordered.length));
+  const shown = serverPaged ? Math.min(pageStart + Math.max(0, sliceEnd - sliceStart), total) : sliceEnd;
   S.shown = S.page * PER;
+  lastRenderedPage = S.page;
   syncSearchUI();
-  const pageStart = (S.page - 1) * PER;
-  const pageList = ordered.slice(pageStart, shown);
-  const nextHTML = ordered.length ? batchRows(pageList, pageList.length) : '';
+  const pageList = ordered.slice(sliceStart, sliceEnd);
+  const nextHTML = pageList.length ? batchRows(pageList, pageList.length) : '';
   const hasSkeleton = Boolean(rowsEl && rowsEl.querySelector('#jobsSkeleton'));
   if (rowsEl && (hasSkeleton || nextHTML !== lastRowsHTML)) {
     rowsEl.innerHTML = nextHTML;
@@ -521,7 +590,9 @@ export function renderJobs() {
     else { eb.hidden = true; }
   }
   $('#cTot').textContent = totalLabel;
-  const shownCount = Math.min(S.page * PER, ordered.length);
+  const shownCount = serverPaged
+    ? Math.min(pageStart + pageList.length, total)
+    : Math.min(S.page * PER, ordered.length);
   const cShown = $('#cShown');
   if (cShown) cShown.textContent = '已展示 ' + shownCount.toLocaleString() + ' / 共 ' + totalLabel + ' 条';
   // 州/省级筛选（region 文本匹配）服务端给不出精确总数：标明这是「已加载去重条数」，
@@ -543,7 +614,7 @@ export function renderJobs() {
   renderFilterBar(total);
   renderAutoBar();
   saveFilters();
-  renderPager(total, totalPages, totalMeta.unknown, ordered.length, shown);
+  renderPager(total, totalPages, totalMeta.unknown, windowOffset + ordered.length, shown);
   $('#sortLabel').textContent = (SORTS.filter((s) => s.k === S.sort)[0] || { t: '综合推荐' }).t;
   renderTodayCount();
   $$('#sortPop button').forEach((b) => { b.classList.toggle('on', b.dataset.sort === S.sort); });

@@ -750,7 +750,11 @@
   }
 
   function refreshIndex() {
+    var prev = window.LXR.idByKey instanceof Map ? window.LXR.idByKey : new Map();
     var idByKey = new Map();
+    if (prev.size <= 2000) {
+      prev.forEach(function (id, k) { idByKey.set(k, id); });
+    }
     (window.LXR.favoriteJobs || []).forEach(function (job) {
       if (job && job.id) idByKey.set(job.c + '|' + job.title, job.id);
     });
@@ -1787,6 +1791,7 @@
     if (!cached) return false;
     window.LXR_JOBS = cached.jobs;
     window.LXR.jobs = cached.jobs;
+    window.LXR.jobsOffset = 0;
     window.LXR.total = cached.total;
     window.LXR.pagination = cached.pagination || null;
     window.LXR.raw = { jobs: cached.logos || [] };
@@ -1812,6 +1817,7 @@
     if (!jobs.length && !filtered) throw new Error('接口未返回岗位');
     window.LRX_JOBS = jobs;
     window.LXR.jobs = jobs;
+    window.LXR.jobsOffset = 0;
     window.LXR.raw = data;
     window.LXR.pagination = data.pagination || null;
     window.LXR.total = data.pagination ? data.pagination.total : jobs.length;
@@ -1871,6 +1877,75 @@
       });
   }
 
+  /* 直接跳页：单次按 offset=(page-1)*per 请求服务端窗口，不再从第 1 页起逐批 loadMore。 */
+  function applyPageJobsResult(data, filters, offset) {
+    var jobs = (data.jobs || []).map(mapJob).filter(Boolean);
+    var p = data.pagination || null;
+    var serverTotal = p && typeof p.total === 'number' ? p.total : null;
+    var nextTotal = serverTotal !== null && (serverTotal > 0 || offset === 0 || jobs.length > 0)
+      ? serverTotal
+      : (window.LXR.total || jobs.length);
+    window.LRX_JOBS = jobs;
+    window.LXR.jobs = jobs;
+    window.LXR.jobsOffset = offset;
+    window.LXR.raw = data;
+    window.LXR.pagination = p ? Object.assign({}, p, { offset: offset, total: nextTotal }) : {
+      offset: offset,
+      limit: PAGE_SIZE,
+      returned: jobs.length,
+      total: nextTotal,
+      has_more: false,
+    };
+    window.LXR.total = nextTotal;
+    window.LXR.totalUnknown = Boolean(p && p.total_is_unknown);
+    window.LXR.query = filters.search;
+    window.LXR.filters = filters;
+    refreshIndex();
+    return {
+      jobs: jobs,
+      offset: offset,
+      returned: jobs.length,
+      total: window.LXR.total,
+      hasMore: Boolean(window.LXR.pagination && window.LXR.pagination.has_more),
+    };
+  }
+
+  function fetchPage(page, per) {
+    var safePage = Math.max(1, Math.floor(Number(page) || 1));
+    var pageSize = Math.max(1, Math.floor(Number(per) || 20));
+    var offset = (safePage - 1) * pageSize;
+    if (activeQueryController && typeof activeQueryController.abort === 'function') {
+      try { activeQueryController.abort(); } catch (e) {}
+    }
+    var filters = currentFilters();
+    var params = jobParams(filters, offset);
+    var cacheKey = params.toString();
+    var hit = queryJobsCache.get(cacheKey);
+    if (hit && Date.now() - hit.at < QUERY_CACHE_TTL) {
+      activeQueryController = null;
+      return Promise.resolve(applyPageJobsResult(hit.data, filters, offset));
+    }
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    activeQueryController = controller;
+    var reqOpts = controller ? { signal: controller.signal } : {};
+    var done = function () {
+      if (activeQueryController === controller) activeQueryController = null;
+    };
+    return api('/api/jobs?' + cacheKey, reqOpts)
+      .then(function (response) {
+        return response.json();
+      })
+      .then(function (data) {
+        done();
+        var result = applyPageJobsResult(data, filters, offset);
+        if (result.jobs.length > 0) setQueryJobsCache(cacheKey, data);
+        return result;
+      }, function (err) {
+        done();
+        throw err;
+      });
+  }
+
   /* 同一个页面只允许一个「加载更多」在飞：首屏后的静默预取和用户点按钮
      可能同一时刻发生，重复请求会白白多等一轮。 */
   var loadMorePending = null;
@@ -1878,12 +1953,13 @@
   function loadMore() {
     if (loadMorePending) return loadMorePending;
     var current = window.LXR.jobs || [];
+    var baseOffset = Number.isFinite(window.LXR.jobsOffset) ? Math.max(0, window.LXR.jobsOffset) : 0;
     var total = window.LXR.total || 0;
-    if (current.length > 0 && !window.LXR.totalUnknown && current.length >= total) {
+    if (current.length > 0 && !window.LXR.totalUnknown && baseOffset + current.length >= total) {
       return Promise.resolve({ added: 0, total: total });
     }
     var activeFilters = currentFilters();
-    var params = jobParams(activeFilters, current.length);
+    var params = jobParams(activeFilters, baseOffset + current.length);
     var pending = api('/api/jobs?' + params.toString())
       .then(function (response) {
         return response.json();
@@ -1898,11 +1974,12 @@
         });
         Array.prototype.push.apply(current, added);
         if (data.pagination) {
+          window.LXR.pagination = data.pagination;
           window.LXR.total = data.pagination.total;
           window.LXR.totalUnknown = Boolean(data.pagination.total_is_unknown);
         }
         if (incoming.length < PAGE_SIZE && !window.LXR.totalUnknown) {
-          window.LXR.total = current.length;
+          window.LXR.total = baseOffset + current.length;
         }
         refreshIndex();
         return { added: added.length, total: window.LXR.total };
@@ -2483,6 +2560,7 @@
     clearJobDetailCache: clearJobDetailCache,
     searchJobs: searchJobs,
     filterJobs: queryJobs,
+    fetchPage: fetchPage,
     loadMore: loadMore,
     refreshJobs: refreshJobs,
     vocab: jobVocab,
@@ -2534,6 +2612,7 @@
     savedKeys: new Set(),
     idByKey: new Map(),
     jobs: null,
+    jobsOffset: 0,
     raw: null,
     pagination: null,
     total: null,

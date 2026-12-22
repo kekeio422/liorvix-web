@@ -299,6 +299,7 @@ export function applyHashFilters(input) {
 
 export function applyServerFilters() {
   if (!window.LXR || !window.LXR.filterJobs) { hooks.renderJobs(); return; }
+  if (hooks.cancelPageFetch) hooks.cancelPageFetch();
   const seq = ++state.searchSeq;
   const rows = $('#rows');
   if (rows) rows.classList.add('is-filtering');
