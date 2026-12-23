@@ -49,6 +49,7 @@ test('编辑筛选弹窗：多选地区排序、双滑块区间、专业职能�
   );
   expect(countryCodes.slice(0, 7)).toEqual(['US', 'CA', 'GB', 'CN', 'HK', 'SG', 'AU']);
   await expect(page.locator('#fBody .fopt b'), '筛选界面所有选项按钮均不展示数字计数').toHaveCount(0);
+  await expect(page.locator('#fBody [data-fdim="country"][data-fv="US"] .fflag svg'), '国家卡片带内联国旗 SVG').toBeVisible();
   await expect(page.locator('#fBody [data-fdim="country"][data-fv="US"]')).toHaveText('United States');
   await expect(page.locator('#fBody [data-fdim="country"][data-fv="CA"]')).toHaveText('Canada');
 
@@ -66,8 +67,10 @@ test('编辑筛选弹窗：多选地区排序、双滑块区间、专业职能�
   await expect(page.locator('#fBody [data-fdim="state"]'), '不存在州/省细分按钮').toHaveCount(0);
   await expect(page.locator('#fchips')).toContainText('Canada');
 
-  // 2) 岗位类型：专业命名校验，且不展示数字计数
+  // 2) 岗位类型：专业命名校验，带图标、无默认绿底且不展示数字计数
   await expect(page.locator('#fBody [data-fdim="func"] b'), '岗位类型按钮不展示数字计数').toHaveCount(0);
+  await expect(page.locator('#fBody .fopt.is-match'), '未选中岗位类型不默认染绿').toHaveCount(0);
+  await expect(page.locator('#fBody [data-fdim="func"][data-fv="engineering"] .fopt-ico svg'), '岗位类型卡片带图标').toBeVisible();
   await expect(page.locator('#fBody [data-fdim="func"][data-fv="engineering"]')).toHaveText('Software & Engineering');
   await expect(page.locator('#fBody [data-fdim="func"][data-fv="trades"]')).toHaveText('Manufacturing & Trades');
   await expect(page.locator('#fBody [data-fdim="func"][data-fv="education"]')).toHaveText('Education & Academia');

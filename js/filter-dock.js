@@ -12,13 +12,53 @@ import {
 } from './filters.js';
 import { fnFromRoles } from './me.js';
 import { t, fmtNum } from './i18n-mod.js';
+import { countryFlagHTML } from './flags.js';
 
 const PRIORITY_COUNTRIES = ['US', 'CA', 'GB', 'CN', 'HK', 'SG', 'AU'];
+const DEFAULT_COUNTRY_LIMIT = 12;
 const FUNC_ORDER = [
   'engineering', 'data', 'product_design', 'finance', 'marketing', 'sales',
   'operations', 'legal', 'hr', 'healthcare', 'education', 'admin', 'trades',
 ];
 const MODE_ORDER = ['hybrid', 'remote', 'onsite'];
+
+const CHECK_SVG = '<svg class="fopt-chk" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 5"/></svg>';
+const SEARCH_SVG = '<svg class="fsec-search-ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="5.8"/><path d="m16.5 16.5-3.4-3.4"/></svg>';
+
+const FUNC_ICONS = {
+  engineering: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+  data: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>',
+  product_design: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+  finance: '<line x1="12" y1="2" x2="12" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+  marketing: '<path d="m3 11 18-5v12L3 13v-2Z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+  sales: '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
+  operations: '<path d="m16.5 9.4-9-5.19M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
+  legal: '<path d="M12 3v18"/><path d="M5 7h14"/><path d="m3 13 2-6 2 6a2 2 0 0 1-4 0Z"/><path d="m17 13 2-6 2 6a2 2 0 0 1-4 0Z"/>',
+  hr: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  healthcare: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+  education: '<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
+  admin: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/>',
+  trades: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/>',
+};
+
+const MODE_ICONS = {
+  hybrid: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 20h10M12 16v4"/><path d="M9 9.5h6"/>',
+  remote: '<circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a13.5 13.5 0 0 0 0 18M12 3a13.5 13.5 0 0 1 0 18"/>',
+  onsite: '<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 11h1M14 11h1M9 15h1M14 15h1"/>',
+};
+
+const SPONSOR_ICONS = {
+  '': '<circle cx="12" cy="12" r="8"/><path d="M8.5 12h7"/>',
+  explicit: '<path d="M12 3 4.5 6.5v5.2c0 4.6 3.2 8.7 7.5 9.8 4.3-1.1 7.5-5.2 7.5-9.8V6.5L12 3Z"/><path d="m9 12.2 2 2 4.2-4.4"/>',
+  supported: '<path d="M12 3 4.5 6.5v5.2c0 4.6 3.2 8.7 7.5 9.8 4.3-1.1 7.5-5.2 7.5-9.8V6.5L12 3Z"/><circle cx="12" cy="12" r="2.2"/>',
+};
+
+function iconSVG(paths, cls) {
+  return '<span class="' + cls + '" aria-hidden="true">'
+    + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">'
+    + paths
+    + '</svg></span>';
+}
 function sponsorOptions() {
   return [
     { v: '', label: t('filter.sec.sponsorAny'), title: '' },
@@ -83,6 +123,7 @@ function syncDrawerSelectionInPlace() {
   const S = state.S;
   if (vocabList('country').length && !body.querySelector('[data-fdim="country"]')) return false;
   if (Boolean(body.querySelector('[data-fdclr="location"]')) !== Boolean(S.country.length)) return false;
+  if (Boolean(body.querySelector('[data-fdclr="func"]')) !== Boolean(S.func.length)) return false;
   const btns = body.querySelectorAll('[data-fdim]');
   if (!btns.length) return false;
   for (let i = 0; i < btns.length; i++) {
@@ -110,16 +151,21 @@ function resumeFunctions() {
   try { return fnFromRoles(roles); } catch (e) { return []; }
 }
 
-function optBtn(dim, value, label, on, extraClass, title) {
+function optBtn(dim, value, label, on, extraClass, title, leadHTML, withCheck) {
   return '<button type="button" class="fopt' + (on ? ' on' : '') + (extraClass ? ' ' + extraClass : '') + '"'
     + ' data-fdim="' + dim + '" data-fv="' + esc(String(value)) + '" aria-pressed="' + (on ? 'true' : 'false') + '"'
     + (title ? ' title="' + esc(title) + '"' : '') + '>'
-    + '<span>' + esc(label) + '</span></button>';
+    + (leadHTML || '')
+    + '<span class="fopt-lbl">' + esc(label) + '</span>'
+    + (withCheck ? CHECK_SVG : '')
+    + '</button>';
 }
 
-function secHTML(title, en, inner, hint, wide) {
+function secHTML(title, en, inner, hint, wide, headAction) {
   return '<section class="fsec' + (wide ? ' fsec-wide' : '') + '">'
-    + '<div class="fsec-h"><h4>' + title + '</h4><span>' + en + '</span></div>'
+    + '<div class="fsec-h"><div class="fsec-ht"><h4>' + title + '</h4><span>' + en + '</span></div>'
+    + (headAction || '')
+    + '</div>'
     + inner
     + (hint ? '<p class="fsec-hint">' + hint + '</p>' : '')
     + '</section>';
@@ -158,24 +204,40 @@ function locationSectionHTML() {
       || String(row.v).toLowerCase().indexOf(q) > -1
       || countryLabel(row.v).toLowerCase().indexOf(q) > -1;
   });
-  const top = filtered.slice(0, q ? 40 : 14);
+  let top = filtered.slice(0, q ? 40 : DEFAULT_COUNTRY_LIMIT);
   if (S.country.length) {
-    for (let i = S.country.length - 1; i >= 0; i--) {
+    const pinned = [];
+    for (let i = 0; i < S.country.length; i++) {
       const code = S.country[i];
       if (!top.some((r) => r.v === code)) {
         const picked = sorted.find((r) => r.v === code);
-        if (picked) top.unshift(picked);
+        if (picked) pinned.push(picked);
+      }
+    }
+    if (pinned.length) {
+      top = pinned.concat(top);
+      if (!q && top.length > DEFAULT_COUNTRY_LIMIT && S.country.length <= DEFAULT_COUNTRY_LIMIT) {
+        top = top.slice(0, DEFAULT_COUNTRY_LIMIT);
       }
     }
   }
+  const headAction = S.country.length
+    ? '<button type="button" class="fsec-clr" data-fdclr="location">' + esc(t('filter.sec.clearLocation')) + '</button>'
+    : '';
   const inner = '<div class="fsec-tools">'
+    + '<div class="fsec-searchwrap">'
+    + SEARCH_SVG
     + '<input class="fsec-search" data-fdq="country" value="' + esc(query.country) + '" placeholder="' + esc(t('filter.sec.countryPh')) + '" aria-label="' + esc(t('filter.sec.countryAria')) + '">'
-    + (S.country.length ? '<button type="button" class="fsec-clr" data-fdclr="location">' + esc(t('filter.sec.clearLocation')) + '</button>' : '')
+    + (query.country ? '<button type="button" class="fsec-search-clr" data-fdqclr="country" aria-label="' + esc(t('ui.clear')) + '">×</button>' : '')
     + '</div>'
-    + '<div class="fgrid">'
-    + top.map((row) => optBtn('country', row.v, countryLabel(row.v), S.country.indexOf(row.v) > -1)).join('')
+    + '</div>'
+    + '<div class="fgrid fgrid-country">'
+    + top.map((row) => {
+      const lbl = countryLabel(row.v);
+      return optBtn('country', row.v, lbl, S.country.indexOf(row.v) > -1, 'fopt-country', lbl, countryFlagHTML(row.v), true);
+    }).join('')
     + '</div>';
-  return secHTML(esc(t('filter.sec.location')), 'LOCATION', inner, esc(t('filter.sec.locationHint')), true);
+  return secHTML(esc(t('filter.sec.location')), 'LOCATION', inner, esc(t('filter.sec.locationHint')), true, headAction);
 }
 
 function functionSectionHTML() {
@@ -184,12 +246,16 @@ function functionSectionHTML() {
     const am = matched.indexOf(a) > -1 ? 0 : 1, bm = matched.indexOf(b) > -1 ? 0 : 1;
     return am - bm || FUNC_ORDER.indexOf(a) - FUNC_ORDER.indexOf(b);
   });
-  const grid = '<div class="fgrid">' + order.map((key) => {
-    const isMatched = matched.indexOf(key) > -1;
-    return optBtn('func', key, LABEL.func[key] || key, S.func.indexOf(key) > -1, isMatched ? 'is-match' : '');
+  const headAction = S.func.length
+    ? '<button type="button" class="fsec-clr" data-fdclr="func">' + esc(t('ui.clear')) + '</button>'
+    : '';
+  const grid = '<div class="fgrid fgrid-func">' + order.map((key) => {
+    const lbl = LABEL.func[key] || key;
+    const ico = iconSVG(FUNC_ICONS[key] || FUNC_ICONS.engineering, 'fopt-ico');
+    return optBtn('func', key, lbl, S.func.indexOf(key) > -1, 'fopt-func', lbl, ico, true);
   }).join('') + '</div>';
   const hint = matched.length ? t('filter.sec.funcHintMatched') : t('filter.sec.funcHint');
-  return secHTML(esc(t('filter.sec.func')), 'FUNCTION', grid, esc(hint), true);
+  return secHTML(esc(t('filter.sec.func')), 'FUNCTION', grid, esc(hint), true, headAction);
 }
 
 function bandSectionHTML() {
@@ -204,9 +270,11 @@ function bandSectionHTML() {
 
 function modeSectionHTML() {
   const S = state.S;
-  const grid = '<div class="fgrid">' + MODE_ORDER.map((key) => (
-    optBtn('mode', key, LABEL.mode[key] || key, S.mode.indexOf(key) > -1)
-  )).join('') + '</div>';
+  const grid = '<div class="fgrid fgrid-seg">' + MODE_ORDER.map((key) => {
+    const lbl = LABEL.mode[key] || key;
+    const ico = iconSVG(MODE_ICONS[key] || MODE_ICONS.remote, 'fopt-seg-ico');
+    return optBtn('mode', key, lbl, S.mode.indexOf(key) > -1, 'fopt-seg', lbl, ico, false);
+  }).join('') + '</div>';
   return secHTML(esc(t('filter.sec.mode')), 'WORK MODEL', grid, esc(t('filter.sec.modeHint')), false);
 }
 
@@ -222,9 +290,10 @@ function paySectionHTML() {
 
 function sponsorSectionHTML() {
   const S = state.S, cur = S.sponsor || '';
-  const grid = '<div class="fgrid">' + sponsorOptions().map((o) => (
-    optBtn('sponsor', o.v, o.label, cur === o.v, '', o.title)
-  )).join('') + '</div>';
+  const grid = '<div class="fgrid fgrid-seg">' + sponsorOptions().map((o) => {
+    const ico = iconSVG(SPONSOR_ICONS[o.v] || SPONSOR_ICONS[''], 'fopt-seg-ico');
+    return optBtn('sponsor', o.v, o.label, cur === o.v, 'fopt-seg', o.title || o.label, ico, false);
+  }).join('') + '</div>';
   return secHTML(esc(t('filter.sec.sponsor')), 'SPONSORSHIP', grid, esc(t('filter.sec.sponsorHint')), false);
 }
 
@@ -448,11 +517,26 @@ function onDrawerClick(e) {
     renderFDock();
     return;
   }
+  const qclr = e.target.closest('[data-fdqclr]');
+  if (qclr) {
+    const k = qclr.dataset.fdqclr;
+    query[k] = '';
+    renderDrawerBody();
+    const next = $('#fBody') && $('#fBody').querySelector('[data-fdq="' + k + '"]');
+    if (next) next.focus({ preventScroll: true });
+    return;
+  }
   const clr = e.target.closest('[data-fdclr]');
   if (clr && clr.dataset.fdclr === 'location') {
     state.S.country = [];
     state.S.state = [];
     query = { country: '' };
+    resetPageState();
+    applyNow(false, true);
+    return;
+  }
+  if (clr && clr.dataset.fdclr === 'func') {
+    state.S.func = [];
     resetPageState();
     applyNow(false, true);
     return;

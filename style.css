@@ -5043,21 +5043,134 @@ html[data-theme="dark"] .atse-rewrite .atse-spark.tr{color:#59C98D}
 
 /* 筛选弹窗内部（承接 6 维真实服务端筛选逻辑） */
 .fsec-wide{grid-column:1 / -1}
-.fsec-tools{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.fsec{padding:16px 18px}
+.fsec-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;min-height:24px}
+.fsec-ht{display:flex;align-items:baseline;gap:8px;min-width:0}
+.fsec-tools{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.fsec-searchwrap{position:relative;flex:1 1 auto;min-width:0;display:flex;align-items:center}
+.fsec-search-ic{
+  position:absolute;left:11px;width:15px;height:15px;color:var(--muted-2);pointer-events:none;
+}
 .fsec-search{
-  flex:1 1 auto;min-width:0;height:34px;padding:0 11px;border-radius:8px;
-  border:1px solid var(--field-line);background:var(--sur);color:var(--ink);font-size:12px;
+  width:100%;height:36px;padding:0 32px 0 34px;border-radius:10px;
+  border:1px solid var(--field-line);background:var(--sur);color:var(--ink);font-size:12.5px;
+  box-shadow:inset 0 1px 2px rgba(0,29,33,.03);
+  transition:border-color .13s var(--ease),box-shadow .13s var(--ease);
 }
-.fsec-search:focus{outline:none;border-color:var(--ink)}
+.fsec-search::placeholder{color:var(--muted-2)}
+.fsec-search:focus{outline:none;border-color:var(--ink);box-shadow:var(--ring-focus)}
+.fsec-search-clr{
+  position:absolute;right:7px;width:22px;height:22px;border-radius:6px;border:0;
+  background:transparent;color:var(--muted-2);font-size:15px;line-height:1;
+  display:grid;place-items:center;cursor:pointer;
+}
+.fsec-search-clr:hover{background:var(--sur-3);color:var(--ink)}
 .fsec-clr{
-  flex:0 0 auto;height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--line);
-  background:var(--sur);color:var(--muted);font-size:11.5px;cursor:pointer;
+  flex:0 0 auto;height:24px;padding:0 9px;border-radius:7px;border:1px solid var(--line);
+  background:var(--sur);color:var(--muted);font-size:11px;font-weight:500;cursor:pointer;
+  transition:color .12s,border-color .12s,background .12s;
 }
-.fsec-clr:hover{color:var(--ink);border-color:var(--line-mid)}
-.fsec-hint{margin:10px 0 0;font-size:11px;line-height:1.5;color:var(--muted-2)}
+.fsec-clr:hover{color:var(--ink);border-color:var(--line-strong);background:var(--sur-h)}
+.fsec-hint{margin:11px 0 0;font-size:11px;line-height:1.5;color:var(--muted-2)}
 .fsec-empty{font-size:12px;color:var(--muted-2);padding:6px 2px}
-.fopt.is-match:not(.on){border-color:var(--lime-deep);background:rgba(228,242,34,.10);color:var(--ink)}
-html[data-theme="dark"] .fopt.is-match:not(.on){border-color:rgba(228,242,34,.45);background:rgba(228,242,34,.12)}
+
+/* 国家 / 岗位类型 / 工作形式与签证卡片网格 */
+.fgrid-country{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.fgrid-func{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fgrid-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+
+.fopt-country,.fopt-func,.fopt-seg{
+  width:100%;border-radius:10px;
+  background:var(--sur);border:1px solid var(--field-line);color:var(--ink);
+  box-shadow:0 1px 2px rgba(0,29,33,.03);
+  transition:background .13s var(--ease),border-color .13s var(--ease),color .13s var(--ease),box-shadow .15s var(--ease),transform .13s var(--ease);
+}
+.fopt-country:hover,.fopt-func:hover,.fopt-seg:hover{
+  border-color:var(--line-strong);background:var(--sur-h);color:var(--ink);
+  box-shadow:0 2px 6px rgba(0,29,33,.06);transform:translateY(-.5px);
+}
+.fopt-country{height:40px;padding:0 10px;justify-content:flex-start;gap:9px;text-align:left}
+.fopt-func{height:42px;padding:0 10px 0 8px;justify-content:flex-start;gap:9px;text-align:left}
+.fopt-seg{
+  height:auto;min-height:58px;padding:9px 6px 8px;
+  flex-direction:column;justify-content:center;align-items:center;gap:5px;text-align:center;
+}
+
+.fopt-lbl{
+  flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:12.5px;font-weight:500;line-height:1.25;
+}
+.fopt.on .fopt-lbl{font-weight:600}
+.fopt-seg .fopt-lbl{flex:0 0 auto;width:100%;font-size:11.5px}
+
+/* 国旗微章（纯内联 SVG，跨 Windows / macOS / 移动端清晰一致） */
+.fflag{
+  position:relative;flex:0 0 auto;width:22px;height:16px;border-radius:3.5px;overflow:hidden;
+  display:inline-flex;align-items:center;justify-content:center;
+  box-shadow:0 1px 2px rgba(0,0,0,.08);
+}
+.fflag svg{display:block;width:100%;height:100%}
+.fflag::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  box-shadow:inset 0 0 0 1px rgba(0,29,33,.13);
+}
+.fopt.on .fflag::after{box-shadow:inset 0 0 0 1px rgba(255,255,255,.24)}
+.fflag-iso{background:var(--sur-3);color:var(--muted)}
+.fflag-iso::before{
+  content:attr(data-cc);font-family:var(--mono);font-size:8.5px;font-weight:600;
+  letter-spacing:.04em;line-height:1;
+}
+.fopt.on .fflag-iso{background:rgba(255,255,255,.14);color:var(--off)}
+
+/* 岗位类型与工作形式图标 */
+.fopt-ico{
+  flex:0 0 auto;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;
+  background:var(--sur-3);color:var(--muted);
+  transition:background .13s var(--ease),color .13s var(--ease);
+}
+.fopt-ico svg{width:14px;height:14px;display:block}
+.fopt-func:hover .fopt-ico{background:var(--sur-gh2);color:var(--ink)}
+
+.fopt-seg-ico{
+  width:18px;height:18px;display:grid;place-items:center;color:var(--muted);
+  transition:color .13s var(--ease);
+}
+.fopt-seg-ico svg{width:15px;height:15px;display:block}
+.fopt-seg:hover .fopt-seg-ico{color:var(--ink)}
+
+/* 右侧选中对勾 */
+.fopt-chk{
+  flex:0 0 auto;width:14px;height:14px;color:var(--lime);
+  opacity:0;transform:scale(.72);
+  transition:opacity .13s var(--ease),transform .16s var(--ease-spring);
+}
+.fopt.on .fopt-chk{opacity:1;transform:scale(1)}
+
+/* 选中态（浅色深墨青 + 霓虹青柠点缀；深色暗青柠发光描边） */
+.fopt-country.on,.fopt-func.on,.fopt-seg.on{
+  background:var(--solid);border-color:var(--solid);color:var(--off);
+  box-shadow:0 3px 10px -3px rgba(0,29,33,.28);transform:none;
+}
+.fopt-func.on .fopt-ico{background:rgba(228,242,34,.16);color:var(--lime)}
+.fopt-seg.on .fopt-seg-ico{color:var(--lime)}
+
+html[data-theme="dark"] .fopt-country.on,
+html[data-theme="dark"] .fopt-func.on,
+html[data-theme="dark"] .fopt-seg.on{
+  background:rgba(228,242,34,.14);border-color:rgba(228,242,34,.58);color:var(--off);
+  box-shadow:0 0 0 1px rgba(228,242,34,.12);
+}
+html[data-theme="dark"] .fopt-func.on .fopt-ico{background:rgba(228,242,34,.20);color:var(--lime)}
+html[data-theme="dark"] .fopt-seg.on .fopt-seg-ico{color:var(--lime)}
+
+@media (max-width:720px){
+  .fgrid-country{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .fgrid-func{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:520px){
+  .fgrid-country{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fgrid-func{grid-template-columns:1fr}
+}
 
 /* L1 弹窗：粘贴外部 JD & 从公司库选岗（左公司目录 · 右岗位列表双栏） */
 .dlg.dlg-wide{width:min(620px,100%)}
