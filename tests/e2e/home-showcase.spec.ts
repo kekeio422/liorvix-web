@@ -29,6 +29,80 @@ test.describe('首页展示页回归（参考稿布局 + 实时岗位 + 展示�
     expectCleanConsole(diagnostics);
   });
 
+  test('单日批量导入尖峰时自动软压缩纵轴，常规日波动清晰且悬停读数保持真实', async ({ page, baseURL, diagnostics }) => {
+    const spikeSeries = [
+      { date: '2026-12-10', label: '12/10', count: 5200, isToday: false },
+      { date: '2026-12-11', label: '12/11', count: 3800, isToday: false },
+      { date: '2026-12-12', label: '12/12', count: 2100, isToday: false },
+      { date: '2026-12-13', label: '12/13', count: 3100, isToday: false },
+      { date: '2026-12-14', label: '12/14', count: 2900, isToday: false },
+      { date: '2026-12-15', label: '12/15', count: 4800, isToday: false },
+      { date: '2026-12-16', label: '12/16', count: 6400, isToday: false },
+      { date: '2026-12-17', label: '12/17', count: 4900, isToday: false },
+      { date: '2026-12-18', label: '12/18', count: 3600, isToday: false },
+      { date: '2026-12-19', label: '12/19', count: 2400, isToday: false },
+      { date: '2026-12-20', label: '12/20', count: 2000, isToday: false },
+      { date: '2026-12-21', label: '12/21', count: 3200, isToday: false },
+      { date: '2026-12-22', label: '12/22', count: 165000, isToday: false },
+      { date: '2026-12-23', label: '12/23', count: 6945, isToday: true },
+    ];
+    const totalAdded = spikeSeries.reduce((sum, p) => sum + p.count, 0);
+
+    await page.route('**/api/jobs/trend*', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          days: spikeSeries.length,
+          date: '2026-12-23',
+          timeZone: 'Asia/Shanghai',
+          today: 6945,
+          totalAdded,
+          avgDaily: Math.round(totalAdded / spikeSeries.length),
+          peak: { date: '2026-12-22', label: '12/22', count: 165000 },
+          series: spikeSeries,
+          generated_at: '2026-12-23T01:40:00.000Z',
+        }),
+      }),
+    );
+
+    await page.goto(`${baseURL}/`);
+    await expect(page.locator('#gLine')).toHaveAttribute('d', /^M/);
+    await expect(page.locator('#gNodes circle')).toHaveCount(13);
+
+    const ys = await page.evaluate(() => {
+      const nodes = Array.from(document.querySelectorAll('#gNodes circle')).map((el) =>
+        Number(el.getAttribute('cy')),
+      );
+      const last = Number(document.querySelector('#gDot')?.getAttribute('cy'));
+      return [...nodes, last];
+    });
+
+    expect(ys).toHaveLength(14);
+    const peakY = ys[12]; // 12/22 (165,000)
+    const todayY = ys[13]; // 12/23 (6,945)
+    const normalHighY = ys[6]; // 12/16 (6,400)
+    const normalLowY = ys[10]; // 12/20 (2,000)
+
+    // 尖峰仍是视觉最高点（保持单调真实），但不再把常规日压成底线
+    expect(peakY, '12/22 尖峰仍高于今日').toBeLessThan(todayY);
+    expect(todayY, '今日 (6,945) 高于 12/16 (6,400)').toBeLessThan(normalHighY);
+    expect(normalHighY, '常规日高点未被压扁到底线').toBeLessThan(40);
+    expect(normalLowY - normalHighY, '常规日保留明显波动层次').toBeGreaterThan(15);
+    expect(todayY - peakY, '尖峰仅柔和高于常规高点，不形成突兀山峰').toBeLessThan(12);
+
+    // 悬停到 12/22 仍显示真实当日新增
+    const svgBox = await page.locator('#gSvg').boundingBox();
+    expect(svgBox).toBeTruthy();
+    const peakX = svgBox!.x + (svgBox!.width * (6 + 12 * ((320 - 16) / 13))) / 320;
+    await page.mouse.move(peakX, svgBox!.y + svgBox!.height / 2);
+    await expect(page.locator('#gTitle')).toHaveText('12/22 当日新增');
+    await expect(page.locator('#gDelta')).toHaveText('+165,000');
+
+    await settle(page);
+    expectCleanConsole(diagnostics);
+  });
+
   test('搜索、分段标签、排序与筛选按钮仅为展示态且不可点击', async ({ page, baseURL, diagnostics }) => {
     await page.goto(`${baseURL}/`);
     await expect(page.locator('#rows .row').first()).toBeVisible();

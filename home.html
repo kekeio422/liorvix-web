@@ -1597,6 +1597,61 @@ function paintGrowthMeta(hoverIdx){
   }
 }
 
+function growthQuantile(sorted, q){
+  if(!sorted.length) return 0;
+  const pos = (sorted.length - 1) * q;
+  const lo = Math.floor(pos), hi = Math.ceil(pos);
+  return lo === hi ? sorted[lo] : sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+}
+
+/* 稳健软压缩比例：常规日线性展开，单日/少数日批量导入尖峰平滑压缩到顶部缓冲带，保留单调性与真实悬停读数 */
+function growthScaleRatios(counts){
+  const pos = counts.filter(v => v > 0).sort((a, b) => a - b);
+  if(!pos.length) return counts.map(() => 0);
+  const mx = pos[pos.length - 1];
+  let softCap = mx;
+  let compressed = false;
+
+  if(pos.length >= 4){
+    const p25 = growthQuantile(pos, 0.25);
+    const p50 = growthQuantile(pos, 0.50);
+    const p75 = growthQuantile(pos, 0.75);
+    const iqr = Math.max(0, p75 - p25);
+    const fence = (p50 > 0 && p75 > p50 * 4)
+      ? p50 * 2.5
+      : Math.max(p75 * 1.35, p75 + 1.5 * iqr);
+    if(fence > 0 && mx > fence){
+      const normals = pos.filter(v => v <= fence);
+      softCap = normals.length ? normals[normals.length - 1] : p50;
+      compressed = softCap > 0 && mx > softCap * 1.25;
+    }
+  } else if(pos.length >= 2){
+    const prev = pos[pos.length - 2];
+    if(prev > 0 && mx > prev * 3){
+      softCap = prev;
+      compressed = true;
+    }
+  }
+
+  if(!compressed){
+    return counts.map(v => v > 0 ? v / mx : 0);
+  }
+
+  const BODY_RATIO = 0.74;
+  const PEAK_RATIO = 0.88;
+  const maxExcess = (mx - softCap) / softCap;
+  const tailSpan = (PEAK_RATIO - BODY_RATIO) * (maxExcess / (maxExcess + 1.2));
+  const maxLog = Math.log1p(maxExcess);
+
+  return counts.map(v => {
+    if(v <= 0) return 0;
+    if(v <= softCap) return (v / softCap) * BODY_RATIO;
+    const excess = (v - softCap) / softCap;
+    const t = maxLog > 0 ? Math.log1p(excess) / maxLog : 1;
+    return BODY_RATIO + tailSpan * t;
+  });
+}
+
 /* 每日新增走势波浪图：基于 /api/jobs/trend 返回的真实自然日新增量绘制 */
 function drawGrowth(){
   const $gl=$('#gLine'), $ga=$('#gArea'), $gn=$('#gNodes'), $gd=$('#gDot'), $gh=$('#gHalo');
@@ -1611,12 +1666,12 @@ function drawGrowth(){
     return;
   }
   const counts = series.map(p => Math.max(0, Number(p.count) || 0));
-  const mx = Math.max(1, Math.max.apply(null, counts));
+  const ratios = growthScaleRatios(counts);
   const GW = 320, BASE_Y = 62, TOP_Y = 12, GX = 6;
   const usableH = BASE_Y - TOP_Y;
   const stepX = (GW - GX * 2 - 4) / (counts.length - 1);
   const pts = counts.map((v, i) => {
-    const ratio = v / mx;
+    const ratio = ratios[i];
     // Slight floor lift (2px) for non-zero days so small values remain cleanly visible above baseline.
     const y = v > 0 ? Math.min(BASE_Y - 2, BASE_Y - ratio * usableH) : BASE_Y;
     return [GX + i * stepX, y];
