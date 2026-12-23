@@ -548,6 +548,7 @@ export function normalizeSelection() {
     });
   });
   if (state.S.country.length) state.S.continent = [];
+  state.S.state = [];
 }
 
 export function filterSig() {

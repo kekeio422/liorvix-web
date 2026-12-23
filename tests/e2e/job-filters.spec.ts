@@ -3,7 +3,7 @@ import { getFreePort, startMockApi, startWorkspace, stopProcess, waitForHttp } f
 
 /**
  * 岗位「编辑筛选」弹窗验收：
- * 1) 地区按 美国/加拿大/英国/中国/中国香港/新加坡/澳大利亚… 排序且支持多选，单选可细分州/省
+ * 1) 地区按 美国/加拿大/英国/中国/中国香港/新加坡/澳大利亚… 排序且支持多选，仅保留国家层级且不展示地区计数、不展开州/省细分
  * 2) 岗位类型专业命名
  * 3) 经验要求与薪资范围双把手滑动区间
  * 4) Sponsor 命名：支持 SPONSOR / 模糊支持（含岗位明示及企业官方历史赞助记录）
@@ -42,11 +42,15 @@ test('编辑筛选弹窗：多选地区排序、双滑块区间、专业职能�
   await expect(page.locator('#fdrawer')).toHaveClass(/\bon\b/);
   await expect(page.locator('#fBody .fsec'), '六个筛选分区').toHaveCount(6);
 
-  // 1) 地区顺序：美国、加拿大、英国、中国、中国香港、新加坡、澳大利亚 排在最前
+  // 1) 地区顺序：美国、加拿大、英国、中国、中国香港、新加坡、澳大利亚 排在最前；且各地区不显示数字计数
+  await expect(page.locator('#fBody [data-fdim="country"]').first()).toBeVisible();
   const countryCodes = await page.locator('#fBody [data-fdim="country"]').evaluateAll((els) =>
     els.map((el) => el.getAttribute('data-fv')),
   );
   expect(countryCodes.slice(0, 7)).toEqual(['US', 'CA', 'GB', 'CN', 'HK', 'SG', 'AU']);
+  await expect(page.locator('#fBody .fopt b'), '筛选界面所有选项按钮均不展示数字计数').toHaveCount(0);
+  await expect(page.locator('#fBody [data-fdim="country"][data-fv="US"]')).toHaveText('United States');
+  await expect(page.locator('#fBody [data-fdim="country"][data-fv="CA"]')).toHaveText('Canada');
 
   // 地区多选：同时选中 US 与 CA
   await page.locator('#fBody [data-fdim="country"][data-fv="US"]').click();
@@ -56,16 +60,17 @@ test('编辑筛选弹窗：多选地区排序、双滑块区间、专业职能�
   await expect(page.locator('#fchips')).toContainText('United States');
   await expect(page.locator('#fchips')).toContainText('Canada');
 
-  // 取消 US 后仅剩 CA，展开 CA 的州/省细分并选择 Alberta
+  // 取消 US 后仅剩 CA，不再展开州/省细分区域，只保留国家层级
   await page.locator('#fBody [data-fdim="country"][data-fv="US"]').click();
-  await expect(page.locator('#fBody [data-fdim="state"][data-fv="CA:alberta"]'), '单选国家后出现州/省').toBeVisible();
-  await page.locator('#fBody [data-fdim="state"][data-fv="CA:alberta"]').click();
-  await expect(page.locator('#fchips'), '州/省 chip').toContainText('Alberta');
+  await expect(page.locator('#fBody .fsubbox'), '单选国家不展开细分区域').toHaveCount(0);
+  await expect(page.locator('#fBody [data-fdim="state"]'), '不存在州/省细分按钮').toHaveCount(0);
+  await expect(page.locator('#fchips')).toContainText('Canada');
 
-  // 2) 岗位类型：专业命名校验
-  await expect(page.locator('#fBody [data-fdim="func"][data-fv="engineering"]')).toContainText('Software & Engineering');
-  await expect(page.locator('#fBody [data-fdim="func"][data-fv="trades"]')).toContainText('Manufacturing & Trades');
-  await expect(page.locator('#fBody [data-fdim="func"][data-fv="education"]')).toContainText('Education & Academia');
+  // 2) 岗位类型：专业命名校验，且不展示数字计数
+  await expect(page.locator('#fBody [data-fdim="func"] b'), '岗位类型按钮不展示数字计数').toHaveCount(0);
+  await expect(page.locator('#fBody [data-fdim="func"][data-fv="engineering"]')).toHaveText('Software & Engineering');
+  await expect(page.locator('#fBody [data-fdim="func"][data-fv="trades"]')).toHaveText('Manufacturing & Trades');
+  await expect(page.locator('#fBody [data-fdim="func"][data-fv="education"]')).toHaveText('Education & Academia');
   await page.locator('#fBody [data-fdim="func"][data-fv="engineering"]').click();
   await expect(page.locator('#fchips'), '岗位类型 chip').toContainText('Software & Engineering');
 
@@ -81,7 +86,8 @@ test('编辑筛选弹窗：多选地区排序、双滑块区间、专业职能�
   await expect(page.locator('#expOut')).toHaveText('0–2 yrs');
   await expect(page.locator('#fchips')).toContainText('0–2 yrs');
 
-  // 4) 工作形式
+  // 4) 工作形式（不展示数字计数）
+  await expect(page.locator('#fBody [data-fdim="mode"][data-fv="remote"]')).toHaveText('Remote');
   await page.locator('#fBody [data-fdim="mode"][data-fv="hybrid"]').click();
 
   // 5) 薪资范围：真实鼠标拖拽左右双把手（不能在拖动中途重建 DOM）

@@ -231,11 +231,7 @@ export function toggleFilter(field, raw) {
     if (field === 'continent' && S.continent.length) S.country = [];
     if (field === 'country') {
       if (S.country.length) S.continent = [];
-      if (S.country.length === 1) {
-        S.state = S.state.filter((v) => String(v).indexOf(S.country[0] + ':') === 0);
-      } else {
-        S.state = [];
-      }
+      S.state = [];
     }
     if (field === 'state') S.countryLoose = false;
     if (field === 'sponsor') syncVisaUI();

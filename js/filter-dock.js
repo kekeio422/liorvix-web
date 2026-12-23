@@ -1,9 +1,9 @@
 // Filter modal drawer (#fdrawer) preserving the full online 6-dimension server-side filter logic:
-// location (multi-select countries + single-country subdivision), function, experience slider,
+// location (multi-select countries), function, experience slider,
 // work model, salary slider, and sponsorship.
 import {
   state, hooks, DIM_BY_ST, PER, LABEL, PAY_MAX, PAY_STEP, EXP_BAND_ORDER,
-  loadVocab, vocabList, countryLabel, subdivisionsOf, visibleTotal,
+  loadVocab, vocabList, countryLabel, visibleTotal,
   payRangeText, expRangeFromBands, bandsFromExpRange, expRangeText,
 } from './state.js';
 import { $, esc } from './ui.js';
@@ -28,7 +28,7 @@ function sponsorOptions() {
 }
 
 let drawerOpen = false;
-let query = { country: '', state: '' };
+let query = { country: '' };
 let bound = false;
 let drawerFetchTimer = 0;
 let drawerFetchPending = false;
@@ -82,10 +82,7 @@ function syncDrawerSelectionInPlace() {
   if (!body || !drawerOpen) return false;
   const S = state.S;
   if (vocabList('country').length && !body.querySelector('[data-fdim="country"]')) return false;
-  const subBox = body.querySelector('.fsubbox');
-  const expectedSubCc = (S.country.length === 1 && subdivisionsOf(S.country[0]).length) ? S.country[0] : '';
-  const renderedSubCc = subBox ? (subBox.dataset.subcc || '') : '';
-  if (expectedSubCc !== renderedSubCc) return false;
+  if (Boolean(body.querySelector('[data-fdclr="location"]')) !== Boolean(S.country.length)) return false;
   const btns = body.querySelectorAll('[data-fdim]');
   if (!btns.length) return false;
   for (let i = 0; i < btns.length; i++) {
@@ -94,14 +91,7 @@ function syncDrawerSelectionInPlace() {
     const val = btn.dataset.fv;
     let on = false;
     if (dim === 'country') on = S.country.indexOf(val) > -1;
-    else if (dim === 'state') {
-      if (val === '__all__') {
-        const cc = S.country[0] || '';
-        on = !S.state.some((v) => String(v).indexOf(cc + ':') === 0);
-      } else {
-        on = S.state.indexOf(val) > -1;
-      }
-    } else if (dim === 'sponsor') on = (S.sponsor || '') === val;
+    else if (dim === 'sponsor') on = (S.sponsor || '') === val;
     else if (DIM_BY_ST[dim]) {
       on = DIM_BY_ST[dim].multi ? S[dim].indexOf(val) > -1 : S[dim] === val;
     }
@@ -114,29 +104,17 @@ function syncDrawerSelectionInPlace() {
   return true;
 }
 
-function facetJobs(list, value) {
-  for (let i = 0; i < list.length; i++) {
-    if (list[i].v === value) return list[i].jobs;
-  }
-  return null;
-}
-
-function countBadge(n) {
-  if (typeof n !== 'number' || !Number.isFinite(n)) return '';
-  return '<b>' + esc(fmtNum(n)) + '</b>';
-}
-
 function resumeFunctions() {
   const roles = (state.meState && state.meState.roles) || [];
   if (!roles.length) return [];
   try { return fnFromRoles(roles); } catch (e) { return []; }
 }
 
-function optBtn(dim, value, label, count, on, extraClass, title) {
+function optBtn(dim, value, label, on, extraClass, title) {
   return '<button type="button" class="fopt' + (on ? ' on' : '') + (extraClass ? ' ' + extraClass : '') + '"'
     + ' data-fdim="' + dim + '" data-fv="' + esc(String(value)) + '" aria-pressed="' + (on ? 'true' : 'false') + '"'
     + (title ? ' title="' + esc(title) + '"' : '') + '>'
-    + '<span>' + esc(label) + '</span>' + countBadge(count) + '</button>';
+    + '<span>' + esc(label) + '</span></button>';
 }
 
 function secHTML(title, en, inner, hint, wide) {
@@ -190,48 +168,25 @@ function locationSectionHTML() {
       }
     }
   }
-  let inner = '<div class="fsec-tools">'
+  const inner = '<div class="fsec-tools">'
     + '<input class="fsec-search" data-fdq="country" value="' + esc(query.country) + '" placeholder="' + esc(t('filter.sec.countryPh')) + '" aria-label="' + esc(t('filter.sec.countryAria')) + '">'
     + (S.country.length ? '<button type="button" class="fsec-clr" data-fdclr="location">' + esc(t('filter.sec.clearLocation')) + '</button>' : '')
     + '</div>'
     + '<div class="fgrid">'
-    + top.map((row) => optBtn('country', row.v, countryLabel(row.v), row.jobs, S.country.indexOf(row.v) > -1)).join('')
+    + top.map((row) => optBtn('country', row.v, countryLabel(row.v), S.country.indexOf(row.v) > -1)).join('')
     + '</div>';
-
-  if (S.country.length === 1) {
-    const cc = S.country[0];
-    const allSubs = subdivisionsOf(cc);
-    if (allSubs.length) {
-      const sq = query.state.trim().toLowerCase();
-      const subs = allSubs.filter((row) => {
-        if (!sq) return true;
-        return String(row.name || '').toLowerCase().indexOf(sq) > -1 || String(row.token || '').indexOf(sq) > -1;
-      });
-      const selected = S.state.filter((v) => String(v).indexOf(cc + ':') === 0);
-      inner += '<div class="fsubbox" data-subcc="' + esc(cc) + '">'
-        + '<div class="fsubbox-h"><span>' + esc(t('filter.sec.subHeader', { country: countryLabel(cc) })) + '</span>'
-        + '<input class="fsec-search sm" data-fdq="state" value="' + esc(query.state) + '" placeholder="' + esc(t('filter.sec.subPh')) + '" aria-label="' + esc(t('filter.sec.subAria')) + '">'
-        + '</div>'
-        + '<div class="fgrid">'
-        + optBtn('state', '__all__', t('filter.sec.subAll', { country: countryLabel(cc) }), null, selected.length === 0)
-        + (subs.length
-          ? subs.slice(0, sq ? 40 : 20).map((row) => optBtn('state', row.v, row.name, null, S.state.indexOf(row.v) > -1)).join('')
-          : '<span class="fsec-empty">' + esc(t('filter.sec.subEmpty')) + '</span>')
-        + '</div></div>';
-    }
-  }
   return secHTML(esc(t('filter.sec.location')), 'LOCATION', inner, esc(t('filter.sec.locationHint')), true);
 }
 
 function functionSectionHTML() {
-  const S = state.S, list = vocabList('func'), matched = resumeFunctions();
+  const S = state.S, matched = resumeFunctions();
   const order = FUNC_ORDER.slice().sort((a, b) => {
     const am = matched.indexOf(a) > -1 ? 0 : 1, bm = matched.indexOf(b) > -1 ? 0 : 1;
     return am - bm || FUNC_ORDER.indexOf(a) - FUNC_ORDER.indexOf(b);
   });
   const grid = '<div class="fgrid">' + order.map((key) => {
     const isMatched = matched.indexOf(key) > -1;
-    return optBtn('func', key, LABEL.func[key] || key, facetJobs(list, key), S.func.indexOf(key) > -1, isMatched ? 'is-match' : '');
+    return optBtn('func', key, LABEL.func[key] || key, S.func.indexOf(key) > -1, isMatched ? 'is-match' : '');
   }).join('') + '</div>';
   const hint = matched.length ? t('filter.sec.funcHintMatched') : t('filter.sec.funcHint');
   return secHTML(esc(t('filter.sec.func')), 'FUNCTION', grid, esc(hint), true);
@@ -248,9 +203,9 @@ function bandSectionHTML() {
 }
 
 function modeSectionHTML() {
-  const S = state.S, list = vocabList('mode');
+  const S = state.S;
   const grid = '<div class="fgrid">' + MODE_ORDER.map((key) => (
-    optBtn('mode', key, LABEL.mode[key] || key, facetJobs(list, key), S.mode.indexOf(key) > -1)
+    optBtn('mode', key, LABEL.mode[key] || key, S.mode.indexOf(key) > -1)
   )).join('') + '</div>';
   return secHTML(esc(t('filter.sec.mode')), 'WORK MODEL', grid, esc(t('filter.sec.modeHint')), false);
 }
@@ -268,7 +223,7 @@ function paySectionHTML() {
 function sponsorSectionHTML() {
   const S = state.S, cur = S.sponsor || '';
   const grid = '<div class="fgrid">' + sponsorOptions().map((o) => (
-    optBtn('sponsor', o.v, o.label, null, cur === o.v, '', o.title)
+    optBtn('sponsor', o.v, o.label, cur === o.v, '', o.title)
   )).join('') + '</div>';
   return secHTML(esc(t('filter.sec.sponsor')), 'SPONSORSHIP', grid, esc(t('filter.sec.sponsorHint')), false);
 }
@@ -489,7 +444,7 @@ function onDrawerClick(e) {
     if (drawerFetchTimer) { clearTimeout(drawerFetchTimer); drawerFetchTimer = 0; }
     drawerFetchPending = false;
     clearFilters(true);
-    query = { country: '', state: '' };
+    query = { country: '' };
     renderFDock();
     return;
   }
@@ -497,7 +452,7 @@ function onDrawerClick(e) {
   if (clr && clr.dataset.fdclr === 'location') {
     state.S.country = [];
     state.S.state = [];
-    query = { country: '', state: '' };
+    query = { country: '' };
     resetPageState();
     applyNow(false, true);
     return;
@@ -512,26 +467,9 @@ function onDrawerClick(e) {
     if (i > -1) S.country.splice(i, 1);
     else S.country.push(val);
     S.continent = [];
-    if (S.country.length === 1) {
-      const cc = S.country[0];
-      S.state = S.state.filter((v) => String(v).indexOf(cc + ':') === 0);
-    } else {
-      S.state = [];
-      query.state = '';
-    }
+    S.state = [];
     resetPageState();
     applyNow(false, true);
-    return;
-  }
-  if (dim === 'state') {
-    if (val === '__all__') {
-      S.state = [];
-    } else {
-      const i = S.state.indexOf(val);
-      if (i > -1) S.state.splice(i, 1); else S.state.push(val);
-    }
-    resetPageState();
-    applyNow(false);
     return;
   }
   if (dim === 'sponsor') {
