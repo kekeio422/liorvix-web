@@ -1,11 +1,14 @@
 // Resume file upload flow (server async parse with local fallback) and resume list sync.
 import { state, hooks, K_RES, K_RES_CUR, lsSet, applyCredits, applyBridgeResumes } from './state.js';
 import { $, $$, esc, toast } from './ui.js';
+import { t, onLocaleChange } from './i18n-mod.js';
 import { readResume, nameFromFile } from './resume-parser.js';
 import { renderRes, setResFilter } from './resume.js';
 import { openSegPanel } from './resume-seg.js';
 
 let meBusy = false;
+let lastDone = null;
+let lastUploadStatus = null;
 
 function fileExt(name) {
   const s = String(name || '');
@@ -13,23 +16,30 @@ function fileExt(name) {
 }
 
 export function upShowDone(name, ext, took, count, weak) {
-  $('#upExt').textContent = ext;
-  $('#upName').textContent = name;
-  $('#upSum').textContent = count ? ('识别出 ' + count + ' 个字段') : '没读到文字';
-  $('#upTime').textContent = weak ? '仅识别到文件名' : (took ? ('用时 ' + took + 's') : '已存入资料');
-  $('#upDone').hidden = false;
+  lastDone = { name, ext, took, count, weak };
+  const upExt = $('#upExt'); if (upExt) upExt.textContent = ext;
+  const upName = $('#upName'); if (upName) upName.textContent = name;
+  const upSum = $('#upSum'); if (upSum) upSum.textContent = count ? t('me.upFieldsCount', { count }) : t('me.upNoText');
+  const upTime = $('#upTime');
+  if (upTime) {
+    upTime.textContent = weak
+      ? t('me.upFilenameOnly')
+      : (took ? t('me.upTook', { sec: took }) : t('me.upSaved'));
+  }
+  const upDone = $('#upDone'); if (upDone) upDone.hidden = false;
 }
 
-const STATUS_STAGE_TEXT = {
-  uploaded: '已上传，排队解析中…',
-  parsing: '正在提取简历正文…',
-  extracting_profile: '正在抽取教育、经历与技能结构…',
-  deriving_segmentation: '正在推导求职分层与地区策略…',
-  needs_confirmation: '解析完成，请核对并确认求职画像',
-  ready: '解析完成',
-};
+function statusStageText(stage) {
+  if (stage === 'uploaded') return t('res.up.stageUploaded');
+  if (stage === 'parsing') return t('res.up.stageParsing');
+  if (stage === 'extracting_profile') return t('res.up.stageProfile');
+  if (stage === 'deriving_segmentation') return t('res.up.stageSeg');
+  if (stage === 'needs_confirmation') return t('res.up.stageConfirm');
+  if (stage === 'ready') return t('res.up.stageReady');
+  return t('res.up.stageFallback');
+}
 
-function setResumeUploadStatus(name, msg, isError) {
+function renderUploadStatus(name, msg, isError) {
   const box = $('#resUploadStatus');
   if (!box) return;
   if (!msg) {
@@ -39,7 +49,20 @@ function setResumeUploadStatus(name, msg, isError) {
   }
   box.hidden = false;
   box.classList.toggle('is-err', Boolean(isError));
-  box.innerHTML = '<strong>' + esc(name || '简历处理') + '</strong><span>' + esc(msg) + '</span>';
+  box.innerHTML = '<strong>' + esc(name || t('res.up.defaultTitle')) + '</strong><span>' + esc(msg) + '</span>';
+}
+
+function setResumeUploadStatus(name, opts) {
+  if (!opts || (!opts.key && !opts.stage && !opts.msg)) {
+    lastUploadStatus = null;
+    renderUploadStatus(name, '', false);
+    return;
+  }
+  lastUploadStatus = { name, ...opts };
+  const msg = opts.stage
+    ? statusStageText(opts.stage)
+    : (opts.key ? t(opts.key, opts.vars) : opts.msg);
+  renderUploadStatus(name, msg, Boolean(opts.isError));
 }
 
 function reloadResumeList(openConfirmId) {
@@ -67,13 +90,13 @@ function upRunLocal(name, file) {
 
   function apply() {
     const r = parsed || {};
-    hooks.saveParsedProfile(name, r, '刚刚从简历更新');
+    hooks.saveParsedProfile(name, r, '__just_updated__');
     $('#upSteps').hidden = true;
     $('#upAct').hidden = false;
     upShowDone(name, ext, ((Date.now() - t0) / 1000).toFixed(1), r.count || 0, r.weak);
     hooks.paintMe();
     hooks.applyResumeFilters(hooks.meData());
-    if (r.weak) toast('这份文件读不出文字，只认出文件名，其余字段可以手动补');
+    if (r.weak) toast(t('me.toastWeakParse'));
     meBusy = false;
   }
   function tick() {
@@ -103,19 +126,19 @@ function upRunServer(name, file) {
     if (steps[i]) steps[i].className = 'stp on';
   };
   stepOn(0);
-  setResumeUploadStatus(name, '正在上传简历文件…', false);
+  setResumeUploadStatus(name, { key: 'res.up.uploading', isError: false });
   window.LXR.uploadResume(file).then((resume) => {
     stepOn(1);
-    setResumeUploadStatus(name, STATUS_STAGE_TEXT.parsing, false);
+    setResumeUploadStatus(name, { stage: 'parsing', isError: false });
     if (window.LXR.resumes) window.LXR.resumes().catch(() => {});
     return window.LXR.waitForResume(resume.id, (status) => {
-      setResumeUploadStatus(name, STATUS_STAGE_TEXT[status] || '正在解析…', false);
+      setResumeUploadStatus(name, { stage: status || 'fallback', isError: false });
       if (status === 'extracting_profile') stepOn(2);
       else if (status === 'deriving_segmentation' || status === 'needs_confirmation') stepOn(3);
     });
   }).then((resume) => {
     const r = window.LXR.mapResumeFacts(resume);
-    hooks.saveParsedProfile(name, r, '刚刚从简历更新');
+    hooks.saveParsedProfile(name, r, '__just_updated__');
     steps.forEach((s) => { s.className = 'stp done'; });
     $('#upSteps').hidden = true;
     $('#upAct').hidden = false;
@@ -123,25 +146,25 @@ function upRunServer(name, file) {
     hooks.paintMe();
     hooks.applyResumeFilters(hooks.meData());
     const needsConfirm = resume.processing_status === 'needs_confirmation' || resume.segmentation_confirmed !== true;
-    setResumeUploadStatus(name, needsConfirm ? STATUS_STAGE_TEXT.needs_confirmation : '', false);
+    setResumeUploadStatus(name, needsConfirm ? { stage: 'needs_confirmation', isError: false } : null);
     reloadResumeList(needsConfirm ? resume.id : null);
     meBusy = false;
     if (window.LXR.refreshCredits) window.LXR.refreshCredits().then((c) => { applyCredits(c); });
-    toast(needsConfirm ? '简历已解析，请在下方核对并确认求职画像' : '简历已上传并解析完成');
+    toast(needsConfirm ? t('res.up.toastNeedsConfirm') : t('res.up.toastDone'));
   }).catch((error) => {
     meBusy = false;
     const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
     if (isLocal && error.status === 500) {
-      toast('本地只读：已改用本机解析');
-      setResumeUploadStatus(name, '', false);
+      toast(t('res.up.toastLocalFallback'));
+      setResumeUploadStatus(name, null);
       upRunLocal(name, file);
       return;
     }
     $('#upSteps').hidden = true;
     $('#upAct').hidden = false;
-    const msg = (error && (error.serverMessage || error.message)) || '请稍后重试';
-    setResumeUploadStatus(name, '解析失败：' + msg, true);
-    toast('上传失败：' + (error.status ? 'HTTP ' + error.status : msg));
+    const msg = (error && (error.serverMessage || error.message)) || t('res.up.tryAgainLater');
+    setResumeUploadStatus(name, { key: 'res.up.parseFailed', vars: { msg }, isError: true });
+    toast(t('res.up.uploadFailed', { detail: error.status ? 'HTTP ' + error.status : msg }));
   });
 }
 
@@ -155,7 +178,17 @@ export function syncMeCard() {
   if (!state.bridgeApplied.profile || !state.meState.parsed) return;
   const done = $('#upDone');
   if (!done || !done.hidden) return;
-  const nm = state.meState.name || '简历';
+  const nm = state.meState.name || t('res.modalBadgeDefault');
   const ex = /\.docx$/i.test(nm) ? 'DOCX' : (/\.doc$/i.test(nm) ? 'DOC' : 'PDF');
   upShowDone(nm, ex, '', state.meState.fieldsCount || 0, false);
 }
+
+onLocaleChange(() => {
+  const upDone = $('#upDone');
+  if (lastDone && upDone && !upDone.hidden) {
+    upShowDone(lastDone.name, lastDone.ext, lastDone.took, lastDone.count, lastDone.weak);
+  }
+  if (lastUploadStatus) {
+    setResumeUploadStatus(lastUploadStatus.name, lastUploadStatus);
+  }
+});

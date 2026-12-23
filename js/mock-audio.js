@@ -8,6 +8,7 @@ import {
   mixInputChannels,
   applyAdaptiveMicGain,
 } from './mock-pcm.js';
+import { t, isEn } from './i18n-mod.js';
 
 const FALLBACK_MAX_CHUNKS = 2800; // ~120 seconds of 16 kHz PCM16 (~3.8 MB WAV)
 const MAX_PENDING_WS_CHUNKS = 120; // ~5 seconds pre-handshake / reconnect PCM buffer
@@ -37,7 +38,7 @@ export async function listAudioInputDevices() {
         idx += 1;
         return {
           deviceId: String(d.deviceId || ''),
-          label: String(d.label || '').trim() || ('麦克风设备 ' + idx),
+          label: String(d.label || '').trim() || t('mock.audio.micDeviceDefault', { n: idx }),
         };
       });
   } catch {
@@ -89,7 +90,7 @@ export function createAudioController(callbacks = {}) {
   let capSource = null, capProc = null, capGain = null, playCtx = null, playAnalyser = null;
   let asrWs = null, asrWsReady = false, asrConnecting = null, ttsWs = null, ttsConnecting = null;
   let muted = false, listening = false, asrMode = 'realtime';
-  let sessionId = null, language = 'zh', confirmedText = '', draftText = '';
+  let sessionId = null, language = isEn() ? 'en' : 'zh', confirmedText = '', draftText = '';
   let activeDeviceId = '', activeDeviceLabel = '';
   let fallbackChunks = [], turnPcmChunks = [], pendingWsPcm = [], turnRawPeak = 0, turnBoostedPeak = 0;
   const agcState = { gain: 1 };
@@ -181,7 +182,7 @@ export function createAudioController(callbacks = {}) {
     if (asrMode === 'asr_fallback' || disposed) return;
     asrMode = 'asr_fallback';
     closeAsrSocket();
-    onModeChange('asr_fallback', reason || '实时语音不可用，已切换标准语音采集');
+    onModeChange('asr_fallback', reason || t('mock.audio.fallbackReason'));
   }
 
   function teardownCaptureGraph() {
@@ -247,7 +248,7 @@ export function createAudioController(callbacks = {}) {
         pendingWsPcm.push(pcm);
         if (!asrWs && !asrConnecting) {
           connectAsrSocket(confirmedText ? 'resume' : 'listen').catch(() => {
-            switchToAsrFallback('实时语音连接已切换至标准语音采集');
+            switchToAsrFallback(t('mock.audio.fallbackSwitch'));
           });
         }
       }
@@ -399,8 +400,8 @@ export function createAudioController(callbacks = {}) {
             if (commitResolve) { const fn = commitResolve; commitResolve = null; fn(); }
             if (!settled) {
               doneErr(new Error(d.error || 'asr error'));
-            } else if (/积分|额度|credit|unauthorized|权限/i.test(String(d.error || ''))) {
-              switchToAsrFallback(d.error || '实时语音不可用，已切换标准语音采集');
+            } else if (/积分|積分|额度|額度|credit|unauthorized|权限|權限/i.test(String(d.error || ''))) {
+              switchToAsrFallback(d.error || t('mock.audio.fallbackReason'));
             }
           }
         };
@@ -428,7 +429,7 @@ export function createAudioController(callbacks = {}) {
 
   async function initAsr({ sid, lang, deviceId }) {
     sessionId = Number(sid);
-    language = lang === 'en' ? 'en' : 'zh';
+    language = lang === 'en' ? 'en' : (lang === 'zh' ? 'zh' : (isEn() ? 'en' : 'zh'));
     const preferredId = String(deviceId || getPreferredMicDeviceId() || '').trim();
     if (micStream && capCtx && asrWs && asrWs.readyState === WebSocket.OPEN) return asrMode;
     if (!micStream) {
@@ -436,11 +437,11 @@ export function createAudioController(callbacks = {}) {
       syncActiveMicMeta();
     }
     if (disposed) return 'asr_fallback';
-    if (!(await initCapturePipeline())) { switchToAsrFallback('no AudioContext'); return 'asr_fallback'; }
+    if (!(await initCapturePipeline())) { switchToAsrFallback(t('mock.audio.noAudioContext')); return 'asr_fallback'; }
     try {
       await connectAsrSocket(false);
     } catch (err) {
-      switchToAsrFallback((err && err.message) || 'ASR 降级');
+      switchToAsrFallback((err && err.message) || t('mock.audio.asrDegraded'));
     }
     return asrMode;
   }
@@ -501,7 +502,7 @@ export function createAudioController(callbacks = {}) {
     } else if (asrMode === 'realtime' && sessionId && !disposed) {
       // Self-heal if socket closed between turns while keeping local PCM chunks from ms 0.
       connectAsrSocket(wsAction).catch(() => {
-        switchToAsrFallback('实时语音连接已切换至标准语音采集');
+        switchToAsrFallback(t('mock.audio.fallbackSwitch'));
       });
     }
   }
@@ -820,7 +821,7 @@ export function createAudioController(callbacks = {}) {
     const donePromise = new Promise((res) => { resolveDone = res; });
     const turn = {
       sid: Number(sid || sessionId),
-      lang: lang === 'en' ? 'en' : 'zh',
+      lang: lang === 'en' ? 'en' : (lang === 'zh' ? 'zh' : (isEn() ? 'en' : 'zh')),
       speaker,
       speechRate,
       loudnessRate,

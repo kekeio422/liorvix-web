@@ -4,26 +4,29 @@
 // verdict stats, committee key moments, highlights, 3-column action plan, annotated transcript,
 // 1-10 realism feedback), skipped/ended-early debrief view, generating state, and retry error state.
 import { $, esc, toast } from './ui.js';
+import { t, isEn, fmtNum } from './i18n-mod.js';
 
-const TYPE_LABELS = {
-  mixed: '综合能力考查',
-  technical: '技术深挖',
-  behavioral: '行为面（BQ）',
-  hr: 'HR 终面',
-  case: '案例面试',
-};
+function typeLabelOf(type) {
+  if (type === 'mixed') return t('mock.type.mixed');
+  if (type === 'technical') return t('mock.type.technical');
+  if (type === 'behavioral') return t('mock.type.behavioral');
+  if (type === 'hr') return t('mock.type.hr');
+  if (type === 'case') return t('mock.type.case');
+  return '';
+}
 
-const SKIP_MARKERS = new Set(['（跳过本题）', '(Skipped this question)']);
+const SKIP_MARKER_ZH = '\uff08\u8df3\u8fc7\u672c\u9898\uff09';
+const SKIP_MARKERS = new Set([SKIP_MARKER_ZH, '(Skipped this question)']);
 
 export function riErrorText(error) {
   const st = error && error.status;
   const raw = (error && (error.serverMessage || error.message)) || '';
-  if (st === 402) return raw || '积分不足：请先前往积分页查看余额';
-  if (st === 403) return raw || '当前账号没有面试权限';
-  if (st === 409) return raw || '面试状态已更新，请重试';
-  if (st === 429) return raw || '请求太频繁，请稍后再试';
-  if (st >= 500) return '面试服务暂时不可用（HTTP ' + st + '）';
-  return raw || '网络中断，请稍后重试';
+  if (st === 402) return raw || t('mock.err.credits');
+  if (st === 403) return raw || t('mock.err.forbidden');
+  if (st === 409) return raw || t('mock.err.conflict');
+  if (st === 429) return raw || t('mock.err.rateLimit');
+  if (st >= 500) return t('mock.err.server', { status: st });
+  return raw || t('mock.err.network');
 }
 
 function fmtDuration(sec) {
@@ -86,7 +89,7 @@ function gradeRingHTML(grade, rawOverall) {
     + (typeof rawOverall === 'number' ? '<span class="rirep-grade-score">' + esc(String(Math.round(rawOverall))) + ' / 100</span>' : '')
     + '</div>'
     + '</div>'
-    + '<span class="rirep-grade-lbl">综合评级</span>'
+    + '<span class="rirep-grade-lbl">' + esc(t('mock.report.overallGrade')) + '</span>'
     + '</div>';
 }
 
@@ -112,10 +115,11 @@ function computeSessionMeta(options = {}) {
   const jobTitle = String(options.jobTitle || '').trim();
   const company = String(options.company || '').trim();
   const mode = options.mode === 'gauntlet'
-    ? (Math.max(2, Number(options.totalRounds) || 2) + ' 轮 Gauntlet')
-    : '单轮专项';
-  const lang = options.language === 'en' ? 'English' : '中文（普通话）';
-  const typeLabel = TYPE_LABELS[options.interviewType] || '';
+    ? t('mock.mode.gauntletRounds', { n: Math.max(2, Number(options.totalRounds) || 2) })
+    : t('mock.mode.singleShort');
+  const effLang = options.language === 'en' ? 'en' : (options.language === 'zh' ? 'zh' : (isEn() ? 'en' : 'zh'));
+  const lang = effLang === 'en' ? t('mock.lang.en') : t('mock.lang.zh');
+  const typeLabel = typeLabelOf(options.interviewType);
   const durationSec = typeof options.durationSec === 'number' && Number.isFinite(options.durationSec)
     ? options.durationSec
     : null;
@@ -154,9 +158,9 @@ function topbarHTML({ badge, title, subtitle, showPrint, showAgain }) {
     + (subtitle ? '<p class="rirep-tb-sub">' + esc(subtitle) + '</p>' : '')
     + '</div></div>'
     + '<div class="rirep-topbar-acts">'
-    + (showPrint ? '<button type="button" class="rirep-tbtn" data-ri-print>' + printSvg + '<span>导出 / 打印</span></button>' : '')
-    + (showAgain ? '<button type="button" class="rirep-tbtn" data-riagain>再面一次</button>' : '')
-    + '<button type="button" class="rirep-tbtn primary" data-ri-back>' + backSvg + '<span>返回备场台</span></button>'
+    + (showPrint ? '<button type="button" class="rirep-tbtn" data-ri-print>' + printSvg + '<span>' + esc(t('mock.report.printExport')) + '</span></button>' : '')
+    + (showAgain ? '<button type="button" class="rirep-tbtn" data-riagain>' + esc(t('mock.report.retryInterview')) + '</button>' : '')
+    + '<button type="button" class="rirep-tbtn primary" data-ri-back>' + backSvg + '<span>' + esc(t('mock.report.backToSetup')) + '</span></button>'
     + '</div></div></header>';
 }
 
@@ -174,15 +178,19 @@ function radarSvgHTML(dims) {
     const [x2, y2] = pointAt(i, 1);
     const [lx, ly] = pointAt(i, 1.24);
     const anchor = Math.abs(lx - cx) < 10 ? 'middle' : (lx > cx ? 'start' : 'end');
+    const dimText = String(d.dimension || '');
+    const shortDim = /[\u4e00-\u9fff]/.test(dimText)
+      ? dimText.slice(0, 8)
+      : (dimText.length > 16 ? dimText.slice(0, 15) + '…' : dimText);
     return '<line x1="' + cx + '" y1="' + cy + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '" class="rad-axis"/>'
-      + '<text x="' + lx.toFixed(1) + '" y="' + (ly + 4).toFixed(1) + '" text-anchor="' + anchor + '" class="rad-lbl">' + esc(String(d.dimension || '').slice(0, 8)) + '</text>';
+      + '<text x="' + lx.toFixed(1) + '" y="' + (ly + 4).toFixed(1) + '" text-anchor="' + anchor + '" class="rad-lbl">' + esc(shortDim) + '</text>';
   }).join('');
   const dataPts = dims.map((d, i) => pointAt(i, Math.max(0, Math.min(100, Number(d && d.score) || 0)) / 100).map((v) => v.toFixed(1)).join(',')).join(' ');
   const dots = dims.map((d, i) => {
     const [dx, dy] = pointAt(i, Math.max(0, Math.min(100, Number(d && d.score) || 0)) / 100);
     return '<circle cx="' + dx.toFixed(1) + '" cy="' + dy.toFixed(1) + '" r="4" class="rad-dot"/>';
   }).join('');
-  return '<svg viewBox="0 0 280 252" class="ri-radar-svg" role="img" aria-label="六维能力雷达图">' + rings + axes + '<polygon points="' + dataPts + '" class="rad-poly"/>' + dots + '</svg>';
+  return '<svg viewBox="0 0 280 252" class="ri-radar-svg" role="img" aria-label="' + esc(t('mock.report.radarAria')) + '">' + rings + axes + '<polygon points="' + dataPts + '" class="rad-poly"/>' + dots + '</svg>';
 }
 
 function feedbackBoxHTML(sessionId, feedbackState) {
@@ -191,25 +199,26 @@ function feedbackBoxHTML(sessionId, feedbackState) {
   const submitted = feedbackState && feedbackState.submitted;
   const status = feedbackState && feedbackState.status;
   if (submitted) {
+    const scoreTok = String(score) + '/10';
+    const doneMsg = esc(t(status === 'pending_review' ? 'mock.report.fbDoneLow' : 'mock.report.fbDoneHigh', { score: String(score) }))
+      .replace(esc(scoreTok), '<b>' + esc(scoreTok) + '</b>');
     return '<section class="rirepsec ri-fb-done">'
       + '<div class="rirep-card ri-fb-card done">'
-      + '<h4>面试真实度反馈</h4>'
-      + '<p>感谢反馈！你的评分 <b>' + esc(String(score)) + '/10</b> 已记录'
-      + (status === 'pending_review' ? '（低于 6 分已自动进入教研人工审查队列）' : '（高真实度样本已保留用于持续优化）')
-      + '。</p></div></section>';
+      + '<h4>' + esc(t('mock.report.fbTitle')) + '</h4>'
+      + '<p>' + doneMsg + '</p></div></section>';
   }
   const nums = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
     '<button type="button" class="ri-fb-num' + (n === score ? ' on' : '') + '" data-fb-score="' + n + '">' + n + '</button>'
   )).join('');
   return '<section class="rirepsec ri-fb-box">'
     + '<div class="rirep-card ri-fb-card">'
-    + '<div class="ri-fb-head"><div><h4>面试真实度反馈</h4>'
-    + '<p class="ri-fb-sub">这场面试的问题风格、追问深度贴近该目标公司吗？评分低于 6 分将自动进入人工审查队列。</p></div>'
-    + '<span class="ri-fb-tag">闭环校准</span></div>'
-    + '<div class="ri-fb-nums" role="group" aria-label="真实度评分">' + nums + '</div>'
-    + '<div class="ri-fb-scale"><span>1 · 不太像真实面试</span><span>10 · 非常贴近真实面试</span></div>'
-    + '<textarea class="ri-fb-txt" id="riFbText" rows="2" placeholder="可选：补充哪轮追问最像或不像真实面试（最多 2000 字）">' + esc((feedbackState && feedbackState.text) || '') + '</textarea>'
-    + '<div class="ri-fb-acts"><button type="button" class="rirep-cta-dark" data-fb-submit>提交真实度反馈</button></div>'
+    + '<div class="ri-fb-head"><div><h4>' + esc(t('mock.report.fbTitle')) + '</h4>'
+    + '<p class="ri-fb-sub">' + esc(t('mock.report.fbSub')) + '</p></div>'
+    + '<span class="ri-fb-tag">' + esc(t('mock.report.fbTag')) + '</span></div>'
+    + '<div class="ri-fb-nums" role="group" aria-label="' + esc(t('mock.report.fbAria')) + '">' + nums + '</div>'
+    + '<div class="ri-fb-scale"><span>' + esc(t('mock.report.fbScaleLow')) + '</span><span>' + esc(t('mock.report.fbScaleHigh')) + '</span></div>'
+    + '<textarea class="ri-fb-txt" id="riFbText" rows="2" placeholder="' + esc(t('mock.report.fbPlaceholder')) + '">' + esc((feedbackState && feedbackState.text) || '') + '</textarea>'
+    + '<div class="ri-fb-acts"><button type="button" class="rirep-cta-dark" data-fb-submit>' + esc(t('mock.report.fbSubmit')) + '</button></div>'
     + '</div></section>';
 }
 
@@ -226,17 +235,17 @@ function transcriptHTML(messages, annotations) {
   }
   const rows = messages.map((m, idx) => {
     const role = m.role === 'candidate' || m.role === 'user' ? 'me' : 'ai';
-    const who = m.interviewerName || (role === 'me' ? '候选人' : '面试官');
+    const who = m.interviewerName || (role === 'me' ? t('mock.role.candidate') : t('mock.role.interviewer'));
     const anns = annMap.get(idx) || [];
     const annHTML = anns.length
       ? '<div class="ri-tr-anns">' + anns.map((a) => (
-        '<div class="ri-tr-ann"><span class="ri-tr-albl">' + esc(a.label || '批注') + '</span><span>' + esc(a.note || '') + '</span></div>'
+        '<div class="ri-tr-ann"><span class="ri-tr-albl">' + esc(a.label || t('mock.report.annotation')) + '</span><span>' + esc(a.note || '') + '</span></div>'
       )).join('') + '</div>'
       : '';
     return '<div class="ri-tr-row ' + role + '"><b>' + esc(who) + '</b><p>' + esc(m.content || '') + '</p>' + annHTML + '</div>';
   }).join('');
   return '<section class="rirepsec"><div class="rirep-card ri-tr-card">'
-    + '<details class="ri-tr-details"><summary>展开完整对话记录（' + messages.length + ' 条）</summary>'
+    + '<details class="ri-tr-details"><summary>' + esc(t('mock.report.transcriptSummary', { n: fmtNum(messages.length) })) + '</summary>'
     + '<div class="ri-tr-list">' + rows + '</div></details></div></section>';
 }
 
@@ -250,34 +259,34 @@ function coachViewHTML(report) {
 
   let inner = '';
   if (best) {
-    inner += '<div class="ri-coach-block good"><span class="ri-coach-k">值得保留的优势表现</span>'
+    inner += '<div class="ri-coach-block good"><span class="ri-coach-k">' + esc(t('mock.coach.keepStrength')) + '</span>'
       + '<h5>' + esc(best.title) + '</h5>'
       + '<p>' + esc([best.reason, best.scene, best.effect, best.coach].filter(Boolean).join(' ')) + '</p></div>';
   }
   if (mistakes.length) {
-    inner += '<div class="ri-coach-list"><span class="ri-coach-k">优先修正的失分项</span>'
+    inner += '<div class="ri-coach-list"><span class="ri-coach-k">' + esc(t('mock.coach.fixMistakes')) + '</span>'
       + mistakes.map((m, idx) => {
         if (typeof m === 'string') {
           return '<div class="ri-coach-item"><span class="ri-coach-n">0' + (idx + 1) + '</span><div><p>' + esc(m) + '</p></div></div>';
         }
         return '<div class="ri-coach-item"><span class="ri-coach-n">0' + (idx + 1) + '</span><div>'
-          + '<h5>' + esc(m.title || m.issue || '待改进表达') + '</h5>'
+          + '<h5>' + esc(m.title || m.issue || t('mock.coach.improveFallback')) + '</h5>'
           + (m.scene ? '<p class="muted">' + esc(m.scene) + '</p>' : '')
-          + (m.coach ? '<p class="tip">教练建议：' + esc(m.coach) + '</p>' : '')
+          + (m.coach ? '<p class="tip">' + esc(t('mock.coach.advicePrefix')) + esc(m.coach) + '</p>' : '')
           + '</div></div>';
       }).join('') + '</div>';
   }
   const drills = immediate.concat(practice);
   if (drills.length) {
-    inner += '<div class="ri-coach-drills"><span class="ri-coach-k">下一场前建议演练</span><ol>'
+    inner += '<div class="ri-coach-drills"><span class="ri-coach-k">' + esc(t('mock.coach.nextDrills')) + '</span><ol>'
       + drills.map((d) => '<li>' + esc(d) + '</li>').join('')
       + '</ol></div>';
   }
   if (!inner) {
-    inner = '<p class="rirepempty">本场报告暂无单独训练教练诊断，可切换回「招聘委员会评估」查看完整评分。</p>';
+    inner = '<p class="rirepempty">' + esc(t('mock.coach.empty')) + '</p>';
   }
   return '<section class="rirepsec"><div class="rirep-card ri-coach-card">'
-    + '<div class="ri-sec-head"><h4>AI 私人教练复盘</h4><span>聚焦下一次提分的最短路径</span></div>'
+    + '<div class="ri-sec-head"><h4>' + esc(t('mock.coach.title')) + '</h4><span>' + esc(t('mock.coach.subtitle')) + '</span></div>'
     + inner + '</div></section>';
 }
 
@@ -291,7 +300,7 @@ export function buildReportHTML(report, options = {}) {
   const rawOverall = typeof options.overallScore === 'number' ? options.overallScore : verdict.overallScore;
   const grade = verdict.grade ? String(verdict.grade) : (typeof rawOverall === 'number' ? scoreToGrade(rawOverall) : '—');
   const hire = verdict.hireLevel ? String(verdict.hireLevel) : (verdict.pass ? 'Hire' : 'Needs Work');
-  const headline = verdict.headline ? String(verdict.headline) : '这场模拟面试已完成';
+  const headline = verdict.headline ? String(verdict.headline) : t('mock.report.defaultHeadline');
   const vote = verdict.vote ? String(verdict.vote) : (verdict.pass ? 'PASS' : 'NEEDS WORK');
   const isPass = Boolean(verdict.pass);
   const meta = computeSessionMeta(options);
@@ -305,14 +314,14 @@ export function buildReportHTML(report, options = {}) {
   const subParts = [
     meta.jobTitle,
     meta.company,
-    meta.sessionId ? ('会话 #' + meta.sessionId) : '',
+    meta.sessionId ? t('mock.sessionNum', { id: meta.sessionId }) : '',
   ].filter(Boolean);
 
   let html = '<div class="rirep-shell">';
   html += topbarHTML({
-    badge: options.isHistory ? '历史报告' : '全真评估',
-    title: 'AI 模拟面试 · 评估报告',
-    subtitle: subParts.join(' · ') || '多维能力拆解与委员会复盘',
+    badge: options.isHistory ? t('mock.report.badgeHistory') : t('mock.report.badgeLive'),
+    title: t('mock.report.topbarTitle'),
+    subtitle: subParts.join(' · ') || t('mock.report.topbarSubFallback'),
     showPrint: true,
     showAgain: !options.isHistory,
   });
@@ -320,28 +329,28 @@ export function buildReportHTML(report, options = {}) {
   html += '<main class="rirep-main">';
 
   if (hasCoachContent) {
-    html += '<div class="rirep-tabs" role="tablist" aria-label="报告视角">'
-      + '<button type="button" role="tab" class="rirep-tab' + (viewMode === 'committee' ? ' on' : '') + '" data-rep-view="committee" aria-selected="' + (viewMode === 'committee' ? 'true' : 'false') + '">招聘委员会评估</button>'
-      + '<button type="button" role="tab" class="rirep-tab' + (viewMode === 'coach' ? ' on' : '') + '" data-rep-view="coach" aria-selected="' + (viewMode === 'coach' ? 'true' : 'false') + '">AI 训练教练复盘</button>'
+    html += '<div class="rirep-tabs" role="tablist" aria-label="' + esc(t('mock.report.viewTabsAria')) + '">'
+      + '<button type="button" role="tab" class="rirep-tab' + (viewMode === 'committee' ? ' on' : '') + '" data-rep-view="committee" aria-selected="' + (viewMode === 'committee' ? 'true' : 'false') + '">' + esc(t('mock.report.tabCommittee')) + '</button>'
+      + '<button type="button" role="tab" class="rirep-tab' + (viewMode === 'coach' ? ' on' : '') + '" data-rep-view="coach" aria-selected="' + (viewMode === 'coach' ? 'true' : 'false') + '">' + esc(t('mock.report.tabCoach')) + '</button>'
       + '</div>';
   }
 
-  // ===== 模块一：总体结论 Hero =====
+  // ===== Module 1: Verdict Hero =====
   const stats = [];
-  if (meta.durationSec !== null && meta.durationSec > 0) stats.push({ k: '面试时长', v: fmtDuration(meta.durationSec) });
-  if (meta.validAnswers > 0) stats.push({ k: '有效作答', v: meta.validAnswers + ' 题' });
-  if (meta.totalChars > 0) stats.push({ k: '作答字数', v: String(meta.totalChars) });
-  if (committee.length > 0) stats.push({ k: '评估委员', v: committee.length + ' 位' });
-  if (!stats.length && meta.jobTitle) stats.push({ k: '目标岗位', v: meta.jobTitle });
+  if (meta.durationSec !== null && meta.durationSec > 0) stats.push({ k: t('mock.report.statDuration'), v: fmtDuration(meta.durationSec) });
+  if (meta.validAnswers > 0) stats.push({ k: t('mock.report.statValidAnswers'), v: t('mock.report.statQuestionsVal', { n: fmtNum(meta.validAnswers) }) });
+  if (meta.totalChars > 0) stats.push({ k: t('mock.report.statAnswerChars'), v: fmtNum(meta.totalChars) });
+  if (committee.length > 0) stats.push({ k: t('mock.report.statPanelists'), v: t('mock.report.statPanelistsVal', { n: fmtNum(committee.length) }) });
+  if (!stats.length && meta.jobTitle) stats.push({ k: t('mock.report.statTargetRole'), v: meta.jobTitle });
 
   html += '<section class="rirep-hero ' + (isPass ? 'is-pass' : 'is-warn') + '">'
     + '<div class="rirep-hero-top">'
     + '<div class="rirep-hero-l">'
-    + '<span class="rirep-eyebrow">' + (options.isHistory ? '历史面试评议' : '面试委员会评议结论') + '</span>'
-    + '<h2 class="rirep-verdict-title">' + (isPass ? '综合评估通过 · 具备推进竞争力' : '本次表现有待强化 · 建议针对补练') + '</h2>'
+    + '<span class="rirep-eyebrow">' + esc(options.isHistory ? t('mock.report.eyebrowHistory') : t('mock.report.eyebrowLive')) + '</span>'
+    + '<h2 class="rirep-verdict-title">' + esc(isPass ? t('mock.report.verdictPass') : t('mock.report.verdictWarn')) + '</h2>'
     + '<div class="rirep-pills">'
     + '<span class="rirep-pill solid">' + esc(hire) + '</span>'
-    + '<span class="rirep-pill">委员会投票 · ' + esc(vote) + '</span>'
+    + '<span class="rirep-pill">' + esc(t('mock.report.committeeVote', { vote })) + '</span>'
     + (meta.typeLabel ? '<span class="rirep-pill">' + esc(meta.typeLabel) + '</span>' : '')
     + '</div>'
     + '</div>'
@@ -351,9 +360,9 @@ export function buildReportHTML(report, options = {}) {
     + (stats.length ? '<div class="rirep-stat-grid">' + stats.map((s) => (
       '<div class="rirep-stat"><b>' + esc(s.v) + '</b><span>' + esc(s.k) + '</span></div>'
     )).join('') + '</div>' : '')
-    + (committee.length ? '<div class="rirep-panelists"><span class="rirep-panel-lbl">参与面试官</span><div class="rirep-panel-chips">'
+    + (committee.length ? '<div class="rirep-panelists"><span class="rirep-panel-lbl">' + esc(t('mock.report.panelistsLabel')) + '</span><div class="rirep-panel-chips">'
       + committee.map((c) => {
-        const name = String(c.name || c.role || '面试官');
+        const name = String(c.name || c.role || t('mock.role.interviewer'));
         const co = c.company ? ' · ' + c.company : '';
         return '<span class="rirep-panel-chip"><i>' + esc(name.charAt(0).toUpperCase()) + '</i>' + esc(name + co) + '</span>';
       }).join('')
@@ -363,25 +372,25 @@ export function buildReportHTML(report, options = {}) {
   if (viewMode === 'coach') {
     html += coachViewHTML(report);
   } else {
-    // ===== 模块二：面试委员会评语 =====
+    // ===== Module 2: Committee Reviews =====
     if (committee.length) {
       html += '<section class="rirepsec">'
-        + '<div class="ri-sec-head"><h4>面试委员会评估</h4><span>逐轮面试官视角与关键问答摘录</span></div>'
+        + '<div class="ri-sec-head"><h4>' + esc(t('mock.report.commTitle')) + '</h4><span>' + esc(t('mock.report.commSub')) + '</span></div>'
         + '<div class="ri-comm">'
         + committee.map((c) => {
-          const name = String(c.name || c.role || '面试官');
-          const sub = [c.company || '', c.round ? ('第 ' + c.round + ' 轮') : '', c.roleLabel || ''].filter(Boolean).join(' · ');
+          const name = String(c.name || c.role || t('mock.role.interviewer'));
+          const sub = [c.company || '', c.round ? t('mock.roundN', { n: c.round }) : '', c.roleLabel || ''].filter(Boolean).join(' · ');
           const cGrade = c.grade ? String(c.grade) : '';
           const body = c.comment || c.note || '';
           const tags = [
             c.archetypeLabel ? '<span class="ri-tag accent">' + esc(c.archetypeLabel) + '</span>' : '',
             c.attitude || c.verdict ? '<span class="ri-tag solid">' + esc(c.attitude || c.verdict) + '</span>' : '',
-            ...(Array.isArray(c.tags) ? c.tags.map((t) => '<span class="ri-tag">' + esc(t) + '</span>') : []),
+            ...(Array.isArray(c.tags) ? c.tags.map((tg) => '<span class="ri-tag">' + esc(tg) + '</span>') : []),
           ].filter(Boolean).join('');
           const km = c.keyMoment && c.keyMoment.question
-            ? '<div class="ri-km"><span class="ri-km-lbl">关键时刻回放</span>'
-              + '<p class="ri-km-q"><b>Q：</b>' + esc(c.keyMoment.question) + '</p>'
-              + (c.keyMoment.answer ? '<p class="ri-km-a"><b>你的回答：</b>' + esc(c.keyMoment.answer) + '</p>' : '')
+            ? '<div class="ri-km"><span class="ri-km-lbl">' + esc(t('mock.report.keyMoment')) + '</span>'
+              + '<p class="ri-km-q"><b>' + esc(t('mock.report.kmQ')) + '</b>' + esc(c.keyMoment.question) + '</p>'
+              + (c.keyMoment.answer ? '<p class="ri-km-a"><b>' + esc(t('mock.report.kmA')) + '</b>' + esc(c.keyMoment.answer) + '</p>' : '')
               + (c.keyMoment.note ? '<p class="ri-km-note">' + esc(c.keyMoment.note) + '</p>' : '')
               + '</div>'
             : '';
@@ -399,78 +408,78 @@ export function buildReportHTML(report, options = {}) {
         + '</div></section>';
     }
 
-    // ===== 模块三：六维能力评估 =====
+    // ===== Module 3: 6-Axis Competency Assessment =====
     html += '<section class="rirepsec"><div class="rirep-card">'
-      + '<div class="ri-sec-head"><h4>六维能力评估</h4><span>结合岗位 JD、公司基因与简历分层标尺评分</span></div>'
+      + '<div class="ri-sec-head"><h4>' + esc(t('mock.report.radarTitle')) + '</h4><span>' + esc(t('mock.report.radarSub')) + '</span></div>'
       + '<div class="ri-rad-grid">'
       + (radar.length >= 3 ? '<div class="ri-rad-chart">' + radarSvgHTML(radar) + '</div>' : '')
       + '<div class="riradar">' + (radar.length ? radar.map((d, ix) => {
         let score = Number(d && d.score); if (!isFinite(score)) score = 0; score = Math.max(0, Math.min(100, Math.round(score)));
         const dGrade = (d && d.grade) ? String(d.grade) : scoreToGrade(score);
         return '<div class="rirow"><span class="rinum">' + ('0' + (ix + 1)).slice(-2) + '</span>'
-          + '<div class="riname"><div class="riname-top"><b>' + esc(d && d.dimension ? d.dimension : '维度') + '</b>'
+          + '<div class="riname"><div class="riname-top"><b>' + esc(d && d.dimension ? d.dimension : t('mock.report.dimFallback')) + '</b>'
           + '<em class="rigrade ' + gradeTone(dGrade) + '">' + esc(dGrade) + '</em></div>'
           + '<span>' + esc(d && d.diagnosis ? d.diagnosis : '') + '</span></div>'
           + '<div class="ribar"><i style="width:' + score + '%"></i></div><span class="riscore">' + score + '</span></div>';
-      }).join('') : '<p class="rirepempty">暂无分项雷达评分。</p>') + '</div></div></div></section>';
+      }).join('') : '<p class="rirepempty">' + esc(t('mock.report.radarEmpty')) + '</p>') + '</div></div></div></section>';
 
-    // ===== 模块四：高光与失误复盘 =====
+    // ===== Module 4: Highlights & Pitfalls =====
     if (highlights.best || (Array.isArray(highlights.mistakes) && highlights.mistakes.length)) {
       const best = highlights.best || null;
       const bestDesc = best
         ? [best.reason, best.scene, best.effect].filter(Boolean).join(' ')
         : '';
       html += '<section class="rirepsec">'
-        + '<div class="ri-sec-head"><h4>高光与失误复盘</h4><span>定位最加分的瞬间与最影响通过率的短板</span></div>'
+        + '<div class="ri-sec-head"><h4>' + esc(t('mock.report.hlTitle')) + '</h4><span>' + esc(t('mock.report.hlSub')) + '</span></div>'
         + '<div class="ri-hl-grid">'
         + (best && best.title
-          ? '<div class="ri-hl good"><span class="ri-hl-k">最亮眼回答</span><h5>' + esc(best.title) + '</h5>'
+          ? '<div class="ri-hl good"><span class="ri-hl-k">' + esc(t('mock.report.hlBest')) + '</span><h5>' + esc(best.title) + '</h5>'
             + (bestDesc ? '<p>' + esc(bestDesc) + '</p>' : '')
-            + (best.coach ? '<p class="ri-hl-coach">教练点评：' + esc(best.coach) + '</p>' : '')
+            + (best.coach ? '<p class="ri-hl-coach">' + esc(t('mock.report.hlCoachNote')) + esc(best.coach) + '</p>' : '')
             + '</div>'
           : '')
         + (Array.isArray(highlights.mistakes) && highlights.mistakes.length
-          ? '<div class="ri-hl warn"><span class="ri-hl-k">关键失分点</span><ul>' + highlights.mistakes.map((m) => {
+          ? '<div class="ri-hl warn"><span class="ri-hl-k">' + esc(t('mock.report.hlMistakes')) + '</span><ul>' + highlights.mistakes.map((m) => {
             if (typeof m === 'string') return '<li>' + esc(m) + '</li>';
             const title = m.title || m.issue || '';
             const detail = [m.scene || '', m.consequence || ''].filter(Boolean).join(' — ');
             return '<li>'
               + (title ? '<b>' + esc(title) + '</b>' : '')
               + (detail ? '<span>' + esc(detail) + '</span>' : '')
-              + (m.coach ? '<em>建议：' + esc(m.coach) + '</em>' : '')
+              + (m.coach ? '<em>' + esc(t('mock.report.hlAdvicePrefix')) + esc(m.coach) + '</em>' : '')
               + '</li>';
           }).join('') + '</ul></div>'
           : '')
         + '</div></section>';
     }
 
-    // ===== 模块五：下一步行动计划 =====
+    // ===== Module 5: Next-Step Action Plan =====
     const groups = [
-      ['immediate', '立刻要做', 'terra'],
-      ['practice', '专项练习', 'sage'],
-      ['reading', '延伸阅读', 'sand'],
+      ['immediate', t('mock.report.planImmediate'), 'terra'],
+      ['practice', t('mock.report.planPractice'), 'sage'],
+      ['reading', t('mock.report.planReading'), 'sand'],
     ];
     const planHTML = groups.map((g) => {
       const list = plan && Array.isArray(plan[g[0]]) ? plan[g[0]] : [];
       return list.length
-        ? '<div class="riplangroup tone-' + g[2] + '"><h5>' + g[1] + '</h5><ul>'
+        ? '<div class="riplangroup tone-' + g[2] + '"><h5>' + esc(g[1]) + '</h5><ul>'
           + list.map((item) => '<li>' + esc(item) + '</li>').join('') + '</ul></div>'
         : '';
     }).join('');
     html += '<section class="rirepsec"><div class="rirep-card">'
-      + '<div class="ri-sec-head"><h4>下一步行动计划</h4><span>围绕本场暴露的薄弱点，按优先级逐项攻克</span></div>'
-      + '<div class="riplan">' + (planHTML || '<p class="rirepempty">暂无额外行动建议。</p>') + '</div>'
+      + '<div class="ri-sec-head"><h4>' + esc(t('mock.report.planTitle')) + '</h4><span>' + esc(t('mock.report.planSub')) + '</span></div>'
+      + '<div class="riplan">' + (planHTML || '<p class="rirepempty">' + esc(t('mock.report.planEmpty')) + '</p>') + '</div>'
       + '</div></section>';
   }
 
-  // ===== 模块六：完整对话笔录 + 真实度反馈 =====
+  // ===== Module 6: Full Transcript + Realism Feedback =====
   if (options.messages && options.messages.length) html += transcriptHTML(options.messages, annotations);
   html += feedbackBoxHTML(options.sessionId, options.feedbackState);
 
-  // ===== 底部主操作栏（保持单个 [data-riclose] 供 E2E 与用户一致操作） =====
+  // ===== Bottom Action Bar (single [data-riclose] preserved for E2E & user consistency) =====
   html += '<div class="rirepfoot">'
-    + (options.isHistory ? '' : '<button class="rirep-cta-grad" type="button" data-riagain>再面一次</button>')
-    + '<button class="rirep-cta-dark" type="button" data-riclose>关闭报告</button>'
+    + (options.isHistory ? '' : '<button class="rirep-cta-grad" type="button" data-riagain>' + esc(t('mock.report.retryInterview')) + '</button>')
+    + '<button class="rirep-cta-dark" type="button" data-riclose>' + esc(t('mock.report.closeReport')) + '</button>'
     + '</div>';
   html += '</main></div>';
   return html;
@@ -509,14 +518,14 @@ export function bindReportFeedbackEvents(container, getSessionId, onSubmitted, o
       if (submitBtn) submitBtn.disabled = true;
       window.LXR.interviewFeedback({ sessionId: Number(sid), realismScore: curScore, feedbackText })
         .then((res) => {
-          toast('真实度反馈已提交');
+          toast(t('mock.report.fbSubmittedToast'));
           if (typeof container._onFbSubmitted === 'function') {
             container._onFbSubmitted({ score: curScore, text: feedbackText, submitted: true, status: res && res.status });
           }
         })
         .catch((err) => {
           if (err && err.status === 409) {
-            toast('本场面试的真实度反馈已记录');
+            toast(t('mock.report.fbDuplicateToast'));
             if (typeof container._onFbSubmitted === 'function') {
               container._onFbSubmitted({ score: curScore, text: feedbackText, submitted: true, status: 'recorded' });
             }
@@ -581,21 +590,21 @@ export function mountReportIntoDialog(run, report, isHistory, onAfterRender) {
 export function mountReportLoadingIntoDialog(run, phaseText) {
   const box = $('#riRep'); if (!box) return;
   const j = (run && run.j) || {};
-  const sub = [j.title || '', j.c || j.company || '', run && run.sessionId ? ('会话 #' + run.sessionId) : ''].filter(Boolean).join(' · ');
+  const sub = [j.title || '', j.c || j.company || '', run && run.sessionId ? t('mock.sessionNum', { id: run.sessionId }) : ''].filter(Boolean).join(' · ');
   box.innerHTML = '<div class="rirep-shell">'
     + topbarHTML({
-      badge: '生成中',
-      title: 'AI 模拟面试 · 评估报告',
-      subtitle: sub || '正在整理本场对话并生成评估',
+      badge: t('mock.report.loadingBadge'),
+      title: t('mock.report.topbarTitle'),
+      subtitle: sub || t('mock.report.loadingSub'),
       showPrint: false,
       showAgain: false,
     })
     + '<main class="rirep-main rirep-main-narrow">'
     + '<section class="rirep-state-card">'
     + '<div class="rirep-spinner" aria-hidden="true"></div>'
-    + '<span class="rirep-state-pill">正在撰写多维评估报告</span>'
-    + '<h2>面试官委员会正在合议评分…</h2>'
-    + '<p id="riRepLoadingMsg">' + esc(phaseText || '正在汇总你的逐轮回答、计算六维能力雷达并生成针对性行动建议，通常需要 10–20 秒。') + '</p>'
+    + '<span class="rirep-state-pill">' + esc(t('mock.report.loadingPill')) + '</span>'
+    + '<h2>' + esc(t('mock.report.loadingH2')) + '</h2>'
+    + '<p id="riRepLoadingMsg">' + esc(phaseText || t('mock.report.loadingDesc')) + '</p>'
     + '</section></main></div>';
   enterReportShell();
 }
@@ -603,24 +612,24 @@ export function mountReportLoadingIntoDialog(run, phaseText) {
 export function mountReportErrorIntoDialog(run, message, onRetry) {
   const box = $('#riRep'); if (!box) return;
   const j = (run && run.j) || {};
-  const sub = [j.title || '', j.c || j.company || '', run && run.sessionId ? ('会话 #' + run.sessionId) : ''].filter(Boolean).join(' · ');
+  const sub = [j.title || '', j.c || j.company || '', run && run.sessionId ? t('mock.sessionNum', { id: run.sessionId }) : ''].filter(Boolean).join(' · ');
   box.innerHTML = '<div class="rirep-shell">'
     + topbarHTML({
-      badge: '生成受阻',
-      title: 'AI 模拟面试 · 评估报告',
-      subtitle: sub || '本场面试记录已安全保存',
+      badge: t('mock.report.errBadge'),
+      title: t('mock.report.topbarTitle'),
+      subtitle: sub || t('mock.report.errSub'),
       showPrint: false,
       showAgain: false,
     })
     + '<main class="rirep-main rirep-main-narrow">'
     + '<section class="rirep-state-card is-err">'
     + '<div class="rirep-state-ico err" aria-hidden="true">!</div>'
-    + '<span class="rirep-state-pill err">评估报告生成失败</span>'
-    + '<h2>暂时未能完成本次评估报告</h2>'
-    + '<p>' + esc(message || '服务繁忙或网络中断，你的面试对话记录已保存，可以直接重试，不会重复扣费。') + '</p>'
+    + '<span class="rirep-state-pill err">' + esc(t('mock.report.errPill')) + '</span>'
+    + '<h2>' + esc(t('mock.report.errH2')) + '</h2>'
+    + '<p>' + esc(message || t('mock.report.errDesc')) + '</p>'
     + '<div class="rirep-empty-acts">'
-    + '<button type="button" class="rirep-cta-grad" id="riRepRetryBtn">重新生成报告</button>'
-    + '<button type="button" class="rirep-cta-dark" data-riclose>返回面试备场台</button>'
+    + '<button type="button" class="rirep-cta-grad" id="riRepRetryBtn">' + esc(t('mock.report.errRetry')) + '</button>'
+    + '<button type="button" class="rirep-cta-dark" data-riclose>' + esc(t('mock.report.errBack')) + '</button>'
     + '</div></section></main></div>';
   const retryBtn = box.querySelector('#riRepRetryBtn');
   if (retryBtn && typeof onRetry === 'function') {
@@ -646,8 +655,10 @@ export function mountSkippedSummaryIntoDialog(run = null) {
     sessionId: run && run.sessionId,
     durationSec,
   });
-  const sub = [meta.jobTitle, meta.company, meta.sessionId ? ('会话 #' + meta.sessionId) : ''].filter(Boolean).join(' · ');
-  const answerVal = meta.skippedAnswers > 0 ? ('0 题（跳过 ' + meta.skippedAnswers + ' 题）') : '0 题';
+  const sub = [meta.jobTitle, meta.company, meta.sessionId ? t('mock.sessionNum', { id: meta.sessionId }) : ''].filter(Boolean).join(' · ');
+  const answerVal = meta.skippedAnswers > 0
+    ? t('mock.skipped.answersWithSkip', { skipped: fmtNum(meta.skippedAnswers) })
+    : t('mock.skipped.answersZero');
 
   const checkSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
   const replaySvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>';
@@ -655,9 +666,9 @@ export function mountSkippedSummaryIntoDialog(run = null) {
 
   box.innerHTML = '<div class="rirep-shell">'
     + topbarHTML({
-      badge: '本次已结束',
-      title: 'AI 模拟面试 · 结束摘要',
-      subtitle: sub || '未产生评分报告 · 未扣除报告额度',
+      badge: t('mock.skipped.badge'),
+      title: t('mock.skipped.topbarTitle'),
+      subtitle: sub || t('mock.skipped.topbarSub'),
       showPrint: false,
       showAgain: false,
     })
@@ -666,29 +677,29 @@ export function mountSkippedSummaryIntoDialog(run = null) {
     + '<div class="rirep-empty-top">'
     + '<span class="rirep-empty-ico" aria-hidden="true">' + noteSvg + '</span>'
     + '<div class="rirep-empty-badges">'
-    + '<span class="rirep-state-pill">本次已结束</span>'
-    + '<span class="rirep-safe-pill">' + checkSvg + ' 未消耗评估报告额度</span>'
+    + '<span class="rirep-state-pill">' + esc(t('mock.skipped.badge')) + '</span>'
+    + '<span class="rirep-safe-pill">' + checkSvg + ' ' + esc(t('mock.skipped.noCharge')) + '</span>'
     + '</div>'
     + '</div>'
-    + '<h2>本次模拟尚未提交有效作答，暂未生成评分报告</h2>'
-    + '<p class="rirep-empty-desc">系统需要至少收集到 1 轮你的语音或文字作答，才能生成六维能力雷达与面试官委员会评议。你可以直接重新开场，或返回备场台调整麦克风与面试配置。</p>'
+    + '<h2>' + esc(t('mock.skipped.h2')) + '</h2>'
+    + '<p class="rirep-empty-desc">' + esc(t('mock.skipped.desc')) + '</p>'
     + '<div class="rirep-stat-grid">'
-    + '<div class="rirep-stat"><b>' + esc(meta.jobTitle || '模拟岗位') + '</b><span>' + esc(meta.company || '目标岗位') + '</span></div>'
+    + '<div class="rirep-stat"><b>' + esc(meta.jobTitle || t('mock.skipped.roleFallback')) + '</b><span>' + esc(meta.company || t('mock.targetJobFallback')) + '</span></div>'
     + '<div class="rirep-stat"><b>' + esc(meta.mode) + '</b><span>' + esc([meta.lang, meta.typeLabel].filter(Boolean).join(' · ')) + '</span></div>'
-    + '<div class="rirep-stat"><b>' + esc(fmtDuration(durationSec)) + '</b><span>本次持续时长</span></div>'
-    + '<div class="rirep-stat"><b>' + esc(answerVal) + '</b><span>有效回答题数</span></div>'
+    + '<div class="rirep-stat"><b>' + esc(fmtDuration(durationSec)) + '</b><span>' + esc(t('mock.skipped.statDuration')) + '</span></div>'
+    + '<div class="rirep-stat"><b>' + esc(answerVal) + '</b><span>' + esc(t('mock.skipped.statAnswers')) + '</span></div>'
     + '</div>'
     + '<div class="rirep-empty-acts">'
-    + '<button class="rirep-cta-grad" type="button" data-riagain>' + replaySvg + '<span>再面一次</span></button>'
-    + '<button class="rirep-cta-dark" type="button" data-riclose>返回准备台</button>'
+    + '<button class="rirep-cta-grad" type="button" data-riagain>' + replaySvg + '<span>' + esc(t('mock.report.retryInterview')) + '</span></button>'
+    + '<button class="rirep-cta-dark" type="button" data-riclose>' + esc(t('mock.skipped.backSetup')) + '</button>'
     + '</div>'
     + '</section>'
     + '<section class="rirep-guide">'
-    + '<div class="ri-sec-head"><h4>下次如何顺利出分？</h4><span>3 个快速检查项，确保整场模拟完整记录</span></div>'
+    + '<div class="ri-sec-head"><h4>' + esc(t('mock.skipped.guideTitle')) + '</h4><span>' + esc(t('mock.skipped.guideSub')) + '</span></div>'
     + '<div class="rirep-guide-grid">'
-    + '<div class="rirep-guide-card"><span>01</span><h5>确认收音与字幕同步</h5><p>开始作答后留意右上角红色 REC 标识与下方实时字幕；若未检测到音量，点底部「切换麦克风」换个收音设备。</p></div>'
-    + '<div class="rirep-guide-card"><span>02</span><h5>至少完整回答 1 题</h5><p>「跳过此问」只会换题而不计入评分样本；完成 1 题及以上实质作答后结束，即可产出完整雷达与点评。</p></div>'
-    + '<div class="rirep-guide-card"><span>03</span><h5>支持随时打字提交</h5><p>环境嘈杂或不方便开麦时，可在底部文字框直接输入并按 Enter 提交，同样纳入完整评估体系。</p></div>'
+    + '<div class="rirep-guide-card"><span>01</span><h5>' + esc(t('mock.skipped.g1Title')) + '</h5><p>' + esc(t('mock.skipped.g1Desc')) + '</p></div>'
+    + '<div class="rirep-guide-card"><span>02</span><h5>' + esc(t('mock.skipped.g2Title')) + '</h5><p>' + esc(t('mock.skipped.g2Desc')) + '</p></div>'
+    + '<div class="rirep-guide-card"><span>03</span><h5>' + esc(t('mock.skipped.g3Title')) + '</h5><p>' + esc(t('mock.skipped.g3Desc')) + '</p></div>'
     + '</div></section>'
     + (meta.questions > 0 && run && Array.isArray(run.messages) && run.messages.length
       ? transcriptHTML(run.messages, [])

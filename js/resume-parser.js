@@ -1,4 +1,6 @@
 // Client-side resume text extraction and field parser (PDF FlateDecode/ASCII85, DOCX XML, TXT).
+import { t, fmtDate } from './i18n-mod.js';
+
 const SKILL_DICT = [
   ['C#', /\bC#/], ['C++', /\bC\+\+/], ['Java', /\bJava\b(?!Script)/], ['Python', /\bPython\b/],
   ['JavaScript', /\bJava\s?Script\b/i], ['TypeScript', /\bType\s?Script\b/i], ['Go', /\bGolang\b|\bGo\b(?=\s*[,/.])/], ['Rust', /\bRust\b/],
@@ -25,11 +27,25 @@ const ROLE_DICT = [
 const MON_MAP = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 
 const CITY_RULES = [
-  [/vancouver/i, '温哥华, BC'], [/toronto/i, '多伦多, ON'], [/new york/i, '纽约, NY'], [/san francisco|bay area/i, '旧金山, CA'],
-  [/seattle/i, '西雅图, WA'], [/boston/i, '波士顿, MA'], [/austin/i, '奥斯汀, TX'], [/los angeles/i, '洛杉矶, CA'],
-  [/boulder/i, '博尔德, CO'], [/chicago/i, '芝加哥, IL'], [/london/i, '伦敦'], [/singapore/i, '新加坡'], [/shanghai|上海/i, '上海'],
-  [/beijing|北京/i, '北京'], [/taipei|台北/i, '台北'], [/hong kong|香港/i, '香港'], [/berlin|柏林/i, '柏林'],
-  [/sydney|悉尼/i, '悉尼'], [/melbourne|墨尔本/i, '墨尔本'],
+  [/vancouver|[温溫]哥[华華]/i, 'res.city.vancouver'],
+  [/toronto|多[伦倫]多/i, 'res.city.toronto'],
+  [/new york|[纽紐][约約]/i, 'res.city.new_york'],
+  [/san francisco|bay area|[旧舊]金山|[湾灣][区區]/i, 'res.city.sf'],
+  [/seattle|西雅[图圖]/i, 'res.city.seattle'],
+  [/boston|波士[顿頓]/i, 'res.city.boston'],
+  [/austin|[奥奧]斯汀/i, 'res.city.austin'],
+  [/los angeles|洛杉[矶磯]/i, 'res.city.la'],
+  [/boulder/i, 'res.city.boulder'],
+  [/chicago|芝加哥/i, 'res.city.chicago'],
+  [/london|[伦倫]敦/i, 'res.city.london'],
+  [/singapore|新加坡/i, 'res.city.singapore'],
+  [/shanghai|上海/i, 'res.city.shanghai'],
+  [/beijing|北京/i, 'res.city.beijing'],
+  [/taipei|[台臺]北/i, 'res.city.taipei'],
+  [/hong kong|香港/i, 'res.city.hong_kong'],
+  [/berlin|柏林/i, 'res.city.berlin'],
+  [/sydney|悉尼|雪梨/i, 'res.city.sydney'],
+  [/melbourne|墨[尔爾]本/i, 'res.city.melbourne'],
 ];
 
 function u8ToStr(b) {
@@ -103,16 +119,16 @@ function pdfOps(body) {
   const lines = [];
   let inArr = 0;
   while ((m = re.exec(body))) {
-    const t = m[0];
-    if (t === '[') { inArr++; continue; }
-    if (t === ']') { inArr = Math.max(0, inArr - 1); continue; }
+    const tok = m[0];
+    if (tok === '[') { inArr++; continue; }
+    if (tok === ']') { inArr = Math.max(0, inArr - 1); continue; }
     if (m[1] !== undefined) { line += pdfUnesc(m[1]); continue; }
     if (m[2] !== undefined) { line += pdfHex(m[2]); continue; }
-    if (/^[-+]?\d/.test(t)) {
-      if (inArr && parseFloat(t) <= -150) line += ' ';
+    if (/^[-+]?\d/.test(tok)) {
+      if (inArr && parseFloat(tok) <= -150) line += ' ';
       continue;
     }
-    if (t === 'Td' || t === 'TD' || t === 'T*' || t === 'ET') {
+    if (tok === 'Td' || tok === 'TD' || tok === 'T*' || tok === 'ET') {
       if (line.trim()) lines.push(line.trim());
       line = '';
     }
@@ -202,12 +218,12 @@ export function parseResume(raw) {
 
   const bad = /^(resume|curriculum|vitae|profile|contact|cv)$/i;
   for (let i = 0; i < Math.min(lines.length, 6); i++) {
-    const t = lines[i].replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
-    if (/@|\d/.test(t)) continue;
-    const words = t.split(' ').filter(Boolean);
+    const ln = lines[i].replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+    if (/@|\d/.test(ln)) continue;
+    const words = ln.split(' ').filter(Boolean);
     if (words.length < 2 || words.length > 4) continue;
     if (words.some((w) => bad.test(w))) continue;
-    if (!/^[A-Za-z.'\- ]+$/.test(t)) continue;
+    if (!/^[A-Za-z.'\- ]+$/.test(ln)) continue;
     out.name = words.map((w) => (w.length > 1 ? (w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()) : w.toUpperCase())).join(' ');
     break;
   }
@@ -245,24 +261,33 @@ export function parseResume(raw) {
     ym.sort((a, b) => (+b[1]) - (+a[1]));
     year = +ym[0][1]; mon = MON_MAP[ym[0][0].slice(0, 3).toLowerCase()] || 0;
   }
-  if (!year) { const g2 = flat.match(/(20\d\d)\s*届/); if (g2) year = +g2[1]; }
-  if (year) out.cohort = year + ' 届' + (mon ? (' · ' + mon + ' 月毕业') : '');
+  if (!year) { const g2 = flat.match(/(20\d\d)\s*[届屆]/); if (g2) year = +g2[1]; }
+  if (year) {
+    if (mon) {
+      const monthLabel = fmtDate(new Date(year, mon - 1, 1), { month: 'short' }) || String(mon);
+      out.cohort = t('res.parser.cohortMonth', { year, month: monthLabel });
+    } else {
+      out.cohort = t('res.parser.cohort', { year });
+    }
+  }
 
-  if (/\bOPT\b|\bCPT\b/.test(flat)) out.visa = 'F-1 · OPT / STEM OPT 可用';
-  else if (/H-?1B|sponsor/i.test(flat)) out.visa = '需要 sponsor';
-  else if (/citizen|permanent resident|green card/i.test(flat)) out.visa = '无签证需求';
+  if (/\bOPT\b|\bCPT\b/.test(flat)) out.visa = t('res.parser.visaOpt');
+  else if (/H-?1B|sponsor/i.test(flat)) out.visa = t('res.parser.visaSponsor');
+  else if (/citizen|permanent resident|green card/i.test(flat)) out.visa = t('res.parser.visaNone');
 
   for (let i = 0; i < CITY_RULES.length; i++) {
-    if (CITY_RULES[i][0].test(flat)) { out.loc = CITY_RULES[i][1]; break; }
+    if (CITY_RULES[i][0].test(flat)) { out.loc = t(CITY_RULES[i][1]); break; }
   }
   if (!out.loc) {
     const cm = flat.match(/([A-Z][a-z]+),\s*(BC|ON|QC|AB|NY|WA|MA|TX|IL|CO|GA|NC|VA|PA|NJ|CA)(?![a-z])/);
     if (cm) out.loc = cm[1] + ', ' + cm[2];
   }
-  if (out.loc && /remote/i.test(flat)) out.loc += ' · 可远程';
+  if (out.loc && /remote|[远遠][程端]/i.test(flat)) out.loc += ' · ' + t('res.parser.remoteOk');
 
-  const startM = flat.match(/(?:available|start(?:ing)?|可入职)[^.]{0,24}(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)?[a-z]*\.?\s*(20\d\d)/i);
-  out.type = 'Full-time' + (startM ? (' · ' + startM[2] + ' 年可入职') : '');
+  const startM = flat.match(/(?:available|start(?:ing)?|可入[职職]|可到[职職])[^.]{0,24}(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)?[a-z]*\.?\s*(20\d\d)/i);
+  out.type = startM
+    ? t('res.parser.fullTimeStart', { year: startM[2] })
+    : t('res.parser.fullTime');
 
   ROLE_DICT.forEach((r) => { if (r[1].test(flat) && out.roles.indexOf(r[0]) < 0) out.roles.push(r[0]); });
   if (!out.roles.length && /software/i.test(flat)) out.roles = ['Software Engineer'];

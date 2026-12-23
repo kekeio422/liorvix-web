@@ -13,6 +13,9 @@ import {
   createMediaStreamAudioContext,
 } from './mock-audio.js';
 import { applyAdaptiveMicGain } from './mock-pcm.js';
+import { t, isEn, fmtNum, onLocaleChange } from './i18n-mod.js';
+
+const UNKNOWN_CO_ZH = '\u672a\u77e5\u516c\u53f8';
 
 const SV = (body, extra) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"' + (extra || '') + '>' + body + '</svg>';
 const ICON = {
@@ -38,10 +41,10 @@ const ms = {
   companyLogos: {},
   selectedCompany: '', companyJobs: [], loadingCompanyJobs: false, selectedJob: null,
   resumeId: '', optimizationId: '', manualResumePickJobKey: '',
-  mode: 'single', totalRounds: 3, language: 'zh', interviewType: 'mixed',
-  dna: null, dnaLoading: false, dnaCompany: '', micState: 'idle', micError: '',
+  mode: 'single', totalRounds: 3, language: isEn() ? 'en' : 'zh', languageTouched: false, interviewType: 'mixed',
+  dna: null, dnaLoading: false, dnaCompany: '', micState: 'idle', micErrorKey: '', micError: '',
   micDevices: [], micDeviceId: getPreferredMicDeviceId(), micDeviceLabel: '', micHeardSpeech: false,
-  vadReady: false, micLevel: 0, camOn: false, camLabel: '', camError: '',
+  vadReady: false, micLevel: 0, camOn: false, camLabel: '', camErrorKey: '', camError: '',
   history: [], historyLoaded: false, menu: '', detailOpen: false,
 };
 
@@ -145,14 +148,16 @@ function renderMockPickModal() {
   const allCos = Array.isArray(ms.companies) ? ms.companies : [];
   const q = pickModal.query.trim().toLowerCase();
   const filteredCos = allCos.filter((c) => !q || String(c).toLowerCase().includes(q));
-  const coCountTxt = q ? filteredCos.length + ' / ' + allCos.length + ' 家' : allCos.length + ' 家公司';
+  const coCountTxt = q
+    ? t('mock.pick.coCountFiltered', { shown: fmtNum(filteredCos.length), total: fmtNum(allCos.length) })
+    : t('mock.pick.coCount', { total: fmtNum(allCos.length) });
 
   const visibleCos = filteredCos.slice(0, pickModal.companyLimit);
   const restCos = filteredCos.length - visibleCos.length;
   const cosHTML = pickModal.loadingCos
-    ? '<div class="mpick-empty">正在加载公司列表…</div>'
+    ? '<div class="mpick-empty">' + esc(t('mock.pick.loadingCos')) + '</div>'
     : !filteredCos.length
-      ? '<div class="mpick-empty">没有匹配的公司，换个关键词试试</div>'
+      ? '<div class="mpick-empty">' + esc(t('mock.pick.emptyCos')) + '</div>'
       : visibleCos.map((c) => {
         const on = c === pickModal.company;
         return '<button type="button" class="mpick-co-row' + (on ? ' on' : '') + '"'
@@ -163,7 +168,7 @@ function renderMockPickModal() {
           + '</button>';
       }).join('')
       + (restCos > 0
-        ? '<button type="button" class="mpick-more" data-mpick-more>显示更多公司（还有 ' + restCos + ' 家）</button>'
+        ? '<button type="button" class="mpick-more" data-mpick-more>' + esc(t('mock.pick.showMoreCos', { n: fmtNum(restCos) })) + '</button>'
         : '');
 
   const jq = pickModal.jobQuery.trim().toLowerCase();
@@ -175,13 +180,13 @@ function renderMockPickModal() {
 
   let jobsHTML = '';
   if (!pickModal.company) {
-    jobsHTML = '<div class="mpick-empty">在左侧点选一家目标公司，查看可模拟岗位</div>';
+    jobsHTML = '<div class="mpick-empty">' + esc(t('mock.pick.selectCoPrompt')) + '</div>';
   } else if (pickModal.loadingJobs) {
-    jobsHTML = '<div class="mpick-empty">正在读取「' + esc(pickModal.company) + '」在招岗位…</div>';
+    jobsHTML = '<div class="mpick-empty">' + esc(t('mock.pick.loadingJobs', { company: pickModal.company })) + '</div>';
   } else if (!pickModal.jobs.length) {
-    jobsHTML = '<div class="mpick-empty">「' + esc(pickModal.company) + '」暂无可选岗位，可切换其他公司</div>';
+    jobsHTML = '<div class="mpick-empty">' + esc(t('mock.pick.noJobs', { company: pickModal.company })) + '</div>';
   } else if (!visibleJobs.length) {
-    jobsHTML = '<div class="mpick-empty">没有匹配的岗位，换个关键词试试</div>';
+    jobsHTML = '<div class="mpick-empty">' + esc(t('mock.pick.emptyJobs')) + '</div>';
   } else {
     const selId = pickModal.selectedJob ? String(pickModal.selectedJob.id) : '';
     jobsHTML = visibleJobs.map((j) => {
@@ -189,16 +194,16 @@ function renderMockPickModal() {
       const on = id && id === selId;
       const meta = [j.city || j.region || '', j.level || ''].filter(Boolean).join(' · ');
       return '<button type="button" class="mpick-job' + (on ? ' on' : '') + '" data-mpick-job="' + esc(id) + '">'
-        + '<div class="mpick-job-txt"><b>' + esc(j.title || '目标岗位') + '</b>'
+        + '<div class="mpick-job-txt"><b>' + esc(j.title || t('mock.targetJobFallback')) + '</b>'
         + (meta ? '<span>' + esc(meta) + '</span>' : '') + '</div>'
-        + '<i>' + (on ? '已选' : '选择') + '</i></button>';
+        + '<i>' + esc(on ? t('mock.pick.selected') : t('mock.pick.select')) + '</i></button>';
     }).join('');
   }
 
   const showJobSearch = pickModal.jobs.length > 5 || Boolean(pickModal.jobQuery);
-  const rightMeta = !pickModal.company ? '未选择公司'
-    : pickModal.loadingJobs ? '加载中…'
-      : (pickModal.jobs.length + ' 个岗位');
+  const rightMeta = !pickModal.company ? t('mock.pick.noCoSelected')
+    : pickModal.loadingJobs ? t('mock.pick.loading')
+      : t('mock.pick.jobCount', { n: fmtNum(pickModal.jobs.length) });
 
   const active = document.activeElement;
   const preserveInput = active && (active.id === 'mpickCoSearch' || active.id === 'mpickJobSearch');
@@ -208,21 +213,21 @@ function renderMockPickModal() {
       + '<div class="mpick-pane-top">'
       + '<div class="mpick-sbox">'
       + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
-      + '<input id="mpickCoSearch" type="search" value="' + esc(pickModal.query) + '" placeholder="搜索公司…" autocomplete="off" aria-label="搜索公司" />'
+      + '<input id="mpickCoSearch" type="search" value="' + esc(pickModal.query) + '" placeholder="' + esc(t('mock.pick.searchCoPlaceholder')) + '" autocomplete="off" aria-label="' + esc(t('mock.pick.searchCoAria')) + '" />'
       + '</div>'
       + '<div class="mpick-pane-meta"><span id="mpickCoCount">' + esc(coCountTxt) + '</span></div>'
       + '</div>'
-      + '<div class="mpick-co-list" id="mpickCosWrap" role="listbox" aria-label="公司列表">' + cosHTML + '</div>'
+      + '<div class="mpick-co-list" id="mpickCosWrap" role="listbox" aria-label="' + esc(t('mock.pick.coListAria')) + '">' + cosHTML + '</div>'
       + '</div>'
       + '<div class="mpick-right">'
       + '<div class="mpick-pane-top mpick-right-top">'
       + '<div class="mpick-rhead"><div class="mpick-rhead-co" id="mpickRightCoWrap">'
       + (pickModal.company ? companyAvatarHTML(pickModal.company, 'mpick-rhead-av', pickModal.jobs[0]) : '')
-      + '<b id="mpickRightCo">' + esc(pickModal.company || '选择岗位') + '</b></div>'
+      + '<b id="mpickRightCo">' + esc(pickModal.company || t('mock.pick.selectRoleHeading')) + '</b></div>'
       + '<span id="mpickRightMeta">' + esc(rightMeta) + '</span></div>'
       + '<div class="mpick-sbox sm" id="mpickJobSearchWrap"' + (showJobSearch ? '' : ' hidden') + '>'
       + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
-      + '<input id="mpickJobSearch" type="search" value="' + esc(pickModal.jobQuery) + '" placeholder="筛选岗位…" autocomplete="off" aria-label="筛选岗位" />'
+      + '<input id="mpickJobSearch" type="search" value="' + esc(pickModal.jobQuery) + '" placeholder="' + esc(t('mock.pick.filterJobsPlaceholder')) + '" autocomplete="off" aria-label="' + esc(t('mock.pick.filterJobsAria')) + '" />'
       + '</div>'
       + '</div>'
       + '<div class="mpick-jobs" id="mpickJobsWrap">' + jobsHTML + '</div>'
@@ -235,7 +240,7 @@ function renderMockPickModal() {
     const rcw = $('#mpickRightCoWrap');
     if (rcw) {
       rcw.innerHTML = (pickModal.company ? companyAvatarHTML(pickModal.company, 'mpick-rhead-av', pickModal.jobs[0]) : '')
-        + '<b id="mpickRightCo">' + esc(pickModal.company || '选择岗位') + '</b>';
+        + '<b id="mpickRightCo">' + esc(pickModal.company || t('mock.pick.selectRoleHeading')) + '</b>';
     }
     const rm = $('#mpickRightMeta'); if (rm) rm.textContent = rightMeta;
     const jsw = $('#mpickJobSearchWrap'); if (jsw) jsw.hidden = !showJobSearch;
@@ -257,9 +262,9 @@ function renderMockPickModal() {
   if (sumEl) {
     if (pickModal.selectedJob) {
       const co = pickModal.company || pickModal.selectedJob.company || '';
-      sumEl.innerHTML = '已选：<b>' + esc([co, pickModal.selectedJob.title].filter(Boolean).join(' · ')) + '</b>';
+      sumEl.innerHTML = esc(t('mock.pick.summarySelectedPrefix')) + '<b>' + esc([co, pickModal.selectedJob.title].filter(Boolean).join(' · ')) + '</b>';
     } else {
-      sumEl.textContent = '请先选择公司与岗位';
+      sumEl.textContent = t('mock.pick.summaryEmpty');
     }
   }
 }
@@ -411,9 +416,9 @@ function optScoreInfo(rec) {
   if (before != null && after != null) {
     const diff = after - before;
     const dTxt = diff > 0 ? ' (+' + diff + ')' : diff < 0 ? ' (' + diff + ')' : '';
-    return { before, after, label: 'ATS ' + before + ' → ' + after + ' 分' + dTxt };
+    return { before, after, label: t('mock.setup.atsScoreDiff', { before, after, diff: dTxt }) };
   }
-  if (after != null) return { before: null, after, label: 'ATS ' + after + ' 分' };
+  if (after != null) return { before: null, after, label: t('mock.setup.atsScoreSingle', { after }) };
   return { before: null, after: null, label: '' };
 }
 
@@ -460,7 +465,7 @@ function availableAtsOptimizations() {
     if (!rId || !confirmedById.has(rId)) return;
     seenIds.add(optId);
     const baseResume = confirmedById.get(rId);
-    const baseName = baseResume.name || baseResume.file_name || ('简历 #' + rId);
+    const baseName = baseResume.name || baseResume.file_name || t('mock.resumeFallback', { id: rId });
     const ts = Date.parse(rec.updated_at || rec.created_at || '') || 0;
     const dateStr = String(rec.updated_at || rec.created_at || '').slice(0, 10);
     const score = optScoreInfo(rec);
@@ -488,6 +493,7 @@ function availableAtsOptimizations() {
 }
 
 export function syncMockSetupState() {
+  if (!ms.languageTouched) ms.language = isEn() ? 'en' : 'zh';
   const confirmed = getConfirmedResumes();
   const activeId = confirmedResumeId();
   const jobKeyNow = selectedJobIdentityKey(ms.selectedJob);
@@ -632,7 +638,7 @@ export function selectMockJob(k) {
   if (!id) {
     const co = String((j && (j.c || j.company)) || '').trim();
     const title = String((j && j.title) || '').trim();
-    if (co && co !== '未知公司' && window.LXR && typeof window.LXR.interviewJobs === 'function') {
+    if (co && co !== UNKNOWN_CO_ZH && co.toLowerCase() !== 'unknown company' && window.LXR && typeof window.LXR.interviewJobs === 'function') {
       window.LXR.interviewJobs(co).then((data) => {
         const jobs = (data && Array.isArray(data.jobs)) ? data.jobs : [];
         const exact = jobs.find((r) => r && String(r.title || '').trim().toLowerCase() === title.toLowerCase());
@@ -655,9 +661,9 @@ export function selectMockJob(k) {
           selectMockJob(key);
           return;
         }
-        toast('未找到该岗位的在招编号（可能已下线），可直接点「从公司库选岗」');
+        toast(t('mock.toast.jobNotFound'));
       }).catch(() => {
-        toast('暂未获取到该岗位信息，可直接点「从公司库选岗」');
+        toast(t('mock.toast.jobFetchFail'));
       });
       return true;
     }
@@ -672,8 +678,8 @@ export function selectMockJob(k) {
   ms.manualResumePickJobKey = '';
   ms.selectedJob = {
     id,
-    title: title || ('正在加载岗位 #' + id + '…'),
-    company: company || (title ? '' : '正在同步岗位信息'),
+    title: title || t('mock.setup.loadingJobNum', { id }),
+    company: company || (title ? '' : t('mock.setup.syncingJob')),
     c: company || '',
     city,
     logo: (j && j.logo) || '',
@@ -713,7 +719,7 @@ export function selectMockJob(k) {
       if (ms.selectedJob && String(ms.selectedJob.id) === String(id)) {
         ms.selectedJob = {
           id: String(detail.id || id),
-          title: realTitle || '目标岗位',
+          title: realTitle || t('mock.targetJobFallback'),
           company: realCo,
           c: realCo,
           city: realCity,
@@ -729,7 +735,7 @@ export function selectMockJob(k) {
         markJobOffline(key, Number(id));
         if (ms.selectedJob && String(ms.selectedJob.id) === String(id)) {
           closeMockDetail();
-          toast('该岗位已下线，无法开始模拟，已返回列表');
+          toast(t('mock.toast.jobOffline'));
         }
         return;
       }
@@ -746,11 +752,11 @@ export function selectMockJob(k) {
 
 async function runMicPreflight(preferredId) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    ms.micState = 'blocked'; ms.micError = '当前浏览器不支持麦克风采集，请升级 Chrome / Edge。';
+    ms.micState = 'blocked'; ms.micErrorKey = 'mock.mic.errUnsupported'; ms.micError = t(ms.micErrorKey);
     renderMockSetup(); return;
   }
   const wantId = String(preferredId != null ? preferredId : (ms.micDeviceId || getPreferredMicDeviceId() || '')).trim();
-  ms.micState = 'checking'; ms.micError = ''; ms.micHeardSpeech = false; ms.micLevel = 0;
+  ms.micState = 'checking'; ms.micErrorKey = ''; ms.micError = ''; ms.micHeardSpeech = false; ms.micLevel = 0;
   renderMockSetup();
   try {
     if (testRaf) { cancelAnimationFrame(testRaf); testRaf = 0; }
@@ -811,9 +817,9 @@ async function runMicPreflight(preferredId) {
         if (!ms.micHeardSpeech && peak >= 0.002) {
           ms.micHeardSpeech = true;
           const ttl = $('#mockMicTitle');
-          if (ttl) ttl.textContent = '麦克风收音正常 · 已检测到清晰人声 ✓';
+          if (ttl) ttl.textContent = t('mock.mic.heardTitle');
           const sub = $('#mockMicSub');
-          if (sub) sub.textContent = (ms.micDeviceLabel ? '当前设备：' + ms.micDeviceLabel + ' · ' : '') + '音量反馈正常';
+          if (sub) sub.textContent = ms.micDeviceLabel ? t('mock.mic.heardSubDevice', { label: ms.micDeviceLabel }) : t('mock.mic.heardSub');
         }
         testRaf = requestAnimationFrame(sampleLoop);
       };
@@ -824,42 +830,43 @@ async function runMicPreflight(preferredId) {
   } catch (err) {
     ms.micState = 'blocked';
     const name = err && err.name;
-    ms.micError = (name === 'NotAllowedError' || name === 'PermissionDeniedError')
-      ? '麦克风权限被拒绝：请在浏览器地址栏允许麦克风权限后重新检测。'
-      : '未检测到可用麦克风：请连接耳机/麦克风设备并授权后再进入全真面试。';
+    ms.micErrorKey = (name === 'NotAllowedError' || name === 'PermissionDeniedError')
+      ? 'mock.mic.errDenied'
+      : 'mock.mic.errNotFound';
+    ms.micError = t(ms.micErrorKey);
     renderMockSetup();
   }
 }
 
 async function toggleCamPreflight() {
   if (ms.camOn) {
-    if (testCamStream) { testCamStream.getTracks().forEach((t) => { try { t.stop(); } catch (e) {} }); testCamStream = null; }
-    ms.camOn = false; ms.camError = ''; ms.camLabel = ''; renderMockSetup(); return;
+    if (testCamStream) { testCamStream.getTracks().forEach((tr) => { try { tr.stop(); } catch (e) {} }); testCamStream = null; }
+    ms.camOn = false; ms.camErrorKey = ''; ms.camError = ''; ms.camLabel = ''; renderMockSetup(); return;
   }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    ms.camError = '当前浏览器不支持摄像头预览，不影响面试（仅麦克风为必需项）'; renderMockSetup(); return;
+    ms.camErrorKey = 'mock.cam.errUnsupported'; ms.camError = t(ms.camErrorKey); renderMockSetup(); return;
   }
   try {
     testCamStream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, facingMode: 'user' } });
-    ms.camOn = true; ms.camError = '';
+    ms.camOn = true; ms.camErrorKey = ''; ms.camError = '';
     const track = testCamStream.getVideoTracks()[0];
     ms.camLabel = (track && track.label ? String(track.label) : '').slice(0, 40);
     renderMockSetup();
     const video = $('#mockSetupCam');
     if (video) { video.srcObject = testCamStream; video.play().catch(() => {}); }
   } catch {
-    ms.camOn = false; ms.camError = '摄像头未授权或未能打开，不影响开始面试——只要麦克风检测通过即可直接进入语音面试。'; renderMockSetup();
+    ms.camOn = false; ms.camErrorKey = 'mock.cam.errDenied'; ms.camError = t(ms.camErrorKey); renderMockSetup();
   }
 }
 
-/* ---------------------------------------------------------------- 渲染组件 */
+/* ---------------------------------------------------------------- Renderers */
 
 function resumeOptions() {
   return getConfirmedResumes().map((r) => {
     const id = resumeNumericId(r);
-    const name = r.name || r.file_name || ('简历 #' + id);
+    const name = r.name || r.file_name || t('mock.resumeFallback', { id });
     const size = r.fileSize || r.file_size;
-    const meta = size ? (Number(size) / (1024 * 1024)).toFixed(2) + ' MB · 分层已确认' : '分层已确认';
+    const meta = size ? t('mock.setup.resumeMetaSize', { mb: (Number(size) / (1024 * 1024)).toFixed(2) }) : t('mock.setup.resumeMetaConfirmed');
     return { id, name, meta };
   });
 }
@@ -899,41 +906,41 @@ function activeResumeSelection() {
 function resumeFieldHTML() {
   const sel = activeResumeSelection();
   if (!sel.originals.length) {
-    return '<div class="ms-warn"><span>还没有已确认分层的简历</span>'
-      + '<button type="button" class="ms-warn-btn" data-go="resume">去确认简历</button></div>';
+    return '<div class="ms-warn"><span>' + esc(t('mock.setup.noConfirmedResume')) + '</span>'
+      + '<button type="button" class="ms-warn-btn" data-go="resume">' + esc(t('mock.setup.confirmResumeBtn')) + '</button></div>';
   }
   const open = ms.menu === 'resume';
   const isAtsJob = sel.kind === 'ats_job';
   const isAtsOther = sel.kind === 'ats_other';
   const isAts = isAtsJob || isAtsOther;
   const bestJobOpt = sel.jobOpts[0] || null;
-  const jobTitle = String((ms.selectedJob && ms.selectedJob.title) || '当前岗位').trim();
+  const jobTitle = String((ms.selectedJob && ms.selectedJob.title) || t('mock.setup.currentRole')).trim();
 
   const btnCls = isAtsJob ? 'is-ats' : isAtsOther ? 'is-ats-other' : 'is-orig';
   const badgeIcon = isAts ? ICON.spark : ICON.file;
   const versionPill = isAtsJob
-    ? '<span class="ms-ver-tag is-ats">ATS 优化版 · 本岗位</span>'
+    ? '<span class="ms-ver-tag is-ats">' + esc(t('mock.setup.pillAtsJob')) + '</span>'
     : isAtsOther
-      ? '<span class="ms-ver-tag is-ats-other">ATS 优化版 · 其他岗位</span>'
-      : '<span class="ms-ver-tag is-orig">原始简历</span>';
+      ? '<span class="ms-ver-tag is-ats-other">' + esc(t('mock.setup.pillAtsOther')) + '</span>'
+      : '<span class="ms-ver-tag is-orig">' + esc(t('mock.resumeTag.original')) + '</span>';
 
   let subMeta = '';
   if (isAtsJob && sel.opt) {
     subMeta = [
-      '针对本岗位优化',
+      t('mock.setup.subAtsJob'),
       sel.opt.scoreLabel,
-      sel.opt.dateStr ? '更新于 ' + sel.opt.dateStr : '',
+      sel.opt.dateStr ? t('mock.setup.updatedAt', { date: sel.opt.dateStr }) : '',
     ].filter(Boolean).join(' · ');
   } else if (isAtsOther && sel.opt) {
     subMeta = [
-      sel.opt.targetLabel ? '原针对「' + sel.opt.targetLabel + '」优化' : '针对其他岗位优化',
+      sel.opt.targetLabel ? t('mock.setup.subAtsOtherFor', { target: sel.opt.targetLabel }) : t('mock.setup.subAtsOther'),
       sel.opt.scoreLabel,
       sel.opt.dateStr,
     ].filter(Boolean).join(' · ');
   } else {
     subMeta = bestJobOpt
-      ? '原始上传文件 · 本岗位已有 ATS 优化版'
-      : '原始上传文件 · 尚未针对本岗位做 ATS 优化';
+      ? t('mock.setup.subOrigHasAts')
+      : t('mock.setup.subOrigNoAts');
   }
 
   let menuHTML = '';
@@ -941,49 +948,49 @@ function resumeFieldHTML() {
     const groups = [];
     if (sel.jobOpts.length) {
       groups.push(
-        '<div class="ms-menu-grp is-ats">推荐 · 本岗位 ATS 优化版</div>'
+        '<div class="ms-menu-grp is-ats">' + esc(t('mock.setup.menuGrpAtsJob')) + '</div>'
         + sel.jobOpts.map((o) => {
           const on = sel.optimizationId === o.optId;
-          const meta = [o.scoreLabel || '已针对本岗位改写', o.dateStr ? '更新于 ' + o.dateStr : ''].filter(Boolean).join(' · ');
+          const meta = [o.scoreLabel || t('mock.setup.menuAtsRewritten'), o.dateStr ? t('mock.setup.updatedAt', { date: o.dateStr }) : ''].filter(Boolean).join(' · ');
           return '<button type="button" role="option" class="ms-menu-item is-ats' + (on ? ' on' : '') + '"'
             + ' data-ms-pick="resume-opt" data-ms-value="' + esc(o.optId) + '" data-ms-resume-id="' + esc(o.resumeId) + '"'
             + ' aria-selected="' + (on ? 'true' : 'false') + '">'
             + '<span class="ms-mi-ic is-ats">' + ICON.spark + '</span>'
             + '<span class="ms-resume-main">'
-            + '<span class="ms-resume-title-row"><b>' + esc(o.baseName) + '</b><span class="ms-ver-tag is-ats">ATS 优化</span></span>'
+            + '<span class="ms-resume-title-row"><b>' + esc(o.baseName) + '</b><span class="ms-ver-tag is-ats">' + esc(t('mock.setup.tagAtsShort')) + '</span></span>'
             + '<small>' + esc(meta) + '</small>'
             + '</span>'
-            + (on ? '<span class="ms-tag-ok">当前</span>' : '')
+            + (on ? '<span class="ms-tag-ok">' + esc(t('mock.currentBadge')) + '</span>' : '')
             + '</button>';
         }).join(''),
       );
     }
 
     groups.push(
-      '<div class="ms-menu-grp">原始简历（未针对本岗位优化）</div>'
+      '<div class="ms-menu-grp">' + esc(t('mock.setup.menuGrpOrig')) + '</div>'
       + sel.originals.map((o) => {
         const on = !sel.optimizationId && sel.resumeId === o.id;
         const hasJobOpt = sel.jobOpts.some((opt) => opt.resumeId === o.id);
-        const meta = hasJobOpt ? '原始文件 · 已有本岗位 ATS 优化版' : ('原始文件 · ' + o.meta);
+        const meta = hasJobOpt ? t('mock.setup.menuOrigHasAts') : t('mock.setup.menuOrigMeta', { meta: o.meta });
         return '<button type="button" role="option" class="ms-menu-item is-orig' + (on ? ' on' : '') + '"'
           + ' data-ms-pick="resume-orig" data-ms-value="' + esc(o.id) + '" aria-selected="' + (on ? 'true' : 'false') + '">'
           + '<span class="ms-mi-ic is-orig">' + ICON.file + '</span>'
           + '<span class="ms-resume-main">'
-          + '<span class="ms-resume-title-row"><b>' + esc(o.name) + '</b><span class="ms-ver-tag is-orig">原始简历</span></span>'
+          + '<span class="ms-resume-title-row"><b>' + esc(o.name) + '</b><span class="ms-ver-tag is-orig">' + esc(t('mock.resumeTag.original')) + '</span></span>'
           + '<small>' + esc(meta) + '</small>'
           + '</span>'
-          + (on ? '<span class="ms-tag-ok">当前</span>' : '')
+          + (on ? '<span class="ms-tag-ok">' + esc(t('mock.currentBadge')) + '</span>' : '')
           + '</button>';
       }).join(''),
     );
 
     if (sel.otherOpts.length) {
       groups.push(
-        '<div class="ms-menu-grp">其他岗位的 ATS 优化版</div>'
+        '<div class="ms-menu-grp">' + esc(t('mock.setup.menuGrpAtsOther')) + '</div>'
         + sel.otherOpts.map((o) => {
           const on = sel.optimizationId === o.optId;
           const meta = [
-            o.targetLabel ? '原针对：' + o.targetLabel : '其他岗位优化版',
+            o.targetLabel ? t('mock.setup.menuOtherFor', { target: o.targetLabel }) : t('mock.setup.menuOtherFallback'),
             o.scoreLabel,
             o.dateStr,
           ].filter(Boolean).join(' · ');
@@ -992,42 +999,45 @@ function resumeFieldHTML() {
             + ' aria-selected="' + (on ? 'true' : 'false') + '">'
             + '<span class="ms-mi-ic is-ats-other">' + ICON.spark + '</span>'
             + '<span class="ms-resume-main">'
-            + '<span class="ms-resume-title-row"><b>' + esc(o.baseName) + '</b><span class="ms-ver-tag is-ats-other">其他岗位 ATS</span></span>'
+            + '<span class="ms-resume-title-row"><b>' + esc(o.baseName) + '</b><span class="ms-ver-tag is-ats-other">' + esc(t('mock.setup.tagOtherAts')) + '</span></span>'
             + '<small>' + esc(meta) + '</small>'
             + '</span>'
-            + (on ? '<span class="ms-tag-ok">当前</span>' : '')
+            + (on ? '<span class="ms-tag-ok">' + esc(t('mock.currentBadge')) + '</span>' : '')
             + '</button>';
         }).join(''),
       );
     }
 
-    menuHTML = '<div class="ms-menu" role="listbox" aria-label="选择面试使用的简历版本">' + groups.join('') + '</div>';
+    menuHTML = '<div class="ms-menu" role="listbox" aria-label="' + esc(t('mock.setup.menuAria')) + '">' + groups.join('') + '</div>';
   }
 
   let bannerHTML = '';
   if (isAtsJob && sel.opt) {
     bannerHTML = '<div class="ms-ats-banner is-ats" data-mock-resume-banner="ats-job">'
-      + '<div class="ms-ats-btxt"><b>已默认使用本岗位 ATS 优化版简历</b>'
-      + '<span>面试官将直接基于改写后的经历与量化指标深挖追问</span></div>'
-      + '<button type="button" class="ms-ats-bact ghost" data-mock-view-ats-opt="' + esc(sel.opt.optId) + '">查看优化对比</button>'
+      + '<div class="ms-ats-btxt"><b>' + esc(t('mock.setup.bannerAtsJobTitle')) + '</b>'
+      + '<span>' + esc(t('mock.setup.bannerAtsJobDesc')) + '</span></div>'
+      + '<button type="button" class="ms-ats-bact ghost" data-mock-view-ats-opt="' + esc(sel.opt.optId) + '">' + esc(t('mock.setup.bannerViewCompare')) + '</button>'
       + '</div>';
   } else if (isAtsOther) {
     bannerHTML = '<div class="ms-ats-banner is-other" data-mock-resume-banner="ats-other">'
-      + '<div class="ms-ats-btxt"><b>当前使用的是其他岗位的 ATS 优化版</b>'
-      + '<span>如需按「' + esc(jobTitle) + '」JD 精准匹配后再模拟，可先做一次本岗位 ATS 优化</span></div>'
-      + '<button type="button" class="ms-ats-bact" data-mock-go-ats>为本岗位做 ATS →</button>'
+      + '<div class="ms-ats-btxt"><b>' + esc(t('mock.setup.bannerAtsOtherTitle')) + '</b>'
+      + '<span>' + esc(t('mock.setup.bannerAtsOtherDesc', { role: jobTitle })) + '</span></div>'
+      + '<button type="button" class="ms-ats-bact" data-mock-go-ats>' + esc(t('mock.setup.bannerGoAtsRole')) + '</button>'
       + '</div>';
   } else if (bestJobOpt) {
+    const hasAtsTitle = bestJobOpt.scoreLabel
+      ? t('mock.setup.bannerHasAtsTitleScore', { score: bestJobOpt.scoreLabel })
+      : t('mock.setup.bannerHasAtsTitle');
     bannerHTML = '<div class="ms-ats-banner is-switch" data-mock-resume-banner="has-job-ats">'
-      + '<div class="ms-ats-btxt"><b>当前为原始简历 · 本岗位已有 ATS 优化版' + (bestJobOpt.scoreLabel ? '（' + esc(bestJobOpt.scoreLabel) + '）' : '') + '</b>'
-      + '<span>建议切回优化版模拟，让面试追问与你准备投递的版本一致</span></div>'
-      + '<button type="button" class="ms-ats-bact primary" data-mock-use-job-ats="' + esc(bestJobOpt.optId) + '">切回 ATS 优化版</button>'
+      + '<div class="ms-ats-btxt"><b>' + esc(hasAtsTitle) + '</b>'
+      + '<span>' + esc(t('mock.setup.bannerHasAtsDesc')) + '</span></div>'
+      + '<button type="button" class="ms-ats-bact primary" data-mock-use-job-ats="' + esc(bestJobOpt.optId) + '">' + esc(t('mock.setup.bannerSwitchAts')) + '</button>'
       + '</div>';
   } else {
     bannerHTML = '<div class="ms-ats-banner is-nudge" data-mock-resume-banner="suggest-ats">'
-      + '<div class="ms-ats-btxt"><b>当前使用的是原始简历，要不要先做 ATS 优化？</b>'
-      + '<span>先针对「' + esc(jobTitle) + '」做 ATS 诊断与优化，面试官将直接按优化版追问（诊断 0 积分）；也可直接开面</span></div>'
-      + '<button type="button" class="ms-ats-bact primary" data-mock-go-ats>去 ATS 优化 →</button>'
+      + '<div class="ms-ats-btxt"><b>' + esc(t('mock.setup.bannerNudgeTitle')) + '</b>'
+      + '<span>' + esc(t('mock.setup.bannerNudgeDesc', { role: jobTitle })) + '</span></div>'
+      + '<button type="button" class="ms-ats-bact primary" data-mock-go-ats>' + esc(t('mock.setup.bannerGoAts')) + '</button>'
       + '</div>';
   }
 
@@ -1038,7 +1048,7 @@ function resumeFieldHTML() {
     + '<span class="ms-resume-title-row"><b>' + esc(sel.name) + '</b>' + versionPill + '</span>'
     + '<small>' + esc(subMeta) + '</small>'
     + '</span>'
-    + '<span class="ms-resume-switch">切换</span>'
+    + '<span class="ms-resume-switch">' + esc(t('mock.setup.switchBtn')) + '</span>'
     + '<span class="ms-chev">' + ICON.chev + '</span>'
     + '</button>'
     + menuHTML
@@ -1047,60 +1057,63 @@ function resumeFieldHTML() {
 }
 
 function segTabsHTML() {
-  const tabs = [['favorites', '收藏岗位', ms.favorites.length], ['company', '公司选项', ms.companies.length]];
-  return '<div class="ms-tabs" role="tablist">' + tabs.map(([key, label, count]) => (
+  const tabs = [
+    ['favorites', t('mock.setup.tabFavorites', { n: fmtNum(ms.favorites.length) })],
+    ['company', t('mock.setup.tabCompany', { n: fmtNum(ms.companies.length) })],
+  ];
+  return '<div class="ms-tabs" role="tablist">' + tabs.map(([key, label]) => (
     '<button type="button" role="tab" aria-selected="' + (ms.tab === key ? 'true' : 'false') + '"'
     + ' class="ms-tab' + (ms.tab === key ? ' on' : '') + '" data-mock-tab="' + key + '">'
-    + '<span class="ms-ic">' + (key === 'favorites' ? ICON.star : ICON.folder) + '</span>' + label + '（' + count + '）</button>'
+    + '<span class="ms-ic">' + (key === 'favorites' ? ICON.star : ICON.folder) + '</span>' + esc(label) + '</button>'
   )).join('') + '</div>';
 }
 
 function selectField({ id, icon, value, options, label }) {
-  return selectHTML({ id, icon, value, options, label, placeholder: '暂无可选项' });
+  return selectHTML({ id, icon, value, options, label, placeholder: t('mock.setup.noOptions') });
 }
 
 function dnaHintHTML() {
-  if (!ms.selectedJob) return '<p class="ms-hint"><span class="ms-ic">' + ICON.bulb + '</span>选择公司与岗位后，自动加载企业面试基因与高频考察维度</p>';
+  if (!ms.selectedJob) return '<p class="ms-hint"><span class="ms-ic">' + ICON.bulb + '</span>' + esc(t('mock.dna.pickPrompt')) + '</p>';
   const company = ms.selectedJob.company || ms.dnaCompany;
-  if (ms.dnaLoading) return '<p class="ms-hint"><span class="ms-ic">' + ICON.bulb + '</span>正在读取「' + esc(company) + '」企业面试基因…</p>';
+  if (ms.dnaLoading) return '<p class="ms-hint"><span class="ms-ic">' + ICON.bulb + '</span>' + esc(t('mock.dna.loading', { company })) + '</p>';
   const d = ms.dna;
   if (!d || d.available === false) {
-    return '<p class="ms-hint"><span class="ms-ic">' + ICON.bulb + '</span>' + esc(company || '目标企业') + ' 暂无精调面试基因 · 开场时将按该岗位 JD 与公司业务场景定制出题</p>';
+    return '<p class="ms-hint"><span class="ms-ic">' + ICON.bulb + '</span>' + esc(t('mock.dna.unavailable', { company: company || t('mock.dna.targetCompanyFallback') })) + '</p>';
   }
   const lead = (d.focusAreas && d.focusAreas[0] && d.focusAreas[0].dimension) ? d.focusAreas[0].dimension : '';
-  const text = [lead, d.tagline].filter(Boolean).join(' · ') || '已加载企业面试基因，开场时按公司风格出题';
+  const text = [lead, d.tagline].filter(Boolean).join(' · ') || t('mock.dna.loadedDefault');
   return '<p class="ms-hint"><span class="ms-ic">' + ICON.bulb + '</span>' + esc(text) + '</p>';
 }
 
 function deviceHTML() {
   const ready = ms.micState === 'ready';
   const micTitle = ready
-    ? (ms.micHeardSpeech ? '麦克风收音正常 · 已检测到清晰人声 ✓' : '麦克风已连接 · 请说句话测试收音')
-    : ms.micState === 'blocked' ? '麦克风受阻' : ms.micState === 'checking' ? '正在检测麦克风…' : '麦克风待检测';
+    ? (ms.micHeardSpeech ? t('mock.mic.heardTitle') : t('mock.mic.connectedTitle'))
+    : ms.micState === 'blocked' ? t('mock.mic.blockedTitle') : ms.micState === 'checking' ? t('mock.mic.checkingTitle') : t('mock.mic.idleTitle');
   const micSub = ready
     ? (ms.micHeardSpeech
-        ? ((ms.micDeviceLabel ? '当前设备：' + ms.micDeviceLabel + ' · ' : '') + '音量反馈正常')
-        : '对着麦克风说话观察音量条；若不动请在下方切换麦克风设备')
-    : '点击检测麦克风并选择收音设备（进入语音面试必检）';
+        ? (ms.micDeviceLabel ? t('mock.mic.heardSubDevice', { label: ms.micDeviceLabel }) : t('mock.mic.heardSub'))
+        : t('mock.mic.connectedSub'))
+    : t('mock.mic.idleSub');
   const micBadge = ready
-    ? '<span class="ms-dev-badge is-ok">已就绪</span>'
-    : '<span class="ms-dev-badge is-req">必选</span>';
+    ? '<span class="ms-dev-badge is-ok">' + esc(t('mock.dev.ready')) + '</span>'
+    : '<span class="ms-dev-badge is-req">' + esc(t('mock.dev.required')) + '</span>';
   const camTitle = ms.camOn
-    ? ('摄像头已就绪' + (ms.camLabel ? '（' + ms.camLabel + '）' : ''))
-    : ms.camError ? '摄像头未开启（已跳过）' : '摄像头未开启';
+    ? (ms.camLabel ? t('mock.cam.readyNamed', { label: ms.camLabel }) : t('mock.cam.ready'))
+    : ms.camError ? t('mock.cam.skipped') : t('mock.cam.off');
   const camSub = ms.camOn
-    ? '点击可关闭本地画面'
-    : '非强制 · 不开或打不开摄像头也能正常开始面试';
+    ? t('mock.cam.offHint')
+    : t('mock.cam.optionalHint');
   const camBadge = ms.camOn
-    ? '<span class="ms-dev-badge is-ok">已开启</span>'
-    : '<span class="ms-dev-badge is-opt">可选</span>';
+    ? '<span class="ms-dev-badge is-ok">' + esc(t('mock.dev.on')) + '</span>'
+    : '<span class="ms-dev-badge is-opt">' + esc(t('mock.dev.optional')) + '</span>';
   const micPicker = (ready && ms.micDevices.length > 0)
-    ? '<div class="ms-field-group ms-mic-pick"><label class="ms-flbl">收音麦克风设备</label>'
+    ? '<div class="ms-field-group ms-mic-pick"><label class="ms-flbl">' + esc(t('mock.mic.deviceLabel')) + '</label>'
       + selectField({
         id: 'msMicSel',
         icon: ICON.mic,
         value: ms.micDeviceId || (ms.micDevices[0] && ms.micDevices[0].deviceId) || '',
-        label: '收音麦克风设备',
+        label: t('mock.mic.deviceLabel'),
         options: ms.micDevices.map((d) => ({ value: d.deviceId, text: d.label })),
       }) + '</div>'
     : '';
@@ -1115,22 +1128,22 @@ function deviceHTML() {
     + (ms.camOn ? '' : '<span class="ms-avatar">' + ICON.cam + '</span>') + '<i class="ms-dot" aria-hidden="true"></i></span>'
     + '<span class="ms-dev-text"><span class="ms-dev-top"><b>' + esc(camTitle) + '</b>' + camBadge + '</span><small>' + esc(camSub) + '</small></span></button>'
     + (ms.camError ? '<p class="ms-dev-info" data-mock-cam-notice>' + esc(ms.camError) + '</p>' : '')
-    + '<p class="ms-device-note">仅麦克风为必选项，摄像头可不开启 · 建议佩戴耳机以获得更稳定的收音效果</p>';
+    + '<p class="ms-device-note">' + esc(t('mock.dev.note')) + '</p>';
 }
 
 function resumableBannerHTML() {
   const snap = typeof hooks.getResumableInterview === 'function' ? hooks.getResumableInterview() : null;
   if (!snap || !snap.sessionId) return '';
   const co = String((snap.j && (snap.j.company || snap.j.c)) || '').trim();
-  const title = String((snap.j && snap.j.title) || '模拟面试').trim();
+  const title = String((snap.j && snap.j.title) || t('mock.defaultTitle')).trim();
   const label = [co, title].filter(Boolean).join(' · ');
   return '<div class="ms-resume-bar" data-mock-resumable>'
-    + '<div class="ms-resume-main"><b>未结束的模拟面试 · 会话 #' + esc(String(snap.sessionId)) + '</b>'
-    + '<span>' + esc(label) + ' · 第 ' + esc(String(snap.currentRound || 1)) + '/' + esc(String(snap.totalRounds || 1)) + ' 轮</span></div>'
+    + '<div class="ms-resume-main"><b>' + esc(t('mock.resumable.title', { id: snap.sessionId })) + '</b>'
+    + '<span>' + esc(t('mock.resumable.meta', { label, current: snap.currentRound || 1, total: snap.totalRounds || 1 })) + '</span></div>'
     + '<div class="ms-resume-acts">'
-    + '<button type="button" class="btn-lime ms-resume-go" data-mock-resume-session>回到面试间继续</button>'
-    + '<button type="button" class="btn-ghost ms-resume-end" data-mock-finish-session>直接结束并出报告</button>'
-    + '<button type="button" class="ms-rep-btn" data-mock-discard-session>忽略</button>'
+    + '<button type="button" class="btn-lime ms-resume-go" data-mock-resume-session>' + esc(t('mock.resumable.resume')) + '</button>'
+    + '<button type="button" class="btn-ghost ms-resume-end" data-mock-finish-session>' + esc(t('mock.resumable.finish')) + '</button>'
+    + '<button type="button" class="ms-rep-btn" data-mock-discard-session>' + esc(t('mock.resumable.dismiss')) + '</button>'
     + '</div></div>';
 }
 
@@ -1140,16 +1153,18 @@ function historyHTML() {
   const rows = ms.history.slice(0, 8).map((item) => {
     const dt = item.created_at ? String(item.created_at).slice(0, 10) : '';
     const hasReport = item.has_report !== false && (Boolean(item.report_grade) || typeof item.overall_score === 'number' || item.has_report === true);
-    const score = typeof item.overall_score === 'number' ? item.overall_score + ' 分' : (hasReport ? '已评估' : '待生成报告');
+    const score = typeof item.overall_score === 'number'
+      ? t('mock.history.scorePts', { score: fmtNum(item.overall_score) })
+      : (hasReport ? t('mock.history.evaluated') : t('mock.history.pendingReport'));
     const gradePart = hasReport ? (' · ' + esc(item.report_grade || 'B')) : '';
     const titleSuffix = item.job_title ? (' · ' + item.job_title) : '';
-    return '<div class="ms-rep-row"><div class="ms-rep-main"><b>' + esc((item.target_company || '模拟面试') + titleSuffix) + '</b>'
-      + '<span>' + esc(item.mode === 'gauntlet' ? '多轮 Gauntlet' : '单轮专项') + gradePart + ' · ' + esc(score) + (dt ? ' · ' + dt : '') + '</span></div>'
+    return '<div class="ms-rep-row"><div class="ms-rep-main"><b>' + esc((item.target_company || t('mock.defaultTitle')) + titleSuffix) + '</b>'
+      + '<span>' + esc(item.mode === 'gauntlet' ? t('mock.history.modeGauntlet') : t('mock.mode.singleShort')) + gradePart + ' · ' + esc(score) + (dt ? ' · ' + dt : '') + '</span></div>'
       + '<div class="ms-rep-acts">'
-      + (Number(item.job_id) > 0 ? '<button type="button" class="ms-rep-btn jinfo-btn" data-job-info="' + esc(String(item.job_id)) + '">岗位信息</button>' : '')
-      + '<button type="button" class="ms-rep-btn" data-mock-history-id="' + esc(String(item.id)) + '">' + (hasReport ? '查看报告' : '生成报告') + '</button></div></div>';
+      + (Number(item.job_id) > 0 ? '<button type="button" class="ms-rep-btn jinfo-btn" data-job-info="' + esc(String(item.job_id)) + '">' + esc(t('mock.jobInfoBtn')) + '</button>' : '')
+      + '<button type="button" class="ms-rep-btn" data-mock-history-id="' + esc(String(item.id)) + '">' + esc(hasReport ? t('mock.history.viewReport') : t('mock.history.genReport')) + '</button></div></div>';
   }).join('');
-  const histSection = ms.history.length ? ('<div class="ms-rep-head">最近面试报告</div>' + rows) : '';
+  const histSection = ms.history.length ? ('<div class="ms-rep-head">' + esc(t('mock.history.recentTitle')) + '</div>' + rows) : '';
   return { hidden: false, html: resumeBar + histSection };
 }
 
@@ -1157,68 +1172,74 @@ function creditsText() {
   const c = window.LXR && window.LXR.credits;
   const payload = c && c.data ? c.data : c;
   const balance = payload && payload.balance != null ? Number(payload.balance) : NaN;
-  if (!Number.isFinite(balance)) return '剩余积分 —';
+  if (!Number.isFinite(balance)) return esc(t('mock.credits.unknown'));
   const prices = Array.isArray(payload && payload.prices) ? payload.prices : [];
   const ivRule = prices.find((p) => p && p.metric === 'interview_minute');
   const rate = ivRule && Number(ivRule.creditCost) > 0 ? Math.round(Number(ivRule.creditCost)) : 10;
-  const displayBal = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }).format(
-    Math.abs(balance - Math.round(balance)) < 1e-6 ? Math.round(balance) : Math.round(balance * 100) / 100,
-  );
-  return '剩余积分 <b>' + displayBal + '</b> · ' + rate + ' 分/分钟';
+  const rounded = Math.abs(balance - Math.round(balance)) < 1e-6 ? Math.round(balance) : Math.round(balance * 100) / 100;
+  const displayBal = fmtNum(rounded, { maximumFractionDigits: 2 });
+  return esc(t('mock.credits.prefix')) + ' <b>' + esc(displayBal) + '</b> · ' + esc(t('mock.credits.rate', { rate: fmtNum(rate) }));
 }
 
 function paintTopPills() {
   const queue = $('#mockQueuePill');
   if (queue) {
     const running = Array.isArray(state.que && state.que.mock) && state.que.mock.some((x) => x && x.s === 'run');
-    queue.innerHTML = '<i></i>' + (running ? '面试进行中' : '队列空闲 · 随时开始');
+    queue.innerHTML = '<i></i>' + esc(running ? t('mock.pill.queueBusy') : t('mock.pill.queueIdle'));
     queue.classList.toggle('busy', running);
   }
   const device = $('#mockDevicePill');
   if (device) {
     const ok = ms.micState === 'ready';
-    device.innerHTML = '<i></i>' + (ok ? '设备自检：良好' : ms.micState === 'blocked' ? '设备自检：受阻' : '设备自检：待检测');
+    device.innerHTML = '<i></i>' + esc(ok ? t('mock.pill.devOk') : ms.micState === 'blocked' ? t('mock.pill.devBlocked') : t('mock.pill.devIdle'));
     device.classList.toggle('ok', ok);
   }
   const credit = $('#mockCreditPill');
   if (credit) credit.innerHTML = creditsText();
 }
 
-// 积分由 bridge 异步加载，到了再补一次「剩余积分」胶囊，避免首帧显示占位符。
 window.addEventListener('lxr:credits', () => {
   if ($('#mockCreditPill')) paintTopPills();
 });
 window.addEventListener('lxr:mock-resumable', () => {
   renderMockSetup();
 });
+onLocaleChange(() => {
+  if (!ms.languageTouched) ms.language = isEn() ? 'en' : 'zh';
+  if (ms.micErrorKey) ms.micError = t(ms.micErrorKey);
+  if (ms.camErrorKey) ms.camError = t(ms.camErrorKey);
+  paintTopPills();
+  renderMockSetup();
+  if (pickModal.open) renderMockPickModal();
+});
 
-/* ---------------------------------------------------------------- 整页渲染 */
+/* ---------------------------------------------------------------- Full View */
 
 function targetJobCardHTML() {
   const j = ms.selectedJob;
   if (!j) {
     return '<div class="ms-target-empty">'
-      + '<div><b>尚未选定目标岗位</b><p>请返回队列选择一个岗位，或从公司库挑选目标公司与岗位。</p></div>'
+      + '<div><b>' + esc(t('mock.setup.noJobTitle')) + '</b><p>' + esc(t('mock.setup.noJobDesc')) + '</p></div>'
       + '<div class="ms-target-acts">'
-      + '<button type="button" class="btn-ghost" data-mock-back-list>返回列表</button>'
-      + '<button type="button" class="btn-lime" data-mock-custom>从公司库选岗</button>'
+      + '<button type="button" class="btn-ghost" data-mock-back-list>' + esc(t('mock.setup.backList')) + '</button>'
+      + '<button type="button" class="btn-lime" data-mock-custom>' + esc(t('mock.setup.pickFromLibrary')) + '</button>'
       + '</div></div>';
   }
   const company = String(j.company || j.c || ms.selectedCompany || '').trim();
-  const title = String(j.title || '目标岗位').trim();
+  const title = String(j.title || t('mock.targetJobFallback')).trim();
   const city = String(j.city || j.region || '').trim();
-  const srcLabel = ms.entrySource === 'company' ? '来自公司库' : '来自收藏 / 队列';
-  const swapLabel = ms.entrySource === 'company' ? '换个公司/岗位' : '返回换岗';
+  const srcLabel = ms.entrySource === 'company' ? t('mock.setup.srcCompany') : t('mock.setup.srcQueue');
+  const swapLabel = ms.entrySource === 'company' ? t('mock.setup.swapCompany') : t('mock.setup.swapQueue');
   return '<div class="ms-target-card">'
     + '<div class="ms-target-main">'
     + companyAvatarHTML(company || title, 'ms-target-tile', j)
     + '<div class="ms-target-info">'
     + '<div class="ms-target-top"><h2>' + esc(title) + '</h2><span class="ms-src-tag">' + esc(srcLabel) + '</span></div>'
-    + '<div class="ms-target-meta">' + esc([company, city].filter(Boolean).join(' · ') || '目标岗位') + '</div>'
+    + '<div class="ms-target-meta">' + esc([company, city].filter(Boolean).join(' · ') || t('mock.targetJobFallback')) + '</div>'
     + dnaHintHTML()
     + '</div></div>'
     + '<div class="ms-target-acts">'
-    + (Number(j.id) > 0 ? '<button type="button" class="btn-ghost ms-target-swap jinfo-btn" data-job-info="' + esc(String(j.id)) + '">岗位信息</button>' : '')
+    + (Number(j.id) > 0 ? '<button type="button" class="btn-ghost ms-target-swap jinfo-btn" data-job-info="' + esc(String(j.id)) + '">' + esc(t('mock.jobInfoBtn')) + '</button>' : '')
     + '<button type="button" class="btn-ghost ms-target-swap" data-mock-change-job>' + esc(swapLabel) + '</button>'
     + '</div>'
     + '</div>';
@@ -1227,13 +1248,13 @@ function targetJobCardHTML() {
 function roundsFieldHTML() {
   if (ms.mode === 'gauntlet') {
     return selectField({
-      id: 'msRoundsSel', icon: ICON.timer, value: String(ms.totalRounds), label: '面试轮次',
-      options: [2, 3, 4].map((n) => ({ value: String(n), text: n + ' 轮经典面试' })),
+      id: 'msRoundsSel', icon: ICON.timer, value: String(ms.totalRounds), label: t('mock.setup.roundsLabel'),
+      options: [2, 3, 4].map((n) => ({ value: String(n), text: t('mock.setup.roundsClassic', { n }) })),
     });
   }
-  return '<div class="ms-static-field" aria-label="面试轮次">'
+  return '<div class="ms-static-field" aria-label="' + esc(t('mock.setup.roundsLabel')) + '">'
     + '<span class="ms-ic">' + ICON.timer + '</span>'
-    + '<div><b>1 轮专项面试</b><small>切换为多轮闯关可调整轮次</small></div></div>';
+    + '<div><b>' + esc(t('mock.setup.singleRoundTitle')) + '</b><small>' + esc(t('mock.setup.singleRoundSub')) + '</small></div></div>';
 }
 
 export function renderMockSetup() {
@@ -1252,67 +1273,71 @@ export function renderMockSetup() {
   const isHydratingJob = Boolean(ms.selectedJob && ms.selectedJob.hydrating);
   const canStartBase = Boolean(hasConfirmed && ms.resumeId && ms.selectedJob && !isHydratingJob);
   const canStart = Boolean(canStartBase && ms.micState === 'ready');
-  const startReason = !hasConfirmed ? '请先在简历页确认简历分层'
-    : !ms.selectedJob ? '请先选择一个目标岗位'
-      : isHydratingJob ? '正在同步岗位信息…'
-        : ms.micState !== 'ready' ? '请先完成右侧麦克风检测（或使用免麦纯文字练习）' : '';
+  const startReason = !hasConfirmed ? t('mock.setup.reasonNoResume')
+    : !ms.selectedJob ? t('mock.setup.reasonNoJob')
+      : isHydratingJob ? t('mock.setup.reasonHydrating')
+        : ms.micState !== 'ready' ? t('mock.setup.reasonNoMic') : '';
 
   const selResume = activeResumeSelection();
   const resumeIndHTML = !hasConfirmed ? ''
     : selResume.kind === 'ats_job'
-      ? '<span class="ms-ver-ind is-ats"><i></i>当前：本岗位 ATS 优化版</span>'
+      ? '<span class="ms-ver-ind is-ats"><i></i>' + esc(t('mock.setup.indAtsJob')) + '</span>'
       : selResume.kind === 'ats_other'
-        ? '<span class="ms-ver-ind is-ats-other"><i></i>当前：其他岗位 ATS 优化版</span>'
-        : '<span class="ms-ver-ind is-orig"><i></i>当前：原始简历</span>';
+        ? '<span class="ms-ver-ind is-ats-other"><i></i>' + esc(t('mock.setup.indAtsOther')) + '</span>'
+        : '<span class="ms-ver-ind is-orig"><i></i>' + esc(t('mock.setup.indOrig')) + '</span>';
+
+  const langOptions = isEn()
+    ? [{ value: 'en', text: t('mock.lang.en') }, { value: 'zh', text: t('mock.lang.zh') }]
+    : [{ value: 'zh', text: t('mock.lang.zh') }, { value: 'en', text: t('mock.lang.en') }];
 
   root.innerHTML = '<section class="card ms-stage ms-stage-v2">'
     + resumableBannerHTML()
     + targetJobCardHTML()
     + '<div class="ms-grid2">'
     + '<section class="ms-pane">'
-    + '<div class="ms-pane-h"><span class="ms-num">1</span><h3>简历与面试设置</h3></div>'
-    + '<div class="ms-field-group"><div class="ms-flbl-row"><label class="ms-flbl">面试使用简历</label>' + resumeIndHTML + '</div>' + resumeFieldHTML() + '</div>'
+    + '<div class="ms-pane-h"><span class="ms-num">1</span><h3>' + esc(t('mock.setup.pane1Title')) + '</h3></div>'
+    + '<div class="ms-field-group"><div class="ms-flbl-row"><label class="ms-flbl">' + esc(t('mock.setup.resumeLabel')) + '</label>' + resumeIndHTML + '</div>' + resumeFieldHTML() + '</div>'
     + '<div class="ms-opts">'
-    + '<div class="ms-field-group"><label class="ms-flbl">面试模式</label>' + selectField({
-      id: 'msModeSel', icon: ICON.trophy, value: ms.mode, label: '面试模式',
+    + '<div class="ms-field-group"><label class="ms-flbl">' + esc(t('mock.setup.modeLabel')) + '</label>' + selectField({
+      id: 'msModeSel', icon: ICON.trophy, value: ms.mode, label: t('mock.setup.modeLabel'),
       options: [
-        { value: 'single', text: '单轮专项面试', desc: '单场聚焦一个考察方向' },
-        { value: 'gauntlet', text: 'Gauntlet 多轮闯关', desc: '连续多轮追问，贴近真实终面' },
+        { value: 'single', text: t('mock.setup.modeSingle'), desc: t('mock.setup.modeSingleDesc') },
+        { value: 'gauntlet', text: t('mock.setup.modeGauntlet'), desc: t('mock.setup.modeGauntletDesc') },
       ],
     }) + '</div>'
-    + '<div class="ms-field-group"><label class="ms-flbl">面试轮次</label>' + roundsFieldHTML() + '</div>'
-    + '<div class="ms-field-group"><label class="ms-flbl">面试语言</label>' + selectField({
-      id: 'msLangSel', icon: ICON.globe, value: ms.language, label: '面试语言',
-      options: [{ value: 'zh', text: '中文（普通话）' }, { value: 'en', text: 'English（英文）' }],
+    + '<div class="ms-field-group"><label class="ms-flbl">' + esc(t('mock.setup.roundsLabel')) + '</label>' + roundsFieldHTML() + '</div>'
+    + '<div class="ms-field-group"><label class="ms-flbl">' + esc(t('mock.setup.langLabel')) + '</label>' + selectField({
+      id: 'msLangSel', icon: ICON.globe, value: ms.language, label: t('mock.setup.langLabel'),
+      options: langOptions,
     }) + '</div>'
-    + '<div class="ms-field-group"><label class="ms-flbl">考察重点</label>' + selectField({
-      id: 'msTypeSel', icon: ICON.compass, value: ms.interviewType, label: '考察重点',
+    + '<div class="ms-field-group"><label class="ms-flbl">' + esc(t('mock.setup.focusLabel')) + '</label>' + selectField({
+      id: 'msTypeSel', icon: ICON.compass, value: ms.interviewType, label: t('mock.setup.focusLabel'),
       options: [
-        { value: 'mixed', text: '综合能力考查', desc: '技术、行为与动机按比例混合' },
-        { value: 'technical', text: '技术深挖', desc: '围绕 JD 与项目细节追问' },
-        { value: 'behavioral', text: '行为面（BQ）', desc: '按 STAR 结构追问经历' },
-        { value: 'case', text: '案例面试（Case）', desc: '围绕真实业务痛点拆解框架与估算' },
-        { value: 'hr', text: 'HR 终面', desc: '动机、稳定性与期望' },
+        { value: 'mixed', text: t('mock.type.mixed'), desc: t('mock.type.mixedDesc') },
+        { value: 'technical', text: t('mock.type.technical'), desc: t('mock.type.technicalDesc') },
+        { value: 'behavioral', text: t('mock.type.behavioral'), desc: t('mock.type.behavioralDesc') },
+        { value: 'case', text: t('mock.type.caseFull'), desc: t('mock.type.caseDesc') },
+        { value: 'hr', text: t('mock.type.hr'), desc: t('mock.type.hrDesc') },
       ],
     }) + '</div>'
     + '</div>'
     + '</section>'
     + '<section class="ms-pane">'
-    + '<div class="ms-pane-h"><span class="ms-num">2</span><h3>设备自检</h3></div>'
+    + '<div class="ms-pane-h"><span class="ms-num">2</span><h3>' + esc(t('mock.setup.pane2Title')) + '</h3></div>'
     + deviceHTML()
     + '</section>'
     + '</div>'
     + '<footer class="ms-footer">'
-    + '<div class="ms-footer-note"><span>预计 12–15 分钟 · 结束后 1 分钟内生成多维度分析报告</span>'
+    + '<div class="ms-footer-note"><span>' + esc(t('mock.setup.footerNote')) + '</span>'
     + (startReason ? '<span class="ms-cta-reason">' + esc(startReason) + '</span>' : '') + '</div>'
     + '<div class="ms-footer-acts">'
     + (ms.micState !== 'ready'
       ? '<button type="button" class="btn-ghost ms-start-text" data-mock-start-text'
-        + (canStartBase ? '' : ' disabled') + '>免麦纯文字练习</button>'
+        + (canStartBase ? '' : ' disabled') + '>' + esc(t('mock.setup.startTextOnly')) + '</button>'
       : '')
     + '<button type="button" class="btn-lime ms-start-v2" data-mock-start-configured'
     + (canStart ? '' : ' disabled') + '><span class="ms-start-ic">' + ICON.spark + '</span>'
-    + (ms.camOn ? '开始全真视听面试' : '开始全真语音面试') + '</button>'
+    + esc(ms.camOn ? t('mock.setup.startAv') : t('mock.setup.startVoice')) + '</button>'
     + '</div>'
     + '</footer>'
     + '</section>';
@@ -1447,7 +1472,7 @@ export function handleMockSetupClick(e) {
       ms.manualResumePickJobKey = selectedJobIdentityKey(ms.selectedJob) || 'manual';
       ms.menu = '';
       renderMockSetup();
-      toast('已切换为本岗位 ATS 优化版简历');
+      toast(t('mock.toast.switchedJobAts'));
     }
     return true;
   }
@@ -1510,7 +1535,8 @@ export function handleMockSetupClick(e) {
         resumeId: Number(selT.resumeId || ms.resumeId),
         optimizationId: selT.optimizationId ? Number(selT.optimizationId) : null,
         resumeSourceKind: selT.optimizationId ? 'ats_optimized' : 'original',
-        resumeVersionTag: selT.kind === 'ats_job' ? 'ATS 优化版' : selT.kind === 'ats_other' ? 'ATS 优化版（其他岗位）' : '原始简历',
+        resumeVersionKind: selT.kind,
+        resumeVersionTag: selT.kind === 'ats_job' ? t('mock.resumeTag.ats') : selT.kind === 'ats_other' ? t('mock.resumeTag.atsOther') : t('mock.resumeTag.original'),
         job: ms.selectedJob, k: queueKeyT, mode: ms.mode,
         totalRounds: ms.mode === 'gauntlet' ? Number(ms.totalRounds) : 1,
         language: ms.language, interviewType: ms.interviewType, camEnabled: false, textOnly: true,
@@ -1538,7 +1564,8 @@ export function handleMockSetupClick(e) {
         resumeId: Number(selC.resumeId || ms.resumeId),
         optimizationId: selC.optimizationId ? Number(selC.optimizationId) : null,
         resumeSourceKind: selC.optimizationId ? 'ats_optimized' : 'original',
-        resumeVersionTag: selC.kind === 'ats_job' ? 'ATS 优化版' : selC.kind === 'ats_other' ? 'ATS 优化版（其他岗位）' : '原始简历',
+        resumeVersionKind: selC.kind,
+        resumeVersionTag: selC.kind === 'ats_job' ? t('mock.resumeTag.ats') : selC.kind === 'ats_other' ? t('mock.resumeTag.atsOther') : t('mock.resumeTag.original'),
         job: ms.selectedJob, k: queueKey, mode: ms.mode,
         totalRounds: ms.mode === 'gauntlet' ? Number(ms.totalRounds) : 1,
         language: ms.language, interviewType: ms.interviewType, camEnabled,
@@ -1582,7 +1609,10 @@ export function bindMockSetupInputs() {
       ms.mode = e.target.value === 'gauntlet' ? 'gauntlet' : 'single';
       ms.totalRounds = ms.mode === 'gauntlet' ? Math.max(2, Number(ms.totalRounds) || 2) : 1;
     } else if (id === 'msRoundsSel') ms.totalRounds = Number(e.target.value) || 2;
-    else if (id === 'msLangSel') ms.language = e.target.value === 'en' ? 'en' : 'zh';
+    else if (id === 'msLangSel') {
+      ms.language = e.target.value === 'en' ? 'en' : 'zh';
+      ms.languageTouched = true;
+    }
     else if (id === 'msTypeSel') ms.interviewType = e.target.value || 'mixed';
     else if (id === 'msMicSel') {
       ms.micDeviceId = String(e.target.value || '');
