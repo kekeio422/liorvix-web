@@ -605,4 +605,50 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     await settle(page);
     expectCleanConsole(diagnostics);
   });
+
+  test('搜索联想下拉：输入公司名弹出精准直达建议，点击与键盘选择均触发搜索且可 Esc 关闭', async ({ page, diagnostics }) => {
+    const searchReqs: string[] = [];
+    page.on('request', (req) => {
+      const u = new URL(req.url());
+      if (u.pathname === '/api/jobs' && u.searchParams.get('search')) {
+        searchReqs.push(u.searchParams.get('search') || '');
+      }
+    });
+
+    await openJobs(page);
+    const input = page.locator('#q');
+    await input.click();
+    await input.fill('Vertex');
+
+    const pop = page.locator('#qSuggest');
+    await expect(pop).toBeVisible();
+    await expect(pop.locator('.ss-hd').first()).toContainText('公司');
+    const firstOpt = pop.locator('.ss-item').first();
+    await expect(firstOpt).toContainText('Vertex Robotics');
+
+    // Esc closes the dropdown
+    await input.press('Escape');
+    await expect(pop).toBeHidden();
+
+    // Typing again opens dropdown; ArrowDown + Enter selects suggestion and runs search
+    await input.fill('Northwind');
+    await expect(pop).toBeVisible();
+    await input.press('ArrowDown');
+    await expect(pop.locator('.ss-item.is-active').first()).toContainText('Northwind Labs');
+    await input.press('Enter');
+    await expect(pop).toBeHidden();
+    await expect(input).toHaveValue('Northwind Labs');
+    await expect.poll(() => searchReqs.includes('Northwind Labs')).toBe(true);
+
+    // Clicking a suggestion picks it cleanly
+    await input.fill('London');
+    await expect(pop).toBeVisible();
+    await pop.locator('.ss-item', { hasText: 'London' }).first().click();
+    await expect(pop).toBeHidden();
+    await expect(input).toHaveValue('London');
+    await expect.poll(() => searchReqs.includes('London')).toBe(true);
+
+    await settle(page);
+    expectCleanConsole(diagnostics);
+  });
 });

@@ -2208,6 +2208,18 @@
     return queryJobs(filters);
   }
 
+  function suggestJobs(query) {
+    var q = String(query || '').trim();
+    var path = '/api/jobs/suggest' + (q ? '?q=' + encodeURIComponent(q) : '');
+    return fetch(apiUrl(path), {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    }).then(function (res) {
+      if (!res.ok) return { query: q, companies: [], cities: [], roles: [] };
+      return res.json();
+    });
+  }
+
   function markAppReady() {
     appLoaded = true;
     window.LXR.appReady = true;
@@ -2568,6 +2580,7 @@
     jobDetail: jobDetail,
     clearJobDetailCache: clearJobDetailCache,
     searchJobs: searchJobs,
+    suggestJobs: suggestJobs,
     filterJobs: queryJobs,
     fetchPage: fetchPage,
     loadMore: loadMore,

@@ -19,6 +19,7 @@ import {
 } from './filters.js';
 import { openFilters } from './filter-dock.js';
 import { renderJobs, loadMoreJobs, toggleFold } from './jobs.js';
+import { initSearchSuggest, closeSearchSuggest } from './search-suggest.js';
 import {
   getJobCtx, jdFocusables, openJob, closeJob, reloadJobDetail, refreshJobDialogActions,
   openSimilarJobs, closeSimilarJobs, getCachedSimilarJob,
@@ -854,12 +855,18 @@ export function initEvents() {
   let qTimer = 0;
   const runQuerySearch = (val) => {
     clearTimeout(qTimer);
+    closeSearchSuggest();
     state.S.q = val;
     state.S.page = 1;
     syncSearchUI();
     if (state.S.tab === 'saved' || !window.LXR || !window.LXR.filterJobs) { renderJobs(); return; }
     applyServerFilters();
   };
+  initSearchSuggest({
+    input: $('#q'),
+    host: document.querySelector('#v-jobs .search.search-main'),
+    onPick: (val) => runQuerySearch(val),
+  });
   $('#q').addEventListener('input', (e) => {
     state.S.q = e.target.value;
     syncSearchUI();

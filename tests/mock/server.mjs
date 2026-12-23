@@ -569,6 +569,42 @@ async function handle(req, res) {
     return;
   }
 
+  if (pathname === '/api/jobs/suggest' && method === 'GET') {
+    const q = String(url.searchParams.get('q') || '').trim();
+    const norm = q.toLowerCase();
+    const companyCounts = new Map();
+    for (const j of jobs) {
+      if (j.is_active === false) continue;
+      companyCounts.set(j.company, (companyCounts.get(j.company) || 0) + 1);
+    }
+    const companies = [...companyCounts.entries()]
+      .filter(([name]) => !norm || name.toLowerCase().includes(norm))
+      .sort((a, b) => {
+        const aExact = a[0].toLowerCase() === norm ? 0 : a[0].toLowerCase().startsWith(norm) ? 1 : 2;
+        const bExact = b[0].toLowerCase() === norm ? 0 : b[0].toLowerCase().startsWith(norm) ? 1 : 2;
+        return aExact - bExact || b[1] - a[1];
+      })
+      .slice(0, 6)
+      .map(([name, jobCount]) => ({
+        name,
+        jobCount,
+        logoUrl: null,
+        ticker: (COMPANY_PROFILES[name] && COMPANY_PROFILES[name].ticker) || null,
+        matchType: name.toLowerCase() === norm ? 'exact' : 'prefix',
+      }));
+    const cities = [
+      { label: 'San Francisco', query: 'San Francisco', countryCode: 'US' },
+      { label: 'London', query: 'London', countryCode: 'GB' },
+      { label: 'Singapore', query: 'Singapore', countryCode: 'SG' },
+    ].filter((c) => !norm || c.label.toLowerCase().includes(norm));
+    const roles = [
+      { label: 'Software Engineer', query: 'Software Engineer' },
+      { label: 'Quant', query: 'Quant' },
+    ].filter((r) => !norm || r.label.toLowerCase().includes(norm));
+    sendJson(req, res, 200, { query: q, companies, cities, roles });
+    return;
+  }
+
   if (pathname === '/api/jobs' && method === 'GET') {
     const filtered = filterJobs(url.searchParams).slice();
     const sort = String(url.searchParams.get('sort') || '').trim().toLowerCase();
