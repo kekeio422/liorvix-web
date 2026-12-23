@@ -451,10 +451,20 @@
           return response.json().catch(function () {
             return null;
           }).then(function (errData) {
-            var serverMsg = errData && typeof errData.error === 'string' ? errData.error : '';
+            var errObj = errData && typeof errData.error === 'object' && errData.error ? errData.error : null;
+            var serverMsg =
+              errData && typeof errData.error === 'string'
+                ? errData.error
+                : errObj && typeof errObj.message === 'string'
+                  ? errObj.message
+                  : errData && typeof errData.message === 'string'
+                    ? errData.message
+                    : '';
+            var serverCode =
+              (errData && errData.code) || (errObj && errObj.code) || '';
             var error = new Error(serverMsg || ('HTTP ' + response.status + ' ' + path));
             error.status = response.status;
-            if (errData && errData.code) error.code = errData.code;
+            if (serverCode) error.code = serverCode;
             if (serverMsg) error.serverMessage = serverMsg;
             throw error;
           });
@@ -1521,6 +1531,23 @@
       });
   }
 
+  function syncProfileSnapshot(profile) {
+    window.LXR.profile = profile || null;
+    if (profile && window.LXR.authMe && window.LXR.authMe.user) {
+      if (Object.prototype.hasOwnProperty.call(profile, 'displayName')) {
+        window.LXR.authMe.user.displayName = profile.displayName || null;
+      }
+      if (Object.prototype.hasOwnProperty.call(profile, 'avatarUrl')) {
+        window.LXR.authMe.user.avatarUrl = profile.avatarUrl || null;
+      }
+      if (Object.prototype.hasOwnProperty.call(profile, 'preferredRegion')) {
+        window.LXR.authMe.user.preferredRegion = profile.preferredRegion || null;
+      }
+    }
+    emit('lxr:profile', { profile: window.LXR.profile });
+    return window.LXR.profile;
+  }
+
   function loadProfile() {
     if (!readSession() && isExplicitlyLoggedOut()) {
       window.LXR.profile = null;
@@ -1539,15 +1566,55 @@
           return null;
         }
         window.LXR._localDevIgnored = false;
-        window.LXR.profile = profile;
-        emit('lxr:profile', { profile: window.LXR.profile });
-        return window.LXR.profile;
+        return syncProfileSnapshot(profile);
       })
       .catch(function (error) {
         if (!error || !error.unauthenticated) console.warn('[LXR] profile unavailable', error);
         window.LXR.profile = null;
         emit('lxr:profile', { error: true });
         return null;
+      });
+  }
+
+  function updateProfile(patch) {
+    var body = Object.assign({ locale: curLocale() }, patch || {});
+    return api('/api/account/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    })
+      .then(function (response) {
+        return response.json();
+      })
+      .then(function (payload) {
+        var profile = payload && payload.data ? payload.data : payload;
+        return syncProfileSnapshot(profile);
+      });
+  }
+
+  function uploadAvatar(file) {
+    var form = new FormData();
+    form.append('file', file, (file && file.name) || 'avatar.webp');
+    return api('/api/account/avatar', {
+      method: 'POST',
+      body: form,
+    })
+      .then(function (response) {
+        return response.json();
+      })
+      .then(function (payload) {
+        var profile = payload && payload.data ? payload.data : payload;
+        return syncProfileSnapshot(profile);
+      });
+  }
+
+  function deleteAvatar() {
+    return api('/api/account/avatar', { method: 'DELETE' })
+      .then(function (response) {
+        return response.json();
+      })
+      .then(function (payload) {
+        var profile = payload && payload.data ? payload.data : payload;
+        return syncProfileSnapshot(profile);
       });
   }
 
@@ -2626,6 +2693,10 @@
     resumesById: new Map(),
     resumesReady: false,
     profile: null,
+    loadProfile: loadProfile,
+    updateProfile: updateProfile,
+    uploadAvatar: uploadAvatar,
+    deleteAvatar: deleteAvatar,
     meProfile: null,
     credits: null,
     creditsReady: false,

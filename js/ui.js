@@ -367,6 +367,7 @@ export function syncSearchUI() {
 }
 
 export function go(v) {
+  if (v === 'set') v = 'me';
   if (!$('#v-' + v)) v = 'jobs';
   if (typeof hooks.guardView === 'function' && hooks.guardView(v) === false) {
     try {
@@ -400,7 +401,11 @@ export function go(v) {
     renderPoints();
     if (window.LXR && typeof window.LXR.refreshCredits === 'function') window.LXR.refreshCredits().catch(() => {});
   }
-  if (v === 'me' && typeof hooks.paintMe === 'function') hooks.paintMe();
+  if (v === 'me') {
+    if (typeof hooks.ensureAtsHistory === 'function') hooks.ensureAtsHistory();
+    if (typeof hooks.ensureMockHistory === 'function') hooks.ensureMockHistory();
+    if (typeof hooks.paintMe === 'function') hooks.paintMe();
+  }
   if (v === 'resume') {
     if (typeof hooks.ensureAtsHistory === 'function') hooks.ensureAtsHistory();
     hooks.renderRes();
@@ -527,24 +532,40 @@ export function wireTileLogos(root) {
   });
 }
 
-export function initTheme() {
-  const KEY = 'lrx_theme';
+export function syncThemeSeg(mode) {
+  const cur = mode || document.documentElement.getAttribute('data-theme') || 'light';
+  $$('[data-theme-choice]').forEach((btn) => {
+    const isOn = btn.getAttribute('data-theme-choice') === cur;
+    btn.classList.toggle('on', isOn);
+    btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+  });
+}
+
+export function setTheme(mode) {
+  const next = mode === 'dark' ? 'dark' : 'light';
   const root = document.documentElement;
+  root.setAttribute('data-theme', next);
   const btn = document.getElementById('themeBtn');
-  if (!btn) return;
-  function label(mode) {
-    const txt = mode === 'dark' ? t('nav.themeToLight') : t('nav.themeToDark');
+  if (btn) {
+    const txt = next === 'dark' ? t('nav.themeToLight') : t('nav.themeToDark');
     btn.setAttribute('aria-label', txt);
     btn.title = txt;
   }
-  function apply(t) {
-    t = (t === 'dark') ? 'dark' : 'light';
-    root.setAttribute('data-theme', t);
-    label(t);
-    try { localStorage.setItem(KEY, t); } catch (e) {}
+  syncThemeSeg(next);
+  try { localStorage.setItem('lrx_theme', next); } catch (e) {}
+}
+
+export function initTheme() {
+  const root = document.documentElement;
+  const btn = document.getElementById('themeBtn');
+  const cur = root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  if (btn) {
+    const txt = cur === 'dark' ? t('nav.themeToLight') : t('nav.themeToDark');
+    btn.setAttribute('aria-label', txt);
+    btn.title = txt;
+    btn.addEventListener('click', () => {
+      setTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    });
   }
-  label(root.getAttribute('data-theme') || 'light');
-  btn.addEventListener('click', () => {
-    apply(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
-  });
+  syncThemeSeg(cur);
 }

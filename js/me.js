@@ -1,17 +1,20 @@
-// Candidate profile state, inline editing, gap actions, and resume-to-filter mapping.
+// Candidate profile state, inline editing, gap actions, account sync, and resume-to-filter mapping.
 import {
-  state, K_ME, ME_VER, DIMS, DIM_BY_ST, lsGet, lsSet, dimText, payRangeText, isGuestSession,
+  state, hooks, K_ME, ME_VER, DIMS, DIM_BY_ST, lsGet, lsSet, dimText, payRangeText, isGuestSession,
 } from './state.js';
-import { $, $$, esc, toast, syncSearchUI } from './ui.js';
-import { t, onLocaleChange } from './i18n-mod.js';
+import { $, $$, esc, go, toast, syncSearchUI, syncThemeSeg } from './ui.js';
+import { t, fmtNum, onLocaleChange } from './i18n-mod.js';
 import { syncVisaUI, clearFilters, applyServerFilters } from './filters.js';
 import { renderJobs } from './jobs.js';
 import { openFm, closeFm } from './resume.js';
+import { openSegPanel } from './resume-seg.js';
 import { upRun, upShowDone, syncMeCard } from './me-upload.js';
+import { renderAvatarInto, avatarMonogram, initAvatarControls } from './me-avatar.js';
 
 const ME_EMPTY = {
-  av: '', name: '', mail: '', school: '', major: '', cohort: '', visa: '', loc: '', type: '',
-  roles: [], stack: [], salary: '', modePref: '', metrics: false, fields: 0, atsRuns: 0, upd: '',
+  av: '', avatarUrl: '', name: '', mail: '', school: '', major: '', cohort: '', visa: '',
+  loc: '', type: '', roles: [], stack: [], salary: '', modePref: '',
+  metrics: false, metricText: '', fields: 0, atsRuns: 0, mockRuns: 0, upd: '',
 };
 
 const CC_RULES = [
@@ -31,6 +34,7 @@ const CC_RULES = [
 const ME_FIELDS = {
   meName: 'name', meSchool: 'school', meMajor: 'major', meCohort: 'cohort',
   meVisa: 'visa', meLoc: 'loc', meType: 'type', meSalary: 'salary', meModePref: 'modePref',
+  meMetricText: 'metricText',
 };
 
 function initMeState() {
@@ -48,6 +52,25 @@ function initMeState() {
 }
 initMeState();
 
+function accountIdentity() {
+  const lxr = window.LXR || {};
+  const signedIn = !isGuestSession();
+  const profile = lxr.profile && typeof lxr.profile === 'object' ? lxr.profile : null;
+  const authUser = lxr.authMe && lxr.authMe.user ? lxr.authMe.user : null;
+  const session = typeof lxr.readSession === 'function' ? lxr.readSession() : null;
+  const sessUser = session && session.user ? session.user : null;
+  const email = signedIn
+    ? String((profile && profile.email) || (authUser && authUser.email) || (sessUser && sessUser.email) || '').trim()
+    : '';
+  const displayName = signedIn
+    ? String((profile && profile.displayName) || (authUser && authUser.displayName) || '').trim()
+    : '';
+  const avatarUrl = signedIn
+    ? String((profile && profile.avatarUrl) || (authUser && authUser.avatarUrl) || '').trim()
+    : '';
+  return { signedIn, email, displayName, avatarUrl };
+}
+
 function displayUpdText(raw) {
   const s = String(raw || '').trim();
   if (!s) return '';
@@ -64,6 +87,14 @@ function isAnyModePref(v) {
   return /^(any|不限|都可以)$/i.test(String(v || '').trim());
 }
 
+function normMode(s) {
+  const raw = String(s || '').toLowerCase();
+  if (/remote|[远遠][程端]/.test(raw)) return 'remote';
+  if (/hybrid|混合/.test(raw)) return 'hybrid';
+  if (/onsite|on-site|office|坐班|[现現][场場]|[线線]下/.test(raw)) return 'onsite';
+  return '';
+}
+
 function displayFieldValue(k, v) {
   if (!v) return '';
   if (k === 'modePref') {
@@ -77,11 +108,18 @@ function displayFieldValue(k, v) {
 }
 
 export function saveParsedProfile(name, r, upd) {
+  const prev = (state.meState && state.meState.fields) || {};
   state.meState = {
     parsed: true, ver: ME_VER, name, at: Date.now(),
     fields: {
-      name: r.name || '', mail: r.mail || '', school: r.school || '', major: r.major || '',
-      cohort: r.cohort || '', visa: r.visa || '', loc: r.loc || '', type: r.type || '', salary: '',
+      name: r.name || prev.name || '',
+      mail: r.mail || prev.mail || '',
+      school: r.school || '', major: r.major || '',
+      cohort: r.cohort || '', visa: r.visa || '', loc: r.loc || '', type: r.type || '',
+      salary: prev.salary || '',
+      modePref: prev.modePref || '',
+      metrics: Boolean(prev.metrics || prev.metricText),
+      metricText: prev.metricText || '',
     },
     roles: (r.roles || []).slice(),
     stack: (r.stack || []).slice(),
@@ -91,21 +129,15 @@ export function saveParsedProfile(name, r, upd) {
   lsSet(K_ME, state.meState);
 }
 
-export function applyBridgeProfile() {
-  if (!(window.LXR && window.LXR.meProfile && !state.meState.parsed)) return false;
+export function applyBridgeProfile(force) {
+  if (!(window.LXR && window.LXR.meProfile)) return false;
+  if (!force && state.meState && state.meState.parsed) return false;
   const p = window.LXR.meProfile;
   saveParsedProfile(p.name || t('me.defaultResumeName'), p, p.upd || '__from_resume__');
   return true;
 }
 
-if (applyBridgeProfile()) state.bridgeApplied.profile = true;
-
-function avatarOf(name) {
-  const s = String(name || '').trim();
-  if (!s) return '';
-  if (/[\u4e00-\u9fa5]/.test(s)) return s.charAt(0);
-  return s.charAt(0).toUpperCase();
-}
+if (applyBridgeProfile(false)) state.bridgeApplied.profile = true;
 
 function ccOf(loc) {
   const s = String(loc || '');
@@ -123,65 +155,107 @@ function gapsOf(d) {
   return g;
 }
 
+function countAtsRuns() {
+  const serverItems = typeof hooks.atsHistoryItems === 'function' ? hooks.atsHistoryItems() : [];
+  const localKeys = new Set(Object.keys(state.realAts || {}));
+  (state.que.ats || []).forEach((x) => { if (x && x.s === 'done' && x.k) localKeys.add(x.k); });
+  return Math.max(Array.isArray(serverItems) ? serverItems.length : 0, localKeys.size);
+}
+
+function countMockRuns() {
+  const serverItems = typeof hooks.mockHistoryItems === 'function' ? hooks.mockHistoryItems() : [];
+  let localDone = 0;
+  (state.que.mock || []).forEach((x) => { if (x && x.s === 'done') localDone += 1; });
+  return Math.max(Array.isArray(serverItems) ? serverItems.length : 0, localDone);
+}
+
 export function meData() {
   const ms = state.meState || {};
-  const d = {};
-  for (const k in ME_EMPTY) { if (Object.prototype.hasOwnProperty.call(ME_EMPTY, k)) d[k] = ME_EMPTY[k]; }
+  const acc = accountIdentity();
+  const d = Object.assign({}, ME_EMPTY, { roles: [], stack: [] });
   if (ms.roles && ms.roles.length) d.roles = ms.roles.slice();
   if (ms.stack && ms.stack.length) d.stack = ms.stack.slice();
   const ed = ms.fields || {};
-  for (const k in ed) { if (Object.prototype.hasOwnProperty.call(ed, k)) d[k] = ed[k]; }
-  if (ms.fieldsCount) d.fields = ms.fieldsCount;
+  Object.keys(ed).forEach((k) => { d[k] = ed[k]; });
+  if (acc.displayName) d.name = acc.displayName;
+  if (acc.email) d.mail = acc.email;
+  d.avatarUrl = acc.avatarUrl;
   if (ms.upd) d.upd = displayUpdText(ms.upd);
   d.salary = d.salary || '';
   d.modePref = d.modePref || '';
-  d.av = avatarOf(d.name) || d.av;
+  d.metricText = d.metricText || '';
+  d.metrics = Boolean(d.metrics || d.metricText);
+  d.av = avatarMonogram(d.name, d.mail, !acc.signedIn);
   d.cc = ccOf(d.loc);
-  d.atsRuns = 0;
-  Object.keys(state.realAts || {}).forEach(() => { d.atsRuns++; });
-  state.que.ats.forEach((x) => { if (x.s === 'done') d.atsRuns++; });
-  d.mockRuns = 0;
-  state.que.mock.forEach((x) => { if (x.s === 'done') d.mockRuns++; });
+  d.atsRuns = countAtsRuns();
+  d.mockRuns = countMockRuns();
   d.gaps = gapsOf(d);
-  const filled = !!(d.name || d.mail || d.school || d.major || d.cohort || d.visa || d.loc || d.type
-    || (d.roles && d.roles.length) || (d.stack && d.stack.length));
-  d.pct = filled ? Math.max(60, 100 - d.gaps.length * 7 - (d.gaps.length ? 1 : 0)) : 0;
-  d.filled = filled;
+
+  const checks = [
+    Boolean(d.name),
+    Boolean(d.school),
+    Boolean(d.major),
+    Boolean(d.cohort),
+    Boolean(d.visa),
+    Boolean(d.loc),
+    d.roles.length > 0,
+    d.stack.length > 0,
+    Boolean(d.salary),
+    Boolean(d.modePref),
+    d.metrics,
+  ];
+  const doneCount = checks.filter(Boolean).length;
+  const careerFilled = Boolean(
+    d.school || d.major || d.cohort || d.visa || d.loc || d.type
+    || d.roles.length || d.stack.length || d.salary || d.modePref || d.metrics,
+  );
+  d.fields = doneCount + (d.type ? 1 : 0);
+  d.filled = careerFilled || Boolean(ms.parsed);
+  d.pct = Math.round((doneCount / checks.length) * 100);
   return d;
 }
 
 function chipsHTML(list, kind) {
   const out = list.map((item, i) => (
     '<span class="mtag rem">' + esc(item)
-    + '<button class="x" data-rm="' + kind + '" data-i="' + i + '" aria-label="' + esc(t('me.removeAria')) + '">×</button></span>'
+    + '<button type="button" class="x" data-rm="' + kind + '" data-i="' + i + '" aria-label="' + esc(t('me.removeAria')) + '">×</button></span>'
   )).join('');
-  return out + '<button class="mtag add" data-add="' + kind + '">' + esc(t('me.addChip')) + '</button>';
+  return out + '<button type="button" class="mtag add" data-add="' + kind + '">' + esc(t('me.addChip')) + '</button>';
 }
 
 export function paintMe() {
   const d = meData();
-  const signedIn = !isGuestSession();
-  const session = window.LXR && typeof window.LXR.readSession === 'function' ? window.LXR.readSession() : null;
-  const loginMail = (session && session.user && session.user.email)
-    || (window.LXR && window.LXR.profile && window.LXR.profile.email)
-    || '';
-  const mail = d.mail || loginMail;
-  const meAv = $('#meAv'); if (meAv) meAv.textContent = d.av;
+  const acc = accountIdentity();
+  const signedIn = acc.signedIn;
+  const mail = d.mail || acc.email;
+
+  renderAvatarInto($('#meAv'), { url: d.avatarUrl, name: d.name, mail, isGuest: !signedIn });
+  const avChange = $('#meAvChange');
+  if (avChange) avChange.textContent = d.avatarUrl ? t('me.avatar.change') : t('me.avatar.upload');
+  const avRemove = $('#meAvRemove');
+  if (avRemove) avRemove.hidden = !d.avatarUrl;
+
   const meMail = $('#meMail'); if (meMail) meMail.textContent = mail;
   const mailTag = $('#meMailTag'); if (mailTag) mailTag.hidden = !(signedIn && mail);
+
   const setMail = $('#setMail');
-  if (setMail) setMail.textContent = signedIn ? (loginMail || d.mail || t('me.signedIn')) : t('me.guestMode');
+  if (setMail) setMail.textContent = signedIn ? (acc.email || d.mail || t('me.signedIn')) : t('me.guestMode');
   const setAuthTitle = $('#setAuthTitle');
   const setAuthDesc = $('#setAuthDesc');
   const btnLogout = $('#btnLogout');
   const guestBar = $('#guestBar');
   if (guestBar) guestBar.hidden = signedIn;
   if (setAuthTitle) setAuthTitle.textContent = signedIn ? t('me.signOut') : t('me.signInUp');
-  if (setAuthDesc) {
-    setAuthDesc.textContent = signedIn ? t('me.signOutDesc') : t('me.signInUpDesc');
-  }
+  if (setAuthDesc) setAuthDesc.textContent = signedIn ? t('me.signOutDesc') : t('me.signInUpDesc');
   if (btnLogout) btnLogout.textContent = signedIn ? t('me.signOut') : t('me.goSignIn');
+  syncThemeSeg();
+
   const emptyHint = $('#meEmptyHint'); if (emptyHint) emptyHint.hidden = d.filled;
+  const metricLbl = $('#meMetricLbl');
+  const metricBtn = $('#meMetricText');
+  if (metricLbl) metricLbl.hidden = !d.metricText;
+  if (metricBtn) metricBtn.hidden = !d.metricText;
+
   Object.keys(ME_FIELDS).forEach((id) => {
     const el = document.getElementById(id); if (!el) return;
     if (el.getAttribute('data-editing') === '1') return;
@@ -192,6 +266,7 @@ export function paintMe() {
     el.classList.toggle('is-empty', !rawVal);
     el.title = rawVal ? t('me.clickToEdit') : t('me.clickToFill');
   });
+
   const meRoles = $('#meRoles'); if (meRoles) meRoles.innerHTML = chipsHTML(d.roles, 'roles');
   const meStack = $('#meStack'); if (meStack) meStack.innerHTML = chipsHTML(d.stack, 'stack');
   const mePct = $('#mePct'); if (mePct) mePct.textContent = d.pct + '%';
@@ -209,32 +284,48 @@ export function paintMe() {
     if (meGapHint) meGapHint.textContent = t('me.gapAllSetHint');
     if (meGaps) meGaps.innerHTML = '<li class="allset">' + esc(t('me.gapAllSetItem')) + '</li>';
   }
+
   const ring = $('#meRing');
   if (ring) ring.setAttribute('stroke-dashoffset', (138.2 * (1 - d.pct / 100)).toFixed(1));
-  const flowAts = $('#meFlowAts'); if (flowAts) flowAts.textContent = d.fields;
-  const flowMock = $('#meFlowMock'); if (flowMock) flowMock.textContent = d.mockRuns;
+  const flowAts = $('#meFlowAts'); if (flowAts) flowAts.textContent = fmtNum(d.fields);
+  const flowMock = $('#meFlowMock'); if (flowMock) flowMock.textContent = fmtNum(d.mockRuns);
   const pillMock = $('#mePillMock'); if (pillMock) pillMock.textContent = 'MOCK ' + d.mockRuns + '×';
   const pillAts = $('#mePillAts'); if (pillAts) pillAts.textContent = 'ATS ' + d.atsRuns + '×';
-  const meUpd = $('#meUpd'); if (meUpd) meUpd.textContent = d.upd;
-  const flowJobs = $('#meFlowJobs'); if (flowJobs) flowJobs.textContent = state.jobs.length;
+  const meUpd = $('#meUpd'); if (meUpd) meUpd.textContent = d.upd || '—';
+  const liveTotal = window.LXR && typeof window.LXR.total === 'number' && window.LXR.total > 0
+    ? window.LXR.total
+    : state.jobs.length;
+  const flowJobs = $('#meFlowJobs'); if (flowJobs) flowJobs.textContent = fmtNum(liveTotal);
+
+  const upReset = $('#upReset');
+  if (upReset) {
+    const hasServerResume = Boolean(window.LXR && window.LXR.meProfile);
+    upReset.textContent = hasServerResume ? t('me.syncFromResume') : t('ui.clear');
+  }
+
   const su = $('.suser');
   if (su) {
     const av = su.querySelector('.av'), nm = su.querySelector('.nm'), em = su.querySelector('.em');
     if (!signedIn && !d.name && !mail) {
-      if (av) av.textContent = t('me.guestAv');
+      renderAvatarInto(av, { url: '', name: '', mail: '', isGuest: true });
       if (nm) nm.textContent = t('me.guestName');
       if (em) em.textContent = t('me.guestHint');
     } else {
-      if (av) av.textContent = d.av;
+      renderAvatarInto(av, { url: d.avatarUrl, name: d.name, mail, isGuest: false });
       if (nm) nm.textContent = d.name || (signedIn ? t('me.signedInUser') : t('me.notFilled'));
       if (em) em.textContent = mail || t('me.noResumeYet');
     }
   }
 }
 
-function normSalary(v) {
-  const m = String(v).replace(/[, ]/g, '').match(/^\$?(\d+(?:\.\d+)?)[kK]?$/);
-  return m ? '$' + Math.round(parseFloat(m[1])) + 'K / yr' : v;
+export function normSalary(v) {
+  const raw = String(v || '').trim();
+  const m = raw.replace(/[, ]/g, '').match(/^\$?(\d+(?:\.\d+)?)([kK])?(?:\/y(?:r|ear)?)?$/);
+  if (!m) return raw;
+  const n = parseFloat(m[1]);
+  if (!Number.isFinite(n) || n <= 0) return raw;
+  const k = m[2] ? Math.round(n) : (n >= 1000 ? Math.round(n / 1000) : Math.round(n));
+  return '$' + k + 'K / yr';
 }
 
 function normModePref(v) {
@@ -246,14 +337,6 @@ function normModePref(v) {
   return v;
 }
 
-function normMode(s) {
-  const raw = String(s || '').toLowerCase();
-  if (/remote|[远遠][程端]/.test(raw)) return 'remote';
-  if (/hybrid|混合/.test(raw)) return 'hybrid';
-  if (/onsite|on-site|office|坐班|[现現][场場]|[线線]下/.test(raw)) return 'onsite';
-  return '';
-}
-
 function salaryK(s) {
   if (!s) return 0;
   const m = String(s).replace(/,/g, '').match(/(\d+(?:\.\d+)?)/);
@@ -263,12 +346,39 @@ function salaryK(s) {
   return n < 1000 ? Math.round(n) : Math.round(n / 1000);
 }
 
+function syncDisplayNameToServer(nextName, prevName) {
+  if (isGuestSession() || !window.LXR || typeof window.LXR.updateProfile !== 'function') return;
+  if (window.LXR.profile) window.LXR.profile.displayName = nextName || null;
+  if (window.LXR.authMe && window.LXR.authMe.user) window.LXR.authMe.user.displayName = nextName || null;
+  paintMe();
+  window.LXR.updateProfile({ displayName: nextName || null })
+    .then(() => {
+      paintMe();
+      toast(t('me.toastNameSaved'));
+    })
+    .catch((err) => {
+      if (window.LXR.profile) window.LXR.profile.displayName = prevName || null;
+      if (window.LXR.authMe && window.LXR.authMe.user) window.LXR.authMe.user.displayName = prevName || null;
+      state.meState.fields = state.meState.fields || {};
+      if (prevName) state.meState.fields.name = prevName; else delete state.meState.fields.name;
+      lsSet(K_ME, state.meState);
+      paintMe();
+      toast((err && (err.serverMessage || err.message)) || t('me.toastNameFailed'));
+    });
+}
+
 function setMeField(k, v) {
+  const prevName = k === 'name' ? meData().name : '';
   if (k === 'salary') v = normSalary(v);
   if (k === 'modePref') v = normModePref(v);
   state.meState.fields = state.meState.fields || {};
   if (v) state.meState.fields[k] = v; else delete state.meState.fields[k];
+  if (k === 'metricText') state.meState.fields.metrics = Boolean(v);
   lsSet(K_ME, state.meState);
+  if (k === 'name') {
+    syncDisplayNameToServer(v, prevName);
+    return;
+  }
   paintMe();
   const S = state.S;
   if (S.auto) {
@@ -289,7 +399,9 @@ function startFieldEdit(el) {
   const cur = displayFieldValue(k, d[k] || '');
   const hint = k === 'salary'
     ? t('me.editSalaryPh')
-    : k === 'modePref' ? t('me.editModePh') : t('me.notFilled');
+    : k === 'modePref'
+      ? t('me.editModePh')
+      : k === 'metricText' ? t('me.metricsPh') : t('me.notFilled');
   const box = document.createElement('input');
   box.type = 'text';
   box.className = 'finline';
@@ -358,7 +470,6 @@ export function applyResumeFilters(d, silent) {
   DIMS.forEach((x) => { S[x.st] = x.multi ? [] : ''; });
   S.country = d.cc ? [d.cc] : [];
   S.func = fnFromRoles(d.roles);
-  // Decision D3: stop applying imprecise direction buckets on resume auto-filter.
   S.dir = [];
   const modeCode = (d.modePref && !isAnyModePref(d.modePref)) ? normMode(d.modePref) : '';
   S.mode = modeCode ? [modeCode] : [];
@@ -392,6 +503,7 @@ function askAddTag(kind) {
       state.meState[isStack ? 'stack' : 'roles'] = arr;
       lsSet(K_ME, state.meState);
       closeFm(); paintMe();
+      if (state.S.auto && !isStack) { state.S.func = fnFromRoles(arr); applyServerFilters(); }
       toast(t('me.toastTagAdded', { name: v }));
     },
   });
@@ -411,10 +523,12 @@ function meChipsClick(e) {
   state.meState[kind] = arr;
   lsSet(K_ME, state.meState);
   paintMe();
+  if (state.S.auto && kind === 'roles') { state.S.func = fnFromRoles(arr); applyServerFilters(); }
   toast(t('me.toastTagRemoved', { name }));
 }
 
 export function initMe() {
+  initAvatarControls(() => paintMe());
   paintMe();
   if (state.meState.parsed) {
     const nm = state.meState.name || t('res.modalBadgeDefault');
@@ -428,6 +542,12 @@ export function initMe() {
     e.target.value = '';
   });
   $('#upReset').addEventListener('click', () => {
+    if (window.LXR && window.LXR.meProfile) {
+      applyBridgeProfile(true);
+      paintMe();
+      toast(t('me.toastSyncedFromResume'));
+      return;
+    }
     state.meState = { parsed: false, ver: ME_VER };
     lsSet(K_ME, state.meState);
     $('#upDone').hidden = true;
@@ -440,6 +560,13 @@ export function initMe() {
     toast(t('me.toastProfileReset'));
   });
   const card = $('#upCard');
+  card.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-me-confirm]');
+    if (!btn) return;
+    const rid = btn.getAttribute('data-me-confirm');
+    go('resume');
+    if (rid) openSegPanel(rid);
+  });
   ['dragenter', 'dragover'].forEach((ev) => {
     card.addEventListener(ev, (e) => { e.preventDefault(); card.classList.add('drop'); });
   });

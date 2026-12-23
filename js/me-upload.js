@@ -39,30 +39,34 @@ function statusStageText(stage) {
   return t('res.up.stageFallback');
 }
 
-function renderUploadStatus(name, msg, isError) {
-  const box = $('#resUploadStatus');
-  if (!box) return;
-  if (!msg) {
-    box.hidden = true;
-    box.innerHTML = '';
-    return;
-  }
-  box.hidden = false;
-  box.classList.toggle('is-err', Boolean(isError));
-  box.innerHTML = '<strong>' + esc(name || t('res.up.defaultTitle')) + '</strong><span>' + esc(msg) + '</span>';
+function renderUploadStatus(name, msg, isError, confirmResumeId) {
+  const boxes = [$('#resUploadStatus'), $('#meUploadStatus')].filter(Boolean);
+  boxes.forEach((box) => {
+    if (!msg) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    box.hidden = false;
+    box.classList.toggle('is-err', Boolean(isError));
+    const cta = box.id === 'meUploadStatus' && confirmResumeId && !isError
+      ? '<button type="button" class="lnkbtn me-up-cta" data-me-confirm="' + esc(String(confirmResumeId)) + '">' + esc(t('me.goConfirmLink')) + '</button>'
+      : '';
+    box.innerHTML = '<strong>' + esc(name || t('res.up.defaultTitle')) + '</strong><span>' + esc(msg) + '</span>' + cta;
+  });
 }
 
 function setResumeUploadStatus(name, opts) {
   if (!opts || (!opts.key && !opts.stage && !opts.msg)) {
     lastUploadStatus = null;
-    renderUploadStatus(name, '', false);
+    renderUploadStatus(name, '', false, null);
     return;
   }
   lastUploadStatus = { name, ...opts };
   const msg = opts.stage
     ? statusStageText(opts.stage)
     : (opts.key ? t(opts.key, opts.vars) : opts.msg);
-  renderUploadStatus(name, msg, Boolean(opts.isError));
+  renderUploadStatus(name, msg, Boolean(opts.isError), opts.confirmResumeId || null);
 }
 
 function reloadResumeList(openConfirmId) {
@@ -72,7 +76,7 @@ function reloadResumeList(openConfirmId) {
     lsSet(K_RES, state.resData); lsSet(K_RES_CUR, state.resCur);
     setResFilter('');
     renderRes();
-    if (openConfirmId) openSegPanel(openConfirmId);
+    if (openConfirmId && state.view === 'resume') openSegPanel(openConfirmId);
   }).catch(() => {});
 }
 
@@ -146,7 +150,10 @@ function upRunServer(name, file) {
     hooks.paintMe();
     hooks.applyResumeFilters(hooks.meData());
     const needsConfirm = resume.processing_status === 'needs_confirmation' || resume.segmentation_confirmed !== true;
-    setResumeUploadStatus(name, needsConfirm ? { stage: 'needs_confirmation', isError: false } : null);
+    setResumeUploadStatus(
+      name,
+      needsConfirm ? { stage: 'needs_confirmation', isError: false, confirmResumeId: resume.id } : null,
+    );
     reloadResumeList(needsConfirm ? resume.id : null);
     meBusy = false;
     if (window.LXR.refreshCredits) window.LXR.refreshCredits().then((c) => { applyCredits(c); });

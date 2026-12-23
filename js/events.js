@@ -3,7 +3,8 @@ import {
   state, K_SET, K_REAL_ATS, K_RES_CUR, PER, PPL, SORTS, lsGet, lsSet, resById, isGuestSession,
   saveFilters, serverSortOf,
 } from './state.js';
-import { $, $$, go, toast, renderPoints, syncSearchUI } from './ui.js';
+import { $, $$, go, toast, renderPoints, syncSearchUI, setTheme } from './ui.js';
+import { closeAvatarModal } from './me-avatar.js';
 import { requireAuth, openAuthModal, closeAuthModal } from './auth-modal.js';
 import {
   dOpen, dAll, oOpen, qTab, qPage, isDone, qItemOf, persist, toggleSaved, renderQueue,
@@ -600,6 +601,12 @@ function handleMainClick(e) {
   if (e.target.closest('[data-ri-nextround]')) { nextGauntletRound(); return; }
   if (e.target.closest('[data-riend]')) { endRealInterview(); return; }
 
+  const themeChoice = e.target.closest('[data-theme-choice]');
+  if (themeChoice) {
+    setTheme(themeChoice.getAttribute('data-theme-choice') || 'light');
+    return;
+  }
+
   const swl = e.target.closest('[data-sw]');
   if (swl) {
     if (swl.id === 'swVisaOnly') {
@@ -800,6 +807,7 @@ export function initEvents() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if ($('#authMask')?.classList.contains('on')) { closeAuthModal(false); return; }
+      if ($('#avMask')?.classList.contains('on')) { closeAvatarModal(); return; }
       if (getJobCtx()) { closeJob(); return; }
       const micMenu = $('#riMicMenu');
       if (micMenu && !micMenu.hidden) { closeRoomMicMenu(); return; }

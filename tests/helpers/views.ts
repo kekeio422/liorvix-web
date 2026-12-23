@@ -6,21 +6,19 @@ export type ViewId =
   | 'mock'
   | 'pts'
   | 'me'
-  | 'resume'
-  | 'set';
+  | 'resume';
 
 /**
- * 工作台 7 个视图，与 index.html 的 #v-* / #snav data-go 一一对应。
- * 「6+1」= 6 个业务视图 + 设置（AI 选岗独立页已合并为岗位列表内「为你推荐」）。
+ * 工作台 6 个核心视图（外加独立诊断台 diag），与 index.html 的 #v-* / #snav data-go 一一对应。
+ * 原独立设置页（#v-set）已合并至个人中心（#v-me）。
  */
 export const VIEWS: ReadonlyArray<{ id: ViewId; label: string }> = [
   { id: 'jobs', label: '岗位搜索' },
   { id: 'ats', label: 'ATS 优化' },
   { id: 'mock', label: 'AI Mock' },
   { id: 'pts', label: '积分流水' },
-  { id: 'me', label: '个人信息' },
+  { id: 'me', label: '个人中心' },
   { id: 'resume', label: '简历管理' },
-  { id: 'set', label: '设置' },
 ];
 
 export async function waitForWorkspaceReady(page: Page): Promise<void> {

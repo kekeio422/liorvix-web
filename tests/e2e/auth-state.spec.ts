@@ -135,8 +135,8 @@ test('127.0.0.1 发送 Bearer、401 自动 refresh_token 刷新与切号隔离',
   // 同理，新账号的简历画像可能已先到；旧账号的缓存必须已消失。
   expect(stored.me || '').not.toContain('usera@example.com');
 
-  // 3) 已登录态下设置页显示「退出登录」和当前邮箱，点击退出清空私有状态并跳 /login
-  await page.locator('.nv[data-go="set"]').click();
+  // 3) 已登录态下个人中心显示「退出登录」和当前邮箱，点击退出清空私有状态并跳 /login
+  await page.locator('.nv[data-go="me"]').click();
   await expect(page.locator('#btnLogout')).toHaveText('Sign out');
   await expect(page.locator('#setMail')).toHaveText('userb@example.com');
   await page.route('https://supabase.test/auth/v1/logout', (route) => route.fulfill({ status: 204, body: '' }));
@@ -179,13 +179,12 @@ test('游客模式：设置页显示去登录，游客横幅按钮跳 /login?nex
   await expect(page.locator('#guestBar')).toBeVisible();
   await expect(page.locator('.suser .nm')).toHaveText('Not signed in');
 
-  // 设置页显示「去登录」
-  await page.locator('.nv[data-go="set"]').click();
-  await expect(page.locator('#setMail')).toHaveText('Guest mode');
-  await expect(page.locator('#btnLogout')).toHaveText('Sign in');
+  // 点击个人中心（或左下角账号卡）弹出就地登录框
+  await page.locator('.nv[data-go="me"]').click();
+  await expect(page.locator('#authMask')).toHaveClass(/\bon\b/);
+  await page.locator('#authMask [data-amclose]').first().click();
 
-  // 回到岗位页点击游客提示「登录 / 上传简历」应弹出就地登录框（带完整登录页跳转链接）
-  await page.locator('.nv[data-go="jobs"]').click();
+  // 点击游客提示「登录 / 上传简历」同样弹出就地登录框（带完整登录页跳转链接）
   await page.locator('#guestLogin').click();
   await expect(page.locator('#authMask')).toHaveClass(/\bon\b/);
   await page.locator('#amFullLogin').click();
@@ -327,9 +326,9 @@ test('本地 dev 回退（local-dev@localhost）与退出登录后不再自动�
 
   await expect(page.locator('#guestBar')).toBeVisible();
   await expect(page.locator('.suser .nm')).toHaveText('Not signed in');
-  await page.locator('.nv[data-go="set"]').click();
-  await expect(page.locator('#setMail')).toHaveText('Guest mode');
-  await expect(page.locator('#btnLogout')).toHaveText('Sign in');
+  await page.locator('.nv[data-go="me"]').click();
+  await expect(page.locator('#authMask')).toHaveClass(/\bon\b/);
+  await page.locator('#authMask [data-amclose]').first().click();
 
   // 2) 模拟曾经退出过登录（logged_out = '1'）：返回 /app 不会再拉取私密接口，三处继续保持未登录
   await page.addInitScript(() => {

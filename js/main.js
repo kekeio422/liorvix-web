@@ -35,7 +35,7 @@ import {
   finishSavedInterview,
   discardSavedInterview,
 } from './mock.js';
-import { ensureMockSetupLoaded, bindMockSetupInputs, stopPreflightMedia, selectMockJob, getMockHistoryItems, onAtsHistoryUpdatedForMock } from './mock-setup.js';
+import { ensureMockSetupLoaded, bindMockSetupInputs, stopPreflightMedia, selectMockJob, getMockHistoryItems, onAtsHistoryUpdatedForMock, refreshMockHistory } from './mock-setup.js';
 import { refreshJobDialogActions, getJobCtx, reloadJobDetail } from './detail.js';
 import { renderRes } from './resume.js';
 import {
@@ -81,7 +81,15 @@ hooks.refreshJobDialog = refreshJobDialogActions;
 hooks.ensureAtsHistory = () => {
   if (isGuestSession()) return;
   const hist = getAtsHistoryState();
-  if (!hist.loaded && !hist.loading) refreshAtsHistory();
+  if (!hist.loaded && !hist.loading) {
+    refreshAtsHistory().then(() => { if (state.view === 'me') paintMe(); }).catch(() => {});
+  }
+};
+let mockHistoryRequested = false;
+hooks.ensureMockHistory = () => {
+  if (isGuestSession() || mockHistoryRequested) return;
+  mockHistoryRequested = true;
+  refreshMockHistory().then(() => { if (state.view === 'me') paintMe(); }).catch(() => { mockHistoryRequested = false; });
 };
 hooks.startCustomOpt = startCustomOpt;
 hooks.openHistoryOpt = openHistoryOpt;
@@ -269,8 +277,8 @@ function refreshBridgeState(mode) {
   if (jobsArrived) healNumericQueueKeys();
   paintBadges();
   syncMeCard();
+  paintMe();
   if (state.view === 'pts') renderPoints();
-  else if (state.view === 'me') paintMe();
   else if (state.view === 'diag') { hooks.ensureAtsHistory(); renderAtsView(); }
   else if (state.view === 'ats') { renderQueue('ats'); renderAtsView(); }
   else if (state.view === 'mock') { hooks.ensureAtsHistory(); renderQueue('mock'); ensureMockSetupLoaded(); }
@@ -303,6 +311,7 @@ function scheduleBridgeRefresh(mode) {
     if (name === 'lxr:isolation' || (name === 'lxr:auth' && ev && ev.detail && ev.detail.signedIn === false)) {
       postAuthChecksDone = false;
       resumeAutoApplied = false;
+      mockHistoryRequested = false;
       lastFavJobsRef = null;
       resetPrefillRuntime();
       resetUserRuntimeState();
@@ -352,10 +361,12 @@ initSet();
 const hv = location.hash.replace('#', '');
 if (hashLink) go('jobs');
 else if (hv === 'match') go('jobs');
+else if (hv === 'set') go('me');
 else if (hv && $('#v-' + hv)) go(hv);
 else {
   let savedView = '';
   try { savedView = localStorage.getItem(LAST_VIEW_KEY) || ''; } catch (e) {}
+  if (savedView === 'set') savedView = 'me';
   if (savedView && savedView !== 'jobs' && $('#v-' + savedView)) go(savedView);
 }
 
@@ -435,7 +446,8 @@ window.addEventListener('hashchange', () => {
       return;
     }
   }
-  if (h && $('#v-' + h) && h !== state.view) go(h);
+  if (h === 'set') { go('me'); }
+  else if (h && $('#v-' + h) && h !== state.view) go(h);
   paintBadges();
   renderJobs();
   renderQueue('ats');

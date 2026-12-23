@@ -540,6 +540,7 @@ export function refreshMockHistory() {
     ms.historyLoaded = true;
     renderMockSetup();
     if (typeof hooks.refreshJobDialog === 'function') hooks.refreshJobDialog();
+    if (typeof hooks.paintMe === 'function') hooks.paintMe();
     return ms.history;
   }).catch(() => { ms.historyLoaded = true; return []; });
 }

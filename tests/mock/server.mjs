@@ -49,6 +49,8 @@ const HOST = process.env.HOST || '127.0.0.1';
 const VERBOSE = process.env.MOCK_LOG === '1' || process.argv.includes('--verbose');
 
 const favoriteIds = new Set(seedFavorites.map((item) => Number(item.job_id)));
+const mockProfileState = { ...(profile && profile.data ? profile.data : { id: 'demo-user', email: 'demo@example.com', displayName: 'Demo', avatarUrl: null, preferredRegion: 'US' }) };
+const MOCK_AVATAR_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
 /* Canonical 「今日新增」 fixture. Deliberately different from the two jobs that
  * look fresh in the default page: the workbench must render this server-wide
@@ -931,15 +933,14 @@ async function handle(req, res) {
   }
 
   if (pathname === '/api/auth/me' && method === 'GET') {
-    const user = (profile && profile.data) || {};
     sendJson(req, res, 200, {
       authenticated: true,
       user: {
-        id: user.id || 'demo-user',
-        email: user.email || 'demo@example.com',
-        displayName: user.displayName || 'Demo',
-        avatarUrl: user.avatarUrl || null,
-        preferredRegion: 'US',
+        id: mockProfileState.id || 'demo-user',
+        email: mockProfileState.email || 'demo@example.com',
+        displayName: mockProfileState.displayName || null,
+        avatarUrl: mockProfileState.avatarUrl || null,
+        preferredRegion: mockProfileState.preferredRegion || 'US',
       },
       hasResume: true,
       onboardingCompleted: true,
@@ -948,7 +949,44 @@ async function handle(req, res) {
   }
 
   if (pathname === '/api/account/profile' && method === 'GET') {
-    sendJson(req, res, 200, profile);
+    sendJson(req, res, 200, { data: { ...mockProfileState }, error: null });
+    return;
+  }
+
+  if (pathname === '/api/account/profile' && method === 'PATCH') {
+    const raw = await readBody(req);
+    let parsed = {};
+    try { parsed = raw ? JSON.parse(raw) : {}; } catch {}
+    if (Object.prototype.hasOwnProperty.call(parsed, 'displayName')) {
+      mockProfileState.displayName = typeof parsed.displayName === 'string' && parsed.displayName.trim()
+        ? parsed.displayName.trim().slice(0, 120)
+        : null;
+    }
+    if (Object.prototype.hasOwnProperty.call(parsed, 'avatarUrl')) {
+      mockProfileState.avatarUrl = typeof parsed.avatarUrl === 'string' && parsed.avatarUrl.trim()
+        ? parsed.avatarUrl.trim()
+        : null;
+    }
+    if (Object.prototype.hasOwnProperty.call(parsed, 'preferredRegion')) {
+      mockProfileState.preferredRegion = parsed.preferredRegion || null;
+    }
+    mockProfileState.updatedAt = new Date().toISOString();
+    sendJson(req, res, 200, { data: { ...mockProfileState }, error: null });
+    return;
+  }
+
+  if (pathname === '/api/account/avatar' && method === 'POST') {
+    await readBody(req);
+    mockProfileState.avatarUrl = MOCK_AVATAR_DATA_URL;
+    mockProfileState.updatedAt = new Date().toISOString();
+    sendJson(req, res, 200, { data: { ...mockProfileState }, error: null });
+    return;
+  }
+
+  if (pathname === '/api/account/avatar' && method === 'DELETE') {
+    mockProfileState.avatarUrl = null;
+    mockProfileState.updatedAt = new Date().toISOString();
+    sendJson(req, res, 200, { data: { ...mockProfileState }, error: null });
     return;
   }
 

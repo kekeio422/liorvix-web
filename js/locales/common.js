@@ -27,10 +27,9 @@
     'nav.ats': ['ATS Optimizer', 'ATS 優化', 'ATS 优化'],
     'nav.mock': ['AI Mock', 'AI Mock', 'AI Mock'],
     'nav.pts': ['Credits', '積分明細', '积分流水'],
-    'nav.me': ['Profile', '個人資訊', '个人信息'],
+    'nav.me': ['Account', '個人中心', '个人中心'],
     'nav.resume': ['Resumes', '履歷管理', '简历管理'],
-    'nav.set': ['Settings', '設定', '设置'],
-    'nav.accountCenter': ['Profile & Account', '個人中心', '个人中心'],
+    'nav.accountCenter': ['Account & Profile', '個人中心', '个人中心'],
 
     /* ---- Common UI Controls & Time ---- */
     'ui.close': ['Close', '關閉', '关闭'],
@@ -153,8 +152,13 @@
     'room.statusInit': ['Establishing session…', '正在建立工作階段…', '正在建立会话…'],
 
     /* ---- Profile (#v-me) & Resume (#v-resume) Static Shell ---- */
-    'view.me.title': ['Profile', '個人資訊', '个人信息'],
-    'view.me.sub': ['These fields power ATS matching and AI Mock questions.', '這些欄位會用於 ATS 匹配與 Mock 出題。', '这些字段会用在 ATS 匹配与 Mock 出题里'],
+    'view.me.title': ['Account & Profile', '個人中心', '个人中心'],
+    'view.me.sub': ['Manage your avatar, career profile, preferences, and account session.', '管理頭像、求職畫像、介面偏好與帳號狀態。', '管理头像、求职画像、偏好设置与账号状态'],
+    'view.me.cardProfile': ['Profile', '基本資料', '基本资料'],
+    'view.me.cardTarget': ['Target', '求職意向', '求职意向'],
+    'view.me.cardPrefs': ['Preferences & Account', '偏好與帳號', '偏好与账号'],
+    'view.me.prefsHint': ['Language, theme, default filter & session', '語言、外觀、預設篩選與登入狀態', '语言、外观、默认筛选与登录态'],
+    'view.me.keyMetric': ['Key Metric', '量化成果', '量化成果'],
     'view.me.upTitle': ['Upload your resume to auto-fill everything below', '上傳履歷，自動填妥以下欄位', '上传简历，自动填好下面这些'],
     'view.me.upDesc': [
       'PDF / DOCX / TXT · School, major, graduation year, skills, and target roles are extracted automatically and stay editable.',
@@ -370,11 +374,13 @@
     'pts.reason.resume_parse_file': ['Resume Parsing & Profile · {file}', '履歷解析與畫像 · {file}', '简历解析与画像 · {file}'],
     'pts.reason.resume_reparse_file': ['Re-parse resume · {file}', '重新解析履歷 · {file}', '重新解析简历 · {file}'],
 
-    /* ---- Settings (#v-set) ---- */
-    'set.title': ['Settings', '設定', '设置'],
-    'set.sub': ['Display preferences, language, and account details.', '清單偏好、語言與帳號資訊。', '列表偏好、语言与账号信息'],
+    /* ---- Preferences & Account (inside #v-me) ---- */
     'set.langTitle': ['Language', '介面語言', '界面语言'],
     'set.langDesc': ['Choose your preferred language for the interface, filters, and AI outputs.', '選擇介面、篩選與 AI 輸出的顯示語言。', '选择界面、筛选与 AI 输出的显示语言'],
+    'set.themeTitle': ['Appearance', '外觀主題', '外观主题'],
+    'set.themeDesc': ['Switch between light and dark themes across the workspace.', '在淺色與深色主題間切換整個工作台介面。', '在浅色与深色主题间切换整个工作台界面'],
+    'set.themeLight': ['Light', '淺色', '浅色'],
+    'set.themeDark': ['Dark', '深色', '深色'],
     'set.visaTitle': ['Visa-friendly roles only', '僅顯示簽證友善職位', '仅收录签证友好岗位'],
     'set.visaDesc': [
       'When enabled, job search defaults to roles with explicit or historical visa sponsorship.',

@@ -25,11 +25,11 @@ async function visibleTextWithoutLangSwitch(page: import('@playwright/test').Pag
 async function visibleUiChromeInApp(page: import('@playwright/test').Page): Promise<string> {
   return page.evaluate(() => {
     const parts: string[] = [];
-    for (const sel of ['#snav', '.side-top', '.suser', '#v-jobs .bar', '#v-jobs .head', '#v-jobs .tabs', '#fchips', '#v-set']) {
+    for (const sel of ['#snav', '.side-top', '.suser', '#v-jobs .bar', '#v-jobs .head', '#v-jobs .tabs', '#fchips', '#mePrefsCard']) {
       const el = document.querySelector(sel);
       if (!el) continue;
       const clone = el.cloneNode(true) as HTMLElement;
-      clone.querySelectorAll('.lrx-lang, [data-lang-switch]').forEach((n) => n.remove());
+      clone.querySelectorAll('.lrx-lang, [data-lang-switch], .av, .nm').forEach((n) => n.remove());
       parts.push(clone.textContent || '');
     }
     return parts.join(' ').replace(/\s+/g, ' ').trim();
@@ -100,6 +100,7 @@ test.describe('Global i18n (English default -> 繁體中文 -> 简体中文)', (
 
     await page.goto(`${baseURL}/app#set`);
     await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+    await expect(page.locator('#v-me')).toHaveClass(/\bon\b/);
 
     const sideSwitcher = page.locator('.side-prefs [data-lang-switch="side"]');
     await expect(sideSwitcher).toBeVisible();
@@ -112,15 +113,15 @@ test.describe('Global i18n (English default -> 繁體中文 -> 简体中文)', (
       'Sidebar switcher label order'
     ).toEqual(expectedLabels);
 
-    const setSwitcher = page.locator('#v-set [data-lang-switch="segmented"]');
+    const setSwitcher = page.locator('#mePrefsCard [data-lang-switch="segmented"]');
     await expect(setSwitcher).toBeVisible();
     expect(
       await setSwitcher.locator('[data-lang-choice]').evaluateAll((els) => els.map((el) => el.getAttribute('data-lang-choice'))),
-      'Settings segmented switcher code order'
+      'Account preferences segmented switcher code order'
     ).toEqual(expectedCodes);
     expect(
       await setSwitcher.locator('[data-lang-choice]').evaluateAll((els) => (els.map((el) => (el.textContent || '').trim()))),
-      'Settings segmented switcher label order'
+      'Account preferences segmented switcher label order'
     ).toEqual(expectedLabels);
 
     await settle(page);
@@ -208,18 +209,19 @@ test.describe('Global i18n (English default -> 繁體中文 -> 简体中文)', (
     expect(persisted.legacy).toBe('en');
     expect(persisted.cookie).toContain('lrx_lang=en');
 
-    // Query parameter override (?lang=zh-TW) works cleanly and persists across reload
+    // Query parameter override (?lang=zh-TW) works cleanly and #set redirects to #me
     await page.goto(`${baseURL}/app?lang=zh-TW#set`);
     await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+    await expect(page.locator('#v-me')).toHaveClass(/\bon\b/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hant');
     await page.reload();
     await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
     await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hant');
 
-    // Switch back to en in Settings segmented control
-    await page.locator('#v-set [data-lang-switch="segmented"] [data-lang-choice="en"]').click();
+    // Switch back to en in Account preferences segmented control
+    await page.locator('#mePrefsCard [data-lang-switch="segmented"] [data-lang-choice="en"]').click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(page.locator('#v-set [data-lang-switch="segmented"] [data-lang-choice="en"]')).toHaveClass(/\bon\b/);
+    await expect(page.locator('#mePrefsCard [data-lang-switch="segmented"] [data-lang-choice="en"]')).toHaveClass(/\bon\b/);
 
     await settle(page);
     expectCleanConsole(diagnostics);

@@ -23,12 +23,12 @@
   })();
 </script>
 <script src="/js/i18n.js?v=20261223-i18n1"></script>
-<script src="/js/locales/common.js?v=20261223-i18n1"></script>
+<script src="/js/locales/common.js?v=20261223-me1"></script>
 <script src="/js/locales/jobs.js?v=20261223-filter1"></script>
 <script src="/js/locales/ats.js?v=20261223-i18n1"></script>
 <script src="/js/locales/mock.js?v=20261223-i18n1"></script>
-<script src="/js/locales/resume.js?v=20261223-i18n1"></script>
-<link rel="stylesheet" href="/style.css?v=20261223-filter2">
+<script src="/js/locales/resume.js?v=20261223-me1"></script>
+<link rel="stylesheet" href="/style.css?v=20261223-me1">
 <script type="importmap">
 {
   "imports": {
@@ -48,7 +48,7 @@
     "/js/ats.js": "/js/ats.js?v=20261223-i18n1",
     "/js/auth-modal.js": "/js/auth-modal.js?v=20261223-i18n1",
     "/js/detail.js": "/js/detail.js?v=20261223-i18n1",
-    "/js/events.js": "/js/events.js?v=20261223-i18n1",
+    "/js/events.js": "/js/events.js?v=20261223-me1",
     "/js/filter-dock.js": "/js/filter-dock.js?v=20261223-filter2",
     "/js/filters.js": "/js/filters.js?v=20261223-filter1",
     "/js/flags.js": "/js/flags.js?v=20261223-filter2",
@@ -56,13 +56,14 @@
     "/js/jobs-prefill.js": "/js/jobs-prefill.js?v=20261223-i18n1",
     "/js/jobs-recommend.js": "/js/jobs-recommend.js?v=20261223-i18n1",
     "/js/jobs.js": "/js/jobs.js?v=20261223-i18n1",
-    "/js/main.js": "/js/main.js?v=20261223-i18n1",
-    "/js/me-upload.js": "/js/me-upload.js?v=20261223-i18n1",
-    "/js/me.js": "/js/me.js?v=20261223-i18n1",
+    "/js/main.js": "/js/main.js?v=20261223-me1",
+    "/js/me-avatar.js": "/js/me-avatar.js?v=20261223-me1",
+    "/js/me-upload.js": "/js/me-upload.js?v=20261223-me1",
+    "/js/me.js": "/js/me.js?v=20261223-me1",
     "/js/mock-audio.js": "/js/mock-audio.js?v=20261223-i18n1",
     "/js/mock-pcm.js": "/js/mock-pcm.js?v=20261223-i18n1",
     "/js/mock-report.js": "/js/mock-report.js?v=20261223-i18n1",
-    "/js/mock-setup.js": "/js/mock-setup.js?v=20261223-i18n1",
+    "/js/mock-setup.js": "/js/mock-setup.js?v=20261223-me1",
     "/js/mock.js": "/js/mock.js?v=20261223-i18n1",
     "/js/onboarding.js": "/js/onboarding.js?v=20261223-i18n1",
     "/js/queue-modals.js": "/js/queue-modals.js?v=20261223-i18n1",
@@ -73,19 +74,21 @@
     "/js/search-suggest.js": "/js/search-suggest.js?v=20261223-i18n1",
     "/js/select.js": "/js/select.js?v=20261223-i18n1",
     "/js/state.js": "/js/state.js?v=20261223-filter1",
-    "/js/ui.js": "/js/ui.js?v=20261223-i18n1"
+    "/js/ui.js": "/js/ui.js?v=20261223-me1"
   }
 }
 </script>
 <link rel="modulepreload" href="/js/i18n-mod.js?v=20261223-i18n1">
-<link rel="modulepreload" href="/js/main.js?v=20261223-i18n1">
+<link rel="modulepreload" href="/js/main.js?v=20261223-me1">
 <link rel="modulepreload" href="/js/state.js?v=20261223-filter1">
-<link rel="modulepreload" href="/js/ui.js?v=20261223-i18n1">
+<link rel="modulepreload" href="/js/ui.js?v=20261223-me1">
 <link rel="modulepreload" href="/js/filters.js?v=20261223-filter1">
 <link rel="modulepreload" href="/js/jobs.js?v=20261223-i18n1">
 <link rel="modulepreload" href="/js/filter-dock.js?v=20261223-filter2">
 <link rel="modulepreload" href="/js/flags.js?v=20261223-filter2">
-<link rel="modulepreload" href="/js/events.js?v=20261223-i18n1">
+<link rel="modulepreload" href="/js/events.js?v=20261223-me1">
+<link rel="modulepreload" href="/js/me.js?v=20261223-me1">
+<link rel="modulepreload" href="/js/me-avatar.js?v=20261223-me1">
 <link rel="modulepreload" href="/js/queue.js?v=20261223-i18n1">
 <link rel="modulepreload" href="/js/detail.js?v=20261223-i18n1">
 <link rel="modulepreload" href="/js/jobs-recommend.js?v=20261223-i18n1">
@@ -148,17 +151,13 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/><path d="M5 11.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/></svg>
       <span data-i18n="nav.pts">Credits</span>
     </a>
-    <a class="nv" href="#me" data-go="me" data-i18n-aria="nav.me" data-i18n-title="nav.me" aria-label="Profile" title="Profile">
+    <a class="nv" href="#me" data-go="me" data-i18n-aria="nav.me" data-i18n-title="nav.me" aria-label="Account" title="Account">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 7-7h2a7 7 0 0 1 7 7v1"/></svg>
-      <span data-i18n="nav.me">Profile</span>
+      <span data-i18n="nav.me">Account</span>
     </a>
     <a class="nv" href="#resume" data-go="resume" data-i18n-aria="nav.resume" data-i18n-title="nav.resume" aria-label="Resumes" title="Resumes">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>
       <span data-i18n="nav.resume">Resumes</span>
-    </a>
-    <a class="nv" href="#set" data-go="set" data-i18n-aria="nav.set" data-i18n-title="nav.set" aria-label="Settings" title="Settings">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 14.5a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1A2 2 0 1 1 3.3 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H2a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1A2 2 0 1 1 6.1 3.3l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.6V2a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.6 1H22a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
-      <span data-i18n="nav.set">Settings</span>
     </a>
   </nav>
 
@@ -524,12 +523,12 @@
       </div>
     </section>
 
-    <!-- Profile -->
+    <!-- Account & Profile -->
     <section class="view" id="v-me">
       <div class="vhead">
         <div>
-          <h1 data-i18n="view.me.title">Profile</h1>
-          <div class="sub" data-i18n="view.me.sub">These fields power ATS matching and AI Mock questions.</div>
+          <h1 data-i18n="view.me.title">Account &amp; Profile</h1>
+          <div class="sub" data-i18n="view.me.sub">Manage your avatar, career profile, preferences, and account session.</div>
         </div>
       </div>
 
@@ -560,19 +559,35 @@
           <span>·</span>
           <span id="upSum"></span>
           <span class="upmeta" id="upTime"></span>
-          <button class="lnkbtn" id="upReset" data-i18n="view.me.restore">Restore</button>
+          <button class="lnkbtn" id="upReset" data-i18n="me.syncFromResume">Sync from resume</button>
         </div>
+        <div class="me-up-status" id="meUploadStatus" hidden></div>
         <input type="file" id="upFile" accept=".pdf,.doc,.docx,.txt" hidden />
       </div>
 
       <div class="grid2">
         <div class="card pcard">
-          <div class="ch3"><h3>Profile</h3><span class="chs" data-i18n="view.me.clickEdit">Click any field to edit</span></div>
+          <div class="ch3"><h3 data-i18n="view.me.cardProfile">Profile</h3><span class="chs" data-i18n="view.me.clickEdit">Click any field to edit</span></div>
           <div class="prow">
-            <div class="pav" id="meAv"></div>
-            <div>
+            <div class="pav-wrap" id="meAvWrap">
+              <button type="button" class="pav pav-btn" id="meAvBtn" data-i18n-aria="me.avatar.changeAria" data-i18n-title="me.avatar.changeAria" aria-label="Upload or change avatar photo" title="Upload or change avatar photo">
+                <span class="pav-inner" id="meAv"></span>
+                <span class="pav-ov" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                </span>
+              </button>
+              <span class="pav-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              </span>
+              <input type="file" id="meAvatarFile" accept="image/jpeg,image/png,image/webp,image/gif" hidden />
+            </div>
+            <div class="pmeta">
               <button type="button" class="pname edv" data-edit="name" id="meName"></button>
               <div class="pmail"><span id="meMail"></span> <span id="meMailTag" hidden data-i18n="view.me.signedInTag"> · Signed in</span></div>
+              <div class="pav-acts">
+                <button type="button" class="lnkbtn" id="meAvChange" data-i18n="me.avatar.upload">Upload photo</button>
+                <button type="button" class="lnkbtn mut" id="meAvRemove" hidden data-i18n="me.avatar.remove">Remove</button>
+              </div>
             </div>
           </div>
           <div class="mehint" id="meEmptyHint" hidden data-i18n="view.me.emptyHint">No resume yet — upload one to auto-extract your school, major, and target roles.</div>
@@ -593,7 +608,7 @@
         </div>
 
         <div class="card pcard">
-          <div class="ch3"><h3>Target</h3><span class="chs" data-i18n="view.me.targetHint">Changes update recommendations immediately</span></div>
+          <div class="ch3"><h3 data-i18n="view.me.cardTarget">Target</h3><span class="chs" data-i18n="view.me.targetHint">Changes update recommendations immediately</span></div>
           <div class="kv" style="margin-top:18px">
             <div class="k" data-i18n="view.me.targetRoles">Target Roles</div>
             <div class="v chipline" id="meRoles"></div>
@@ -603,6 +618,8 @@
             <button type="button" class="v edv" data-edit="salary" id="meSalary" data-i18n="view.me.notFilled">Not set</button>
             <div class="k" data-i18n="view.me.workModel">Work Model</div>
             <button type="button" class="v edv" data-edit="modePref" id="meModePref" data-i18n="view.me.notFilled">Not set</button>
+            <div class="k" id="meMetricLbl" hidden data-i18n="view.me.keyMetric">Key Metric</div>
+            <button type="button" class="v edv" data-edit="metricText" id="meMetricText" hidden></button>
           </div>
           <div class="kpadv">
             <div class="miniring">
@@ -644,6 +661,35 @@
           <div class="fn" data-i18n="view.me.flowJobsDesc">Auto-filtered by region, track, level</div>
         </div>
       </div>
+
+      <div class="card meprefs" id="mePrefsCard">
+        <div class="meprefs-h">
+          <h3 data-i18n="view.me.cardPrefs">Preferences &amp; Account</h3>
+          <span class="chs" data-i18n="view.me.prefsHint">Language, theme, default filter &amp; session</span>
+        </div>
+        <div class="setrow">
+          <div><div class="t" data-i18n="set.langTitle">Language</div><div class="d" data-i18n="set.langDesc">Choose your preferred language for the interface, filters, and AI outputs.</div></div>
+          <div data-lang-switch="segmented"></div>
+        </div>
+        <div class="setrow">
+          <div><div class="t" data-i18n="set.themeTitle">Appearance</div><div class="d" data-i18n="set.themeDesc">Switch between light and dark themes across the workspace.</div></div>
+          <div class="lrx-theme-seg" role="group" data-i18n-aria="set.themeTitle" aria-label="Appearance">
+            <button type="button" data-theme-choice="light" aria-pressed="true" data-i18n="set.themeLight">Light</button>
+            <button type="button" data-theme-choice="dark" aria-pressed="false" data-i18n="set.themeDark">Dark</button>
+          </div>
+        </div>
+        <div class="setrow">
+          <div><div class="t" data-i18n="set.visaTitle">Visa-friendly roles only</div><div class="d" data-i18n="set.visaDesc">When enabled, job search defaults to roles with explicit or historical visa sponsorship.</div></div>
+          <button class="swl" id="swVisaOnly" data-sw data-i18n-aria="set.visaTitle" aria-label="Visa-friendly roles only" aria-pressed="false"></button>
+        </div>
+        <div class="setrow">
+          <div>
+            <div class="t" id="setAuthTitle">Sign out</div>
+            <div class="d"><span id="setMail">—</span> · <span id="setAuthDesc">Signing out clears your local session and personal cache on this device.</span></div>
+          </div>
+          <button class="btn-ghost sact" id="btnLogout">Sign out</button>
+        </div>
+      </div>
     </section>
 
     <!-- Resume Manager -->
@@ -672,33 +718,6 @@
       </div>
     </section>
 
-    <!-- Settings -->
-    <section class="view" id="v-set">
-      <div class="vhead">
-        <div>
-          <h1 data-i18n="set.title">Settings</h1>
-          <div class="sub" data-i18n="set.sub">Display preferences, language, and account details.</div>
-        </div>
-      </div>
-      <div class="card">
-        <div class="setrow">
-          <div><div class="t" data-i18n="set.langTitle">Language</div><div class="d" data-i18n="set.langDesc">Choose your preferred language for the interface, filters, and AI outputs.</div></div>
-          <div data-lang-switch="segmented"></div>
-        </div>
-        <div class="setrow">
-          <div><div class="t" data-i18n="set.visaTitle">Visa-friendly roles only</div><div class="d" data-i18n="set.visaDesc">When enabled, job search defaults to roles with explicit or historical visa sponsorship.</div></div>
-          <button class="swl" id="swVisaOnly" data-sw data-i18n-aria="set.visaTitle" aria-label="Visa-friendly roles only" aria-pressed="false"></button>
-        </div>
-        <div class="setrow">
-          <div><div class="t" data-i18n="set.emailTitle">Account Email</div><div class="d" id="setMail">—</div></div>
-        </div>
-        <div class="setrow">
-          <div><div class="t" id="setAuthTitle">Sign out</div><div class="d" id="setAuthDesc">Signing out clears your local session and personal cache on this device.</div></div>
-          <button class="btn-ghost sact" id="btnLogout">Sign out</button>
-        </div>
-      </div>
-    </section>
-
   </div>
 </main>
 <script>
@@ -706,7 +725,10 @@
     try {
       var h = (location.hash || '').replace(/^#/, '');
       if (h.indexOf('jobs?') === 0 || h === 'match') h = 'jobs';
-      var v = (h && document.getElementById('v-' + h)) ? h : (localStorage.getItem('lrx_last_view_v1') || 'jobs');
+      if (h === 'set') h = 'me';
+      var saved = localStorage.getItem('lrx_last_view_v1') || 'jobs';
+      if (saved === 'set') saved = 'me';
+      var v = (h && document.getElementById('v-' + h)) ? h : saved;
       if (!document.getElementById('v-' + v)) v = 'jobs';
       if (v !== 'jobs') {
         document.querySelectorAll('.view.on').forEach(function(el){ el.classList.remove('on'); });
@@ -940,6 +962,37 @@
     <div class="btns">
       <button class="btn-ghost g" data-delclose data-i18n="ui.cancel">Cancel</button>
       <button class="btn-del p" data-delok data-i18n="ui.delete">Delete</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- Avatar Crop & Upload Modal -->
+<div class="mask" id="avMask" aria-hidden="true">
+  <div class="dlg avdlg" role="dialog" aria-modal="true" aria-labelledby="avTitle">
+    <div class="top">
+      <span class="badge" data-i18n="me.avatar.modalBadge">AVATAR</span>
+      <button class="x" type="button" data-avclose data-i18n-aria="ui.close" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <h3 id="avTitle" data-i18n="me.avatar.modalTitle">Adjust Avatar</h3>
+    <p class="av-hint" id="avHint" data-i18n="me.avatar.cropHint">Drag to reposition and use the slider to zoom.</p>
+    <div class="av-stage" id="avStage">
+      <img id="avCropImg" alt="" draggable="false" />
+      <div class="av-frame" aria-hidden="true"></div>
+    </div>
+    <div class="av-zoom" id="avZoomRow">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6"/></svg>
+      <input type="range" id="avZoom" min="1" max="3" step="0.02" value="1" data-i18n-aria="me.avatar.zoomAria" aria-label="Zoom avatar" />
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6M11 8v6"/></svg>
+    </div>
+    <div class="btns av-btns">
+      <button class="btn-ghost" type="button" id="avRepick" data-i18n="me.avatar.repick">Choose Another</button>
+      <div class="av-btns-r">
+        <button class="btn-ghost" type="button" id="avCancel" data-avclose data-i18n="ui.cancel">Cancel</button>
+        <button class="btn-lime" type="button" id="avSave" data-i18n="me.avatar.save">Save Avatar</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1225,8 +1278,8 @@
 </div>
 
 <script src="/config.js"></script>
-<script src="/bridge.js?v=20261223-i18n1"></script>
-<script type="module" src="/js/main.js?v=20261223-i18n1"></script>
+<script src="/bridge.js?v=20261223-me1"></script>
+<script type="module" src="/js/main.js?v=20261223-me1"></script>
 
 
 </body>
