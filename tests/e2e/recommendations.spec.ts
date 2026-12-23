@@ -52,7 +52,7 @@ test.describe('R-3a / R-3b / R-3c 相关岗位预填与为你推荐', () => {
     await page.locator('[data-rjobs]').first().click();
     await expect(page.locator('#v-jobs.on')).toBeVisible();
     await expect(page.locator('#autoBar')).toBeVisible();
-    await expect(page.locator('#autoTxt')).toContainText('已按简历预填，可修改/清除');
+    await expect(page.locator('#autoTxt')).toContainText('Pre-filled from your resume');
 
     // 手动清空筛选后刷新页面，不应被同版本预填打回
     await page.locator('#autoClear').click();
@@ -69,7 +69,7 @@ test.describe('R-3a / R-3b / R-3c 相关岗位预填与为你推荐', () => {
     await page.reload();
     await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
     await expect(page.locator('#autoBar')).toBeVisible();
-    await expect(page.locator('#autoTxt')).toContainText('已按简历预填，可修改/清除');
+    await expect(page.locator('#autoTxt')).toContainText('Pre-filled from your resume');
 
     await settle(page);
     expectCleanConsole(diagnostics);
@@ -107,9 +107,9 @@ test.describe('R-3a / R-3b / R-3c 相关岗位预填与为你推荐', () => {
     await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
 
     // 岗位 tabs 与「全部岗位 / 为你推荐 / 我的收藏」对齐，旧 #sortMatch 与 #v-match 已移除
-    await expect(page.locator('#tabAll')).toHaveText('全部岗位');
-    await expect(page.locator('#btnForYou')).toContainText('为你推荐');
-    await expect(page.locator('#btnFavorites')).toContainText('我的收藏');
+    await expect(page.locator('#tabAll')).toHaveText('All Jobs');
+    await expect(page.locator('#btnForYou')).toContainText('For You');
+    await expect(page.locator('#btnFavorites')).toContainText('Bookmarks');
     await expect(page.locator('#sortMatch')).toHaveCount(0);
     await expect(page.locator('#v-match')).toHaveCount(0);
 
@@ -117,9 +117,9 @@ test.describe('R-3a / R-3b / R-3c 相关岗位预填与为你推荐', () => {
     await page.locator('#btnForYou').click();
     await expect(page.locator('#recPanel')).toBeVisible();
     await expect(page.locator('#recPanel .rec-card')).toHaveCount(5);
-    await expect(page.locator('#recPanel')).toContainText('按简历全市场估算 Top30，不受当前列表筛选条件影响');
-    await expect(page.locator('#recPanel')).toContainText('按简历硬条件估算，非录用概率');
-    await expect(page.locator('#recPanel .rec-badge')).toContainText('已命中 6h 缓存');
+    await expect(page.locator('#recPanel')).toContainText('Estimated Top 30 across all markets from your resume, independent of current list filters');
+    await expect(page.locator('#recPanel')).toContainText('Estimated from resume requirements, not an offer probability');
+    await expect(page.locator('#recPanel .rec-badge')).toContainText('6h Cache');
     await expect(page.locator('#recPanel .rec-score b').first()).toHaveText('94');
 
     // 返回相关岗位
@@ -136,7 +136,7 @@ test.describe('R-3a / R-3b / R-3c 相关岗位预填与为你推荐', () => {
     mode = 'no_resume';
     await page.locator('#recPanel [data-rec-back]').first().click();
     await page.locator('#btnForYou').click();
-    await expect(page.locator('#recPanel')).toContainText('先上传一份简历');
+    await expect(page.locator('#recPanel')).toContainText('Upload a resume first');
 
     // 4) 失败态 + 重试恢复
     mode = 'error';

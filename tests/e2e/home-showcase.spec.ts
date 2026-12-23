@@ -96,7 +96,7 @@ test.describe('首页展示页回归（参考稿布局 + 实时岗位 + 展示�
     expect(svgBox).toBeTruthy();
     const peakX = svgBox!.x + (svgBox!.width * (6 + 12 * ((320 - 16) / 13))) / 320;
     await page.mouse.move(peakX, svgBox!.y + svgBox!.height / 2);
-    await expect(page.locator('#gTitle')).toHaveText('12/22 当日新增');
+    await expect(page.locator('#gTitle')).toHaveText('New on 12/22');
     await expect(page.locator('#gDelta')).toHaveText('+165,000');
 
     await settle(page);
@@ -173,7 +173,7 @@ test.describe('首页展示页回归（参考稿布局 + 实时岗位 + 展示�
     ]);
     expect(aboutResp.status(), 'GET /about 状态码').toBe(200);
     expect(new URL(page.url()).pathname).toBe('/about');
-    await expect(page.locator('#about .about-head h1')).toContainText('都在这一页');
+    await expect(page.locator('#about .about-head h1')).toContainText('all on one page');
     await expect(page.locator('#about .hero'), '已移除旧首屏大字与四项指标').toHaveCount(0);
     await expect(page.locator('#about #why'), '已移除创始人故事与原则卡片').toHaveCount(0);
     await expect(page.locator('.seam'), '独立关于页不含转场幕布').toHaveCount(0);
@@ -184,7 +184,7 @@ test.describe('首页展示页回归（参考稿布局 + 实时岗位 + 展示�
     await expect(page.locator('footer .f-mark svg')).toHaveAttribute('viewBox', '0 0 40 20');
     await expect(page.locator('#aboutLiveTotal')).not.toHaveText('—');
     await expect(page.locator('#aboutLiveGeo')).not.toHaveText('—');
-    await expect(page.locator('#ctaTotal')).not.toHaveText('实时同步的');
+    await expect(page.locator('#ctaTotal')).not.toHaveText('Live-synced');
 
     await settle(page);
     expectCleanConsole(diagnostics);

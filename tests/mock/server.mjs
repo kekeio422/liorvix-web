@@ -292,13 +292,24 @@ function baseHeaders(extra = {}) {
   };
 }
 
+function reqLocale(req, url) {
+  const raw = String(
+    (url && url.searchParams && url.searchParams.get('locale'))
+    || (req && req.headers && req.headers['x-liorvix-locale'])
+    || 'en'
+  ).trim().toLowerCase();
+  if (raw === 'zh-tw' || raw === 'zh-hant' || raw === 'tw') return 'zh-TW';
+  if (raw === 'zh-cn' || raw === 'zh-hans' || raw === 'zh' || raw === 'cn') return 'zh-CN';
+  return 'en';
+}
+
 function corsHeaders(req) {
   const origin = req.headers.origin;
   if (!origin) return {};
   return {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
-    'Access-Control-Allow-Headers': 'authorization,content-type,accept',
+    'Access-Control-Allow-Headers': 'authorization,content-type,accept,x-liorvix-locale',
     'Access-Control-Max-Age': '600',
     Vary: 'Origin',
   };
@@ -671,14 +682,35 @@ async function handle(req, res) {
 
   if (pathname === '/api/jobs/recommendations' && method === 'GET') {
     const refresh = url.searchParams.get('refresh') === '1';
+    const loc = reqLocale(req, url);
+    const recCopy = loc === 'zh-TW'
+      ? {
+          reasons: ['職位方向與目標職務直接匹配', '命中履歷技能：TypeScript、Go'],
+          gap: '職位未明示簽證支持，建議核對雇主歷史紀錄',
+          disclaimer: '依履歷硬條件估算，非錄用機率',
+          scopeNote: '依履歷全市場估算 Top30，不受目前列表篩選條件影響',
+        }
+      : loc === 'zh-CN'
+        ? {
+            reasons: ['岗位方向与目标职位直接匹配', '命中简历技能：TypeScript、Go'],
+            gap: '岗位未明示签证支持，建议核对雇主历史记录',
+            disclaimer: '按简历硬条件估算，非录用概率',
+            scopeNote: '按简历全市场估算 Top30，不受当前列表筛选条件影响',
+          }
+        : {
+            reasons: ['Role direction matches your target position', 'Matches resume skills: TypeScript, Go'],
+            gap: 'Visa sponsorship not specified — verify employer filing history',
+            disclaimer: 'Estimated from resume requirements, not an offer probability',
+            scopeNote: 'Estimated Top 30 across all markets from your resume, independent of current list filters',
+          };
     const top = jobs.slice(0, 5).map((job, idx) => ({
       ...withCompanyCard(job),
       recommendation: {
         rank: idx + 1,
         display_score: 94 - idx * 3,
         tier: 0,
-        reasons: ['岗位方向与目标职位直接匹配', '命中简历技能：TypeScript、Go'],
-        gap: idx === 0 ? null : '岗位未明示签证支持，建议核对雇主历史记录',
+        reasons: recCopy.reasons,
+        gap: idx === 0 ? null : recCopy.gap,
       },
     }));
     sendJson(req, res, 200, {
@@ -691,8 +723,8 @@ async function handle(req, res) {
         markets: ['us'],
         scoreVersion: 'signals-2.0.0:rec-1.0',
         showScore: true,
-        disclaimer: '按简历硬条件估算，非录用概率',
-        scopeNote: '按简历全市场估算 Top30，不受当前列表筛选条件影响',
+        disclaimer: recCopy.disclaimer,
+        scopeNote: recCopy.scopeNote,
         cached: !refresh,
         cachedAt: '2026-12-16T02:00:00.000Z',
         retrievedCount: 100,
@@ -874,6 +906,27 @@ async function handle(req, res) {
       return;
     }
     sendJson(req, res, 200, { resume });
+    return;
+  }
+
+  if (pathname === '/api/auth/config' && method === 'GET') {
+    sendJson(req, res, 200, {
+      url: 'https://supabase.test',
+      anonKey: 'anon-test',
+      captchaEnabled: true,
+      devAuth: true,
+    });
+    return;
+  }
+
+  if (pathname === '/api/auth/captcha' && method === 'GET') {
+    sendJson(req, res, 200, {
+      algorithm: 'SHA-256',
+      challenge: '0'.repeat(64),
+      maxnumber: 1000,
+      salt: 'mock-salt',
+      signature: '0'.repeat(64),
+    });
     return;
   }
 

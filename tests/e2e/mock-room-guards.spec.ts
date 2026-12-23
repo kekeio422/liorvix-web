@@ -258,14 +258,14 @@ test('全真面试间防误关 + 「我要回答」短按不误提交空语音 +
   // 4) 开启静音后退出再重开面试：新面试的静音按钮必须重置回「静音」（无 .on）
   await page.locator('#riMuteBtn').click();
   await expect(page.locator('#riMuteBtn')).toHaveClass(/\bon\b/);
-  await expect(page.locator('#riMuteBtn')).toContainText('恢复麦克风');
+  await expect(page.locator('#riMuteBtn')).toContainText('Unmute');
   await page.locator('.rir-exit[data-riclose]').click();
   await expect(page.locator('#riMask')).not.toHaveClass(/\bon\b/);
 
   await page.locator('[data-mock-start-configured]').click();
   await expect(page.locator('#riMask')).toHaveClass(/\bon\b/);
   await expect(page.locator('#riMuteBtn')).not.toHaveClass(/\bon\b/);
-  await expect(page.locator('#riMuteBtn')).toContainText('静音');
+  await expect(page.locator('#riMuteBtn')).toContainText('Mute');
 
   const events = await page.evaluate(() => (window as any).__wsEvents || []);
   wsLog.push(...events);
@@ -547,7 +547,7 @@ test('长按（>=550ms）打断面试官绝不误提交空语音 + Gauntlet 连�
     await expect(page.locator('#riQ')).toContainText(`换一道新题 #${i}`);
   }
   await expect(page.locator('#riText')).toHaveValue('');
-  await expect(page.locator('#riRoundPill')).toHaveText('第 1/3 轮');
+  await expect(page.locator('#riRoundPill')).toHaveText('Round 1/3');
   expect(skipCount).toBe(3);
 
   // 3) Pause for 120ms and resume -> sends asr:pause & asr:resume, and next answer carries pausedMs > 0
@@ -558,19 +558,19 @@ test('长按（>=550ms）打断面试官绝不误提交空语音 + Gauntlet 连�
   expect(asrActions).toContain('pause');
   expect(asrActions).toContain('resume');
 
-  // 4) Submit substantive answer that ends Round 1 -> #riPill stays '本轮结束' & #riNextRound visible (NOT overwritten by turn.completed!)
+  // 4) Submit substantive answer that ends Round 1 -> #riPill stays 'Round Done' & #riNextRound visible (NOT overwritten by turn.completed!)
   await page.fill('#riText', '我主导了跨部门灰度发布与指标监控对齐，按期零故障上线。');
   await page.click('#riSend');
   await expect.poll(() => answerCount).toBe(1);
   expect(lastPausedMs).toBeGreaterThanOrEqual(80);
-  await expect(page.locator('#riPill')).toHaveText('本轮结束');
+  await expect(page.locator('#riPill')).toHaveText('Round Done');
   await expect(page.locator('#riNextRound')).toBeVisible();
   await expect(page.locator('#riSend')).toBeDisabled();
-  await expect(page.locator('#rirAskLabel')).toContainText('进入下一轮');
+  await expect(page.locator('#rirAskLabel')).toContainText('Next Round');
 
   // 5) Advance to Round 2
   await page.click('#riNextRound');
-  await expect(page.locator('#riRoundPill')).toHaveText('第 2/3 轮');
+  await expect(page.locator('#riRoundPill')).toHaveText('Round 2/3');
   await expect(page.locator('#riQ')).toContainText('第二轮技术主面官');
   await expect(page.locator('#riSend')).toBeEnabled();
 
@@ -707,7 +707,7 @@ test('免麦纯文字练习 + 意外退出会话恢复横幅 + 结束时 409 版
   await page.locator('[data-mock-start-text]').click();
 
   await expect(page.locator('#riMask')).toHaveClass(/\bon\b/);
-  await expect(page.locator('#riVoicePill')).toContainText('免麦连接 · 纯文字模式');
+  await expect(page.locator('#riVoicePill')).toContainText('No-Mic · Text Mode');
   await expect(page.locator('#riQ')).toContainText('现磨咖啡市场规模');
 
   // Answer 1 question in text-only mode
@@ -718,7 +718,7 @@ test('免麦纯文字练习 + 意外退出会话恢复横幅 + 结束时 409 版
   // Accidentally exit mid-session via .rir-exit[data-riclose] -> closes #riMask AND shows recovery banner!
   await page.locator('.rir-exit[data-riclose]').click();
   await expect(page.locator('#riMask')).not.toHaveClass(/\bon\b/);
-  await expect(page.locator('#mockSetup [data-mock-resumable]')).toContainText('会话 #604');
+  await expect(page.locator('#mockSetup [data-mock-resumable]')).toContainText('Session #604');
 
   // Resume back into the room with full conversation preserved
   await page.locator('#mockSetup [data-mock-resume-session]').click();

@@ -45,7 +45,7 @@ test('登录页：Tab 切换、实时密码规则清单、验证码 60s 冷却',
 
   // 点击顶部注册 Tab
   await page.locator('#authTabs [data-tab-mode="signup"]').click();
-  await expect(page.locator('#authTitle')).toHaveText('注册');
+  await expect(page.locator('#authTitle')).toHaveText('Create account');
   await expect(page.locator('#pwdRules')).toBeVisible();
 
   // 逐步输入密码：规则清单实时点亮
@@ -63,9 +63,9 @@ test('登录页：Tab 切换、实时密码规则清单、验证码 60s 冷却',
   await page.fill('#username', '小李');
   await page.fill('#email', 'li@university.edu');
   await page.click('#submitBtn');
-  await expect(page.locator('#authTitle')).toHaveText('输入验证码');
+  await expect(page.locator('#authTitle')).toHaveText('Enter verification code');
   await expect(page.locator('#resend')).toHaveClass(/\bis-cool\b/);
-  await expect(page.locator('#resend')).toContainText('s 后可重发');
+  await expect(page.locator('#resend')).toContainText(/Resend in \d+s/);
 });
 
 test('127.0.0.1 发送 Bearer、401 自动 refresh_token 刷新与切号隔离', async ({ page, diagnostics }) => {
@@ -137,7 +137,7 @@ test('127.0.0.1 发送 Bearer、401 自动 refresh_token 刷新与切号隔离',
 
   // 3) 已登录态下设置页显示「退出登录」和当前邮箱，点击退出清空私有状态并跳 /login
   await page.locator('.nv[data-go="set"]').click();
-  await expect(page.locator('#btnLogout')).toHaveText('退出登录');
+  await expect(page.locator('#btnLogout')).toHaveText('Sign out');
   await expect(page.locator('#setMail')).toHaveText('userb@example.com');
   await page.route('https://supabase.test/auth/v1/logout', (route) => route.fulfill({ status: 204, body: '' }));
   await page.locator('#btnLogout').click();
@@ -177,12 +177,12 @@ test('游客模式：设置页显示去登录，游客横幅按钮跳 /login?nex
 
   // 停留在 /app#jobs 且显示游客提示栏
   await expect(page.locator('#guestBar')).toBeVisible();
-  await expect(page.locator('.suser .nm')).toHaveText('未登录');
+  await expect(page.locator('.suser .nm')).toHaveText('Not signed in');
 
   // 设置页显示「去登录」
   await page.locator('.nv[data-go="set"]').click();
-  await expect(page.locator('#setMail')).toHaveText('当前为游客模式');
-  await expect(page.locator('#btnLogout')).toHaveText('去登录');
+  await expect(page.locator('#setMail')).toHaveText('Guest mode');
+  await expect(page.locator('#btnLogout')).toHaveText('Sign in');
 
   // 回到岗位页点击游客提示「登录 / 上传简历」应弹出就地登录框（带完整登录页跳转链接）
   await page.locator('.nv[data-go="jobs"]').click();
@@ -244,7 +244,7 @@ test('就地登录弹窗：游客点收藏触发弹窗，验证码登录/自动�
   expect(targetKey).toBeTruthy();
   await firstSave.click();
   await expect(page.locator('#authMask')).toHaveClass(/\bon\b/);
-  await expect(page.locator('#amSub')).toContainText('收藏');
+  await expect(page.locator('#amSub')).toContainText(/bookmark/i);
 
   // 2) 在弹窗里直接用邮箱验证码登录
   await page.fill('#amEmail', 'otp@university.edu');
@@ -298,8 +298,8 @@ test('新用户 2 步冷启动引导：选地区/方向同步筛选，结束后�
   await page.click('#obNext');
 
   await expect(page.locator('#obStep2')).toBeVisible();
-  await expect(page.locator('#fchips')).toContainText('美国');
-  await expect(page.locator('#fchips')).toContainText('校招');
+  await expect(page.locator('#fchips')).toContainText('United States');
+  await expect(page.locator('#fchips')).toContainText('New Grad');
 
   // Step 2: 稍后再传 -> 关闭并记住已完成标记
   await page.click('#obFinish');
@@ -326,10 +326,10 @@ test('本地 dev 回退（local-dev@localhost）与退出登录后不再自动�
   await page.waitForSelector('#rows .job');
 
   await expect(page.locator('#guestBar')).toBeVisible();
-  await expect(page.locator('.suser .nm')).toHaveText('未登录');
+  await expect(page.locator('.suser .nm')).toHaveText('Not signed in');
   await page.locator('.nv[data-go="set"]').click();
-  await expect(page.locator('#setMail')).toHaveText('当前为游客模式');
-  await expect(page.locator('#btnLogout')).toHaveText('去登录');
+  await expect(page.locator('#setMail')).toHaveText('Guest mode');
+  await expect(page.locator('#btnLogout')).toHaveText('Sign in');
 
   // 2) 模拟曾经退出过登录（logged_out = '1'）：返回 /app 不会再拉取私密接口，三处继续保持未登录
   await page.addInitScript(() => {
@@ -347,7 +347,7 @@ test('本地 dev 回退（local-dev@localhost）与退出登录后不再自动�
 
   expect(profileCalledAfterLogout, '退出登录后不应再请求 /api/account/profile').toBe(false);
   await expect(page.locator('#guestBar')).toBeVisible();
-  await expect(page.locator('.suser .nm')).toHaveText('未登录');
+  await expect(page.locator('.suser .nm')).toHaveText('Not signed in');
 
   await settle(page);
   expectCleanConsole(diagnostics);
@@ -459,7 +459,7 @@ test('访客 20 条硬边界：底部显示登录解锁卡（1440/390 无溢出�
 
   await page.locator('[data-guest-unlock]').click();
   await expect(page.locator('#authMask')).toHaveClass(/\bon\b/);
-  await expect(page.locator('#amSub')).toContainText('解锁');
+  await expect(page.locator('#amSub')).toContainText(/browse all open roles|unlock/i);
 });
 
 test('刷新容错：/api/auth/me 瞬时 503 不会清空本地登录态或踢出登录', async ({ page }) => {

@@ -1,0 +1,262 @@
+import { test, expect, expectCleanConsole, settle } from '../helpers/diagnostics';
+
+/**
+ * Global i18n E2E suite (I1-1):
+ *   1. Default language is English (`en`) even when browser locale / Accept-Language is `zh-CN`.
+ *   2. Language switcher order is strictly: English (en) -> 繁體中文 (zh-TW) -> 简体中文 (zh-CN).
+ *   3. Live switching across /, /about, /login, and /app updates DOM, <html lang>,
+ *      <altcha-widget language>, and X-Liorvix-Locale headers without reload.
+ *   4. Selected language persists across routes, reloads, localStorage (lrx_lang & locale),
+ *      and cookies (lrx_lang); ?lang= query param overrides cleanly.
+ *   5. Zero unintended CJK leaks in visible EN UI, zero horizontal overflow (1440 / 390, light / dark),
+ *      and zero console/page errors across all 3 locales.
+ */
+
+const CJK_RE = /[\u4e00-\u9fff\u3400-\u4dbf]/;
+
+async function visibleTextWithoutLangSwitch(page: import('@playwright/test').Page): Promise<string> {
+  return page.evaluate(() => {
+    const clone = document.body.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll('script, style, template, [hidden], .lrx-lang, [data-lang-switch]').forEach((el) => el.remove());
+    return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+  });
+}
+
+async function visibleUiChromeInApp(page: import('@playwright/test').Page): Promise<string> {
+  return page.evaluate(() => {
+    const parts: string[] = [];
+    for (const sel of ['#snav', '.side-top', '.suser', '#v-jobs .bar', '#v-jobs .head', '#v-jobs .tabs', '#fchips', '#v-set']) {
+      const el = document.querySelector(sel);
+      if (!el) continue;
+      const clone = el.cloneNode(true) as HTMLElement;
+      clone.querySelectorAll('.lrx-lang, [data-lang-switch]').forEach((n) => n.remove());
+      parts.push(clone.textContent || '');
+    }
+    return parts.join(' ').replace(/\s+/g, ' ').trim();
+  });
+}
+
+test.describe('Global i18n (English default -> 繁體中文 -> 简体中文)', () => {
+  test('Fresh visitor defaults to English on /, /about, /login, /app even under zh-CN browser locale', async ({ page, baseURL, diagnostics }) => {
+    // 1) Home (/)
+    await page.goto(`${baseURL}/`);
+    await expect(page.locator('#rows .row').first()).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    expect(await page.evaluate(() => (window as any).LXR_I18N?.getLocale())).toBe('en');
+    const homeText = await visibleTextWithoutLangSwitch(page);
+    expect(homeText, 'Home EN UI must contain zero CJK characters').not.toMatch(CJK_RE);
+
+    // 2) About (/about)
+    await page.goto(`${baseURL}/about`);
+    await expect(page.locator('#about .about-head h1')).toContainText('all on one page');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    const aboutText = await visibleTextWithoutLangSwitch(page);
+    expect(aboutText, 'About EN UI must contain zero CJK characters').not.toMatch(CJK_RE);
+
+    // 3) Login (/login)
+    await page.route('**/api/auth/config', (route) =>
+      route.fulfill({ json: { url: 'https://supabase.test', anonKey: 'anon-test', captchaEnabled: true, devAuth: true } })
+    );
+    await page.route('**/api/auth/captcha', (route) =>
+      route.fulfill({ json: { algorithm: 'SHA-256', challenge: '0'.repeat(64), maxnumber: 1000, salt: 'test', signature: '0'.repeat(64) } })
+    );
+    await page.goto(`${baseURL}/login`);
+    await expect(page.locator('#authTitle')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('altcha-widget')).toHaveAttribute('language', 'en');
+    const loginText = await visibleTextWithoutLangSwitch(page);
+    expect(loginText, 'Login EN UI must contain zero CJK characters').not.toMatch(CJK_RE);
+
+    // 4) Workspace (/app#jobs)
+    await page.goto(`${baseURL}/app#jobs`);
+    await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+    await expect(page.locator('#rows .job').first()).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page).toHaveTitle('Liorvix · Workspace');
+    const appChrome = await visibleUiChromeInApp(page);
+    expect(appChrome, 'Workspace EN chrome must contain zero CJK characters').not.toMatch(CJK_RE);
+
+    await settle(page);
+    expectCleanConsole(diagnostics);
+  });
+
+  test('Switcher order is strictly English -> 繁體中文 -> 简体中文 across site, login, sidebar & settings', async ({ page, baseURL, diagnostics }) => {
+    const expectedCodes = ['en', 'zh-TW', 'zh-CN'];
+    const expectedLabels = ['English', '繁體中文', '简体中文'];
+
+    for (const routePath of ['/', '/about', '/login']) {
+      await page.goto(`${baseURL}${routePath}`);
+      const firstSwitcher = page.locator('[data-lang-switch]').first();
+      await expect(firstSwitcher).toBeVisible();
+      const codes = await firstSwitcher.locator('[data-lang-choice]').evaluateAll((els) =>
+        els.map((el) => el.getAttribute('data-lang-choice'))
+      );
+      const labels = await firstSwitcher.locator('[data-lang-choice]').evaluateAll((els) =>
+        els.map((el) => (el.textContent || '').trim())
+      );
+      expect(codes, `${routePath} switcher code order`).toEqual(expectedCodes);
+      expect(labels, `${routePath} switcher label order`).toEqual(expectedLabels);
+    }
+
+    await page.goto(`${baseURL}/app#set`);
+    await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+
+    const sideSwitcher = page.locator('.side-prefs [data-lang-switch="side"]');
+    await expect(sideSwitcher).toBeVisible();
+    expect(
+      await sideSwitcher.locator('[data-lang-choice]').evaluateAll((els) => els.map((el) => el.getAttribute('data-lang-choice'))),
+      'Sidebar switcher code order'
+    ).toEqual(expectedCodes);
+    expect(
+      await sideSwitcher.locator('[data-lang-choice]').evaluateAll((els) => els.map((el) => (el.textContent || '').trim())),
+      'Sidebar switcher label order'
+    ).toEqual(expectedLabels);
+
+    const setSwitcher = page.locator('#v-set [data-lang-switch="segmented"]');
+    await expect(setSwitcher).toBeVisible();
+    expect(
+      await setSwitcher.locator('[data-lang-choice]').evaluateAll((els) => els.map((el) => el.getAttribute('data-lang-choice'))),
+      'Settings segmented switcher code order'
+    ).toEqual(expectedCodes);
+    expect(
+      await setSwitcher.locator('[data-lang-choice]').evaluateAll((els) => (els.map((el) => (el.textContent || '').trim()))),
+      'Settings segmented switcher label order'
+    ).toEqual(expectedLabels);
+
+    await settle(page);
+    expectCleanConsole(diagnostics);
+  });
+
+  test('Live switching en -> zh-TW -> zh-CN -> en updates UI, ALTCHA, and X-Liorvix-Locale header without reload', async ({ page, baseURL, diagnostics }) => {
+    // 1) Home live switch via globe icon menu
+    await page.goto(`${baseURL}/`);
+    await expect(page.locator('#rows .row').first()).toBeVisible();
+
+    const navBtn = page.locator('nav [data-lang-switch] .lrx-lang-btn').first();
+    await navBtn.click();
+    await page.locator('nav [data-lang-switch] [data-lang-choice="zh-TW"]').first().click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hant');
+    await expect(page.locator('#gTitle')).toContainText('每日新增');
+    await expect(page.locator('nav .nav-about')).toContainText('關於我們');
+
+    await navBtn.click();
+    await page.locator('nav [data-lang-switch] [data-lang-choice="zh-CN"]').first().click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page.locator('nav .nav-about')).toContainText('关于我们');
+
+    // 2) Cross-page persistence: /about and /login inherit zh-CN from storage/cookie
+    await page.goto(`${baseURL}/about`);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page.locator('#about .about-head h1')).toContainText('都在这一页');
+
+    await page.goto(`${baseURL}/login`);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page.locator('altcha-widget')).toHaveAttribute('language', 'zh-cn');
+
+    // Live switch on /login -> zh-TW -> en
+    await page.locator('[data-lang-switch] .lrx-lang-btn').first().click();
+    await page.locator('[data-lang-switch] [data-lang-choice="zh-TW"]').first().click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hant');
+    await expect(page.locator('altcha-widget')).toHaveAttribute('language', 'zh-tw');
+
+    // 3) Workspace inherits zh-TW, propagates X-Liorvix-Locale, and live-switches via Sidebar & Settings
+    const seenRecLocales: string[] = [];
+    page.on('request', (req) => {
+      if (req.url().includes('/api/jobs/recommendations')) {
+        seenRecLocales.push(String(req.headers()['x-liorvix-locale'] || ''));
+      }
+    });
+
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'liorvix.auth.session.v1',
+        JSON.stringify({
+          access_token: 'i18n-tok-1',
+          refresh_token: 'i18n-ref-1',
+          expires_at: Math.floor(Date.now() / 1000) + 3600,
+          user: { id: 'u-i18n', email: 'i18n@example.com' },
+        })
+      );
+    });
+
+    await page.goto(`${baseURL}/app#jobs`);
+    await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hant');
+    await expect(page.locator('#tabAll')).toHaveText('全部職位');
+
+    // Open For You recommendations under zh-TW -> verify X-Liorvix-Locale: zh-TW & Traditional response
+    await page.locator('#btnForYou').click();
+    await expect(page.locator('#recPanel .rec-card').first()).toBeVisible();
+    await expect(page.locator('#recPanel')).toContainText('依履歷全市場估算');
+    expect(seenRecLocales).toContain('zh-TW');
+
+    // Live switch via sidebar utility dock -> en -> recommendations refetch with X-Liorvix-Locale: en
+    await page.locator('.side-prefs [data-lang-switch="side"] .lrx-lang-btn').click();
+    await page.locator('.side-prefs [data-lang-switch="side"] [data-lang-choice="en"]').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('#tabAll')).toHaveText('All Jobs');
+    await expect(page.locator('#recPanel')).toContainText('Estimated Top 30 across all markets');
+    await expect.poll(() => seenRecLocales.includes('en')).toBe(true);
+
+    // Storage + cookie sync check
+    const persisted = await page.evaluate(() => ({
+      lrx: localStorage.getItem('lrx_lang'),
+      legacy: localStorage.getItem('locale'),
+      cookie: document.cookie,
+    }));
+    expect(persisted.lrx).toBe('en');
+    expect(persisted.legacy).toBe('en');
+    expect(persisted.cookie).toContain('lrx_lang=en');
+
+    // Query parameter override (?lang=zh-TW) works cleanly and persists across reload
+    await page.goto(`${baseURL}/app?lang=zh-TW#set`);
+    await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hant');
+    await page.reload();
+    await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hant');
+
+    // Switch back to en in Settings segmented control
+    await page.locator('#v-set [data-lang-switch="segmented"] [data-lang-choice="en"]').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('#v-set [data-lang-switch="segmented"] [data-lang-choice="en"]')).toHaveClass(/\bon\b/);
+
+    await settle(page);
+    expectCleanConsole(diagnostics);
+  });
+
+  test('1440px desktop and 390px mobile have zero horizontal overflow across en / zh-TW / zh-CN and light / dark', async ({ page, baseURL, diagnostics }) => {
+    for (const loc of ['en', 'zh-TW', 'zh-CN'] as const) {
+      await page.goto(`${baseURL}/?lang=${loc}`);
+      await expect(page.locator('#rows .row').first()).toBeVisible();
+
+      for (const vp of [
+        { width: 1440, height: 900 },
+        { width: 390, height: 844 },
+      ]) {
+        await page.setViewportSize(vp);
+        const homeOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        expect(homeOverflow, `Home overflow (${loc}, ${vp.width}px)`).toBeLessThanOrEqual(1);
+      }
+
+      await page.goto(`${baseURL}/app?lang=${loc}#jobs`);
+      await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+      await expect(page.locator('#rows .job').first()).toBeVisible();
+
+      for (const vp of [
+        { width: 1440, height: 900 },
+        { width: 390, height: 844 },
+      ]) {
+        await page.setViewportSize(vp);
+        for (const theme of ['light', 'dark'] as const) {
+          await page.evaluate((th) => { document.documentElement.setAttribute('data-theme', th); }, theme);
+          const appOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+          expect(appOverflow, `App overflow (${loc}, ${vp.width}px, ${theme})`).toBeLessThanOrEqual(1);
+        }
+      }
+    }
+
+    await settle(page);
+    expectCleanConsole(diagnostics);
+  });
+});

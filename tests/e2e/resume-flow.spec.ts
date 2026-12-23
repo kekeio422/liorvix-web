@@ -84,7 +84,7 @@ test('简历分层确认闭环：待确认自动展开面板 -> 修正字段 -> 
   await page.goto(`http://127.0.0.1:${webPort}/app#resume`);
   await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
 
-  await expect(page.locator('#resList .rtag.warn')).toHaveText('待确认画像');
+  await expect(page.locator('#resList .rtag.warn')).toHaveText('Confirm profile');
   await expect(page.locator('#resSegPanel')).toBeVisible();
   await expect(page.locator('#resSegPanel')).toContainText('Alice_Resume_2027.pdf');
 
@@ -95,7 +95,7 @@ test('简历分层确认闭环：待确认自动展开面板 -> 修正字段 -> 
   await page.click('#segConfirmBtn');
 
   await expect(page.locator('#resSegPanel')).toBeHidden();
-  await expect(page.locator('#resList .rtag.ok')).toHaveText('已确认');
+  await expect(page.locator('#resList .rtag.ok')).toHaveText('Confirmed');
   expect(lastPatchPayload).toMatchObject({
     confirm: true,
     overrides: {
@@ -292,11 +292,11 @@ test('简历管理文件夹分工：原始简历 + 固定不可删 ATS 优化文
   // 1) 「全部」已改为「原始简历」，且「ATS 优化」为固定文件夹并显示优化版本数量
   const origChip = page.locator('#foldBar [data-rf=""]');
   const atsChip = page.locator('#foldBar [data-rf=":ats"]');
-  await expect(origChip).toContainText('原始简历');
+  await expect(origChip).toContainText('Original Resumes');
   await expect(origChip).toContainText('1');
-  await expect(atsChip).toContainText('ATS 优化');
+  await expect(atsChip).toContainText('ATS Optimized');
   await expect(atsChip).toContainText('1');
-  await expect(page.locator('#foldBar')).not.toContainText('全部');
+  await expect(page.locator('#foldBar')).not.toContainText('All');
 
   // 2) 在「原始简历」下：只展示原始简历，支持上传（底部拖拽区可见 + 顶部上传按钮可用）
   await expect(page.locator('#resList')).toContainText('Original_SDE.pdf');
@@ -311,12 +311,12 @@ test('简历管理文件夹分工：原始简历 + 固定不可删 ATS 优化文
   await expect(page.locator('#dropZone')).toBeHidden();
   await expect(page.locator('#resHeadActs [data-res-upload-blocked]')).toBeVisible();
   await page.locator('#resHeadActs [data-res-upload-blocked]').click();
-  await expect(page.locator('#toastMsg')).toContainText('上传简历仅支持上传进「原始简历」');
+  await expect(page.locator('#toastMsg')).toContainText('Uploads are only supported in "Original Resumes"');
 
   // 4) 「ATS 优化」文件夹内展示所有 ATS 优化版本，支持预览优化版内容与删除优化版
   await expect(page.locator('#resList .rit.is-ats-opt')).toHaveCount(1);
   await expect(page.locator('#resList')).toContainText('Meridian AI · Machine Learning Engineer, New Grad');
-  await expect(page.locator('#resList')).toContainText('68 → 86 分');
+  await expect(page.locator('#resList')).toContainText('68 → 86 pts');
   await expect(page.locator('#resList [data-job-info="1003"]')).toBeVisible();
 
   // 预览 ATS 优化版简历

@@ -175,7 +175,7 @@ test('AI Mock 备场与全真语音面试闭环：企业基因预览 -> 拒权�
   await settle(page);
 
   await expect(page.locator('#mockSetup .ms-target-card')).toBeVisible();
-  await expect(page.locator('#mockSetup .ms-src-tag')).toContainText('来自公司库');
+  await expect(page.locator('#mockSetup .ms-src-tag')).toContainText('From Company Library');
   await expect(page.locator('#msJobSel')).toHaveCount(0);
   await expect(page.locator('#mockSetup .ms-tabs')).toHaveCount(0);
   await expect(page.locator('#mockSetup .ms-hint')).toContainText('重视高并发工程落地');
@@ -183,20 +183,20 @@ test('AI Mock 备场与全真语音面试闭环：企业基因预览 -> 拒权�
 
   // Camera unavailable shows non-blocking notice and does not block voice interview
   await page.click('[data-mock-cam-toggle]');
-  await expect(page.locator('[data-mock-cam-notice]')).toContainText('不影响开始面试');
+  await expect(page.locator('[data-mock-cam-notice]')).toContainText('does not block your interview');
   await expect(page.locator('[data-mock-start-configured]')).toBeDisabled();
 
   // Mic denied blocks start with explicit warning
   await page.click('[data-mock-mic-test]');
-  await expect(page.locator('[data-mock-mic-error]')).toContainText('麦克风权限被拒绝');
+  await expect(page.locator('[data-mock-mic-error]')).toContainText('Microphone permission denied');
   await expect(page.locator('[data-mock-start-configured]')).toBeDisabled();
 
   // Allow mic & pass preflight (camera still unavailable -> start enabled in voice mode)
   await page.evaluate(() => { (window as any).__mockAllowMic = true; });
   await page.click('[data-mock-mic-test]');
-  await expect(page.locator('#mockDevicePill')).toContainText('设备自检：良好');
+  await expect(page.locator('#mockDevicePill')).toContainText('Device check: Ready');
   await expect(page.locator('[data-mock-start-configured]')).toBeEnabled();
-  await expect(page.locator('[data-mock-start-configured]')).toContainText('开始全真语音面试');
+  await expect(page.locator('[data-mock-start-configured]')).toContainText('Start Live Voice Interview');
 
   // Enter room & receive opening question
   await page.click('[data-mock-start-configured]');
@@ -218,7 +218,7 @@ test('AI Mock 备场与全真语音面试闭环：企业基因预览 -> 拒权�
   await page.click('[data-fb-score="4"]');
   await page.fill('#riFbText', '希望增加更多系统设计白板追问');
   await page.click('[data-fb-submit]');
-  await expect(page.locator('.ri-fb-done')).toContainText('教研人工审查队列');
+  await expect(page.locator('.ri-fb-done')).toContainText('human quality review');
   expect(feedbackPayload).toMatchObject({ sessionId: 501, realismScore: 4 });
 
   // 1440 & 390 zero horizontal overflow check on setup page
@@ -260,7 +260,7 @@ test('历史全真面试报告回看：从服务端列表加载完整 SVG 雷达
   await expect(page.locator('#riMask')).toHaveClass(/\bon\b/);
   await expect(page.locator('#riRep .ri-radar-svg')).toBeVisible();
   await expect(page.locator('#riRep')).toContainText('结构清晰、指标意识强');
-  await expect(page.locator('.ri-tr-details')).toContainText('展开完整对话记录（2 条）');
+  await expect(page.locator('.ri-tr-details')).toContainText('Expand full transcript (2 messages)');
 
   await expectCleanConsole(diagnostics);
 });
@@ -341,7 +341,7 @@ test('面试间二级界面：顶栏进程/考察维度/暂停与跳过/对话�
   await settle(page);
   await page.evaluate(() => { (window as any).__mockAllowMic = true; });
   await page.click('[data-mock-mic-test]');
-  await expect(page.locator('#mockDevicePill')).toContainText('设备自检：良好');
+  await expect(page.locator('#mockDevicePill')).toContainText('Device check: Ready');
   await page.click('[data-mock-start-configured]');
   await expect(page.locator('#riMask')).toHaveClass(/\bon\b/);
   await expect(page.locator('#riQ')).toContainText('注意力机制');
@@ -350,11 +350,11 @@ test('面试间二级界面：顶栏进程/考察维度/暂停与跳过/对话�
   await expect(page.locator('#riTitle')).toContainText('Software Engineer, New Grad');
   await expect(page.locator('#rirResumeName')).toContainText('Mock_Ready_Resume.pdf');
   await expect(page.locator('#rirTimer')).toHaveText(/^\d{2}:\d{2}$/);
-  await expect(page.locator('#riVoicePill')).toContainText('实时连接');
+  await expect(page.locator('#riVoicePill')).toContainText('Live');
   await expect(page.locator('#rirRoundBars .rir-rbar')).toHaveCount(1);
   await expect(page.locator('#riWaveCanvas')).toBeVisible();
   await expect(page.locator('#riCamPlaceholder')).toBeVisible();
-  await expect(page.locator('#rirAgent')).toContainText(/等待你的回答|正在听你作答/);
+  await expect(page.locator('#rirAgent')).toContainText(/Waiting for your answer|Listening to your answer/);
   await expect(page.locator('#riNextRound')).toBeHidden();
   await expect(page.locator('#riInterrupt')).toBeHidden();
 
@@ -367,15 +367,15 @@ test('面试间二级界面：顶栏进程/考察维度/暂停与跳过/对话�
 
   // 暂停：计时冻结、作答入口禁用、状态与文案同步；继续后恢复
   await page.click('[data-ri-pause]');
-  await expect(page.locator('#rirPauseLabel')).toHaveText('继续面试');
-  await expect(page.locator('#rirAgent')).toContainText('面试已暂停');
-  await expect(page.locator('#riVoicePill')).toContainText('已暂停');
+  await expect(page.locator('#rirPauseLabel')).toHaveText('Resume');
+  await expect(page.locator('#rirAgent')).toContainText('Interview paused');
+  await expect(page.locator('#riVoicePill')).toContainText('Paused');
   await expect(page.locator('#riSend')).toBeDisabled();
   const frozenA = await page.locator('#rirTimer').textContent();
   await page.waitForTimeout(1500);
   await expect(page.locator('#rirTimer')).toHaveText(frozenA || '');
   await page.click('[data-ri-pause]');
-  await expect(page.locator('#rirPauseLabel')).toHaveText('暂停面试');
+  await expect(page.locator('#rirPauseLabel')).toHaveText('Pause');
   await expect(page.locator('#riSend')).toBeEnabled();
 
   // 跳过此问：走 /api/interview/chat 的 skipQuestion 推进（inputSource 为 typed 防止 DB COMMIT_FAILED）
@@ -458,7 +458,7 @@ test('Mock 统一入口：队列「开始模拟」落到面试台并预选该岗
   await expect(page.locator('#mockRunner')).toBeHidden();
   await expect(page.locator('#mockSetup')).toBeVisible();
   await expect(page.locator('#mockSetup .ms-target-card')).toContainText(jobTitle.trim().slice(0, 12));
-  await expect(page.locator('#mockSetup .ms-src-tag')).toContainText('来自收藏 / 队列');
+  await expect(page.locator('#mockSetup .ms-src-tag')).toContainText('From Saved / Queue');
   await expect(page.locator('#msJobSel')).toHaveCount(0);
   await expect(page.locator('#mockSetup .ms-tabs')).toHaveCount(0);
   await expect(page.locator('[data-mock-start-configured]')).toBeVisible();
@@ -534,8 +534,8 @@ test('ATS 优化后自动加入 AI Mock 待模拟列表，且 AI Mock 列表准�
 
   const optRow = page.locator('#mockList .qit', { hasText: targetTitle });
   await expect(optRow).toBeVisible();
-  await expect(optRow.locator('.mock-ats-st.is-done')).toContainText('ATS 已优化 · 68→84');
-  await expect(optRow.locator('.pil.wait')).toContainText('待模拟');
+  await expect(optRow.locator('.mock-ats-st.is-done')).toContainText('ATS Optimized · 68→84');
+  await expect(optRow.locator('.pil.wait')).toContainText('Queued');
 
   // 校验状态标签与「待模拟」高度一致且紧邻其左侧
   const geo = await optRow.evaluate((el) => {
@@ -552,8 +552,8 @@ test('ATS 优化后自动加入 AI Mock 待模拟列表，且 AI Mock 列表准�
   expect(geo.atsRight).toBeLessThanOrEqual(geo.pilLeft);
 
   // 其余两种 ATS 状态同时展示
-  await expect(page.locator('#mockList .mock-ats-st.is-wait')).toContainText('ATS 待优化');
-  await expect(page.locator('#mockList .mock-ats-st.is-none')).toContainText('ATS 未优化');
+  await expect(page.locator('#mockList .mock-ats-st.is-wait')).toContainText('ATS Queued');
+  await expect(page.locator('#mockList .mock-ats-st.is-none')).toContainText('Not Optimized');
 
   // 3) 点击已 ATS 优化岗位的「开始模拟」直接进 L2 面试台，不再弹 #gdMask
   await optRow.locator('[data-run="mock"]').click();
@@ -615,14 +615,14 @@ test('跨页面「岗位信息」按钮弹出同款岗位详情，且抽屉内�
   await histInfoBtn.click();
   await expect(page.locator('#jobMask')).toHaveClass(/\bon\b/);
   await expect(page.locator('#jobDlg')).toHaveAttribute('aria-busy', 'false');
-  await expect(page.locator('#jobDlg [data-jdats]')).toContainText('ATS 已优化 · 68→84');
-  await expect(page.locator('#jobDlg [data-jdsave]')).toContainText('收藏');
+  await expect(page.locator('#jobDlg [data-jdats]')).toContainText('ATS Optimized · 68→84');
+  await expect(page.locator('#jobDlg [data-jdsave]')).toContainText('Bookmark');
   await expect(page.locator('#jobDlg [data-jdmock]')).toContainText('AI Mock');
 
   // 在详情抽屉里直接点「收藏」→ 按钮实时变为「已收藏」，且 AI Mock 按钮同步更新为「AI Mock 待模拟」
   await page.locator('#jobDlg [data-jdsave]').click();
-  await expect(page.locator('#jobDlg [data-jdsave]')).toContainText('已收藏');
-  await expect(page.locator('#jobDlg [data-jdmock]')).toContainText('AI Mock 待模拟');
+  await expect(page.locator('#jobDlg [data-jdsave]')).toContainText('Bookmarked');
+  await expect(page.locator('#jobDlg [data-jdmock]')).toContainText('AI Mock Queued');
   await page.locator('#jobDlg [data-jdclose]').click();
   await expect(page.locator('#jobMask')).not.toHaveClass(/\bon\b/);
 
@@ -656,8 +656,8 @@ test('跨页面「岗位信息」按钮弹出同款岗位详情，且抽屉内�
   await mockInfoBtn.click();
   await expect(page.locator('#jobMask')).toHaveClass(/\bon\b/);
   await expect(page.locator('#jobDlg')).toHaveAttribute('aria-busy', 'false');
-  await expect(page.locator('#jobDlg [data-jdsave]')).toContainText('已收藏');
-  await expect(page.locator('#jobDlg [data-jdmock]')).toContainText('AI Mock 待模拟');
+  await expect(page.locator('#jobDlg [data-jdsave]')).toContainText('Bookmarked');
+  await expect(page.locator('#jobDlg [data-jdmock]')).toContainText('AI Mock Queued');
   await page.locator('#jobDlg [data-jdclose]').click();
 
   // 进入 AI Mock 二级面试准备台：目标岗位卡也有「岗位信息」按钮，且宽度与诊断工作台一致
@@ -926,10 +926,10 @@ test('AI Mock 简历版本识别：默认使用本岗位 ATS 优化版、切换�
   await page.click('#mockPickConfirm');
   await settle(page);
 
-  await expect(page.locator('#mockSetup .ms-ver-ind.is-ats')).toContainText('本岗位 ATS 优化版');
+  await expect(page.locator('#mockSetup .ms-ver-ind.is-ats')).toContainText('ATS-Optimized (This Role)');
   await expect(page.locator('#mockSetup .ms-resume-btn.is-ats')).toContainText('Mock_Ready_Resume.pdf');
-  await expect(page.locator('#mockSetup .ms-resume-btn.is-ats')).toContainText('ATS 优化版 · 本岗位');
-  await expect(page.locator('#mockSetup .ms-resume-btn.is-ats')).toContainText('68 → 89 分 (+21)');
+  await expect(page.locator('#mockSetup .ms-resume-btn.is-ats')).toContainText('ATS-Optimized · This Role');
+  await expect(page.locator('#mockSetup .ms-resume-btn.is-ats')).toContainText('68 → 89 (+21)');
   await expect(page.locator('[data-mock-resume-banner="ats-job"]')).toBeVisible();
 
   // 2) 展开下拉框确认分组清晰，并手动切回原始简历 → 立即提示已有优化版可一键切回
@@ -938,8 +938,8 @@ test('AI Mock 简历版本识别：默认使用本岗位 ATS 优化版、切换�
   await expect(page.locator('#mockSetup .ms-menu-grp')).toHaveCount(3);
   await page.click('#mockSetup [data-ms-pick="resume-orig"][data-ms-value="711"]');
 
-  await expect(page.locator('#mockSetup .ms-ver-ind.is-orig')).toContainText('原始简历');
-  await expect(page.locator('#mockSetup .ms-resume-btn.is-orig')).toContainText('原始简历');
+  await expect(page.locator('#mockSetup .ms-ver-ind.is-orig')).toContainText('Original Resume');
+  await expect(page.locator('#mockSetup .ms-resume-btn.is-orig')).toContainText('Original Resume');
   await expect(page.locator('[data-mock-resume-banner="has-job-ats"]')).toBeVisible();
 
   // 一键切回 ATS 优化版
@@ -950,7 +950,7 @@ test('AI Mock 简历版本识别：默认使用本岗位 ATS 优化版、切换�
   await page.click('[data-mock-start-text]');
   await expect(page.locator('#riMask')).toHaveClass(/\bon\b/);
   await expect(page.locator('#rirResumeName')).toContainText('Mock_Ready_Resume.pdf');
-  await expect(page.locator('#rirResumeName .rir-res-tag.is-ats')).toContainText('ATS 优化版');
+  await expect(page.locator('#rirResumeName .rir-res-tag.is-ats')).toContainText('ATS-Optimized');
   expect(chatOpenPayloads.length).toBe(1);
   expect(chatOpenPayloads[0].resumeId).toBe(711);
   expect(chatOpenPayloads[0].optimizationId).toBe(9001);
@@ -966,9 +966,9 @@ test('AI Mock 简历版本识别：默认使用本岗位 ATS 优化版、切换�
   await page.click('#mockPickConfirm');
   await settle(page);
 
-  await expect(page.locator('#mockSetup .ms-ver-ind.is-orig')).toContainText('原始简历');
-  await expect(page.locator('#mockSetup .ms-resume-btn.is-orig')).toContainText('原始简历');
-  await expect(page.locator('[data-mock-resume-banner="suggest-ats"]')).toContainText('要不要先做 ATS 优化');
+  await expect(page.locator('#mockSetup .ms-ver-ind.is-orig')).toContainText('Original Resume');
+  await expect(page.locator('#mockSetup .ms-resume-btn.is-orig')).toContainText('Original Resume');
+  await expect(page.locator('[data-mock-resume-banner="suggest-ats"]')).toContainText('optimize for ATS first');
 
   // 点击「去 ATS 优化 →」直接跳进诊断工作台并带入岗位 8802 与当前简历 711
   await page.click('[data-mock-go-ats]');

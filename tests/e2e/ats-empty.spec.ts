@@ -65,19 +65,19 @@ test('ATS 空状态（没有任何简历）：上传 / 导入卡 + 目标岗位 
   expect(dashBox && upBox && featsBox).toBeTruthy();
   expect(upBox!.width / dashBox!.width).toBeGreaterThan(0.95);
   expect(featsBox!.width / dashBox!.width).toBeGreaterThan(0.95);
-  await expect(page.locator('.atse-up .atse-up-h')).toHaveText('上传或导入简历 · 开始 ATS 智能诊断');
+  await expect(page.locator('.atse-up .atse-up-h')).toHaveText('Upload or Import Resume · Start ATS Diagnostics');
   await expect(page.locator('[data-atse-drop]')).toBeVisible();
-  await expect(page.locator('.atse-zone-t')).toContainText('拖拽简历到此处');
-  await expect(page.locator('.atse-up-sub')).toContainText('最大 10MB');
+  await expect(page.locator('.atse-zone-t')).toContainText('Drag & drop your resume here');
+  await expect(page.locator('.atse-up-sub')).toContainText('up to 10MB');
   await expect(page.locator('#atsDashL .atsd-state')).toHaveCount(0);
 
   // 三张能力卡 + 三步流程；68 → 94 是功能示意，页面上没有真实评分环
   await expect(page.locator('.atse-feat')).toHaveCount(3);
-  await expect(page.locator('.atse-feat-t')).toHaveText(['ATS 得分诊断', '核心关键词补齐', '经历量化与动词重构']);
+  await expect(page.locator('.atse-feat-t')).toHaveText(['ATS Score Diagnostics', 'Core Keyword Alignment', 'Impact & Action Verb Rewrite']);
   await expect(page.locator('.atse-ring b')).toHaveText(['68', '94']);
   await expect(page.locator('.atsd-ring')).toHaveCount(0);
   await expect(page.locator('.atse-flow li')).toHaveCount(3);
-  await expect(page.locator('.atse-flow')).toContainText('极简 3 步攻克 ATS 机筛');
+  await expect(page.locator('.atse-flow')).toContainText('3 simple steps to beat ATS screening');
 
   // 独立诊断工作台页头简洁，无旧顶栏噪音
   await expect(page.locator('#atsL2Head')).toHaveCount(0);
@@ -85,7 +85,7 @@ test('ATS 空状态（没有任何简历）：上传 / 导入卡 + 目标岗位 
 
   // 简历管理里一份简历都没有：不假装能「导入」，按钮直接去简历管理
   await expect(page.locator('[data-atse-import]')).toHaveCount(0);
-  await expect(page.locator('[data-go="resume"]', { hasText: '从「简历管理」一键导入' })).toBeVisible();
+  await expect(page.locator('[data-go="resume"]', { hasText: 'Import from Resume Hub' })).toBeVisible();
 
   // 1440 / 390 都没有横向溢出
   expect(await noOverflow(page)).toBeLessThanOrEqual(1);
@@ -94,7 +94,7 @@ test('ATS 空状态（没有任何简历）：上传 / 导入卡 + 目标岗位 
   expect(await noOverflow(page)).toBeLessThanOrEqual(1);
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.locator('[data-go="resume"]', { hasText: '从「简历管理」一键导入' }).click();
+  await page.locator('[data-go="resume"]', { hasText: 'Import from Resume Hub' }).click();
   await expect(page.locator('#v-resume')).toHaveClass(/\bon\b/);
 
   expect(diagnostics.pageErrors, '页面抛出未捕获异常').toEqual([]);
@@ -151,20 +151,20 @@ test('目标岗位预选 → 上传（服务端阶段驱动进度）→ 就地�
   await expect(page.locator('#atsResPick')).toHaveCount(0);
   await page.locator('.ats-pick').first().click();
   await expect(page.locator('#atsWorkspace')).toBeHidden();
-  await expect(page.locator('[data-atse-target]')).toContainText('已预选：Meridian AI');
-  await expect(page.locator('#toastMsg')).toContainText('已预选目标岗位，确认简历后自动诊断');
+  await expect(page.locator('[data-atse-target]')).toContainText('Selected: Meridian AI');
+  await expect(page.locator('#toastMsg')).toContainText('Target role pre-selected');
   expect(diagnoseBodies).toHaveLength(0);
 
   // 预选写进本地目标：刷新后还在，也能清除
   await page.reload();
   await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
   await expect(page.locator('#v-diag')).toHaveClass(/\bon\b/);
-  await expect(page.locator('[data-atse-target]')).toContainText('已预选：Meridian AI');
+  await expect(page.locator('[data-atse-target]')).toContainText('Selected: Meridian AI');
   await page.locator('[data-atse-target-clear]').click();
-  await expect(page.locator('[data-atse-target]')).not.toContainText('已预选');
+  await expect(page.locator('[data-atse-target]')).not.toContainText('Selected:');
   await page.locator('[data-atse-target]').click();
   await page.locator('.ats-pick').first().click();
-  await expect(page.locator('[data-atse-target]')).toContainText('已预选：Meridian AI');
+  await expect(page.locator('[data-atse-target]')).toContainText('Selected: Meridian AI');
 
   // 2) 上传：真的把文件 POST 到 /api/resume
   await page.locator('#atsUpFile').setInputFiles({ name: 'New_Resume.pdf', mimeType: 'application/pdf', buffer: pdfBuffer });
@@ -174,19 +174,19 @@ test('目标岗位预选 → 上传（服务端阶段驱动进度）→ 就地�
   await expect(page.locator('.atse-rows .atse-row')).toHaveCount(0);
 
   // 3) 进度只跟随服务端阶段：每放行一拍轮询，进度条才前进一格
-  await expect(page.locator('.atse-step.on')).toContainText('上传文件');
+  await expect(page.locator('.atse-step.on')).toContainText('Upload file');
   await expect(page.locator('.atse-step.done')).toHaveCount(0);
-  await expect(page.locator('#atseUpStatus')).toContainText('正在上传简历文件');
+  await expect(page.locator('#atseUpStatus')).toContainText('Uploading resume file');
   await expect.poll(() => pollsSeen).toBe(1);
   gates[0]();
-  await expect(page.locator('.atse-step.on')).toContainText('解析正文');
+  await expect(page.locator('.atse-step.on')).toContainText('Parse text');
   await expect(page.locator('.atse-step.done')).toHaveCount(1);
-  await expect(page.locator('#atseUpStatus')).toContainText('正在提取简历正文');
+  await expect(page.locator('#atseUpStatus')).toContainText('Extracting resume text');
   await expect.poll(() => pollsSeen).toBe(2);
   gates[1]();
-  await expect(page.locator('.atse-step.on')).toContainText('抽取画像');
+  await expect(page.locator('.atse-step.on')).toContainText('Extract profile');
   await expect(page.locator('.atse-step.done')).toHaveCount(2);
-  await expect(page.locator('#atseUpStatus')).toContainText('正在抽取教育、经历与技能结构');
+  await expect(page.locator('#atseUpStatus')).toContainText('Extracting education, experience, and skills');
   await expect.poll(() => pollsSeen).toBe(3);
   gates[2]();
 
@@ -215,9 +215,9 @@ test('ATS 空状态（已有简历但未确认）：列出待确认简历并可�
   await openAts(page);
 
   // 首屏：提示已有简历待确认，但不自动展开确认面板
-  await expect(page.locator('.atse-have')).toContainText('已有 1 份简历还没确认求职画像');
+  await expect(page.locator('.atse-have')).toContainText('1 resume(s) awaiting profile confirmation');
   await expect(page.locator('.atse-have .atse-row')).toContainText('示例简历.pdf');
-  await expect(page.locator('.atse-have .rtag.warn')).toHaveText('待确认画像');
+  await expect(page.locator('.atse-have .rtag.warn')).toHaveText('Needs confirmation');
   await expect(page.locator('#atsSegPanel')).toBeHidden();
   await expect(page.locator('[data-atse-import]')).toBeVisible();
 
@@ -262,11 +262,11 @@ test('上传校验与服务端拒绝：不支持的格式 / 超过 10MB 本地�
   const file = page.locator('#atsUpFile');
   // 不支持的格式：本地拦截
   await file.setInputFiles({ name: 'resume.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('x') });
-  await expect(page.locator('#toastMsg')).toContainText('仅支持 PDF、DOCX、TXT 格式的简历');
+  await expect(page.locator('#toastMsg')).toContainText('Only PDF, DOCX, and TXT resumes are supported');
   expect(posts).toBe(0);
   // 超过 10MB：本地拦截（与后端 MAX_RESUME_FILE_SIZE_BYTES 一致）
   await file.setInputFiles({ name: 'Too_Big.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(10 * 1024 * 1024 + 1) });
-  await expect(page.locator('#toastMsg')).toContainText('简历文件不能超过 10MB');
+  await expect(page.locator('#toastMsg')).toContainText('Resume file cannot exceed 10MB');
   expect(posts).toBe(0);
   await expect(page.locator('.atse-zone.is-err')).toHaveCount(0);
 
@@ -279,7 +279,7 @@ test('上传校验与服务端拒绝：不支持的格式 / 超过 10MB 本地�
   // 取消回到初始上传框
   await page.locator('[data-atse-cancel]').click();
   await expect(page.locator('.atse-zone.is-err')).toHaveCount(0);
-  await expect(page.locator('.atse-zone-t')).toContainText('拖拽简历到此处');
+  await expect(page.locator('.atse-zone-t')).toContainText('Drag & drop your resume here');
 
   // 这里不做 expectCleanConsole：413 响应本身会被浏览器记成一条资源加载失败的 console error。
   expect(diagnostics.pageErrors, '页面抛出未捕获异常').toEqual([]);

@@ -94,26 +94,26 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
   // 文件名来自诊断响应的 resume.fileName（mock 里是 fixtures 的示例简历文件名）
   await expect(page.locator('#atsDashL .atsd-ctx')).toContainText('示例简历.pdf');
   await expect(page.locator('#atsDashL .atsd-ctx')).toContainText('2.0 KB');
-  await expect(page.locator('#atsDashL .atsd-ctx')).toContainText('1 页');
+  await expect(page.locator('#atsDashL .atsd-ctx')).toContainText('1 pg');
   await expect(page.locator('#atsDashL .atsd-ctx')).toContainText('Meridian AI — Machine Learning Engineer, New Grad');
 
   // 3) 左栏：三个 Tab 与真实条数
   await expect(page.locator('.atsd-tab')).toHaveCount(3);
   await expect(page.locator('[data-atsd-tab="skills"] .n')).toHaveText('6');
   await expect(page.locator('[data-atsd-tab="impact"] .n')).toHaveText('3');
-  await expect(page.locator('[data-atsd-tab="format"] .n')).toHaveText('有问题');
+  await expect(page.locator('[data-atsd-tab="format"] .n')).toHaveText('Issues');
 
   // 4) 技能 Tab：缺失关键词 chips + AI 建议（不写「一键智能采纳」那类会自动改原文的话）
   await expect(page.locator('.atsd-kw')).toHaveCount(6);
   await expect(page.locator('.atsd-sug-list li')).toHaveCount(2);
   await expect(page.locator('.atsd-sug')).toContainText('LLM、Quantization、FlashAttention');
   await expect(page.locator('.atsd-sug')).toContainText('把「负责训练」改成可验证的量化结果');
-  await expect(page.locator('.atsd-sug-btn')).toContainText('把选中的关键词带进优化');
+  await expect(page.locator('.atsd-sug-btn')).toContainText('Optimize with selected keywords');
 
   // 5) 量化 / 格式 Tab
   await page.locator('[data-atsd-tab="impact"]').click();
   await expect(page.locator('.atsd-issue')).toHaveCount(3);
-  await expect(page.locator('.atsd-panel')).toContainText('等优化后给出可采纳改写');
+  await expect(page.locator('.atsd-panel')).toContainText('Run optimization to generate an acceptable rewrite');
   await page.locator('[data-atsd-tab="format"]').click();
   await expect(page.locator('.atsd-check')).toHaveCount(5);
   await expect(page.locator('.atsd-check.warn')).toHaveCount(1);
@@ -124,7 +124,7 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
   // 引擎恒返回六维；未参与的维度要明确标「未评估」，不能显示成 0 分
   await expect(page.locator('.atsd-bar')).toHaveCount(6);
   await expect(page.locator('.atsd-bar.muted')).toHaveCount(1);
-  await expect(page.locator('.atsd-bar.muted .val')).toHaveText('未评估');
+  await expect(page.locator('.atsd-bar.muted .val')).toHaveText('N/A');
   await expect(page.locator('.atsd-verdict')).toContainText('被 ATS 初筛淘汰风险较高');
   // 第一组 = 技术架构（命中 8 个），第二组 = 核心空缺（6 个）
   await expect(page.locator('.atsd-kwg').nth(0).locator('.atsd-tag.ok')).toHaveCount(8);
@@ -147,17 +147,17 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
 
   // 8) 左右对照：3 处改动，flagged 的默认跳过（2/3 已采纳）
   await expect(page.locator('#atsRunner .cvline.mod')).toHaveCount(3);
-  await expect(page.locator('.cmpstat')).toContainText('已采纳 2 处');
+  await expect(page.locator('.cmpstat')).toContainText('2 accepted');
   await expect(page.locator('.cmpverify')).toContainText('1');
   await expect(page.locator('#atsRunner .cvline.mod.skip')).toHaveCount(1);
-  await expect(page.locator('#atsRunner .cvline.mod.skip')).toContainText('无原文依据');
-  await expect(page.locator('#atsRunner .cvline.mod.skip .cvstate')).toContainText('保留原文');
-  await expect(page.locator('#atsRunner .cvline.mod.is-accepted .cvstate').first()).toContainText('已采纳 · 写入优化版');
-  await expect(page.locator('#atsRunner')).toContainText('对齐关键词：LLM');
-  await expect(page.locator('#atsRunner')).toContainText('依据：reduced VRAM footprint by 34%');
+  await expect(page.locator('#atsRunner .cvline.mod.skip')).toContainText('No source evidence');
+  await expect(page.locator('#atsRunner .cvline.mod.skip .cvstate')).toContainText('Keeping original');
+  await expect(page.locator('#atsRunner .cvline.mod.is-accepted .cvstate').first()).toContainText('Accepted · Included in version');
+  await expect(page.locator('#atsRunner')).toContainText('Aligned keywords: LLM');
+  await expect(page.locator('#atsRunner')).toContainText('Source: reduced VRAM footprint by 34%');
   await expect(page.locator('.cmpafter')).toContainText('68');
   await expect(page.locator('.cmpafter')).toContainText('84');
-  await expect(page.locator('.cmpafter')).toHaveAttribute('title', '全部采纳后的引擎实算得分');
+  await expect(page.locator('.cmpafter')).toHaveAttribute('title', 'Engine score with all changes accepted');
   // 对比范围工具栏：默认仅看改动，可按板块聚焦或展开完整简历
   await expect(page.locator('#atsRunner [data-atsx-scope="changes"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#atsRunner [data-atsx-sec="experience"]').click();
@@ -168,20 +168,20 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
   await page.locator('#atsRunner .atsx-scopeseg [data-atsx-scope="changes"]').click();
   // 改动类型是展示层按 before / after / evidence / jd_keywords 推导的标签
   await expect(page.locator('#atsRunner .cvtype.add')).toHaveCount(1);
-  await expect(page.locator('#atsRunner .cvtype.add')).toContainText('新增');
+  await expect(page.locator('#atsRunner .cvtype.add')).toContainText('Added');
   await expect(page.locator('#atsRunner .cvtype.up')).toHaveCount(2);
-  await expect(page.locator('#atsRunner .cvtype.up').first()).toContainText('强化');
+  await expect(page.locator('#atsRunner .cvtype.up').first()).toContainText('Enhanced');
   await expect(page.locator('#atsRunner .cvtag.flag')).toHaveCount(1);
   // 模块级确认：经历模块默认只采纳了 1/2；整块采纳不会绕过 flagged 的逐条确认
-  const expMod = page.locator('#atsRunner .atsx-mod').filter({ hasText: '工作经历 / Work Experience' });
-  await expect(expMod.locator('.atsx-modstate')).toContainText('部分采纳 1/2');
+  const expMod = page.locator('#atsRunner .atsx-mod').filter({ hasText: 'Work Experience' });
+  await expect(expMod.locator('.atsx-modstate')).toContainText('Partial (1/2)');
   await expMod.locator('[data-cvmodmode="skip"]').click();
-  await expect(page.locator('.cmpstat')).toContainText('已采纳 1 处');
-  await expect(expMod.locator('.atsx-modstate')).toContainText('已跳过');
+  await expect(page.locator('.cmpstat')).toContainText('1 accepted');
+  await expect(expMod.locator('.atsx-modstate')).toContainText('All skipped');
   await expect(expMod).toHaveClass(/\bmod-skipped\b/);
   await expMod.locator('[data-cvmodmode="accept"]').click();
-  await expect(page.locator('.cmpstat')).toContainText('已采纳 2 处');
-  await expect(expMod.locator('.atsx-modstate')).toContainText('部分采纳 1/2');
+  await expect(page.locator('.cmpstat')).toContainText('2 accepted');
+  await expect(expMod.locator('.atsx-modstate')).toContainText('Partial (1/2)');
   await expect(page.locator('#atsRunner [data-cvh="1"]')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('#atsRunner [data-cvh-id="1"][data-cvh-set="skip"]')).toHaveAttribute('aria-pressed', 'true');
 
@@ -190,41 +190,41 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
   await page.locator('#atsRunner [data-atsx-tab="report"]').click();
   await expect(page.locator('#atsRunner .atsx-repsum')).toContainText('68');
   await expect(page.locator('#atsRunner .atsx-repsum')).toContainText('84');
-  await expect(page.locator('#atsRunner .atsx-repgrid')).toContainText('六维评分变化');
-  const metricCard = page.locator('#atsRunner .atsx-repcard').filter({ hasText: '关键词与量化' });
-  await expect(metricCard).toContainText('硬技能命中 8/14');
-  await expect(metricCard).toContainText('硬技能命中 11/14');
+  await expect(page.locator('#atsRunner .atsx-repgrid')).toContainText('6-Dimension Breakdown');
+  const metricCard = page.locator('#atsRunner .atsx-repcard').filter({ hasText: /Keywords & Quantification|Keywords & Impact/i });
+  await expect(metricCard).toContainText('Hard skills 8/14');
+  await expect(metricCard).toContainText('Hard skills 11/14');
   await expect(page.locator('#atsRunner .atsx-flags')).toContainText('42%');
   await page.locator('#atsRunner [data-atsx-tab="keywords"]').click();
   await expect(page.locator('#atsRunner .atsx-kwside')).toHaveCount(2);
-  await expect(page.locator('#atsRunner .atsx-kwside').first()).toContainText('命中 8/14');
-  await expect(page.locator('#atsRunner .atsx-kwside').nth(1)).toContainText('命中 11/14');
-  await expect(page.locator('#atsRunner .atsx-kwchip').filter({ hasText: 'LLM' })).toContainText('已采纳 1/1 处');
+  await expect(page.locator('#atsRunner .atsx-kwside').first()).toContainText('Matched 8/14');
+  await expect(page.locator('#atsRunner .atsx-kwside').nth(1)).toContainText('Matched 11/14');
+  await expect(page.locator('#atsRunner .atsx-kwchip').filter({ hasText: 'LLM' })).toContainText('Accepted 1/1');
   await page.locator('#atsRunner [data-atsx-tab="history"]').click();
   await expect(page.locator('#atsRunner .atsx-histrows .ah-item').first()).toBeVisible();
   await expect(page.locator('#atsRunner .atsx-histrows .ah-item')).toHaveCount(20);
-  await expect(page.locator('#atsRunner')).toContainText('服务端优化历史');
+  await expect(page.locator('#atsRunner')).toContainText('Optimization History');
   await page.locator('#atsRunner [data-atsx-tab="compare"]').click();
   await expect(page.locator('#atsRunner .cmp')).toBeVisible();
-  await expect(page.locator('.cmpstat')).toContainText('已采纳 2 处');
+  await expect(page.locator('.cmpstat')).toContainText('2 accepted');
 
   // 未保存前不能评分：评分接口读的是服务端 reviewed_content，不是当前勾选版
-  await expect(page.locator('#atsScoreCard')).toContainText('先保存当前采纳版');
+  await expect(page.locator('#atsScoreCard')).toContainText('Save your accepted changes first');
   await expect(page.locator('#atsScoreCard [data-ats-score]')).toHaveCount(0);
 
   // 9) 明确的双态开关：点「✕ 跳过」还原原文，点「✓ 采纳」恢复优化版
   await page.locator('#atsRunner [data-cvh-id="0"][data-cvh-set="skip"]').click();
-  await expect(page.locator('.cmpstat')).toContainText('已采纳 1 处');
-  await expect(page.locator('#atsRunner [data-cvcard="0"] .cvstate')).toContainText('已跳过 · 保留原文');
+  await expect(page.locator('.cmpstat')).toContainText('1 accepted');
+  await expect(page.locator('#atsRunner [data-cvcard="0"] .cvstate')).toContainText('Skipped · Keeping original');
   await expect(page.locator('#atsRunner [data-cvh="0"]')).toHaveAttribute('aria-pressed', 'false');
   await page.locator('#atsRunner [data-cvh="0"][data-cvh-set="accept"]').click();
-  await expect(page.locator('.cmpstat')).toContainText('已采纳 2 处');
-  await expect(page.locator('#atsRunner [data-cvcard="0"] .cvstate')).toContainText('已采纳 · 写入优化版');
+  await expect(page.locator('.cmpstat')).toContainText('2 accepted');
+  await expect(page.locator('#atsRunner [data-cvcard="0"] .cvstate')).toContainText('Accepted · Included in version');
   await expect(page.locator('#atsRunner [data-cvh="0"]')).toHaveAttribute('aria-pressed', 'true');
 
   // 10) 保存 → 同口径评分对比（引擎重评、零积分）
   await page.locator('[data-cvsave]').click();
-  await expect(page.locator('.savedbar')).toContainText('已保存这次优化');
+  await expect(page.locator('.savedbar')).toContainText('Optimization Saved');
 
   // 保存回写也必须是 snake_case（contract §2：change_items[].jd_keywords）
   await expect.poll(() => Boolean(saveBody)).toBe(true);
@@ -242,11 +242,11 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
   }
 
   // 保存后自动走引擎快照重评，无需再点按钮；且评分闭环卡提到对比区上方、保存按钮切为「已保存定稿」
-  await expect(page.locator('#atsScoreCard')).toContainText('引擎重评 · 零积分');
-  await expect(page.locator('#atsScoreCard')).toContainText('+16 分');
+  await expect(page.locator('#atsScoreCard')).toContainText('Engine rescore · 0 credits');
+  await expect(page.locator('#atsScoreCard')).toContainText('+16 pts');
   await expect(page.locator('#atsScoreCard')).toContainText('关键词覆盖从 8/14 提升到 11/14');
   await expect(page.locator('[data-cvsave]')).toBeDisabled();
-  await expect(page.locator('[data-cvsave]')).toContainText('已保存定稿');
+  await expect(page.locator('[data-cvsave]')).toContainText('Saved');
   const scoreTop = await page.locator('#atsScoreCard').boundingBox();
   const cmpTop = await page.locator('#atsRunner .cmp').boundingBox();
   expect(scoreTop && cmpTop && scoreTop.y < cmpTop.y).toBe(true);
@@ -270,10 +270,10 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
   await page.locator('#atsRunner [data-back="ats"]').first().click();
   await expect(page.locator('#atsDash')).toBeVisible();
   await expect(page.locator('#atsRunner')).toBeHidden();
-  await expect(page.locator('#atsDashOptBanner')).toContainText('已保存优化版');
-  await expect(page.locator('#atsDashOptBanner')).toContainText('+16 分');
+  await expect(page.locator('#atsDashOptBanner')).toContainText('Saved Optimization');
+  await expect(page.locator('#atsDashOptBanner')).toContainText('+16 pts');
   await expect(page.locator('.atsd-opt-score')).toContainText('84');
-  await expect(page.locator('.atsd-opt-score')).toContainText('+16 分');
+  await expect(page.locator('.atsd-opt-score')).toContainText('+16 pts');
   await expect(page.locator('.atsd-bar .val.has-opt').first()).toBeVisible();
   await page.locator('[data-atsd-hist]').first().click();
   await expect(page.locator('#atsWorkspace')).toBeVisible();
@@ -332,7 +332,7 @@ test('优化历史：整页显示 20 条并可「加载更多」，不再被截�
 
   await page.locator('[data-atsd-hist]').first().click();
   await expect(page.locator('#atsHistoryList .ah-item')).toHaveCount(20);
-  await expect(page.locator('#atsHistoryList')).toContainText('已显示 20 条 · 还有更多');
+  await expect(page.locator('#atsHistoryList')).toContainText('Showing 20 · More available');
   await expect(page.locator('#atsHistoryList .ah-item').first()).toContainText('68 → 84');
 
   await expect(page.locator('[data-ats-hist-more]')).toBeVisible();
@@ -359,7 +359,7 @@ test('关键词 chip：键盘切换只做局部更新，焦点留在当前 chip 
   await expect(chip).toHaveAttribute('aria-pressed', 'true');
   await expect(chip).toHaveClass(/\bon\b/);
   await expect(page.locator('.atsd-kw.on')).toHaveCount(1);
-  await expect(page.locator('[data-atsd-bring]')).toContainText('把选中的 1 个关键词带进优化');
+  await expect(page.locator('[data-atsd-bring]')).toContainText('Optimize with 1 selected keyword(s)');
   // 原 DOM 节点仍在文档里：说明是局部更新，不是整块面板重绘
   expect(await handle?.evaluate((el) => el.isConnected)).toBe(true);
 
@@ -367,7 +367,7 @@ test('关键词 chip：键盘切换只做局部更新，焦点留在当前 chip 
   await expect(chip).toBeFocused();
   await expect(chip).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('.atsd-kw.on')).toHaveCount(0);
-  await expect(page.locator('[data-atsd-bring]')).toContainText('把选中的关键词带进优化');
+  await expect(page.locator('[data-atsd-bring]')).toContainText('Optimize with selected keywords');
   expect(await handle?.evaluate((el) => el.isConnected)).toBe(true);
 
   expect(diagnostics.pageErrors, '页面抛出未捕获异常').toEqual([]);
@@ -416,13 +416,13 @@ test('流式进度：stage / progress 事件驱动进度条与阶段高亮，res
   await page.locator('[data-atsd-go]').click();
 
   // 服务端进到 generate 阶段：前两阶段已完成，当前阶段高亮（aria-current + .on）
-  await expect(page.locator('#atsRunner .ostep.on')).toContainText('AI 改写简历条目');
-  await expect(page.locator('#atsRunner .ostep[aria-current="step"]')).toContainText('AI 改写简历条目');
+  await expect(page.locator('#atsRunner .ostep.on')).toContainText('Rewriting resume bullets with AI');
+  await expect(page.locator('#atsRunner .ostep[aria-current="step"]')).toContainText('Rewriting resume bullets with AI');
   await expect(page.locator('#atsRunner .ostep.done')).toHaveCount(2);
 
   // 真实 progress 事件：副文案带已生成字数（>0），进度条停在 generate 区间（30%~92%），绝不是 100%
   const sub = page.locator('#atsRunner #optSub');
-  await expect(sub).toContainText(/AI 正在生成… 已生成 [1-9]\d* 字/);
+  await expect(sub).toContainText(/AI generating… [1-9]\d* chars written/);
   const width = await page.locator('#optFill').evaluate((el: HTMLElement) => parseFloat(el.style.width));
   expect(width).toBeGreaterThan(30);
   expect(width).toBeLessThan(92);
@@ -435,10 +435,10 @@ test('流式进度：stage / progress 事件驱动进度条与阶段高亮，res
   await expect(page.locator('#atsRunner .cmp')).toHaveCount(0);
 
   // 后续 progress 事件的 chars 递增
-  const firstChars = Number((await sub.innerText()).match(/已生成 (\d+) 字/)?.[1] || 0);
+  const firstChars = Number((await sub.innerText()).match(/([1-9]\d*) chars written/)?.[1] || 0);
   expect(firstChars).toBeGreaterThan(0);
   await expect.poll(async () => {
-    const match = (await sub.innerText()).match(/已生成 (\d+) 字/);
+    const match = (await sub.innerText()).match(/([1-9]\d*) chars written/);
     return match ? Number(match[1]) : 0;
   }, { timeout: 5000 }).toBeGreaterThan(firstChars);
 
@@ -471,7 +471,7 @@ test('流式 error 事件：显示服务端人话错误并可重试，不卡在�
   // 流内 error 事件走现有失败处理：toast 显示服务端消息，页面回到引导态而不是卡在进度条
   await expect(page.locator('#toastMsg')).toContainText('AI 优化暂时失败，请稍后重试（mock）');
   await expect(page.locator('#atsRunner .optsteps')).toHaveCount(0);
-  await expect(page.locator('#atsRunner .rsec')).toContainText('暂时不能开始 ATS 优化');
+  await expect(page.locator('#atsRunner .rsec')).toContainText('Unable to start ATS optimization right now');
   await expect(page.locator('#atsRunner .cmp')).toHaveCount(0);
 
   // 重试：第二次请求走完整 SSE 流，正常出现左右对照
@@ -541,7 +541,7 @@ test('旧记录中的 JSON 数组改写：自动渲染成可读项目卡片，�
   await expect(page.locator('#atsRunner .cvstruct-ul li')).toContainText('Kept search responses below 250 ms');
   await expect(page.locator('#atsRunner .cvnew')).not.toContainText('[{"name":');
   // 未改动板块（教育/工作/技能）自动折叠成单行提示条
-  await expect(page.locator('#atsRunner .atsx-folded')).toContainText('已折叠 3 个无改动板块');
+  await expect(page.locator('#atsRunner .atsx-folded')).toContainText('3 unchanged section(s) collapsed');
   await expectCleanConsole(diagnostics);
 });
 

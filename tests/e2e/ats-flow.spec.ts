@@ -309,9 +309,9 @@ test('ATS 工作区闭环：诊断 → 换岗位（搜索站内 JD）→ 一键�
   // 4) 左右 Diff 展示改动理由 + 依据；flagged 的默认不勾选
   await expect(page.locator('#atsRunner .cmp')).toBeVisible();
   await expect(page.locator('#atsRunner')).toContainText('对齐目标岗位对 Go 与 gRPC 微服务能力的核心要求');
-  await expect(page.locator('#atsRunner')).toContainText('依据：Built API gateway');
-  await expect(page.locator('#atsRunner')).toContainText('无原文依据');
-  await expect(page.locator('.cmpstat')).toContainText('已采纳 1 处');
+  await expect(page.locator('#atsRunner')).toContainText('Source: Built API gateway');
+  await expect(page.locator('#atsRunner')).toContainText('No source evidence');
+  await expect(page.locator('.cmpstat')).toContainText('1 accepted');
   await page.locator('[data-cvsave]').click();
   await expect.poll(() => Boolean(patchBody)).toBe(true);
   expect(patchBody.optimizationId).toBe(901);
@@ -319,9 +319,9 @@ test('ATS 工作区闭环：诊断 → 换岗位（搜索站内 JD）→ 一键�
   // 5) 同口径评分对比（引擎重评）
   // 保存后自动走引擎快照重评（零积分）
   await expect.poll(() => scoreCalled).toBe(true);
-  await expect(page.locator('#atsScoreCard')).toContainText('+17 分');
+  await expect(page.locator('#atsScoreCard')).toContainText('+17 pts');
   await expect(page.locator('#atsScoreCard')).toContainText('补充 Go 与 gRPC 关键词后');
-  await expect(page.locator('#atsScoreCard')).toContainText('引擎重评 · 零积分');
+  await expect(page.locator('#atsScoreCard')).toContainText('Engine rescore · 0 credits');
 
   // 6) 导出按钮存在，且 1440 / 390 无横向溢出
   await expect(page.locator('#atsRunner [data-ats-export="md"]')).toBeVisible();
@@ -529,9 +529,9 @@ test('已下线岗位停用「进入诊断」并替换为「相似岗位推荐�
   // 1) 在招历史行保留「进入诊断」；已下线历史行显示「已下线」并把「进入诊断」换成「相似岗位推荐」
   const offRow = page.locator('#atsServerHist .ms-rep-row', { hasText: 'Amazon' });
   await expect(offRow).toBeVisible();
-  await expect(offRow.locator('.ms-rep-off')).toHaveText('已下线');
+  await expect(offRow.locator('.ms-rep-off')).toHaveText('Offline');
   await expect(offRow.locator('[data-ats-hist-diag]')).toHaveCount(0);
-  await expect(offRow.locator('[data-similar-job]')).toContainText('相似岗位推荐');
+  await expect(offRow.locator('[data-similar-job]')).toContainText('Similar Open Roles');
   await expect(offRow.locator('[data-ats-hist-open]')).toBeVisible();
 
   const liveRow = page.locator('#atsServerHist .ms-rep-row', { hasText: 'Stripe' });
@@ -548,7 +548,7 @@ test('已下线岗位停用「进入诊断」并替换为「相似岗位推荐�
   // 3) 点已下线岗位的「岗位信息」弹出 404 错误态，同时自动在抽屉内推荐在招相似岗位（不再显示「去官网」）
   await offRow.locator('[data-job-info="4049"]').click();
   await expect(page.locator('#jobMask')).toHaveClass(/\bon\b/);
-  await expect(page.locator('#jobDlg')).toContainText('岗位不存在或已下线');
+  await expect(page.locator('#jobDlg')).toContainText('Role not found or closed');
   await expect(page.locator('#jobDlg [data-jdapply]')).toHaveCount(0);
   await expect(page.locator('#jdOfflineSimilarList .jdsim')).toContainText('Software Engineer, New Grad');
   await page.locator('#jobDlg [data-jdclose]').click();
@@ -606,7 +606,7 @@ test('ATS 队列分区头「待优化」与行内空白点击不会误把 data-o
   await page.locator('#atsSeg [data-sg="all"]').click();
   const phead = page.locator('#atsList .dhead.phead');
   await expect(phead).toBeVisible();
-  await expect(phead).toContainText('待优化 1 份');
+  await expect(phead).toContainText('To Optimize 1');
 
   // 点击「待优化 1 份」分区头和岗位标题本身，不应打开详情弹窗，更不应请求 /api/jobs/1
   await phead.click();

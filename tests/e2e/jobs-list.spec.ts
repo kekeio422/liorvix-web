@@ -85,7 +85,7 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     await expect(cards, '首屏岗位卡数量').toHaveCount(FIRST_SCREEN);
     await expect(page.locator('#cTot'), '总数（服务端分页口径）').toHaveText(String(BULK_SERVER_TOTAL));
     await expect(page.locator('#cShown'), '已展示 / 总数标注').toHaveText(
-      new RegExp(`已展示 ${FIRST_SCREEN} / 共 ${BULK_SERVER_TOTAL} 条`)
+      new RegExp(`Showing ${FIRST_SCREEN} of ${BULK_SERVER_TOTAL}`)
     );
 
     const companies = await companiesInDom(page);
@@ -94,8 +94,8 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     expect(longestRun(companies), '首屏最长连续同公司段').toBeLessThanOrEqual(3);
 
     // 默认排序是「综合推荐」，旧 #sortMatch 已移除
-    await expect(page.locator('#sortLabel'), '默认排序').toHaveText('综合推荐');
-    await expect(page.locator('#sortPop [data-sort="rec"]'), '综合推荐菜单项').toHaveText('综合推荐');
+    await expect(page.locator('#sortLabel'), '默认排序').toHaveText('Recommended');
+    await expect(page.locator('#sortPop [data-sort="rec"]'), '综合推荐菜单项').toHaveText('Recommended');
     await expect(page.locator('#sortMatch'), '旧匹配度排序已移除').toHaveCount(0);
 
     await settle(page);
@@ -107,14 +107,14 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     await expect(page.locator('#rows .job')).toHaveCount(FIRST_SCREEN);
     const firstKeys = await cardKeys(page);
 
-    await expect(page.locator('#pager'), '底部分页').toContainText('共 66 个岗位');
+    await expect(page.locator('#pager'), '底部分页').toContainText('66 roles');
     await page.locator('#pager [data-pg="2"]').click();
     await expect(page.locator('#pager .pg.on'), '当前页码').toHaveText('2');
 
     const cards = page.locator('#rows .job');
     await expect(cards.first(), '第 2 页有岗位卡').toBeVisible();
     await expect(page.locator('#cShown')).toHaveText(
-      new RegExp(`已展示 ${FIRST_SCREEN * 2} / 共 ${BULK_SERVER_TOTAL} 条`)
+      new RegExp(`Showing ${FIRST_SCREEN * 2} of ${BULK_SERVER_TOTAL}`)
     );
 
     const keys = await cardKeys(page);
@@ -135,13 +135,13 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
 
     const fold = page.locator('#rows .jfold-b');
     await expect(fold, '折叠行数量').toHaveCount(1);
-    await expect(fold, '折叠行文案').toContainText('更多来自 Vertex Robotics（4 个岗位）');
+    await expect(fold, '折叠行文案').toContainText('More from Vertex Robotics (4 roles)');
     await expect(fold).toHaveAttribute('aria-expanded', 'false');
 
     await fold.click();
     await expect(page.locator('#rows .job'), '展开后该公司的岗位数').toHaveCount(6);
     await expect(page.locator('#rows .jfold-b')).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.locator('#rows .jfold-b')).toContainText('Vertex Robotics 的其他 4 个岗位');
+    await expect(page.locator('#rows .jfold-b')).toContainText('4 other roles at Vertex Robotics');
 
     // 键盘可用：按钮可聚焦，Enter 收起
     await page.locator('#rows .jfold-b').focus();
@@ -172,8 +172,8 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     const full = page.locator('#rows .job[data-open="2004"]');
     await expect(full, '字段齐全的岗位').toBeVisible();
     await expect(full.locator('.jpay'), '薪资片段').toHaveCount(1);
-    await expect(full, '截止日期').toContainText(/截止 (?:2027-)?01-15/);
-    await expect(full.locator('.jspn'), 'Sponsor 明确').toContainText('Sponsor 明确');
+    await expect(full, '截止日期').toContainText(/Closes (?:2027-)?01-15/);
+    await expect(full.locator('.jspn'), 'Sponsor 明确').toContainText('Sponsors Visa');
 
     // 标题/公司/地点顺序：标题 → 公司 →（可选简介）→ 地点与决策信息 → 技能与操作
     const order = await full.evaluate((el) => {
@@ -426,7 +426,7 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     await page.locator('#pager [data-pg="10000"]').click();
     await expect(page.locator('#pager .pg.on')).toHaveText(String(LAST_PAGE));
     await expect(page.locator('#rows .job').first()).toContainText('Deep Page Role #199981');
-    await expect(page.locator('#cShown')).toContainText('200,000 / 共 200,000 条');
+    await expect(page.locator('#cShown')).toContainText('Showing 200,000 of 200,000');
     expect(seenOffsets, '点击第 10000 页应只发 1 次定向请求').toEqual([199_980]);
 
     // 2. 通过输入框回车跳到第 500 页：同样单次 offset=9980 请求
@@ -557,7 +557,7 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     requests.length = 0;
     await page.locator('#sortBtn').click();
     await page.locator('#sortPop [data-sort="new"]').click();
-    await expect(page.locator('#sortLabel')).toHaveText('最新发布');
+    await expect(page.locator('#sortLabel')).toHaveText('Most Recent');
     await expect(page.locator('#rows .job').first()).toContainText('Fresh Role #1');
     expect(requests.some((r) => r.sponsorship === 'supported' && r.sort === 'posted' && r.offset === 0)).toBe(true);
 
@@ -586,7 +586,7 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     requests.length = 0;
     await page.locator('#sortBtn').click();
     await page.locator('#sortPop [data-sort="rec"]').click();
-    await expect(page.locator('#sortLabel')).toHaveText('综合推荐');
+    await expect(page.locator('#sortLabel')).toHaveText('Recommended');
     await expect(page.locator('#rows .job').first()).toContainText('OldBatch');
     expect(requests.some((r) => r.sort === '')).toBe(true);
 
@@ -598,7 +598,7 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     requests.length = 0;
     await page.reload();
     await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
-    await expect(page.locator('#sortLabel')).toHaveText('最新发布');
+    await expect(page.locator('#sortLabel')).toHaveText('Most Recent');
     await expect(page.locator('#rows .job').first()).toContainText('Fresh Role #1');
     expect(requests.some((r) => r.sort === 'posted')).toBe(true);
 
@@ -622,7 +622,7 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
 
     const pop = page.locator('#qSuggest');
     await expect(pop).toBeVisible();
-    await expect(pop.locator('.ss-hd').first()).toContainText('公司');
+    await expect(pop.locator('.ss-hd').first()).toContainText('Companies');
     const firstOpt = pop.locator('.ss-item').first();
     await expect(firstOpt).toContainText('Vertex Robotics');
 

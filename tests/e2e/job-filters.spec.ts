@@ -36,7 +36,7 @@ test('编辑筛选弹窗：多选地区排序、双滑块区间、专业职能�
   await expect(page.locator('#rows .job').first()).toBeVisible();
 
   await expect(page.locator('#fEdit')).toBeVisible();
-  await expect(page.locator('#fchips')).toContainText('还没加条件');
+  await expect(page.locator('#fchips')).toContainText('No filters applied');
 
   await page.locator('#fEdit').click();
   await expect(page.locator('#fdrawer')).toHaveClass(/\bon\b/);
@@ -53,8 +53,8 @@ test('编辑筛选弹窗：多选地区排序、双滑块区间、专业职能�
   await page.locator('#fBody [data-fdim="country"][data-fv="CA"]').click();
   await expect(page.locator('#fBody [data-fdim="country"][data-fv="US"]')).toHaveClass(/\bon\b/);
   await expect(page.locator('#fBody [data-fdim="country"][data-fv="CA"]')).toHaveClass(/\bon\b/);
-  await expect(page.locator('#fchips')).toContainText('美国');
-  await expect(page.locator('#fchips')).toContainText('加拿大');
+  await expect(page.locator('#fchips')).toContainText('United States');
+  await expect(page.locator('#fchips')).toContainText('Canada');
 
   // 取消 US 后仅剩 CA，展开 CA 的州/省细分并选择 Alberta
   await page.locator('#fBody [data-fdim="country"][data-fv="US"]').click();
@@ -63,11 +63,11 @@ test('编辑筛选弹窗：多选地区排序、双滑块区间、专业职能�
   await expect(page.locator('#fchips'), '州/省 chip').toContainText('Alberta');
 
   // 2) 岗位类型：专业命名校验
-  await expect(page.locator('#fBody [data-fdim="func"][data-fv="engineering"]')).toContainText('软件与工程研发');
-  await expect(page.locator('#fBody [data-fdim="func"][data-fv="trades"]')).toContainText('制造技师与运维');
-  await expect(page.locator('#fBody [data-fdim="func"][data-fv="education"]')).toContainText('教育与学术教研');
+  await expect(page.locator('#fBody [data-fdim="func"][data-fv="engineering"]')).toContainText('Software & Engineering');
+  await expect(page.locator('#fBody [data-fdim="func"][data-fv="trades"]')).toContainText('Manufacturing & Trades');
+  await expect(page.locator('#fBody [data-fdim="func"][data-fv="education"]')).toContainText('Education & Academia');
   await page.locator('#fBody [data-fdim="func"][data-fv="engineering"]').click();
-  await expect(page.locator('#fchips'), '岗位类型 chip').toContainText('软件与工程研发');
+  await expect(page.locator('#fchips'), '岗位类型 chip').toContainText('Software & Engineering');
 
   // 3) 经验要求：真实鼠标拖拽双把手滑块（右端拖至 0–2 年）
   const expTrack = page.locator('#fBody [data-frtrack="exp"]');
@@ -78,8 +78,8 @@ test('编辑筛选弹窗：多选地区排序、双滑块区间、专业职能�
   await page.mouse.down();
   await page.mouse.move(expBox!.x + expBox!.width * 0.4, expBox!.y + expBox!.height / 2, { steps: 8 });
   await page.mouse.up();
-  await expect(page.locator('#expOut')).toHaveText('0–2 年');
-  await expect(page.locator('#fchips')).toContainText('0–2 年');
+  await expect(page.locator('#expOut')).toHaveText('0–2 yrs');
+  await expect(page.locator('#fchips')).toContainText('0–2 yrs');
 
   // 4) 工作形式
   await page.locator('#fBody [data-fdim="mode"][data-fv="hybrid"]').click();
@@ -101,8 +101,8 @@ test('编辑筛选弹窗：多选地区排序、双滑块区间、专业职能�
   expect(payLabel).toMatch(/^\$\d+K – \$\d+K$/);
 
   // 6) 签证支持：支持 SPONSOR / 模糊支持
-  await expect(page.locator('#fBody [data-fdim="sponsor"][data-fv="explicit"]')).toContainText('支持 SPONSOR');
-  await expect(page.locator('#fBody [data-fdim="sponsor"][data-fv="supported"]')).toContainText('模糊支持');
+  await expect(page.locator('#fBody [data-fdim="sponsor"][data-fv="explicit"]')).toContainText('Explicit Sponsor');
+  await expect(page.locator('#fBody [data-fdim="sponsor"][data-fv="supported"]')).toContainText('Likely / Supported');
   await page.locator('#fBody [data-fdim="sponsor"][data-fv="supported"]').click();
   await expect(page.locator('#visaFriendly')).toHaveClass(/\bon\b/);
 
@@ -113,14 +113,14 @@ test('编辑筛选弹窗：多选地区排序、双滑块区间、专业职能�
 
   if (await page.locator('#fMore').count()) {
     await page.locator('#fMore').click();
-    await expect(page.locator('#fchips'), '工作形式 chip').toContainText('混合办公');
+    await expect(page.locator('#fchips'), '工作形式 chip').toContainText('Hybrid');
     await expect(page.locator('#fchips'), '薪资 chip').toContainText(payLabel);
-    await expect(page.locator('#fchips'), '签证支持 chip').toContainText('模糊支持');
+    await expect(page.locator('#fchips'), '签证支持 chip').toContainText('Likely / Supported');
   }
 
   // 清空
   await page.locator('#resetAll').click();
-  await expect(page.locator('#fchips')).toContainText('还没加条件');
+  await expect(page.locator('#fchips')).toContainText('No filters applied');
   await expect(page.locator('#fCnt')).toBeHidden();
   await expect(page.locator('#visaFriendly')).not.toHaveClass(/\bon\b/);
 

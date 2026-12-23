@@ -49,19 +49,19 @@ test('公司展示卡：权威指标、长介绍展开/收起、溯源与一键�
   await expect(co.locator('.jdco-name')).toHaveText('Vertex Robotics');
   await expect(co.locator('.jdco-status.is-public')).toContainText('PUBLIC · NASDAQ: VRTX');
   await expect(co.locator('.jdco-btn[href]')).toHaveAttribute('href', 'https://vertexrobotics.example.com/');
-  await expect(co.locator('[data-jdcompany-jobs]')).toContainText('全部 7 个在招岗');
+  await expect(co.locator('[data-jdcompany-jobs]')).toContainText('All 7 open roles');
 
   // 4 格指标条：行业 / 规模 / 总部 / 当前在招
   await expect(co.locator('.jdco-facts')).toHaveAttribute('data-cols', '4');
   await expect(co.locator('.jdco-fact')).toHaveCount(4);
-  await expect(co.locator('.jdco-facts')).toContainText('7 个岗位');
+  await expect(co.locator('.jdco-facts')).toContainText('7 roles');
 
   // 介绍折叠与原位展开
   const toggle = co.locator('[data-jdco-toggle]');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(toggle).toHaveText('收起介绍');
+  await expect(toggle).toHaveText('Show less');
   await expect(co.locator('.jdco-prose')).toHaveClass(/\bis-expanded\b/);
 
   // 业务领域标签与溯源底栏
@@ -102,6 +102,7 @@ test('公司展示卡边界：unknown 不误标未上市、缺失档案不渲染
   await expect(page.locator('#jobDlg')).toHaveAttribute('aria-busy', 'false');
   await expect(page.locator('#jobDlg .jdco')).toBeVisible();
   await expect(page.locator('#jobDlg .jdco .jdco-status')).toHaveCount(0);
+  await expect(page.locator('#jobDlg .jdco')).not.toContainText('Private');
   await expect(page.locator('#jobDlg .jdco')).not.toContainText('未上市');
   await page.locator('#jobDlg [data-jdclose]').click();
 
@@ -157,10 +158,10 @@ test('零 AI 原生结构化（native-v2）：无 llm 块也能直接分栏展�
   await expect(dlg).toHaveAttribute('aria-busy', 'false');
 
   await expect(dlg.locator('.jdskills .jdchips span')).toHaveCount(3);
-  await expect(dlg.locator('.jdsec h3', { hasText: '工作职责' })).toBeVisible();
-  await expect(dlg.locator('.jdsec h3', { hasText: '任职要求' })).toBeVisible();
-  await expect(dlg.locator('.jdsec h3', { hasText: '福利待遇' })).toBeVisible();
-  await expect(dlg.locator('.jdorig summary')).toContainText('查看官网完整原文');
+  await expect(dlg.locator('.jdsec h3', { hasText: 'Responsibilities' })).toBeVisible();
+  await expect(dlg.locator('.jdsec h3', { hasText: 'Requirements' })).toBeVisible();
+  await expect(dlg.locator('.jdsec h3', { hasText: 'Benefits & Perks' })).toBeVisible();
+  await expect(dlg.locator('.jdorig summary')).toContainText('View Full Official Posting');
   await expect(dlg.locator('.jdorig')).not.toHaveAttribute('open', '');
   await dlg.locator('.jdorig summary').click();
   await expect(dlg.locator('.jdorig')).toHaveAttribute('open', '');

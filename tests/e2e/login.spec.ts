@@ -68,18 +68,18 @@ test('注册先校验 12 位密码，再进入 6 位验证码步骤', async ({ p
   );
 
   await page.goto('/login?mode=signup');
-  await expect(page.locator('#authTitle')).toHaveText('注册');
+  await expect(page.locator('#authTitle')).toHaveText('Create account');
 
   await page.fill('#username', '小林');
   await page.fill('#email', 'lin@university.edu');
   await page.fill('#pwd', 'short');
   await page.click('#submitBtn');
-  await expect(page.locator('#pwdHint')).toHaveText('密码至少需要 12 位');
+  await expect(page.locator('#pwdHint')).toHaveText('Password must be at least 12 characters');
   await expect(page.locator('#pwdWrap')).toHaveClass(/\berr\b/);
 
   await page.fill('#pwd', 'GoodPassw0rd!!');
   await page.click('#submitBtn');
-  await expect(page.locator('#authTitle')).toHaveText('输入验证码');
+  await expect(page.locator('#authTitle')).toHaveText('Enter verification code');
   await expect(page.locator('#email')).toHaveValue('lin@university.edu');
   await expect(page.locator('#code')).toHaveAttribute('maxlength', '6');
   await expect(page.locator('#codeSent')).toContainText('lin@university.edu');

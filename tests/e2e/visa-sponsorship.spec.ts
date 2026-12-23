@@ -294,12 +294,12 @@ test('签证四态徽标、supported 筛选、详情溯源卡与国内岗降噪'
   const limitedCard = page.locator('#rows .job[data-open="9105"]');
   const nlCard = page.locator('#rows .job[data-open="9106"]');
 
-  await expect(usCard.locator('.jspn')).toContainText('H-1B 历史支持');
-  await expect(ukCard.locator('.jspn')).toContainText('UK 持牌雇主');
-  await expect(noCard.locator('.jspn')).toContainText('不支持 Sponsor');
+  await expect(usCard.locator('.jspn')).toContainText('H-1B History');
+  await expect(ukCard.locator('.jspn')).toContainText('UK Licensed Sponsor');
+  await expect(noCard.locator('.jspn')).toContainText('No Sponsorship');
   await expect(cnCard.locator('.jspn')).toHaveCount(0);
-  await expect(limitedCard.locator('.jspn.is-limited')).toContainText('少量 H-1B 记录');
-  await expect(nlCard.locator('.jspn')).toContainText('NL 持牌雇主');
+  await expect(limitedCard.locator('.jspn.is-limited')).toContainText('Limited H-1B History');
+  await expect(nlCard.locator('.jspn')).toContainText('NL IND Sponsor');
 
   // 2) 点开 US 历史支持详情 -> 一体化签证卡展示官方 USCIS 统计与来源链接
   await usCard.click();
@@ -311,17 +311,17 @@ test('签证四态徽标、supported 筛选、详情溯源卡与国内岗降噪'
   // 3) 点开 ITAR 拒签详情 -> 展示限制原因与 JD 原文引述
   await noCard.click();
   await expect(page.locator('#jobDlg .jdvisa-card.is-bad')).toContainText('ITAR');
-  await expect(page.locator('#jobDlg .jdvisa-card.is-bad')).toContainText('不支持 Sponsor');
+  await expect(page.locator('#jobDlg .jdvisa-card.is-bad')).toContainText('No Sponsorship');
   await page.locator('#jobDlg [data-jdclose]').click();
 
   // 4) 点开少量 H-1B 与 NL 详情 -> 展示对应签证卡
   await limitedCard.click();
-  await expect(page.locator('#jobDlg .jdvisa-card.is-limited')).toContainText('少量 H-1B 记录');
+  await expect(page.locator('#jobDlg .jdvisa-card.is-limited')).toContainText('Limited H-1B History');
   await page.locator('#jobDlg [data-jdclose]').click();
 
   await nlCard.click();
-  await expect(page.locator('#jobDlg .jdvisa-card.is-good')).toContainText('NL 持牌雇主');
-  await expect(page.locator('#jobDlg .jdvisa-card.is-good')).toContainText('IND 认证雇主');
+  await expect(page.locator('#jobDlg .jdvisa-card.is-good')).toContainText('NL IND Sponsor');
+  await expect(page.locator('#jobDlg .jdvisa-card.is-good')).toContainText('IND Recognised');
   await page.locator('#jobDlg [data-jdclose]').click();
 
   // 5) 点开国内岗详情 -> 无海外签证信息且无冗余"未标注"卡片

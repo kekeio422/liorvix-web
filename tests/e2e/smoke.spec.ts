@@ -10,7 +10,7 @@ test.describe('工作台冒烟（mock 后端）', () => {
 
     const response = await page.goto(`${baseURL}/app`);
     expect(response?.status(), 'GET /app（工作台）状态码').toBe(200);
-    await expect(page).toHaveTitle('Liorvix · 工作台');
+    await expect(page).toHaveTitle('Liorvix · Workspace');
     await expect(page.locator('#snav .nv'), '导航项总数').toHaveCount(8);
     await expect(page.locator('#snav .nv[data-go="diag"]'), '诊断工作台导航可见').toBeVisible();
     await expect(page.locator('#v-match'), '已删除独立选岗视图').toHaveCount(0);
@@ -77,11 +77,11 @@ test.describe('工作台冒烟（mock 后端）', () => {
     await page.locator('#fEdit').click();
     await page.locator('#fBody [data-fdim="country"][data-fv="CA"]').click();
     await page.locator('#fDone').click();
-    await expect(page.locator('#fchips'), '地区条件已生效').toContainText('加拿大');
+    await expect(page.locator('#fchips'), '地区条件已生效').toContainText('Canada');
     await expect(today, '地区筛选不改变今日新增').toHaveText('27');
 
     await page.locator('#resetAll').click();
-    await expect(page.locator('#fchips'), '已清空全部条件').toContainText('还没加条件');
+    await expect(page.locator('#fchips'), '已清空全部条件').toContainText('No filters applied');
     await expect(page.locator('#cTot'), '清空筛选后的列表总数').toHaveText('10');
     await expect(today, '清空筛选不改变今日新增').toHaveText('27');
 
@@ -104,7 +104,7 @@ test.describe('工作台冒烟（mock 后端）', () => {
     await expect(page.locator('#rows .job'), '岗位列表照常加载').toHaveCount(10);
     await expect(page.locator('#cTot'), '列表现有计数不受统计失败影响').toHaveText('10');
     await expect(page.locator('#todayN'), '拿不到全库统计时不显示伪造数字').toHaveText('—');
-    await expect(page.locator('#todayN')).toHaveAttribute('title', /今日新增岗位暂时无法获取/);
+    await expect(page.locator('#todayN')).toHaveAttribute('title', /Today's (?:count|job count is) temporarily unavailable/);
     expect(new URL(page.url()).pathname, '统计接口的 401 不清走工作台').toBe('/app');
     await expect(page.locator('#authMask'), '统计请求不强制打开登录框').not.toHaveClass(/\bon\b/);
 
