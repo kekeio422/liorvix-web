@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="description" content="Liorvix 求职工作台：岗位检索、简历管理、ATS 优化、模拟面试与积分流水。" />
+<meta name="description" data-i18n-content="app.desc" content="Liorvix Career Workspace: job search, resume management, ATS optimization, AI mock interviews, and credit history." />
 <meta name="theme-color" content="#F9F9F7" />
-<title>Liorvix · 工作台</title>
+<title data-i18n="app.title">Liorvix · Workspace</title>
 <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg?v=2" />
 <link rel="stylesheet" href="/assets/fonts/fonts.css" />
 <link rel="stylesheet" href="/assets/vendor/altcha.css" />
@@ -22,78 +22,86 @@
     document.documentElement.classList.add('no-side-anim');
   })();
 </script>
-<link rel="stylesheet" href="/style.css?v=20261223-search1">
+<script src="/js/i18n.js?v=20261223-i18n1"></script>
+<script src="/js/locales/common.js?v=20261223-i18n1"></script>
+<script src="/js/locales/jobs.js?v=20261223-i18n1"></script>
+<script src="/js/locales/ats.js?v=20261223-i18n1"></script>
+<script src="/js/locales/mock.js?v=20261223-i18n1"></script>
+<script src="/js/locales/resume.js?v=20261223-i18n1"></script>
+<link rel="stylesheet" href="/style.css?v=20261223-i18n1">
 <script type="importmap">
 {
   "imports": {
-    "/js/ats-compare-tabs.js": "/js/ats-compare-tabs.js?v=20261223-search1",
-    "/js/ats-dashboard.js": "/js/ats-dashboard.js?v=20261223-search1",
-    "/js/ats-diagnose-state.js": "/js/ats-diagnose-state.js?v=20261223-search1",
-    "/js/ats-diff-render.js": "/js/ats-diff-render.js?v=20261223-search1",
-    "/js/ats-empty.js": "/js/ats-empty.js?v=20261223-search1",
-    "/js/ats-exit.js": "/js/ats-exit.js?v=20261223-search1",
-    "/js/ats-export.js": "/js/ats-export.js?v=20261223-search1",
-    "/js/ats-history-target.js": "/js/ats-history-target.js?v=20261223-search1",
-    "/js/ats-progress.js": "/js/ats-progress.js?v=20261223-search1",
-    "/js/ats-report.js": "/js/ats-report.js?v=20261223-search1",
-    "/js/ats-runner-view.js": "/js/ats-runner-view.js?v=20261223-search1",
-    "/js/ats-workspace.js": "/js/ats-workspace.js?v=20261223-search1",
-    "/js/ats.js": "/js/ats.js?v=20261223-search1",
-    "/js/auth-modal.js": "/js/auth-modal.js?v=20261223-search1",
-    "/js/detail.js": "/js/detail.js?v=20261223-search1",
-    "/js/events.js": "/js/events.js?v=20261223-search1",
-    "/js/filter-dock.js": "/js/filter-dock.js?v=20261223-search1",
-    "/js/filters.js": "/js/filters.js?v=20261223-search1",
-    "/js/jd-format.js": "/js/jd-format.js?v=20261223-search1",
-    "/js/jobs-prefill.js": "/js/jobs-prefill.js?v=20261223-search1",
-    "/js/jobs-recommend.js": "/js/jobs-recommend.js?v=20261223-search1",
-    "/js/jobs.js": "/js/jobs.js?v=20261223-search1",
-    "/js/main.js": "/js/main.js?v=20261223-search1",
-    "/js/me-upload.js": "/js/me-upload.js?v=20261223-search1",
-    "/js/me.js": "/js/me.js?v=20261223-search1",
-    "/js/mock-audio.js": "/js/mock-audio.js?v=20261223-search1",
-    "/js/mock-pcm.js": "/js/mock-pcm.js?v=20261223-search1",
-    "/js/mock-report.js": "/js/mock-report.js?v=20261223-search1",
-    "/js/mock-setup.js": "/js/mock-setup.js?v=20261223-search1",
-    "/js/mock.js": "/js/mock.js?v=20261223-search1",
-    "/js/onboarding.js": "/js/onboarding.js?v=20261223-search1",
-    "/js/queue-modals.js": "/js/queue-modals.js?v=20261223-search1",
-    "/js/queue.js": "/js/queue.js?v=20261223-search1",
-    "/js/resume-parser.js": "/js/resume-parser.js?v=20261223-search1",
-    "/js/resume-seg.js": "/js/resume-seg.js?v=20261223-search1",
-    "/js/resume.js": "/js/resume.js?v=20261223-search1",
-    "/js/search-suggest.js": "/js/search-suggest.js?v=20261223-search1",
-    "/js/select.js": "/js/select.js?v=20261223-search1",
-    "/js/state.js": "/js/state.js?v=20261223-search1",
-    "/js/ui.js": "/js/ui.js?v=20261223-search1"
+    "/js/i18n-mod.js": "/js/i18n-mod.js?v=20261223-i18n1",
+    "/js/ats-compare-tabs.js": "/js/ats-compare-tabs.js?v=20261223-i18n1",
+    "/js/ats-dashboard.js": "/js/ats-dashboard.js?v=20261223-i18n1",
+    "/js/ats-diagnose-state.js": "/js/ats-diagnose-state.js?v=20261223-i18n1",
+    "/js/ats-diff-render.js": "/js/ats-diff-render.js?v=20261223-i18n1",
+    "/js/ats-empty.js": "/js/ats-empty.js?v=20261223-i18n1",
+    "/js/ats-exit.js": "/js/ats-exit.js?v=20261223-i18n1",
+    "/js/ats-export.js": "/js/ats-export.js?v=20261223-i18n1",
+    "/js/ats-history-target.js": "/js/ats-history-target.js?v=20261223-i18n1",
+    "/js/ats-progress.js": "/js/ats-progress.js?v=20261223-i18n1",
+    "/js/ats-report.js": "/js/ats-report.js?v=20261223-i18n1",
+    "/js/ats-runner-view.js": "/js/ats-runner-view.js?v=20261223-i18n1",
+    "/js/ats-workspace.js": "/js/ats-workspace.js?v=20261223-i18n1",
+    "/js/ats.js": "/js/ats.js?v=20261223-i18n1",
+    "/js/auth-modal.js": "/js/auth-modal.js?v=20261223-i18n1",
+    "/js/detail.js": "/js/detail.js?v=20261223-i18n1",
+    "/js/events.js": "/js/events.js?v=20261223-i18n1",
+    "/js/filter-dock.js": "/js/filter-dock.js?v=20261223-i18n1",
+    "/js/filters.js": "/js/filters.js?v=20261223-i18n1",
+    "/js/jd-format.js": "/js/jd-format.js?v=20261223-i18n1",
+    "/js/jobs-prefill.js": "/js/jobs-prefill.js?v=20261223-i18n1",
+    "/js/jobs-recommend.js": "/js/jobs-recommend.js?v=20261223-i18n1",
+    "/js/jobs.js": "/js/jobs.js?v=20261223-i18n1",
+    "/js/main.js": "/js/main.js?v=20261223-i18n1",
+    "/js/me-upload.js": "/js/me-upload.js?v=20261223-i18n1",
+    "/js/me.js": "/js/me.js?v=20261223-i18n1",
+    "/js/mock-audio.js": "/js/mock-audio.js?v=20261223-i18n1",
+    "/js/mock-pcm.js": "/js/mock-pcm.js?v=20261223-i18n1",
+    "/js/mock-report.js": "/js/mock-report.js?v=20261223-i18n1",
+    "/js/mock-setup.js": "/js/mock-setup.js?v=20261223-i18n1",
+    "/js/mock.js": "/js/mock.js?v=20261223-i18n1",
+    "/js/onboarding.js": "/js/onboarding.js?v=20261223-i18n1",
+    "/js/queue-modals.js": "/js/queue-modals.js?v=20261223-i18n1",
+    "/js/queue.js": "/js/queue.js?v=20261223-i18n1",
+    "/js/resume-parser.js": "/js/resume-parser.js?v=20261223-i18n1",
+    "/js/resume-seg.js": "/js/resume-seg.js?v=20261223-i18n1",
+    "/js/resume.js": "/js/resume.js?v=20261223-i18n1",
+    "/js/search-suggest.js": "/js/search-suggest.js?v=20261223-i18n1",
+    "/js/select.js": "/js/select.js?v=20261223-i18n1",
+    "/js/state.js": "/js/state.js?v=20261223-i18n1",
+    "/js/ui.js": "/js/ui.js?v=20261223-i18n1"
   }
 }
 </script>
-<link rel="modulepreload" href="/js/main.js?v=20261223-search1">
-<link rel="modulepreload" href="/js/state.js?v=20261223-search1">
-<link rel="modulepreload" href="/js/ui.js?v=20261223-search1">
-<link rel="modulepreload" href="/js/filters.js?v=20261223-search1">
-<link rel="modulepreload" href="/js/jobs.js?v=20261223-search1">
-<link rel="modulepreload" href="/js/filter-dock.js?v=20261223-search1">
-<link rel="modulepreload" href="/js/events.js?v=20261223-search1">
-<link rel="modulepreload" href="/js/queue.js?v=20261223-search1">
-<link rel="modulepreload" href="/js/detail.js?v=20261223-search1">
-<link rel="modulepreload" href="/js/jobs-recommend.js?v=20261223-search1">
-<link rel="modulepreload" href="/js/jobs-prefill.js?v=20261223-search1">
-<link rel="modulepreload" href="/js/auth-modal.js?v=20261223-search1">
-<link rel="modulepreload" href="/js/select.js?v=20261223-search1">
+<link rel="modulepreload" href="/js/i18n-mod.js?v=20261223-i18n1">
+<link rel="modulepreload" href="/js/main.js?v=20261223-i18n1">
+<link rel="modulepreload" href="/js/state.js?v=20261223-i18n1">
+<link rel="modulepreload" href="/js/ui.js?v=20261223-i18n1">
+<link rel="modulepreload" href="/js/filters.js?v=20261223-i18n1">
+<link rel="modulepreload" href="/js/jobs.js?v=20261223-i18n1">
+<link rel="modulepreload" href="/js/filter-dock.js?v=20261223-i18n1">
+<link rel="modulepreload" href="/js/events.js?v=20261223-i18n1">
+<link rel="modulepreload" href="/js/queue.js?v=20261223-i18n1">
+<link rel="modulepreload" href="/js/detail.js?v=20261223-i18n1">
+<link rel="modulepreload" href="/js/jobs-recommend.js?v=20261223-i18n1">
+<link rel="modulepreload" href="/js/jobs-prefill.js?v=20261223-i18n1">
+<link rel="modulepreload" href="/js/auth-modal.js?v=20261223-i18n1">
+<link rel="modulepreload" href="/js/select.js?v=20261223-i18n1">
 </head>
 <body>
 
-<a class="skip-link" href="#main">跳到主要内容</a>
+<a class="skip-link" href="#main" data-i18n="app.skipLink">Skip to main content</a>
 
-<!-- ==================================================== 侧边导航 -->
+<!-- ==================================================== Sidebar Navigation -->
 <aside class="side" id="side">
   <div class="side-top">
-    <button class="navbtn" id="navBtn" type="button" aria-label="打开导航" aria-expanded="false" aria-controls="snav">
+    <button class="navbtn" id="navBtn" type="button" data-i18n-aria="nav.open" aria-label="Open navigation" aria-expanded="false" aria-controls="snav">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
     </button>
-    <a class="brand" href="/" title="返回 Liorvix 首页" aria-label="返回 Liorvix 首页">
+    <a class="brand" href="/" data-i18n-title="nav.backHome" data-i18n-aria="nav.backHome" title="Back to Liorvix Home" aria-label="Back to Liorvix Home">
       <span class="mark">
         <svg viewBox="0 0 40 20" fill="currentColor" aria-hidden="true">
           <path d="M0 0h29a4 4 0 0 1 0 8H0V0z"/>
@@ -102,10 +110,7 @@
       </span>
       <span class="word">Liorvix</span>
     </a>
-    <button class="side-theme" id="themeBtn" type="button" aria-label="切换到深色模式" title="浅色 / 深色">
-      <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8Z"/></svg>
-      <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2M12 19.6v2M2.4 12h2M19.6 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/></svg>
-    </button>    <button class="side-toggle" id="sideToggle" aria-label="收起侧边栏" aria-expanded="true">
+    <button class="side-toggle" id="sideToggle" data-i18n-aria="nav.collapseSide" aria-label="Collapse sidebar" aria-expanded="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m13 5-7 7 7 7"/></svg>
     </button>
   </div>
@@ -114,48 +119,56 @@
 
   <nav class="snav" id="snav">
     <div class="navdrawer-h">
-      <span>导航</span>
-      <button class="navx" id="navClose" type="button" aria-label="关闭导航">
+      <span data-i18n="nav.label">Navigation</span>
+      <button class="navx" id="navClose" type="button" data-i18n-aria="nav.close" aria-label="Close navigation">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
     </div>
-    <a class="nv on" href="#jobs" data-go="jobs" aria-label="岗位搜索" title="岗位搜索">
+    <a class="nv on" href="#jobs" data-go="jobs" data-i18n-aria="nav.jobs" data-i18n-title="nav.jobs" aria-label="Job Search" title="Job Search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <span>岗位搜索</span>
+      <span data-i18n="nav.jobs">Job Search</span>
     </a>
-    <a class="nv" href="#diag" data-go="diag" aria-label="诊断工作台" title="诊断工作台">
+    <a class="nv" href="#diag" data-go="diag" data-i18n-aria="nav.diag" data-i18n-title="nav.diag" aria-label="Diagnostic Studio" title="Diagnostic Studio">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5a8 8 0 1 1 15 0"/><path d="m12 14 3.6-4.2"/><circle cx="12" cy="14.5" r="1.4"/><path d="M8 20h8"/></svg>
-      <span>诊断工作台</span>
+      <span data-i18n="nav.diag">Diagnostic Studio</span>
     </a>
-    <a class="nv" href="#ats" data-go="ats" aria-label="ATS 优化" title="ATS 优化">
+    <a class="nv" href="#ats" data-go="ats" data-i18n-aria="nav.ats" data-i18n-title="nav.ats" aria-label="ATS Optimizer" title="ATS Optimizer">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="m9.5 15 1.8 1.8 3.2-3.6"/></svg>
-      <span>ATS 优化</span>
+      <span data-i18n="nav.ats">ATS Optimizer</span>
       <b class="nb" id="nbAts">0</b>
     </a>
-    <a class="nv" href="#mock" data-go="mock" aria-label="AI Mock" title="AI Mock">
+    <a class="nv" href="#mock" data-go="mock" data-i18n-aria="nav.mock" data-i18n-title="nav.mock" aria-label="AI Mock" title="AI Mock">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
-      <span>AI Mock</span>
+      <span data-i18n="nav.mock">AI Mock</span>
       <b class="nb" id="nbMock">0</b>
     </a>
-    <a class="nv" href="#pts" data-go="pts" aria-label="积分流水" title="积分流水">
+    <a class="nv" href="#pts" data-go="pts" data-i18n-aria="nav.pts" data-i18n-title="nav.pts" aria-label="Credits" title="Credits">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/><path d="M5 11.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/></svg>
-      <span>积分流水</span>
+      <span data-i18n="nav.pts">Credits</span>
     </a>
-    <a class="nv" href="#me" data-go="me" aria-label="个人信息" title="个人信息">
+    <a class="nv" href="#me" data-go="me" data-i18n-aria="nav.me" data-i18n-title="nav.me" aria-label="Profile" title="Profile">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 7-7h2a7 7 0 0 1 7 7v1"/></svg>
-      <span>个人信息</span>
+      <span data-i18n="nav.me">Profile</span>
     </a>
-    <a class="nv" href="#resume" data-go="resume" aria-label="简历管理" title="简历管理">
+    <a class="nv" href="#resume" data-go="resume" data-i18n-aria="nav.resume" data-i18n-title="nav.resume" aria-label="Resumes" title="Resumes">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>
-      <span>简历管理</span>
+      <span data-i18n="nav.resume">Resumes</span>
     </a>
-    <a class="nv" href="#set" data-go="set" aria-label="设置" title="设置">
+    <a class="nv" href="#set" data-go="set" data-i18n-aria="nav.set" data-i18n-title="nav.set" aria-label="Settings" title="Settings">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 14.5a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1A2 2 0 1 1 3.3 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H2a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1A2 2 0 1 1 6.1 3.3l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.6V2a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.6 1H22a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
-      <span>设置</span>
+      <span data-i18n="nav.set">Settings</span>
     </a>
   </nav>
 
-  <a class="suser" href="#me" data-go="me" aria-label="个人中心" title="个人中心">
+  <div class="side-prefs">
+    <div data-lang-switch="side"></div>
+    <button class="side-theme" id="themeBtn" type="button" data-i18n-aria="nav.themeToDark" data-i18n-title="nav.themeTitle" aria-label="Switch to dark mode" title="Light / Dark mode">
+      <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8Z"/></svg>
+      <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2M12 19.6v2M2.4 12h2M19.6 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/></svg>
+    </button>
+  </div>
+
+  <a class="suser" href="#me" data-go="me" data-i18n-aria="nav.accountCenter" data-i18n-title="nav.accountCenter" aria-label="Profile & Account" title="Profile & Account">
     <div class="av"></div>
     <div class="txt">
       <div class="nm"></div>
@@ -169,25 +182,25 @@
 
 <div class="navmask" id="navMask" aria-hidden="true"></div>
 
-<!-- ==================================================== 主内容 -->
+<!-- ==================================================== Main Content -->
 <main class="main" id="main" tabindex="-1">
   <div class="wrap">
 
-    <!-- 岗位搜索 -->
+    <!-- Job Search -->
     <section class="view on" id="v-jobs">
       <div class="vhead">
         <div>
-          <h1>岗位搜索</h1>
+          <h1 data-i18n="jobs.title">Job Search</h1>
         </div>
         <div class="vactions">
-          <span class="today">今日新增 <b id="todayN" title="全站今日新增在招岗位，不受筛选条件影响">—</b> 个</span>
-          <button class="btn-rec" id="btnForYou" type="button" aria-pressed="false" data-rec-open title="按简历全市场估算 Top30，不受当前筛选影响">
+          <span class="today"><span data-i18n="jobs.todayPrefix">New today </span><b id="todayN" data-i18n-title="jobs.todayTitle" title="Site-wide new openings added today (unaffected by filters)">—</b><span data-i18n="jobs.todaySuffix"></span></span>
+          <button class="btn-rec" id="btnForYou" type="button" aria-pressed="false" data-rec-open data-i18n-title="jobs.forYouTitle" title="Top 30 market-wide matches based on your resume (ignores current filters)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 3.2 12.4 8l4.8 1.8-4.8 1.8-1.8 4.8-1.8-4.8L4 9.8 8.8 8Z"/><path d="m17.8 14.4.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9Z"/></svg>
-            <span>为你推荐</span>
+            <span data-i18n="jobs.forYou">For You</span>
           </button>
           <button class="btn-ghost" id="btnRefresh">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
-            刷新
+            <span data-i18n="ui.refresh">Refresh</span>
           </button>
         </div>
       </div>
@@ -197,32 +210,32 @@
         <div class="tbar">
           <div class="search search-main" role="search">
             <svg class="search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input id="q" type="search" placeholder="搜索岗位、公司、城市或技能" autocomplete="off" aria-label="搜索岗位" />
-            <button class="search-clr" id="qClear" type="button" hidden aria-label="清空搜索" title="清空搜索">
+            <input id="q" type="search" data-i18n-placeholder="jobs.searchPh" data-i18n-aria="jobs.searchAria" placeholder="Search roles, companies, cities, or skills" autocomplete="off" aria-label="Search jobs" />
+            <button class="search-clr" id="qClear" type="button" hidden data-i18n-aria="jobs.clearSearch" data-i18n-title="jobs.clearSearch" aria-label="Clear search" title="Clear search">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
-            <button class="search-go" id="qGo" type="button">搜索</button>
+            <button class="search-go" id="qGo" type="button" data-i18n="ui.search">Search</button>
           </div>
           <div class="tgroup">
-            <div class="seg" id="seg" role="tablist" aria-label="岗位视图">
-              <button class="on" id="tabAll" type="button" role="tab" aria-selected="true" data-job-tab="all">全部岗位</button>
-              <button id="btnFavorites" type="button" role="tab" aria-selected="false" aria-pressed="false">我的收藏</button>
+            <div class="seg" id="seg" role="tablist" data-i18n-aria="jobs.viewAria" aria-label="Job view tabs">
+              <button class="on" id="tabAll" type="button" role="tab" aria-selected="true" data-job-tab="all" data-i18n="jobs.tabAll">All Jobs</button>
+              <button id="btnFavorites" type="button" role="tab" aria-selected="false" aria-pressed="false" data-i18n="jobs.tabSaved">Bookmarks</button>
             </div>
-            <button class="vf" id="visaFriendly" type="button" aria-pressed="false" aria-label="只看签证友好岗位" title="只看支持或历史支持签证赞助的岗位">
-              <span>签证友好</span><span class="sw" aria-hidden="true"></span>
+            <button class="vf" id="visaFriendly" type="button" aria-pressed="false" data-i18n-aria="jobs.visaAria" data-i18n-title="jobs.visaTitle" aria-label="Visa-friendly roles only" title="Show only roles with explicit or historical visa sponsorship">
+              <span data-i18n="jobs.visaFriendly">Visa Friendly</span><span class="sw" aria-hidden="true"></span>
             </button>
           </div>
           <div class="sortwrap">
             <button class="sortbtn" id="sortBtn" type="button" aria-expanded="false">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
-              <span id="sortLabel">综合推荐</span>
+              <span id="sortLabel" data-i18n="sort.rec">Recommended</span>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
             </button>
             <div class="pop" id="sortPop" style="position:absolute;left:auto;right:0;top:calc(100% + 7px)">
-              <button data-sort="rec" class="on">综合推荐</button>
-              <button data-sort="new">最新发布</button>
-              <button data-sort="fresh">今日新增优先</button>
-              <button data-sort="pay">薪资从高到低</button>
+              <button data-sort="rec" class="on" data-i18n="sort.rec">Recommended</button>
+              <button data-sort="new" data-i18n="sort.new">Most Recent</button>
+              <button data-sort="fresh" data-i18n="sort.fresh">New Today First</button>
+              <button data-sort="pay" data-i18n="sort.pay">Salary: High to Low</button>
             </div>
           </div>
         </div>
@@ -230,13 +243,13 @@
         <div class="fbar" id="frow">
           <span class="flbl">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
-            <span>筛选</span>
+            <span data-i18n="jobs.filterLabel">Filters</span>
           </span>
           <div id="fchips"></div>
-          <button class="freset" id="resetAll" type="button" hidden>清空</button>
+          <button class="freset" id="resetAll" type="button" hidden data-i18n="ui.clear">Clear</button>
           <button class="fedit" id="fEdit" type="button" aria-haspopup="dialog" aria-expanded="false">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M5 6h14M5 18h9"/></svg>
-            <span>编辑筛选</span>
+            <span data-i18n="jobs.editFilters">Edit Filters</span>
             <span class="cnt" id="fCnt" hidden>0</span>
           </button>
         </div>
@@ -246,17 +259,17 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M4.2 7.5l2.6 1.5M17.2 15l2.6 1.5M4.2 16.5l2.6-1.5M17.2 9l2.6-1.5"/><circle cx="12" cy="12" r="3.4"/></svg>
           </span>
           <div class="abtx">
-            <b id="autoTxt">已按简历预填，可修改/清除</b>
+            <b id="autoTxt" data-i18n="jobs.autoPrefillDefault">Pre-filled from your resume — editable or clearable</b>
             <span class="absub" id="autoSub"></span>
           </div>
-          <button type="button" class="lnkbtn" id="autoEdit">调整</button>
-          <button type="button" class="lnkbtn mut" id="autoClear">清空</button>
+          <button type="button" class="lnkbtn" id="autoEdit" data-i18n="ui.edit">Edit</button>
+          <button type="button" class="lnkbtn mut" id="autoClear" data-i18n="ui.clear">Clear</button>
         </div>
 
         <div class="guestbar" id="guestBar" hidden>
           <span class="gbdot" aria-hidden="true"></span>
-          <p id="guestTxt"><b>未登录</b> · 先随机看最新岗位；登录并上传简历后，会按你的求职方向直接匹配。</p>
-          <button type="button" class="lnkbtn" id="guestLogin">登录 / 上传简历</button>
+          <p id="guestTxt" data-i18n-html="jobs.guestBannerHtml"><b>Guest mode</b> · Previewing live roles. Sign in and upload your resume to match your target direction.</p>
+          <button type="button" class="lnkbtn" id="guestLogin" data-i18n="jobs.guestLoginBtn">Sign In / Upload Resume</button>
         </div>
 
         <div id="recPanel" class="rec-panel" hidden></div>
@@ -267,56 +280,55 @@
           <div class="ic">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           </div>
-          <h3>没有符合条件的岗位</h3>
-          <p>换个关键词，或者把筛选条件放宽一点。</p>
-          <button class="btn-lime" id="emptyReset">清空筛选</button>
+          <h3 data-i18n="jobs.emptyTitle">No matching jobs found</h3>
+          <p data-i18n="jobs.emptyDesc">Try another keyword or loosen your filters.</p>
+          <button class="btn-lime" id="emptyReset" data-i18n="jobs.emptyReset">Clear Filters</button>
         </div>
 
         <div class="empty" id="jerror" hidden>
           <div class="ic">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6 2.7 20h18.6L12 3.6Z"/><path d="M12 9.5v4.4M12 17.2h.01"/></svg>
           </div>
-          <h3>暂时加载不到岗位</h3>
-          <p>岗位来自服务端 /api/jobs，这次没有拿到数据。检查网络后重试；这里不会用演示岗位顶替。</p>
-          <button class="btn-lime" id="jobsRetry">重新加载</button>
+          <h3 data-i18n="jobs.errorTitle">Unable to load jobs right now</h3>
+          <p data-i18n="jobs.errorDesc">Jobs load live from /api/jobs and failed to respond. Check your network and retry — we never substitute fake demo jobs.</p>
+          <button class="btn-lime" id="jobsRetry" data-i18n="jobs.errorRetry">Reload</button>
         </div>
 
         <div class="bfoot">
-          <span class="bfoot-sr">共 <b id="cTot">0</b> 个岗位 · <span class="cshown" id="cShown">已展示 0 / 共 0 条</span></span>
+          <span class="bfoot-sr"><b id="cTot">0</b> · <span class="cshown" id="cShown">Showing 0 of 0</span></span>
           <div class="pager" id="pager"></div>
         </div>
       </div>
       </div>
     </section>
 
-    <!-- 诊断工作台（独立预览功能） -->
+    <!-- Diagnostic Studio -->
     <section class="view" id="v-diag">
       <div class="vhead diag-head">
         <div>
-          <h1>诊断工作台</h1>
-          <div class="sub">按目标岗位 JD 实时预览简历匹配度、关键词缺口与优化建议，零积分随时切换对比</div>
+          <h1 data-i18n="view.diag.title">Diagnostic Studio</h1>
+          <div class="sub" data-i18n="view.diag.sub">Preview resume match score, keyword gaps, and tailored edits against any JD in real time — zero credits to switch and compare.</div>
         </div>
       </div>
 
       <div class="atsd-dash" id="atsDash">
         <div class="atsd-col atsd-col-l" id="atsDashL"></div>
-        <!-- 历史 / 预选辅助面板：展开时排在两栏下方整行 -->
         <div class="ats-ws" id="atsWorkspace" hidden></div>
         <div class="atsd-col atsd-col-r" id="atsDashR"></div>
         <div class="atsd-col atsd-col-a" id="atsDashA" hidden></div>
       </div>
     </section>
 
-    <!-- ATS 优化 -->
+    <!-- ATS Optimizer -->
     <section class="view" id="v-ats">
       <div class="vhead ats-l1-head">
         <div>
-          <h1>ATS 优化</h1>
-          <div class="sub">按 JD 对齐关键词，改完再投；系统只推荐你能写出来的内容</div>
+          <h1 data-i18n="view.ats.title">ATS Optimizer</h1>
+          <div class="sub" data-i18n="view.ats.sub">Align keywords with the JD before applying — only grounded, truthful improvements.</div>
         </div>
         <div class="vactions">
-          <span class="today">队列内 <b id="atsCnt">0</b> 份</span>
-          <button class="btn-ghost" id="atsClear" type="button" hidden>清除全部</button>
+          <span class="today"><span data-i18n="view.ats.inQueue">In queue</span> <b id="atsCnt">0</b><span data-i18n="view.ats.queueSuffix"></span></span>
+          <button class="btn-ghost" id="atsClear" type="button" hidden data-i18n="ui.clearAll">Clear all</button>
         </div>
       </div>
 
@@ -324,7 +336,7 @@
         <div class="tbar">
           <label class="search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input id="atsQ" type="search" placeholder="搜索已放入的岗位、公司或城市" autocomplete="off" />
+            <input id="atsQ" type="search" data-i18n-placeholder="view.ats.searchPh" placeholder="Search queued roles, companies, or cities" autocomplete="off" />
           </label>
         </div>
         <div class="qseg" id="atsSeg"></div>
@@ -333,8 +345,8 @@
           <div class="dsec" id="atsDsec" data-open="1" hidden>
             <button class="dhead" type="button" data-dtoggle="ats">
               <span class="seic done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg></span>
-              <span class="secl">已完成 <b id="atsDoneN">0</b> 份</span><span class="dline"></span>
-              <span class="dtg"><span id="atsDoneT">收起</span>
+              <span class="secl"><span data-i18n="view.ats.doneLabel">Completed</span> <b id="atsDoneN">0</b><span data-i18n="view.ats.queueSuffix"></span></span><span class="dline"></span>
+              <span class="dtg"><span id="atsDoneT" data-i18n="ui.collapse">Collapse</span>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
               </span>
             </button>
@@ -343,9 +355,9 @@
           <div class="dsec offsec" id="atsOffSec" data-open="1" hidden>
             <button class="dhead" type="button" data-otoggle="ats">
               <span class="seic off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M6.6 17.4 17.4 6.6"/></svg></span>
-              <span class="secl off">已下线 <b id="atsOffN">0</b> 份</span><span class="dline"></span>
-              <span class="sechint">不再接受投递</span>
-              <span class="dtg"><span id="atsOffT">收起</span>
+              <span class="secl off"><span data-i18n="view.ats.offLabel">Closed</span> <b id="atsOffN">0</b><span data-i18n="view.ats.queueSuffix"></span></span><span class="dline"></span>
+              <span class="sechint" data-i18n="view.ats.offHint">No longer accepting applications</span>
+              <span class="dtg"><span id="atsOffT" data-i18n="ui.collapse">Collapse</span>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
               </span>
             </button>
@@ -356,10 +368,10 @@
             <div class="ic">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 15h6"/></svg>
             </div>
-            <h3 id="atsEmptyT">暂时还没有需要优化的岗位</h3>
-            <p id="atsEmptyP">在岗位搜索里收藏岗位，或点「ATS 优化」选「稍后优化」，就会出现在这里。</p>
+            <h3 id="atsEmptyT" data-i18n="view.ats.emptyTitle">No roles queued for ATS yet</h3>
+            <p id="atsEmptyP" data-i18n="view.ats.emptyDesc">Bookmark a role in Job Search or click "ATS Optimize" → "Optimize Later" to queue it here.</p>
             <div class="empty-acts">
-              <button class="btn-lime" type="button" data-go="jobs">去看岗位</button>
+              <button class="btn-lime" type="button" data-go="jobs" data-i18n="view.ats.browseJobs">Browse Jobs</button>
             </div>
           </div>
         </div>
@@ -373,16 +385,16 @@
     <section class="view" id="v-mock">
       <div class="vhead mock-l1-head">
         <div>
-          <h1>AI Mock</h1>
-          <div class="sub">按面试基因出大纲，进模拟间练一遍</div>
+          <h1 data-i18n="view.mock.title">AI Mock</h1>
+          <div class="sub" data-i18n="view.mock.sub">Company-specific interview DNA — practice with realistic voice and rubric scoring.</div>
         </div>
         <div class="vactions">
-          <span class="today">队列内 <b id="mockCnt">0</b> 份</span>
+          <span class="today"><span data-i18n="view.ats.inQueue">In queue</span> <b id="mockCnt">0</b><span data-i18n="view.ats.queueSuffix"></span></span>
           <button class="btn-ghost" id="mockCustomOpen" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M6 20V9h12v11M4 9l8-5 8 5"/></svg>
-            从公司库选岗
+            <span data-i18n="view.mock.pickFromLibrary">Pick from Company Library</span>
           </button>
-          <button class="btn-ghost" id="mockClear" type="button" hidden>清除全部</button>
+          <button class="btn-ghost" id="mockClear" type="button" hidden data-i18n="ui.clearAll">Clear all</button>
         </div>
       </div>
 
@@ -390,7 +402,7 @@
         <div class="tbar">
           <label class="search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input id="mockQ" type="search" placeholder="搜索已放入的岗位、公司或城市" autocomplete="off" />
+            <input id="mockQ" type="search" data-i18n-placeholder="view.ats.searchPh" placeholder="Search queued roles, companies, or cities" autocomplete="off" />
           </label>
         </div>
         <div class="qseg" id="mockSeg"></div>
@@ -399,8 +411,8 @@
           <div class="dsec" id="mockDsec" data-open="1" hidden>
             <button class="dhead" type="button" data-dtoggle="mock">
               <span class="seic done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg></span>
-              <span class="secl">已完成 <b id="mockDoneN">0</b> 份</span><span class="dline"></span>
-              <span class="dtg"><span id="mockDoneT">收起</span>
+              <span class="secl"><span data-i18n="view.ats.doneLabel">Completed</span> <b id="mockDoneN">0</b><span data-i18n="view.ats.queueSuffix"></span></span><span class="dline"></span>
+              <span class="dtg"><span id="mockDoneT" data-i18n="ui.collapse">Collapse</span>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
               </span>
             </button>
@@ -409,9 +421,9 @@
           <div class="dsec offsec" id="mockOffSec" data-open="1" hidden>
             <button class="dhead" type="button" data-otoggle="mock">
               <span class="seic off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M6.6 17.4 17.4 6.6"/></svg></span>
-              <span class="secl off">已下线 <b id="mockOffN">0</b> 份</span><span class="dline"></span>
-              <span class="sechint">不再接受投递</span>
-              <span class="dtg"><span id="mockOffT">收起</span>
+              <span class="secl off"><span data-i18n="view.ats.offLabel">Closed</span> <b id="mockOffN">0</b><span data-i18n="view.ats.queueSuffix"></span></span><span class="dline"></span>
+              <span class="sechint" data-i18n="view.ats.offHint">No longer accepting applications</span>
+              <span class="dtg"><span id="mockOffT" data-i18n="ui.collapse">Collapse</span>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
               </span>
             </button>
@@ -422,30 +434,30 @@
             <div class="ic">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
             </div>
-            <h3>暂时还没有模拟面试的岗位</h3>
-            <p>在岗位搜索里收藏岗位，或点「AI Mock」选「稍后练习」，就会出现在这里。</p>
+            <h3 data-i18n="view.mock.emptyTitle">No roles queued for AI Mock yet</h3>
+            <p data-i18n="view.mock.emptyDesc">Bookmark a role in Job Search or click "AI Mock" → "Practice Later" to queue it here.</p>
             <div class="empty-acts">
-              <button class="btn-lime" type="button" data-go="jobs">去看岗位</button>
-              <button class="btn-ghost" type="button" data-mock-custom>从公司库选岗</button>
+              <button class="btn-lime" type="button" data-go="jobs" data-i18n="view.ats.browseJobs">Browse Jobs</button>
+              <button class="btn-ghost" type="button" data-mock-custom data-i18n="view.mock.pickFromLibrary">Pick from Company Library</button>
             </div>
           </div>
         </div>
         <div class="qpg" id="mockPager" hidden></div>
       </div>
 
-      <!-- AI Mock 二级面试准备台（点进队列岗位或自选岗位后展示） -->
+      <!-- AI Mock L2 Prep Studio -->
       <div class="ms-top l2bar" id="mockL2Head">
         <div class="l2bar-l">
           <button class="back" type="button" data-mock-back-list>
             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 5-7 7 7 7"/></svg>
-            返回列表
+            <span data-i18n="view.mock.backList">Back to List</span>
           </button>
-          <span class="pil run" id="mockL2Pill"><i></i>面试准备</span>
+          <span class="pil run" id="mockL2Pill"><i></i><span data-i18n="view.mock.prepPill">Interview Prep</span></span>
         </div>
         <div class="ms-status">
-          <span class="ms-st" id="mockQueuePill"><i></i>队列空闲 · 随时开始</span>
-          <span class="ms-st" id="mockDevicePill"><i></i>设备自检：待检测</span>
-          <span class="ms-st" id="mockCreditPill">剩余积分 —</span>
+          <span class="ms-st" id="mockQueuePill"><i></i><span data-i18n="view.mock.queueReady">Queue idle · Ready anytime</span></span>
+          <span class="ms-st" id="mockDevicePill"><i></i><span data-i18n="view.mock.devicePending">Device check: Pending</span></span>
+          <span class="ms-st" id="mockCreditPill" data-i18n="view.mock.creditsLeft">Credits left —</span>
         </div>
       </div>
 
@@ -453,28 +465,27 @@
       <div class="card runner" id="mockRunner" hidden></div>
     </section>
 
-    <!-- 个人信息 -->
-    <!-- 积分流水 -->
+    <!-- Credits & History -->
     <section class="view" id="v-pts">
       <div class="vhead">
         <div>
-          <h1>积分流水</h1>
-          <div class="sub">所有积分消耗、赠送与退回均由服务端实时记账；下方可查看最新计费标准</div>
+          <h1 data-i18n="pts.title">Credits &amp; History</h1>
+          <div class="sub" data-i18n="pts.sub">Every credit spend, grant, and refund is ledgered in real time; see current pricing rules below.</div>
         </div>
-        <button class="btn-o pts-rules-jump" type="button" data-pts-rules-jump>查看计费标准</button>
+        <button class="btn-o pts-rules-jump" type="button" data-pts-rules-jump data-i18n="pts.viewRules">View Pricing Rules</button>
       </div>
       <div class="card pts">
         <div class="pts-top">
           <div>
-            <h3>积分账户 · Points</h3>
-            <div class="hint" id="ptsHint">还没有扣分记录</div>
+            <h3 data-i18n="pts.accountHeading">Credit Balance · Points</h3>
+            <div class="hint" id="ptsHint" data-i18n="pts.noRecordsHint">No deductions yet</div>
           </div>
-          <div class="pts-bal"><b id="ptsBal">—</b><span>可用积分</span></div>
+          <div class="pts-bal"><b id="ptsBal">—</b><span data-i18n="pts.availLabel">Available Credits</span></div>
         </div>
         <div class="plog" id="ptsLog"></div>
-        <div class="ptempty" id="ptsEmpty" hidden>还没有扣分记录。用一次 ATS 优化或 AI 面试，这里就会生成一条流水。</div>
+        <div class="ptempty" id="ptsEmpty" hidden data-i18n="pts.emptyBox">No credit activity yet. Run an ATS optimization or AI Mock interview to generate your first ledger entry.</div>
         <div class="plogfoot" id="ptsFoot" hidden>
-          <div class="cnt" id="ptsCount">共 0 条</div>
+          <div class="cnt" id="ptsCount" data-i18n="pts.countZero">0 entries</div>
           <div class="pager" id="ptsPager"></div>
         </div>
       </div>
@@ -482,17 +493,17 @@
       <div class="card pts-rules" id="ptsRulesCard">
         <div class="prules-head">
           <div>
-            <h3>积分规则表 · Credit Pricing</h3>
-            <div class="sub">实时同步平台当前单价，仅在操作成功完成后正式扣分；失败、超时或面试未作答自动退回冻结积分</div>
+            <h3 data-i18n="pts.rulesHeading">Credit Pricing Rules</h3>
+            <div class="sub" data-i18n="pts.rulesSub">Synced live with platform rates. Credits are charged only after a task succeeds; failed, timed-out, or unanswered sessions automatically release held credits.</div>
           </div>
         </div>
         <div class="prules-wrap">
-          <table class="prules-table" aria-label="功能积分收费标准">
+          <table class="prules-table" data-i18n-aria="pts.rulesAria" aria-label="Credit pricing schedule">
             <thead>
               <tr>
-                <th>功能项目</th>
-                <th>消耗标准</th>
-                <th>计费说明</th>
+                <th data-i18n="pts.colFeature">Feature</th>
+                <th data-i18n="pts.colRate">Rate</th>
+                <th data-i18n="pts.colNotes">Billing Details</th>
               </tr>
             </thead>
             <tbody id="ptsRulesBody"></tbody>
@@ -500,22 +511,23 @@
         </div>
         <div class="prules-foot">
           <div class="prules-note">
-            <span class="prules-tag free">免费功能</span>
-            <p>岗位搜索与多维筛选、收藏岗位、ATS 简历诊断与评分、历史优化与面试报告回看均为 <b>0 积分</b>免费使用。</p>
+            <span class="prules-tag free" data-i18n="pts.freeTag">Free Features</span>
+            <p data-i18n-html="pts.freeDesc">Job search &amp; multi-filter browsing, bookmarks, ATS diagnostics &amp; scoring, and viewing past optimizations or interview reports are all <b>0 credits</b>.</p>
           </div>
           <div class="prules-note">
-            <span class="prules-tag source">积分来源</span>
-            <p><b>注册赠送</b>、<b>活动赠送</b>、<b>内测福利</b>、<b>合作专属</b>、<b>服务补偿</b>与<b>异常退回</b>均在上方流水按来源清晰标注。</p>
+            <span class="prules-tag source" data-i18n="pts.sourceTag">Credit Sources</span>
+            <p data-i18n-html="pts.sourceDesc"><b>Welcome Bonus</b>, <b>Campaign Grants</b>, <b>Beta Rewards</b>, <b>Partner Bonuses</b>, <b>Compensation</b>, and <b>Auto-Refunds</b> are clearly labeled in the ledger above.</p>
           </div>
         </div>
       </div>
     </section>
 
+    <!-- Profile -->
     <section class="view" id="v-me">
       <div class="vhead">
         <div>
-          <h1>个人信息</h1>
-          <div class="sub">这些字段会用在 ATS 匹配与 Mock 出题里</div>
+          <h1 data-i18n="view.me.title">Profile</h1>
+          <div class="sub" data-i18n="view.me.sub">These fields power ATS matching and AI Mock questions.</div>
         </div>
       </div>
 
@@ -525,52 +537,52 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 18v-4.5"/><path d="m9.6 15.4 2.4-2.4 2.4 2.4"/></svg>
           </div>
           <div class="uptx">
-            <div class="uptt">上传简历，自动填好下面这些</div>
-            <div class="upds">PDF / DOCX / TXT · 学校、专业、届别、技能、目标岗位都会自动识别，识别完可以逐项改</div>
+            <div class="uptt" data-i18n="view.me.upTitle">Upload your resume to auto-fill everything below</div>
+            <div class="upds" data-i18n="view.me.upDesc">PDF / DOCX / TXT · School, major, graduation year, skills, and target roles are extracted automatically and stay editable.</div>
           </div>
           <div class="upact" id="upAct">
-            <button class="btn-ghost" id="upPick">选择文件</button>
+            <button class="btn-ghost" id="upPick" data-i18n="view.me.pickFile">Choose File</button>
           </div>
         </div>
 
         <div class="upsteps" id="upSteps" hidden>
-          <div class="stp" data-s="0"><i></i><span>读取文件</span></div>
-          <div class="stp" data-s="1"><i></i><span>提取文本</span></div>
-          <div class="stp" data-s="2"><i></i><span>匹配字段</span></div>
-          <div class="stp" data-s="3"><i></i><span>写入资料</span></div>
+          <div class="stp" data-s="0"><i></i><span data-i18n="view.me.step0">Reading file</span></div>
+          <div class="stp" data-s="1"><i></i><span data-i18n="view.me.step1">Extracting text</span></div>
+          <div class="stp" data-s="2"><i></i><span data-i18n="view.me.step2">Matching fields</span></div>
+          <div class="stp" data-s="3"><i></i><span data-i18n="view.me.step3">Saving profile</span></div>
         </div>
 
         <div class="updone" id="upDone" hidden>
           <span class="ficon" id="upExt">PDF</span>
           <b id="upName"></b>
           <span>·</span>
-          <span id="upSum">识别出 19 个字段</span>
-          <span class="upmeta" id="upTime">用时 1.3s</span>
-          <button class="lnkbtn" id="upReset">还原</button>
+          <span id="upSum"></span>
+          <span class="upmeta" id="upTime"></span>
+          <button class="lnkbtn" id="upReset" data-i18n="view.me.restore">Restore</button>
         </div>
         <input type="file" id="upFile" accept=".pdf,.doc,.docx,.txt" hidden />
       </div>
 
       <div class="grid2">
         <div class="card pcard">
-          <div class="ch3"><h3>Profile</h3><span class="chs">点击任意字段可改</span></div>
+          <div class="ch3"><h3>Profile</h3><span class="chs" data-i18n="view.me.clickEdit">Click any field to edit</span></div>
           <div class="prow">
             <div class="pav" id="meAv"></div>
             <div>
               <button type="button" class="pname edv" data-edit="name" id="meName"></button>
-              <div class="pmail"><span id="meMail"></span> <span id="meMailTag" hidden> · 已登录</span></div>
+              <div class="pmail"><span id="meMail"></span> <span id="meMailTag" hidden data-i18n="view.me.signedInTag"> · Signed in</span></div>
             </div>
           </div>
-          <div class="mehint" id="meEmptyHint" hidden>还没有简历，先上传一份；学校、专业、目标岗位会自动识别并填好。</div>
+          <div class="mehint" id="meEmptyHint" hidden data-i18n="view.me.emptyHint">No resume yet — upload one to auto-extract your school, major, and target roles.</div>
           <div class="kv">
-            <div class="k">学校</div><button type="button" class="v edv" data-edit="school" id="meSchool"></button>
-            <div class="k">专业</div><button type="button" class="v edv" data-edit="major" id="meMajor"></button>
-            <div class="k">届别</div><button type="button" class="v edv" data-edit="cohort" id="meCohort"></button>
-            <div class="k">签证</div><button type="button" class="v edv" data-edit="visa" id="meVisa"></button>
-            <div class="k">地点偏好</div><button type="button" class="v edv" data-edit="loc" id="meLoc"></button>
-            <div class="k">工作时长</div><button type="button" class="v edv" data-edit="type" id="meType"></button>
+            <div class="k" data-i18n="view.me.school">School</div><button type="button" class="v edv" data-edit="school" id="meSchool"></button>
+            <div class="k" data-i18n="view.me.major">Major</div><button type="button" class="v edv" data-edit="major" id="meMajor"></button>
+            <div class="k" data-i18n="view.me.cohort">Grad Year</div><button type="button" class="v edv" data-edit="cohort" id="meCohort"></button>
+            <div class="k" data-i18n="view.me.visa">Visa</div><button type="button" class="v edv" data-edit="visa" id="meVisa"></button>
+            <div class="k" data-i18n="view.me.loc">Locations</div><button type="button" class="v edv" data-edit="loc" id="meLoc"></button>
+            <div class="k" data-i18n="view.me.workType">Role Type</div><button type="button" class="v edv" data-edit="type" id="meType"></button>
           </div>
-          <div class="mehint">点任意字段就地改 · 改完立刻用于 ATS 匹配和岗位筛选</div>
+          <div class="mehint" data-i18n="view.me.editHint">Click any field to edit inline — updates apply immediately to ATS matching and job filters.</div>
           <div class="metastrip">
             <span class="pill" id="mePillAts">ATS 0×</span>
             <span class="pill" id="mePillMock">MOCK 0×</span>
@@ -579,16 +591,16 @@
         </div>
 
         <div class="card pcard">
-          <div class="ch3"><h3>Target</h3><span class="chs">改这里，推荐立刻变</span></div>
+          <div class="ch3"><h3>Target</h3><span class="chs" data-i18n="view.me.targetHint">Changes update recommendations immediately</span></div>
           <div class="kv" style="margin-top:18px">
-            <div class="k">目标岗位</div>
+            <div class="k" data-i18n="view.me.targetRoles">Target Roles</div>
             <div class="v chipline" id="meRoles"></div>
-            <div class="k">技术栈</div>
+            <div class="k" data-i18n="view.me.techStack">Skills &amp; Stack</div>
             <div class="v chipline" id="meStack"></div>
-            <div class="k">期望薪资</div>
-            <button type="button" class="v edv" data-edit="salary" id="meSalary">未填写</button>
-            <div class="k">工作方式</div>
-            <button type="button" class="v edv" data-edit="modePref" id="meModePref">未填写</button>
+            <div class="k" data-i18n="view.me.expectedSalary">Expected Salary</div>
+            <button type="button" class="v edv" data-edit="salary" id="meSalary" data-i18n="view.me.notFilled">Not set</button>
+            <div class="k" data-i18n="view.me.workModel">Work Model</div>
+            <button type="button" class="v edv" data-edit="modePref" id="meModePref" data-i18n="view.me.notFilled">Not set</button>
           </div>
           <div class="kpadv">
             <div class="miniring">
@@ -604,8 +616,8 @@
                         transform="rotate(-90 28 28)"/>
               </svg>
               <div class="txt">
-                <div class="tt"><b id="mePct">0%</b>完善度</div>
-                <div class="dd" id="meGapHint">资料还没填，补齐后才能算完善度</div>
+                <div class="tt"><b id="mePct">0%</b> <span data-i18n="view.me.completeness">Complete</span></div>
+                <div class="dd" id="meGapHint" data-i18n="view.me.gapHint">Fill in your profile to calculate completeness</div>
               </div>
             </div>
             <ul class="gapmini" id="meGaps"></ul>
@@ -615,29 +627,29 @@
 
       <div class="card meflow">
         <div class="cell">
-          <div class="lb">ATS 优化</div>
-          <div class="big"><b id="meFlowAts">0</b><i>个字段在用</i></div>
-          <div class="fn">学历、专业、技能、经历</div>
+          <div class="lb" data-i18n="nav.ats">ATS Optimizer</div>
+          <div class="big"><b id="meFlowAts">0</b> <i data-i18n="view.me.flowAtsUnit">fields active</i></div>
+          <div class="fn" data-i18n="view.me.flowAtsDesc">Education, major, skills, experience</div>
         </div>
         <div class="cell">
-          <div class="lb">AI Mock</div>
-          <div class="big"><b id="meFlowMock">0</b><i>场已完成</i></div>
-          <div class="fn">按目标岗位 + 技术栈生成</div>
+          <div class="lb" data-i18n="nav.mock">AI Mock</div>
+          <div class="big"><b id="meFlowMock">0</b> <i data-i18n="view.me.flowMockUnit">sessions done</i></div>
+          <div class="fn" data-i18n="view.me.flowMockDesc">Tailored to target roles + skills</div>
         </div>
         <div class="cell">
-          <div class="lb">岗位推荐</div>
-          <div class="big"><b id="meFlowJobs">0</b><i>个在库</i></div>
-          <div class="fn">地区 / 方向 / 届别自动过滤</div>
+          <div class="lb" data-i18n="view.me.flowJobsTitle">Job Matching</div>
+          <div class="big"><b id="meFlowJobs">0</b> <i data-i18n="view.me.flowJobsUnit">live roles</i></div>
+          <div class="fn" data-i18n="view.me.flowJobsDesc">Auto-filtered by region, track, level</div>
         </div>
       </div>
     </section>
 
-    <!-- 简历管理 -->
+    <!-- Resume Manager -->
     <section class="view" id="v-resume">
       <div class="vhead">
         <div>
-          <h1>简历管理</h1>
-          <div class="sub">上传简历仅归档至「原始简历」；所有 ATS 优化后的版本会自动存入固定的「ATS 优化」文件夹</div>
+          <h1 data-i18n="view.resume.title">Resume Manager</h1>
+          <div class="sub" data-i18n="view.resume.sub">Uploaded resumes are stored under "Original Resumes"; ATS-optimized versions are automatically saved in the "ATS Optimized" folder.</div>
         </div>
         <div class="vactions" id="resHeadActs"></div>
       </div>
@@ -651,32 +663,36 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V6"/><path d="m8.5 9.5 3.5-3.5 3.5 3.5"/><path d="M4 16.5v1.5A2.5 2.5 0 0 0 6.5 20.5h11a2.5 2.5 0 0 0 2.5-2.5v-1.5"/></svg>
           </div>
           <div class="rdrop-tx">
-            <span class="rdrop-main">拖拽 PDF / DOCX 原始简历到这里，或 <b>点击选择文件</b></span>
-            <span class="rdrop-sub">仅上传至「原始简历」 · 自动提取教育、经历与求职画像 · ATS 优化版将自动归档至「ATS 优化」文件夹</span>
+            <span class="rdrop-main" data-i18n-html="view.resume.dropMain">Drop a PDF / DOCX resume here, or <b>click to choose a file</b></span>
+            <span class="rdrop-sub" data-i18n="view.resume.dropSub">Uploads to "Original Resumes" · Auto-extracts education, experience &amp; profile · ATS versions auto-save to "ATS Optimized"</span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 设置 -->
+    <!-- Settings -->
     <section class="view" id="v-set">
       <div class="vhead">
         <div>
-          <h1>设置</h1>
-          <div class="sub">列表偏好与账号信息</div>
+          <h1 data-i18n="set.title">Settings</h1>
+          <div class="sub" data-i18n="set.sub">Display preferences, language, and account details.</div>
         </div>
       </div>
       <div class="card">
         <div class="setrow">
-          <div><div class="t">仅收录签证友好岗位</div><div class="d">开启后列表默认只看支持或历史支持签证赞助的岗位</div></div>
-          <button class="swl" id="swVisaOnly" data-sw aria-label="仅收录签证友好岗位" aria-pressed="false"></button>
+          <div><div class="t" data-i18n="set.langTitle">Language</div><div class="d" data-i18n="set.langDesc">Choose your preferred language for the interface, filters, and AI outputs.</div></div>
+          <div data-lang-switch="segmented"></div>
         </div>
         <div class="setrow">
-          <div><div class="t">登录邮箱</div><div class="d" id="setMail">—</div></div>
+          <div><div class="t" data-i18n="set.visaTitle">Visa-friendly roles only</div><div class="d" data-i18n="set.visaDesc">When enabled, job search defaults to roles with explicit or historical visa sponsorship.</div></div>
+          <button class="swl" id="swVisaOnly" data-sw data-i18n-aria="set.visaTitle" aria-label="Visa-friendly roles only" aria-pressed="false"></button>
         </div>
         <div class="setrow">
-          <div><div class="t" id="setAuthTitle">退出登录</div><div class="d" id="setAuthDesc">退出将清除本机登录态与个人缓存</div></div>
-          <button class="btn-ghost sact" id="btnLogout">退出登录</button>
+          <div><div class="t" data-i18n="set.emailTitle">Account Email</div><div class="d" id="setMail">—</div></div>
+        </div>
+        <div class="setrow">
+          <div><div class="t" id="setAuthTitle">Sign out</div><div class="d" id="setAuthDesc">Signing out clears your local session and personal cache on this device.</div></div>
+          <button class="btn-ghost sact" id="btnLogout">Sign out</button>
         </div>
       </div>
     </section>
@@ -702,42 +718,42 @@
   })();
 </script>
 
-<!-- 筛选面板：放在 main 外，避免入场 transform 影响 fixed 定位；内部沿用线上 6 维服务端筛选逻辑 -->
+<!-- Filter Drawer -->
 <div class="fdrawer" id="fdrawer" aria-hidden="true">
   <div class="fscrim" data-fclose></div>
-  <aside class="fpanel" role="dialog" aria-modal="true" aria-label="筛选岗位">
+  <aside class="fpanel" role="dialog" aria-modal="true" data-i18n-aria="filter.drawerTitle" aria-label="Filter Jobs">
     <div class="fpanel-h">
       <div>
-        <h3>筛选岗位</h3>
-        <div class="sub">FILTERS · 条件实时生效</div>
+        <h3 data-i18n="filter.drawerTitle">Filter Jobs</h3>
+        <div class="sub" data-i18n="filter.drawerSub">FILTERS · LIVE UPDATE</div>
       </div>
-      <button class="x" type="button" data-fclose aria-label="关闭筛选">×</button>
+      <button class="x" type="button" data-fclose data-i18n-aria="filter.closeAria" aria-label="Close filters">×</button>
     </div>
     <div class="fpanel-b" id="fBody"></div>
     <div class="fpanel-f">
-      <button class="btn-ghost" type="button" id="fClear">清空条件</button>
-      <button class="btn-lime" type="button" id="fDone">查看 <b id="fCount">0</b> 个岗位</button>
+      <button class="btn-ghost" type="button" id="fClear" data-i18n="filter.clearBtn">Clear Filters</button>
+      <button class="btn-lime" type="button" id="fDone" data-i18n-html="filter.viewCountHtml">View <b id="fCount">0</b> Roles</button>
     </div>
   </aside>
 </div>
 
-<!-- 岗位详情抽屉：≥1024px 右侧 720px，<1024px 全屏 sheet；内容全部由 app.js 渲染 -->
+<!-- Job Detail Drawer -->
 <div class="mask jobmask" id="jobMask" aria-hidden="true">
   <article class="dlg jobdlg" id="jobDlg" role="dialog" aria-modal="true" aria-labelledby="jobDlgTitle" tabindex="-1">
     <div class="jdinner" id="jobDlgBody"></div>
   </article>
 </div>
 
-<!-- ==================================================== 弹窗 -->
+<!-- ==================================================== Modals -->
 <div class="mask" id="askMask">
   <div class="dlg" role="dialog" aria-modal="true">
     <div class="top">
       <span class="badge" id="askBadge">ATS OPTIMIZE</span>
-      <button class="x" id="askClose" aria-label="关闭">
+      <button class="x" id="askClose" data-i18n-aria="ui.close" aria-label="Close">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
-    <h3 id="askTitle">现在就开始 ATS 优化吗？</h3>
+    <h3 id="askTitle" data-i18n="qmodal.askAtsTitle">Start ATS optimization now?</h3>
     <div class="jobbox">
       <div class="tile" id="askTile">V</div>
       <div>
@@ -745,10 +761,10 @@
         <div class="b" id="askMeta">—</div>
       </div>
     </div>
-    <p id="askNote">现在开始会直接进入优化页；也可以先放进列表，等准备好再来处理。</p>
+    <p id="askNote" data-i18n="qmodal.askAtsNote">Starting now opens the optimizer directly; or queue it for later when you are ready.</p>
     <div class="btns">
-      <button class="btn-ghost g" id="askLater">稍后优化</button>
-      <button class="btn-lime p" id="askNow">立即优化</button>
+      <button class="btn-ghost g" id="askLater" data-i18n="qmodal.askAtsLater">Optimize Later</button>
+      <button class="btn-lime p" id="askNow" data-i18n="qmodal.askAtsNow">Optimize Now</button>
     </div>
   </div>
 </div>
@@ -756,12 +772,12 @@
 <div class="mask" id="gdMask">
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="gdTitle">
     <div class="top">
-      <span class="badge" id="gdBadge">ATS 检查</span>
-      <button class="x" type="button" data-gdclose aria-label="关闭">
+      <span class="badge" id="gdBadge" data-i18n="modal.gdBadge">ATS CHECK</span>
+      <button class="x" type="button" data-gdclose data-i18n-aria="ui.close" aria-label="Close">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
-    <h3 id="gdTitle">这个岗位还没做 ATS 优化</h3>
+    <h3 id="gdTitle" data-i18n="modal.gdTitle">This role has not been ATS-optimized yet</h3>
     <div class="jobbox">
       <div class="tile" id="gdTile">H</div>
       <div>
@@ -769,50 +785,50 @@
         <div class="b" id="gdMeta">—</div>
       </div>
     </div>
-    <p id="gdNote">直接开始会按当前简历出题；建议先做一次 ATS 优化对齐岗位关键词，再回来模拟，命中率和评分更接近真实投递。</p>
+    <p id="gdNote" data-i18n="modal.gdNote">Starting directly uses your current resume. Running ATS optimization first aligns key terms and makes mock scoring closer to a real application.</p>
     <div class="btns">
-      <button class="btn-ghost g" type="button" data-gdraw>直接开始</button>
-      <button class="btn-lime p" type="button" data-gdats>先做 ATS 优化（推荐）</button>
+      <button class="btn-ghost g" type="button" data-gdraw data-i18n="modal.gdRaw">Start Anyway</button>
+      <button class="btn-lime p" type="button" data-gdats data-i18n="modal.gdAts">Optimize with ATS First (Recommended)</button>
     </div>
   </div>
 </div>
 
-<!-- 相似岗位推荐弹窗（已下线岗位停用诊断后，推荐在招相似岗位） -->
+<!-- Similar Jobs Modal -->
 <div class="mask" id="similarMask" aria-hidden="true">
   <div class="dlg dlg-wide" role="dialog" aria-modal="true" aria-labelledby="similarTitle">
     <div class="top">
-      <span class="badge">相似岗位推荐</span>
-      <button class="x" type="button" data-simclose aria-label="关闭">
+      <span class="badge" data-i18n="modal.simBadge">SIMILAR ROLES</span>
+      <button class="x" type="button" data-simclose data-i18n-aria="ui.close" aria-label="Close">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
-    <h3 id="similarTitle">相似岗位推荐</h3>
-    <p class="dlg-sub" id="similarSub">原岗位已下线，以下为你推荐当前在招的相似岗位</p>
+    <h3 id="similarTitle" data-i18n="modal.simTitle">Similar Open Roles</h3>
+    <p class="dlg-sub" id="similarSub" data-i18n="modal.simSubDefault">The original role has closed. Here are similar open roles.</p>
     <div class="sim-body" id="similarBody"></div>
     <div class="btns">
-      <button class="btn-ghost g" type="button" data-simclose>关闭</button>
+      <button class="btn-ghost g" type="button" data-simclose data-i18n="ui.close">Close</button>
     </div>
   </div>
 </div>
 
-<!-- 从公司库选岗弹窗（AI Mock 一级页：左公司目录 · 右在招岗位双栏选择器） -->
+<!-- Pick from Company Library Modal -->
 <div class="mask" id="mockPickMask" aria-hidden="true">
   <div class="dlg dlg-pick" role="dialog" aria-modal="true" aria-labelledby="mockPickTitle">
     <div class="top">
-      <span class="badge">公司面试库</span>
-      <button class="x" type="button" data-mockpick-close aria-label="关闭">
+      <span class="badge" data-i18n="modal.mockPickBadge">COMPANY LIBRARY</span>
+      <button class="x" type="button" data-mockpick-close data-i18n-aria="ui.close" aria-label="Close">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
-    <h3 id="mockPickTitle">从公司库选择模拟岗位</h3>
-    <p class="dlg-sub">左侧选择公司，右侧选定岗位，直接进入该岗位的 AI Mock 面试准备台。</p>
+    <h3 id="mockPickTitle" data-i18n="modal.mockPickTitle">Choose a Role from the Company Library</h3>
+    <p class="dlg-sub" data-i18n="modal.mockPickSub">Pick a company on the left and a role on the right to enter its AI Mock prep studio.</p>
     <div class="mpick-shell" id="mockPickBody"></div>
     <div class="mpick-foot">
-      <div class="mpick-picked" id="mockPickSummary">请先选择公司与岗位</div>
+      <div class="mpick-picked" id="mockPickSummary" data-i18n="modal.mockPickSummary">Select a company and role first</div>
       <div class="mpick-foot-btns">
-        <button class="btn-ghost jinfo-btn" type="button" id="mockPickJobInfo" hidden>岗位信息</button>
-        <button class="btn-ghost" type="button" data-mockpick-close>取消</button>
-        <button class="btn-lime" type="button" id="mockPickConfirm" disabled>进入面试准备台</button>
+        <button class="btn-ghost jinfo-btn" type="button" id="mockPickJobInfo" hidden data-i18n="room.jobInfo">Role Details</button>
+        <button class="btn-ghost" type="button" data-mockpick-close data-i18n="ui.cancel">Cancel</button>
+        <button class="btn-lime" type="button" id="mockPickConfirm" disabled data-i18n="modal.mockPickConfirm">Enter Interview Prep</button>
       </div>
     </div>
   </div>
@@ -822,19 +838,19 @@
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="clrTitle">
     <div class="top">
       <span class="badge" id="clrBadge">IRREVERSIBLE</span>
-      <button class="x" type="button" data-clrclose aria-label="关闭">
+      <button class="x" type="button" data-clrclose data-i18n-aria="ui.close" aria-label="Close">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
-    <h3 id="clrTitle">清空列表？</h3>
+    <h3 id="clrTitle" data-i18n="qmodal.clrAtsTitle">Clear queue?</h3>
     <p id="clrNote"></p>
     <div class="clrwarn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6 2.7 20h18.6L12 3.6Z"/><path d="M12 9.5v4.4M12 17.2h.01"/></svg>
-      <span>清空后这些记录、优化结果与对比历史都会删除，<b>无法找回</b>。请确认后再操作。</span>
+      <span data-i18n-html="modal.clrWarn">Clearing permanently deletes these queue items, optimization results, and comparison history and <b>cannot be undone</b>.</span>
     </div>
     <div class="btns">
-      <button class="btn-ghost g" type="button" data-clrclose>再想想</button>
-      <button class="btn-danger p" type="button" id="clrOk">确认清空</button>
+      <button class="btn-ghost g" type="button" data-clrclose data-i18n="modal.clrCancel">Keep List</button>
+      <button class="btn-danger p" type="button" id="clrOk" data-i18n="modal.clrConfirm">Confirm Clear</button>
     </div>
   </div>
 </div>
@@ -842,12 +858,12 @@
 <div class="mask" id="dvMask">
   <div class="dlg dv-dlg" role="dialog" aria-modal="true" aria-labelledby="dvTitle">
     <div class="top">
-      <span class="badge" id="dvBadge">未保存的改动</span>
-      <button class="x" data-dvclose aria-label="关闭">
+      <span class="badge" id="dvBadge" data-i18n="modal.dvBadge">UNSAVED CHANGES</span>
+      <button class="x" data-dvclose data-i18n-aria="ui.close" aria-label="Close">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
-    <h3 id="dvTitle">这次改动还没保存</h3>
+    <h3 id="dvTitle" data-i18n="modal.dvTitle">You have unsaved changes</h3>
     <div class="jobbox">
       <div class="tile" id="dvTile">V</div>
       <div>
@@ -857,9 +873,9 @@
     </div>
     <p class="dv-note" id="dvNote" role="note"></p>
     <div class="btns dv-btns">
-      <button class="btn-ghost dv-btn" type="button" data-dvclose>取消</button>
-      <button class="btn-ghost dv-btn" type="button" data-dvkeep>不保存</button>
-      <button class="btn-lime dv-btn dv-btn-primary" type="button" data-dvsave>保存</button>
+      <button class="btn-ghost dv-btn" type="button" data-dvclose data-i18n="ui.cancel">Cancel</button>
+      <button class="btn-ghost dv-btn" type="button" data-dvkeep data-i18n="modal.dvDiscard">Don't Save</button>
+      <button class="btn-lime dv-btn dv-btn-primary" type="button" data-dvsave data-i18n="ui.save">Save</button>
     </div>
   </div>
 </div>
@@ -867,26 +883,26 @@
 <div class="mask" id="fmMask">
   <div class="dlg" role="dialog" aria-modal="true">
     <div class="top">
-      <span class="badge" id="fmBadge">简历</span>
-      <button class="x" data-fmclose aria-label="关闭">
+      <span class="badge" id="fmBadge" data-i18n="modal.fmBadge">RESUME</span>
+      <button class="x" data-fmclose data-i18n-aria="ui.close" aria-label="Close">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
-    <h3 id="fmTitle">新建文件夹</h3>
+    <h3 id="fmTitle" data-i18n="modal.fmTitle">New Folder</h3>
     <p id="fmNote"></p>
     <div id="fmBody"></div>
     <div class="btns">
-      <button class="btn-ghost g" data-fmclose>取消</button>
-      <button class="btn-lime p" id="fmOk">确定</button>
+      <button class="btn-ghost g" data-fmclose data-i18n="ui.cancel">Cancel</button>
+      <button class="btn-lime p" id="fmOk" data-i18n="ui.confirm">Confirm</button>
     </div>
   </div>
 </div>
 
 <div class="mask" id="pvMask">
-  <div class="pvdlg" role="dialog" aria-modal="true" aria-label="简历预览">
+  <div class="pvdlg" role="dialog" aria-modal="true" data-i18n-aria="modal.pvAria" aria-label="Resume Preview">
     <div class="pvtop">
       <div class="pvinfo"><div class="pvttl" id="pvTitle"></div><div class="pvsub" id="pvSub"></div></div>
-      <button class="x" data-pvclose aria-label="关闭">
+      <button class="x" data-pvclose data-i18n-aria="ui.close" aria-label="Close">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
@@ -894,9 +910,9 @@
     <div class="pvfoot">
       <span id="pvNote"></span>
       <div class="pvbtns">
-        <button class="btn-ghost" id="pvSeg" data-pvseg hidden>修正画像</button>
-        <button class="btn-ghost" data-pvclose>关闭</button>
-        <button class="btn-lime p" id="pvUse" data-pvuse hidden>设为 ATS 使用中</button>
+        <button class="btn-ghost" id="pvSeg" data-pvseg hidden data-i18n="modal.pvSeg">Edit Profile</button>
+        <button class="btn-ghost" data-pvclose data-i18n="ui.close">Close</button>
+        <button class="btn-lime p" id="pvUse" data-pvuse hidden data-i18n="modal.pvUse">Set Active for ATS</button>
       </div>
     </div>
   </div>
@@ -905,12 +921,12 @@
 <div class="mask" id="delMask">
   <div class="dlg" role="dialog" aria-modal="true">
     <div class="top">
-      <span class="badge" id="delBadge">删除记录</span>
-      <button class="x" data-delclose aria-label="关闭">
+      <span class="badge" id="delBadge" data-i18n="modal.delBadge">DELETE RECORD</span>
+      <button class="x" data-delclose data-i18n-aria="ui.close" aria-label="Close">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
-    <h3>确定删除这条记录？</h3>
+    <h3 data-i18n="modal.delTitle">Delete this record?</h3>
     <div class="jobbox">
       <div class="tile" id="delTile">V</div>
       <div>
@@ -920,24 +936,24 @@
     </div>
     <p id="delNote"></p>
     <div class="btns">
-      <button class="btn-ghost g" data-delclose>取消</button>
-      <button class="btn-del p" data-delok>删除</button>
+      <button class="btn-ghost g" data-delclose data-i18n="ui.cancel">Cancel</button>
+      <button class="btn-del p" data-delok data-i18n="ui.delete">Delete</button>
     </div>
   </div>
 </div>
 
 
-<!-- ==================================================== 就地登录 / 注册弹层 -->
+<!-- ==================================================== In-App Quick Auth Modal -->
 <div class="mask" id="authMask" aria-hidden="true">
   <div class="dlg amdlg" role="dialog" aria-modal="true" aria-labelledby="amTitle">
     <div class="top">
       <span class="badge">LIORVIX · QUICK ACCESS</span>
-      <button class="x" type="button" data-amclose aria-label="关闭登录窗口">
+      <button class="x" type="button" data-amclose data-i18n-aria="auth.closeAria" aria-label="Close sign-in dialog">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
-    <h3 id="amTitle">登录 / 开始使用</h3>
-    <p id="amSub">一键继续，新邮箱将自动完成注册，无需额外设密码。</p>
+    <h3 id="amTitle" data-i18n="auth.title">Sign in / Get started</h3>
+    <p id="amSub" data-i18n="auth.subDefault">Continue in one click — new emails are registered automatically with no password required.</p>
 
     <div class="am-oauth">
       <button class="am-obtn" type="button" id="amGoogle" data-am-oauth="google">
@@ -947,7 +963,7 @@
           <path fill="#FBBC05" d="M10.4 28.7c-.5-1.5-.8-3.1-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.8-6.1z"/>
           <path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.6l-7.6-5.9c-2 1.4-4.7 2.4-7.6 2.4-6.3 0-11.7-3.7-13.6-9.1l-7.8 6.1C6.5 42.6 14.6 48 24 48z"/>
         </svg>
-        <span>Google 一键继续</span>
+        <span data-i18n="auth.googleBtn">Continue with Google</span>
       </button>
       <button class="am-obtn" type="button" id="amGithub" data-am-oauth="github">
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -957,103 +973,103 @@
       </button>
     </div>
 
-    <div class="am-or"><span>或用邮箱验证码（免密 / 自动注册）</span></div>
+    <div class="am-or"><span data-i18n="auth.orEmail">Or continue with email code (passwordless / auto sign-up)</span></div>
 
     <form id="amStepEmail" novalidate>
       <div class="am-row">
-        <input class="am-inp" id="amEmail" type="email" autocomplete="email" placeholder="you@university.edu" aria-label="邮箱地址" />
-        <button class="btn-lime" type="submit" id="amSendOtp">获取验证码</button>
+        <input class="am-inp" id="amEmail" type="email" autocomplete="email" placeholder="you@university.edu" data-i18n-aria="auth.emailAria" aria-label="Email address" />
+        <button class="btn-lime" type="submit" id="amSendOtp" data-i18n="auth.sendOtp">Send Code</button>
       </div>
       <div class="am-captcha" id="amCaptchaWrap" hidden>
-        <altcha-widget id="amCaptcha" challenge="/api/auth/captcha" auto="off" type="checkbox" language="zh-cn" configuration='{"hideFooter":true,"hideLogo":true}'></altcha-widget>
+        <altcha-widget id="amCaptcha" challenge="/api/auth/captcha" auto="off" type="checkbox" language="en" configuration='{"hideFooter":true,"hideLogo":true}'></altcha-widget>
       </div>
     </form>
 
     <form id="amStepCode" hidden novalidate>
-      <div class="am-sent">验证码已发送至 <b id="amSentTo"></b></div>
+      <div class="am-sent"><span data-i18n="auth.sentTo">Verification code sent to </span><b id="amSentTo"></b></div>
       <div class="am-row">
-        <input class="am-inp am-code" id="amCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="输入 6 位数字" aria-label="6 位验证码" />
-        <button class="btn-lime" type="submit" id="amVerify">验证并继续</button>
+        <input class="am-inp am-code" id="amCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" data-i18n-placeholder="auth.codePh" data-i18n-aria="auth.codeAria" placeholder="Enter 6-digit code" aria-label="6-digit verification code" />
+        <button class="btn-lime" type="submit" id="amVerify" data-i18n="auth.verifyBtn">Verify &amp; Continue</button>
       </div>
       <div class="am-subacts">
-        <button type="button" class="am-lnk" id="amBack">更换邮箱</button>
-        <button type="button" class="am-lnk" id="amResend">重新发送</button>
+        <button type="button" class="am-lnk" id="amBack" data-i18n="auth.changeEmail">Change email</button>
+        <button type="button" class="am-lnk" id="amResend" data-i18n="auth.resend">Resend</button>
       </div>
     </form>
 
     <div class="am-msg" id="amMsg" role="status" aria-live="polite" hidden></div>
 
     <div class="am-foot">
-      <a href="/login" id="amFullLogin">使用密码登录 / 完整登录页 →</a>
+      <a href="/login" id="amFullLogin" data-i18n="auth.fullLogin">Sign in with password / Full login page →</a>
     </div>
   </div>
 </div>
 
-<!-- ==================================================== 新用户 2 步冷启动引导 -->
+<!-- ==================================================== 2-Step Onboarding Modal -->
 <div class="mask" id="onboardMask" aria-hidden="true">
   <div class="dlg obdlg" role="dialog" aria-modal="true" aria-labelledby="obTitle">
     <div class="top">
-      <span class="badge">WELCOME · 定制你的求职流</span>
+      <span class="badge" data-i18n="onb.badge">WELCOME · PERSONALIZE YOUR FEED</span>
       <div class="ob-dots" aria-hidden="true">
         <i class="on" id="obDot1"></i>
         <i id="obDot2"></i>
       </div>
-      <button class="x" type="button" data-obskip aria-label="跳过引导">
+      <button class="x" type="button" data-obskip data-i18n-aria="onb.skipAria" aria-label="Skip onboarding">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
 
     <div id="obStep1">
-      <h3 id="obTitle">你想找哪里的什么岗位？</h3>
-      <p>花 15 秒选好意向，列表马上只留最对口的机会（可多选，之后随时调整）。</p>
+      <h3 id="obTitle" data-i18n="onb.step1Title">What roles and locations are you targeting?</h3>
+      <p data-i18n="onb.step1Desc">Pick your preferences in 15 seconds to focus your feed right away (multi-select; editable anytime).</p>
 
       <div class="ob-grp">
-        <div class="ob-lbl">目标地区</div>
+        <div class="ob-lbl" data-i18n="onb.lblRegion">Target Regions</div>
         <div class="ob-chips">
-          <button type="button" class="ob-chip" data-ob-cc="US" aria-pressed="false">美国 US</button>
-          <button type="button" class="ob-chip" data-ob-cc="CA" aria-pressed="false">加拿大 CA</button>
-          <button type="button" class="ob-chip" data-ob-cc="GB" aria-pressed="false">英国 GB</button>
-          <button type="button" class="ob-chip" data-ob-cc="SG" aria-pressed="false">新加坡 SG</button>
-          <button type="button" class="ob-chip" data-ob-cc="AU" aria-pressed="false">澳洲 AU</button>
+          <button type="button" class="ob-chip" data-ob-cc="US" aria-pressed="false" data-i18n="onb.cc.US">United States</button>
+          <button type="button" class="ob-chip" data-ob-cc="CA" aria-pressed="false" data-i18n="onb.cc.CA">Canada</button>
+          <button type="button" class="ob-chip" data-ob-cc="GB" aria-pressed="false" data-i18n="onb.cc.GB">United Kingdom</button>
+          <button type="button" class="ob-chip" data-ob-cc="SG" aria-pressed="false" data-i18n="onb.cc.SG">Singapore</button>
+          <button type="button" class="ob-chip" data-ob-cc="AU" aria-pressed="false" data-i18n="onb.cc.AU">Australia</button>
         </div>
       </div>
 
       <div class="ob-grp">
-        <div class="ob-lbl">求职类型</div>
+        <div class="ob-lbl" data-i18n="onb.lblKind">Role Types</div>
         <div class="ob-chips">
-          <button type="button" class="ob-chip" data-ob-kind="实习" aria-pressed="false">实习 Intern</button>
-          <button type="button" class="ob-chip" data-ob-kind="校招" aria-pressed="false">校招 New Grad</button>
-          <button type="button" class="ob-chip" data-ob-kind="社招" aria-pressed="false">全职经验</button>
+          <button type="button" class="ob-chip" data-ob-kind="实习" aria-pressed="false" data-i18n="onb.kind.intern">Internship</button>
+          <button type="button" class="ob-chip" data-ob-kind="校招" aria-pressed="false" data-i18n="onb.kind.newgrad">New Grad</button>
+          <button type="button" class="ob-chip" data-ob-kind="社招" aria-pressed="false" data-i18n="onb.kind.exp">Experienced Full-time</button>
         </div>
       </div>
 
       <div class="ob-grp">
-        <div class="ob-lbl">核心方向</div>
+        <div class="ob-lbl" data-i18n="onb.lblFunc">Core Functions</div>
         <div class="ob-chips">
-          <button type="button" class="ob-chip" data-ob-func="engineering" aria-pressed="false">软件与工程研发</button>
-          <button type="button" class="ob-chip" data-ob-func="data" aria-pressed="false">数据科学与 AI</button>
-          <button type="button" class="ob-chip" data-ob-func="product_design" aria-pressed="false">产品管理与设计</button>
-          <button type="button" class="ob-chip" data-ob-func="finance" aria-pressed="false">金融与财务会计</button>
-          <button type="button" class="ob-chip" data-ob-func="marketing" aria-pressed="false">市场营销与品牌</button>
+          <button type="button" class="ob-chip" data-ob-func="engineering" aria-pressed="false" data-i18n="label.func.engineering">Software &amp; Engineering</button>
+          <button type="button" class="ob-chip" data-ob-func="data" aria-pressed="false" data-i18n="label.func.data">Data Science &amp; AI</button>
+          <button type="button" class="ob-chip" data-ob-func="product_design" aria-pressed="false" data-i18n="label.func.product_design">Product &amp; Design</button>
+          <button type="button" class="ob-chip" data-ob-func="finance" aria-pressed="false" data-i18n="label.func.finance">Finance &amp; Accounting</button>
+          <button type="button" class="ob-chip" data-ob-func="marketing" aria-pressed="false" data-i18n="label.func.marketing">Marketing &amp; Brand</button>
         </div>
       </div>
 
       <div class="btns">
-        <button class="btn-ghost g" type="button" data-obskip>先逛逛</button>
-        <button class="btn-lime p" type="button" id="obNext">下一步：上传简历 →</button>
+        <button class="btn-ghost g" type="button" data-obskip data-i18n="onb.skipBtn">Browse First</button>
+        <button class="btn-lime p" type="button" id="obNext" data-i18n="onb.nextBtn">Next: Upload Resume →</button>
       </div>
     </div>
 
     <div id="obStep2" hidden>
-      <h3>最后一步：上传简历，解锁 AI 选岗与 ATS 优化</h3>
-      <p>支持 PDF / DOCX，上传后后台自动提取经历并匹配对口岗位。</p>
+      <h3 data-i18n="onb.step2Title">Final step: Upload your resume for AI Matching &amp; ATS</h3>
+      <p data-i18n="onb.step2Desc">Supports PDF / DOCX. We extract your experience in the background and match relevant roles.</p>
       <div class="ob-drop">
         <input type="file" id="obFile" accept=".pdf,.doc,.docx" hidden />
-        <button type="button" class="btn-dark" id="obFileBtn">选择简历文件（PDF / DOCX）</button>
-        <span>解析完全自动，稍后也能在「简历管理」中补充</span>
+        <button type="button" class="btn-dark" id="obFileBtn" data-i18n="onb.uploadBtn">Choose Resume File (PDF / DOCX)</button>
+        <span data-i18n="onb.uploadHint">Parsing runs automatically — you can also add one later in Resumes.</span>
       </div>
       <div class="btns">
-        <button class="btn-lime p" type="button" id="obFinish">稍后再传，先看定制岗位</button>
+        <button class="btn-lime p" type="button" id="obFinish" data-i18n="onb.finishBtn">Skip for now, view my feed</button>
       </div>
     </div>
   </div>
@@ -1061,10 +1077,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"><i></i><span id="toastMsg"></span></div>
 
-<!-- ==================================================== 经典视频面试间（最老版本复刻：全屏深色双 16:9 视频通话布局）
-     顶栏（面试官/轮次进度条/计时/字幕开关/对话记录/红底结束面试/退出）
-     + 双栏 16:9 视频区（左：AI 面试官实时声波画布；右：候选人摄像头 + REC）
-     + 可开关字幕框 + 居中圆形语音主控键 + 精简辅助控制条与文字作答。报告挂载在 #riRep。 -->
+<!-- ==================================================== AI Mock Video Interview Room -->
 <div class="mask rir-mask" id="riMask">
   <div class="ridlg rir" id="riDlg" role="dialog" aria-modal="true" aria-labelledby="riTitle">
 
@@ -1075,23 +1088,23 @@
         </span>
         <div class="rir-brandtx">
           <div class="rir-brandline">
-            <b id="riInterviewerTop">AI 模拟面试</b>
-            <span class="ripill" id="riPill">连接中</span>
+            <b id="riInterviewerTop" data-i18n="room.brandTitle">AI Mock Interview</b>
+            <span class="ripill" id="riPill" data-i18n="room.connecting">Connecting</span>
           </div>
           <div class="rir-brandsub">
             <span id="riTitle">—</span><i>·</i>
             <span id="riSub">—</span><i>·</i>
             <span id="rirResumeName">—</span>
-            <button class="rir-jobinfo jinfo-btn" type="button" id="riJobInfoBtn" hidden>岗位信息</button>
-            <span class="rir-sess" id="riSession">会话未建立</span>
+            <button class="rir-jobinfo jinfo-btn" type="button" id="riJobInfoBtn" hidden data-i18n="room.jobInfo">Role Details</button>
+            <span class="rir-sess" id="riSession" data-i18n="room.sessionPending">Session pending</span>
           </div>
         </div>
       </div>
 
-      <div class="rir-center-prog" aria-label="轮次与计时">
+      <div class="rir-center-prog" data-i18n-aria="room.progressAria" aria-label="Rounds and timer">
         <div class="rir-rbars" id="rirRoundBars" aria-hidden="true"></div>
-        <span class="rir-rtxt" id="riRoundPill">第 1/1 轮</span>
-        <span class="rir-rolebadge" id="rirStageLine">综合能力考查</span>
+        <span class="rir-rtxt" id="riRoundPill" data-i18n="room.roundInit">Round 1/1</span>
+        <span class="rir-rolebadge" id="rirStageLine" data-i18n="room.stageDefault">Comprehensive Assessment</span>
         <span class="rir-clock">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 9.4V13l2.4 1.5"/><path d="M9.4 3.2h5.2"/></svg>
           <b id="rirTimer">00:00</b>
@@ -1099,115 +1112,110 @@
       </div>
 
       <div class="rir-metabar">
-        <button class="rir-subbtn on" type="button" id="riSubToggle" data-ri-subtoggle aria-pressed="true">字幕已开</button>
+        <button class="rir-subbtn on" type="button" id="riSubToggle" data-ri-subtoggle aria-pressed="true" data-i18n="room.subtitlesOn">Captions On</button>
         <button class="rir-chatbtn" type="button" data-ri-chat aria-expanded="false" aria-controls="rirChatDrawer">
-          对话记录 <b id="rirChatN">0</b>
+          <span data-i18n="room.transcript">Transcript</span> <b id="rirChatN">0</b>
         </button>
         <button class="rir-endpill" type="button" data-riend id="riEnd">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="22" y1="2" x2="2" y2="22"/></svg>
-          <span>结束面试</span>
+          <span data-i18n="room.endInterview">End Interview</span>
         </button>
-        <button class="rir-exit" type="button" data-riclose aria-label="退出面试间">退出</button>
+        <button class="rir-exit" type="button" data-riclose data-i18n="room.exit" data-i18n-aria="room.exitAria" aria-label="Exit interview room">Exit</button>
       </div>
     </header>
 
     <div class="rir-body">
       <div class="rir-video-stage">
-        <!-- 左：AI 面试官画面（经典实时音波画布） -->
         <div class="rir-tile rir-tile-ai">
-          <span class="rir-conn" id="rirConn"><i></i><span id="riVoicePill">实时连接 · 双工语音</span></span>
+          <span class="rir-conn" id="rirConn"><i></i><span id="riVoicePill" data-i18n="room.duplexVoice">Live · Duplex Voice</span></span>
           <div class="rir-ai-center">
-            <canvas id="riWaveCanvas" class="rir-wave-canvas" width="560" height="128" aria-label="面试官音频声波"></canvas>
-            <p class="rir-ai-name" id="riInterviewerName">AI 面试官</p>
-            <p class="rir-ai-status" id="rirAgent">正在连接 AI 面试官…</p>
+            <canvas id="riWaveCanvas" class="rir-wave-canvas" width="560" height="128" data-i18n-aria="room.waveAria" aria-label="Interviewer audio waveform"></canvas>
+            <p class="rir-ai-name" id="riInterviewerName" data-i18n="room.aiInterviewer">AI Interviewer</p>
+            <p class="rir-ai-status" id="rirAgent" data-i18n="room.connectingAi">Connecting to AI Interviewer…</p>
           </div>
-          <div class="rir-tile-tag" id="riInterviewerBadge">面试官</div>
+          <div class="rir-tile-tag" id="riInterviewerBadge" data-i18n="room.interviewerTag">Interviewer</div>
         </div>
 
-        <!-- 右：候选人画面（16:9 摄像头） -->
         <div class="rir-tile rir-tile-cam">
           <div class="rir-cam-full" id="riCamWrap" hidden>
             <video id="riCamVideo" autoplay muted playsinline></video>
           </div>
           <div class="rir-cam-off" id="riCamPlaceholder">
             <svg class="rir-cam-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 7-7h2a7 7 0 0 1 7 7v1"/></svg>
-            <p>摄像头已关闭</p>
+            <p data-i18n="room.camOff">Camera is off</p>
             <button class="rir-cam-start" type="button" data-ri-cam id="rirCamBtn">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.2" y="6.4" width="12.2" height="11.2" rx="2.4"/><path d="m15.4 11.2 5-2.8v7.2l-5-2.8Z"/></svg>
-              <span id="rirCamLabel">开启摄像头</span>
+              <span id="rirCamLabel" data-i18n="room.camOnBtn">Turn on Camera</span>
             </button>
           </div>
-          <div class="rir-tile-tag" id="riCamFoot">你</div>
+          <div class="rir-tile-tag" id="riCamFoot" data-i18n="room.youTag">You</div>
           <div class="rir-rec" id="riRecBadge" hidden><i></i>REC</div>
         </div>
       </div>
 
-      <!-- 对话记录抽屉 -->
       <div class="rir-drawer" id="rirChatDrawer" hidden>
         <div class="rir-drawer-hd">
-          <b>本场对话记录</b>
-          <button class="rir-drawer-x" type="button" data-ri-chat-close aria-label="收起对话记录">收起 ×</button>
+          <b data-i18n="room.transcriptTitle">Session Transcript</b>
+          <button class="rir-drawer-x" type="button" data-ri-chat-close data-i18n="room.collapseDrawer" data-i18n-aria="room.collapseDrawerAria" aria-label="Close transcript">Close ×</button>
         </div>
-        <div class="richat" id="riChat" role="log" aria-live="polite" aria-label="面试对话"></div>
+        <div class="richat" id="riChat" role="log" aria-live="polite" data-i18n-aria="room.chatAria" aria-label="Interview dialogue"></div>
       </div>
     </div>
 
-    <!-- 经典字幕区（顶栏「字幕」按钮可切换显隐） -->
     <div class="rir-subwrap" id="riSubtitleBox">
       <div class="rir-subcard" id="riQBox">
-        <p class="rir-sub-q"><b id="riSubWho">面试官</b>：<span id="riQ">正在联系面试官…</span></p>
-        <p class="rir-sub-live" id="riAsrLive">正在初始化语音通道…</p>
+        <p class="rir-sub-q"><b id="riSubWho" data-i18n="room.interviewerTag">Interviewer</b>: <span id="riQ" data-i18n="room.contacting">Contacting interviewer…</span></p>
+        <p class="rir-sub-live" id="riAsrLive" data-i18n="room.initAudio">Initializing voice channel…</p>
       </div>
     </div>
 
-    <!-- 底部经典居中圆形语音控制区 + 精简辅助栏 -->
     <div class="rir-dock">
       <div class="rir-main-orb-wrap">
-        <button class="rir-orb-btn" type="button" data-ri-commit id="riVoiceCommit" disabled aria-label="语音作答主控按钮">
+        <button class="rir-orb-btn" type="button" data-ri-commit id="riVoiceCommit" disabled data-i18n-aria="room.voiceBtnAria" aria-label="Primary voice answer control">
           <svg class="ic-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.8" width="6" height="10.4" rx="3"/><path d="M6 11.2a6 6 0 0 0 12 0"/><path d="M12 17.2v3.4M9 20.6h6"/></svg>
           <svg class="ic-stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
           <svg class="ic-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
           <svg class="ic-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></svg>
         </button>
-        <p class="rir-ask-hint" id="rirAskLabel">等待面试官提问…</p>
+        <p class="rir-ask-hint" id="rirAskLabel" data-i18n="room.waitingQuestion">Waiting for interviewer question…</p>
       </div>
 
       <div class="rir-dockbtns">
         <div class="rir-micwrap">
           <button class="rir-btn" type="button" data-ri-mute id="riMuteBtn" disabled>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.8" width="6" height="10.4" rx="3"/><path d="M6 11.2a6 6 0 0 0 12 0"/><path d="M12 17.2v3.4M9 20.6h6"/></svg>
-            <span>静音</span>
+            <span data-i18n="room.mute">Mute</span>
           </button>
-          <button class="rir-btn rir-micswitch" type="button" data-ri-mic-menu id="riMicSwitchBtn" title="切换麦克风收音设备" aria-label="切换麦克风收音设备" disabled>
+          <button class="rir-btn rir-micswitch" type="button" data-ri-mic-menu id="riMicSwitchBtn" data-i18n-title="room.switchMicTitle" data-i18n-aria="room.switchMicTitle" title="Switch microphone input device" aria-label="Switch microphone input device" disabled>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-            <span>切换麦克风</span>
+            <span data-i18n="room.switchMic">Switch Mic</span>
           </button>
-          <div class="rir-micmenu" id="riMicMenu" role="listbox" aria-label="选择麦克风" hidden></div>
+          <div class="rir-micmenu" id="riMicMenu" role="listbox" data-i18n-aria="room.selectMicAria" aria-label="Select microphone" hidden></div>
         </div>
         <button class="rir-btn" type="button" data-ri-cam id="rirCamToggle">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.2" y="6.4" width="12.2" height="11.2" rx="2.4"/><path d="m15.4 11.2 5-2.8v7.2l-5-2.8Z"/></svg>
-          <span id="rirCamToggleLabel">开启摄像头</span>
+          <span id="rirCamToggleLabel" data-i18n="room.camOnBtn">Turn on Camera</span>
         </button>
         <button class="rir-btn" type="button" data-ri-pause id="rirPauseBtn">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 5.4v13.2M15 5.4v13.2"/></svg>
-          <span id="rirPauseLabel">暂停面试</span>
+          <span id="rirPauseLabel" data-i18n="room.pause">Pause</span>
         </button>
         <button class="rir-btn" type="button" data-ri-skip id="rirSkipBtn">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5.6l8 6.4-8 6.4Z"/><path d="M18 5.4v13.2"/></svg>
-          <span>跳过此问</span>
+          <span data-i18n="room.skip">Skip Question</span>
         </button>
-        <button class="rir-btn rir-next" type="button" data-ri-nextround id="riNextRound" hidden>进入下一轮</button>
-        <button class="rir-btn rir-interrupt" type="button" data-ri-interrupt id="riInterrupt" hidden>打断面试官</button>
+        <button class="rir-btn rir-next" type="button" data-ri-nextround id="riNextRound" hidden data-i18n="room.nextRound">Next Round</button>
+        <button class="rir-btn rir-interrupt" type="button" data-ri-interrupt id="riInterrupt" hidden data-i18n="room.interrupt">Interrupt</button>
         <span class="rir-mic" aria-hidden="true"><i id="riMicBar"></i></span>
       </div>
 
       <div class="rir-answerrow">
-        <textarea id="riText" rows="1" placeholder="也可以直接打字作答（Enter 发送，Shift+Enter 换行）…" aria-label="文字作答"></textarea>
-        <button class="rir-send" type="button" id="riSend" disabled>发送</button>
-        <span class="rihint" id="riHint">支持随时打断 · 实时字幕同步</span>
+        <textarea id="riText" rows="1" data-i18n-placeholder="room.textPh" data-i18n-aria="room.textAria" placeholder="Or type your answer (Enter to send, Shift+Enter for new line)…" aria-label="Type answer"></textarea>
+        <button class="rir-send" type="button" id="riSend" disabled data-i18n="room.send">Send</button>
+        <span class="rihint" id="riHint" data-i18n="room.hint">Interrupt anytime · Live captions synced</span>
       </div>
 
-      <div class="ristatus" id="riStatus" role="status" aria-live="polite">正在建立会话…</div>
+      <div class="ristatus" id="riStatus" role="status" aria-live="polite" data-i18n="room.statusInit">Establishing session…</div>
     </div>
 
     <div class="rirep" id="riRep" hidden></div>
@@ -1215,8 +1223,8 @@
 </div>
 
 <script src="/config.js"></script>
-<script src="/bridge.js?v=20261223-search1"></script>
-<script type="module" src="/js/main.js?v=20261223-search1"></script>
+<script src="/bridge.js?v=20261223-i18n1"></script>
+<script type="module" src="/js/main.js?v=20261223-i18n1"></script>
 
 
 </body>

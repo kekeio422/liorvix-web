@@ -1,13 +1,16 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="robots" content="noindex" />
-<title>Liorvix · 登录</title>
+<title data-i18n="login.meta.title">Sign in — Liorvix</title>
+<meta name="description" data-i18n-content="login.meta.desc" content="Sign in or create your Liorvix workspace account for global job search, ATS resume optimization, and AI mock interviews." />
 <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg?v=2" />
 <link rel="stylesheet" href="/assets/fonts/fonts.css" />
 <link rel="stylesheet" href="/assets/vendor/altcha.css" />
+<script src="/js/i18n.js?v=20261223-i18n1"></script>
+<script src="/js/locales/site.js?v=20261223-i18n1"></script>
 <script src="/assets/vendor/altcha.min.js" defer></script>
 <style>
   :root{
@@ -28,9 +31,8 @@
   :focus-visible{outline:2px solid rgba(0,29,33,.5);outline-offset:2px;border-radius:6px}
   .pane-vis :focus-visible{outline-color:var(--lime)}
 
-  /* ================= 全屏双栏 =================
-     登录页整页铺满视口：左边表单、右边产品预览各占一半，
-     不再用「居中卡片 + 页面留白」的构图，避免四周出现一圈色差。 */
+  /* ================= Fullscreen split layout =================
+     Form on the left, live product preview carousel on the right. */
   .stage{min-height:100dvh}
   .shell{
     width:100%;min-height:100dvh;
@@ -38,7 +40,7 @@
     background:var(--paper);
   }
 
-  /* ================= 左：表单 ================= */
+  /* ================= Left: Auth Form ================= */
   .pane-form{
     display:flex;flex-direction:column;
     padding:clamp(22px,3.2vh,34px) clamp(24px,4.6vw,72px) clamp(18px,2.4vh,26px);
@@ -47,8 +49,9 @@
       linear-gradient(180deg,#FFFFFF 0%,#FCFBF7 58%,var(--paper) 100%);
     min-width:0;
   }
-  .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px}
-  .back{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);padding:6px 2px;border-radius:8px;transition:color .15s}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .topbar-r{display:flex;align-items:center;gap:10px;flex-shrink:0}
+  .back{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);padding:6px 2px;border-radius:8px;white-space:nowrap;transition:color .15s}
   .back:hover{color:var(--ink)}
   .back svg{width:14px;height:14px}
   .pane-foot{
@@ -299,6 +302,9 @@
   }
   @media (max-width:420px){
     .pane-form{padding:20px 18px 26px}
+    .topbar{gap:8px}
+    .topbar-r{gap:8px!important}
+    .back{font-size:12px}
     .pane-foot{display:none}
     .pane-vis{padding:28px 14px 22px;min-height:480px}
     .vis-foot{display:none}
@@ -361,10 +367,10 @@
 <div class="stage">
   <div class="shell">
 
-    <!-- ================= 左：表单 ================= -->
+    <!-- ================= Left: Form ================= -->
     <section class="pane-form">
       <header class="topbar">
-        <a class="brand" href="/" aria-label="Liorvix 首页">
+        <a class="brand" href="/" data-i18n-aria="site.nav.brand_home" aria-label="Liorvix Home">
           <span class="mark">
             <svg viewBox="0 0 40 20" width="28" height="14" fill="currentColor" aria-hidden="true">
               <path d="M0 0h29a4 4 0 0 1 0 8H0V0z"/>
@@ -373,21 +379,24 @@
           </span>
           <span class="word">Liorvix</span>
         </a>
-        <a class="back" href="/">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <path d="m15 5-7 7 7 7"/>
-          </svg>
-          返回首页
-        </a>
+        <div class="topbar-r" style="display:flex;align-items:center;gap:10px">
+          <div data-lang-switch="topbar"></div>
+          <a class="back" href="/">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m15 5-7 7 7 7"/>
+            </svg>
+            <span data-i18n="login.back_home">Back to home</span>
+          </a>
+        </div>
       </header>
 
       <div class="form-wrap">
-        <div class="auth-tabs" id="authTabs" data-m="login signup" role="tablist" aria-label="登录或注册">
-          <button class="auth-tab on" type="button" role="tab" data-tab-mode="login" aria-selected="true">登录</button>
-          <button class="auth-tab" type="button" role="tab" data-tab-mode="signup" aria-selected="false">注册</button>
+        <div class="auth-tabs" id="authTabs" data-m="login signup" role="tablist" data-i18n-aria="login.tabs.aria" aria-label="Sign in or sign up">
+          <button class="auth-tab on" type="button" role="tab" data-tab-mode="login" aria-selected="true" data-i18n="login.tab.login">Sign in</button>
+          <button class="auth-tab" type="button" role="tab" data-tab-mode="signup" aria-selected="false" data-i18n="login.tab.signup">Sign up</button>
         </div>
-        <h1 id="authTitle">登录</h1>
-        <p class="sub" id="authSub">欢迎回来。一键登录，或用邮箱继续你的求职。</p>
+        <h1 id="authTitle">Sign in</h1>
+        <p class="sub" id="authSub">Welcome back. Continue with one click or sign in with email.</p>
 
         <div class="oauth" data-m="login signup" style="margin-top:16px">
           <button class="btn-oauth" type="button" id="googleBtn">
@@ -407,94 +416,94 @@
           </button>
         </div>
 
-        <div class="or" data-m="login signup" aria-hidden="true" style="margin-top:16px;margin-bottom:2px"><span>或使用邮箱</span></div>
+        <div class="or" data-m="login signup" aria-hidden="true" style="margin-top:16px;margin-bottom:2px"><span data-i18n="login.or_email">or continue with email</span></div>
 
         <form id="authForm" novalidate>
           <div class="field" data-m="signup">
-            <label class="lbl" for="username"><span>用户名</span><span class="opt">2–40 个字符</span></label>
+            <label class="lbl" for="username"><span data-i18n="login.field.username">Username</span><span class="opt" data-i18n="login.field.username_opt">2–40 characters</span></label>
             <div class="inp" id="usernameWrap">
-              <input id="username" name="username" type="text" autocomplete="nickname" placeholder="怎么称呼你" aria-describedby="usernameHint" />
+              <input id="username" name="username" type="text" autocomplete="nickname" data-i18n-placeholder="login.field.username_ph" placeholder="What should we call you?" aria-describedby="usernameHint" />
             </div>
-            <div class="hint" id="usernameHint" aria-live="polite">用户名长度需要在 2 到 40 个字符之间</div>
+            <div class="hint" id="usernameHint" aria-live="polite" data-i18n="login.err.username_len">Username must be between 2 and 40 characters</div>
           </div>
 
           <div class="field" data-m="login signup otp reset verify">
-            <label class="lbl" for="email"><span>邮箱</span></label>
+            <label class="lbl" for="email"><span data-i18n="login.field.email">Email</span></label>
             <div class="inp" id="emailWrap">
               <input id="email" name="email" type="email" autocomplete="email" placeholder="you@university.edu" aria-describedby="emailHint" />
             </div>
-            <div class="hint" id="emailHint" aria-live="polite">请输入有效的邮箱地址</div>
+            <div class="hint" id="emailHint" aria-live="polite" data-i18n="login.err.email_invalid">Please enter a valid email address</div>
           </div>
 
           <div class="field" data-m="login signup update">
-            <label class="lbl" for="pwd"><span>密码</span><span class="opt" id="pwdOpt">至少 12 位</span></label>
+            <label class="lbl" for="pwd"><span data-i18n="login.field.pwd">Password</span><span class="opt" id="pwdOpt">At least 12 chars</span></label>
             <div class="inp" id="pwdWrap">
-              <input id="pwd" name="password" type="password" autocomplete="current-password" placeholder="输入密码" aria-describedby="pwdHint" />
-              <button class="eye" type="button" id="eye" aria-label="显示密码" aria-pressed="false">
+              <input id="pwd" name="password" type="password" autocomplete="current-password" data-i18n-placeholder="login.field.pwd_ph" placeholder="Enter password" aria-describedby="pwdHint" />
+              <button class="eye" type="button" id="eye" aria-label="Show password" aria-pressed="false">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
                   <path d="M2.2 12S5.6 5.8 12 5.8 21.8 12 21.8 12 18.4 18.2 12 18.2 2.2 12 2.2 12z"/>
                   <circle cx="12" cy="12" r="2.8"/>
                 </svg>
               </button>
             </div>
-            <div class="hint" id="pwdHint" aria-live="polite">至少 12 位，含大小写字母、数字和符号</div>
+            <div class="hint" id="pwdHint" aria-live="polite">At least 12 characters with upper &amp; lowercase letters, a number, and a symbol</div>
             <ul class="pwd-rules hidden" id="pwdRules" data-m="signup update" aria-live="polite">
-              <li data-rule="len">至少 12 位</li>
-              <li data-rule="case">含大小写字母</li>
-              <li data-rule="num">含数字</li>
-              <li data-rule="sym">含特殊字符</li>
+              <li data-rule="len" data-i18n="login.rule.len">12+ characters</li>
+              <li data-rule="case" data-i18n="login.rule.case">Upper &amp; lowercase</li>
+              <li data-rule="num" data-i18n="login.rule.num">Contains a number</li>
+              <li data-rule="sym" data-i18n="login.rule.sym">Contains a symbol</li>
             </ul>
           </div>
 
           <div class="field" data-m="verify">
-            <label class="lbl" for="code"><span>验证码</span><span class="opt">6 位数字</span></label>
+            <label class="lbl" for="code"><span data-i18n="login.field.code">Verification code</span><span class="opt" data-i18n="login.field.code_opt">6 digits</span></label>
             <div class="inp" id="codeWrap">
               <input id="code" name="code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000" class="mono" aria-describedby="codeHint" />
             </div>
-            <div class="hint" id="codeHint" aria-live="polite">验证码是 6 位数字</div>
+            <div class="hint" id="codeHint" aria-live="polite" data-i18n="login.err.code_invalid">Verification code must be 6 digits</div>
           </div>
 
           <div class="row-mid" data-m="login">
-            <a class="link" href="#" id="toOtp">邮箱验证码（免密 / 自动注册）</a>
-            <a class="link" href="#" id="forgot">忘记密码</a>
+            <a class="link" href="#" id="toOtp" data-i18n="login.link.to_otp">Email code (passwordless)</a>
+            <a class="link" href="#" id="forgot" data-i18n="login.link.forgot">Forgot password?</a>
           </div>
           <div class="row-mid" data-m="verify">
-            <span class="chk-note" id="codeSent">验证码已发送</span>
-            <a class="link" href="#" id="resend">重新发送</a>
+            <span class="chk-note" id="codeSent">Code sent</span>
+            <a class="link" href="#" id="resend">Resend code</a>
           </div>
           <div class="row-mid" data-m="signup">
-            <span class="chk-note">注册后需要验证邮箱</span>
-            <a class="link" href="#" id="toLogin">已有账号</a>
+            <span class="chk-note" data-i18n="login.signup.verify_note">Email verification required after sign-up</span>
+            <a class="link" href="#" id="toLogin" data-i18n="login.link.have_account">Already have an account?</a>
           </div>
           <div class="row-mid" data-m="otp reset update">
             <span class="chk-note" id="modeNote"></span>
-            <a class="link" href="#" id="toLogin2">返回登录</a>
+            <a class="link" href="#" id="toLogin2" data-i18n="login.link.back_login">Back to sign in</a>
           </div>
 
           <div class="field captcha" data-m="signup otp reset" id="captchaField">
-            <altcha-widget id="captcha" challenge="/api/auth/captcha" auto="off" type="checkbox" language="zh-cn" hidefooter></altcha-widget>
+            <altcha-widget id="captcha" challenge="/api/auth/captcha" auto="off" type="checkbox" language="en" hidefooter></altcha-widget>
           </div>
 
-          <button class="btn btn-primary" type="submit" id="submitBtn">登录</button>
+          <button class="btn btn-primary" type="submit" id="submitBtn">Sign in</button>
         </form>
 
-        <p class="foot" id="footLink">还没有账号？<a href="#" id="toSignup">注册</a></p>
+        <p class="foot" id="footLink"><span data-i18n="login.foot.no_account">Don’t have an account?</span> <a href="#" id="toSignup" data-i18n="login.tab.signup">Sign up</a></p>
         <div class="signed hidden" id="signedBar">
-          <span id="signedWho">已登录</span>
-          <a class="link" href="#" id="signedGo">进入工作台</a>
-          <a class="link" href="#" id="signedOut">退出</a>
+          <span id="signedWho">Signed in</span>
+          <a class="link" href="#" id="signedGo" data-i18n="login.signed.go">Open workspace</a>
+          <a class="link" href="#" id="signedOut" data-i18n="login.signed.out">Sign out</a>
         </div>
 
       </div>
 
       <footer class="pane-foot">
         <span class="mono">© 2026 LIORVIX</span>
-        <span class="plain">为海外留学生做的求职工作台</span>
+        <span class="plain" data-i18n="login.pane_foot">Career workspace built for international students</span>
       </footer>
     </section>
 
-    <!-- ================= 右：轮播 ================= -->
-    <section class="pane-vis" aria-roledescription="carousel" aria-label="产品预览">
+    <!-- ================= Right: Product Preview Carousel ================= -->
+    <section class="pane-vis" aria-roledescription="carousel" data-i18n-aria="login.vis.aria" aria-label="Product preview">
       <div class="crs" id="crs">
 
         <!-- 1 -->
@@ -518,14 +527,14 @@
                 <div><div class="nm">ML Engineer, Early Career</div><div class="mt">DATABRICKS · SEATTLE</div></div>
                 <div class="sc"><b>77</b><div class="bars"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div></div>
               </div>
-              <div class="wfoot"><span id="statSmall">— 条在招 · 15 分钟核对</span><span>US / CA</span></div>
+              <div class="wfoot"><span id="statSmall">— open roles · checked every 15m</span><span>US / CA</span></div>
             </div>
-            <div class="float"><b id="statFresh">—</b><span>近 24 小时新增</span></div>
+            <div class="float"><b id="statFresh">—</b><span data-i18n="login.vis.s1_fresh_lbl">Added in last 24h</span></div>
             </div>
           </div>
           <div class="copy">
-            <h2>实习与校招岗位，15 分钟核对一次</h2>
-            <p>每条岗位都对着公司官网核过；查不到的字段标「未公开」，不猜也不估。</p>
+            <h2 data-i18n="login.vis.s1_h2">Internships &amp; new grad roles, verified every 15 minutes</h2>
+            <p data-i18n="login.vis.s1_p">Every role is verified against official career pages. Missing details are labeled “Not disclosed” — never guessed.</p>
           </div>
         </div>
 
@@ -545,18 +554,18 @@
                 <div class="rline w3"></div>
                 <div class="rline w4"><span class="hl" style="width:52%"></span></div>
                 <div class="rline w5"></div>
-                <div class="rkw"><span>+ KUBERNETES</span><span>+ GRPC</span><span>+ 分布式系统</span></div>
+                <div class="rkw"><span>+ KUBERNETES</span><span>+ GRPC</span><span data-i18n="login.vis.s2_kw3">+ DISTRIBUTED SYSTEMS</span></div>
               </div>
             </div>
             <div class="ringwrap">
               <div class="ring2"><b>92</b></div>
-              <div class="ringtxt"><em>ATS MATCH</em><b>补齐 3 个关键词</b></div>
+              <div class="ringtxt"><em>ATS MATCH</em><b data-i18n="login.vis.s2_ring">3 keywords added</b></div>
             </div>
             </div>
           </div>
           <div class="copy">
-            <h2>先把简历送到 92 分</h2>
-            <p>按岗位 JD 逐条补关键词，机器筛这一关不再掉队。</p>
+            <h2 data-i18n="login.vis.s2_h2">Get your resume to 92 before you apply</h2>
+            <p data-i18n="login.vis.s2_p">Close JD keyword gaps line by line so automated screeners never filter you out early.</p>
           </div>
         </div>
 
@@ -571,8 +580,8 @@
                   <p>Tell me about a time you optimized a slow SQL pipeline.</p>
                 </div>
                 <div class="ans"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
-                <div class="scores"><span>结构 <b>88</b></span><span>清晰度 <b>91</b></span><span>STAR <b>完整</b></span></div>
-                <div class="wavelab"><span class="rec"></span>录音中 · 实时评分</div>
+                <div class="scores"><span><span data-i18n="login.vis.s3_sc1">Structure</span> <b>88</b></span><span><span data-i18n="login.vis.s3_sc2">Clarity</span> <b>91</b></span><span>STAR <b data-i18n="login.vis.s3_sc3_val">Complete</b></span></div>
+                <div class="wavelab"><span class="rec"></span><span data-i18n="login.vis.s3_rec">Recording · live scoring</span></div>
                 <div class="wave">
                   <i style="animation-delay:0s"></i><i style="animation-delay:.12s"></i><i style="animation-delay:.24s"></i><i style="animation-delay:.06s"></i><i style="animation-delay:.18s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.09s"></i><i style="animation-delay:.21s"></i><i style="animation-delay:.15s"></i><i style="animation-delay:.27s"></i>
                   <i style="animation-delay:.06s"></i><i style="animation-delay:.18s"></i><i style="animation-delay:0s"></i><i style="animation-delay:.12s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.09s"></i><i style="animation-delay:.24s"></i><i style="animation-delay:.15s"></i><i style="animation-delay:.21s"></i><i style="animation-delay:.03s"></i>
@@ -582,8 +591,8 @@
             </div>
           </div>
           <div class="copy">
-            <h2>按这个岗位出题，直接开练</h2>
-            <p>用真实 JD 生成问题，练完给结构分、清晰度和 STAR 完成度。</p>
+            <h2 data-i18n="login.vis.s3_h2">Practice questions generated from the exact JD</h2>
+            <p data-i18n="login.vis.s3_p">Run voice mocks built from real job descriptions and get scored on structure, clarity, and STAR depth.</p>
           </div>
         </div>
 
@@ -594,46 +603,46 @@
               <div class="whead"><span>PIPELINE · 22 ACTIVE</span><span>THIS WEEK</span></div>
               <div class="kanban">
                 <div class="col">
-                  <h6><span>收藏</span><b>12</b></h6>
+                  <h6><span data-i18n="login.vis.s4_c1">SAVED</span><b>12</b></h6>
                   <div class="kcard"><div class="kt">Software Engineer</div><div class="kc">STRIPE</div></div>
                   <div class="kcard"><div class="kt">Data Engineer</div><div class="kc">SNOWFLAKE</div></div>
                   <div class="kcard"><div class="kt">Backend Intern</div><div class="kc">DATADOG</div></div>
                 </div>
                 <div class="col">
-                  <h6><span>已优化</span><b>6</b></h6>
+                  <h6><span data-i18n="login.vis.s4_c2">TAILORED</span><b>6</b></h6>
                   <div class="kcard hl"><div class="kt">Software Engineer</div><div class="kc">ATS 92</div></div>
                   <div class="kcard"><div class="kt">ML Engineer</div><div class="kc">ATS 77</div></div>
                   <div class="kcard"><div class="kt">Data Analyst</div><div class="kc">ATS 84</div></div>
                 </div>
                 <div class="col">
-                  <h6><span>已投递</span><b>4</b></h6>
-                  <div class="kcard"><div class="kt">Backend Intern</div><div class="kc">3 天前</div></div>
-                  <div class="kcard"><div class="kt">SWE Intern</div><div class="kc">1 周前</div></div>
-                  <div class="kcard"><div class="kt">Platform Eng</div><div class="kc">2 周前</div></div>
+                  <h6><span data-i18n="login.vis.s4_c3">APPLIED</span><b>4</b></h6>
+                  <div class="kcard"><div class="kt">Backend Intern</div><div class="kc" data-i18n="login.vis.s4_t1">3d ago</div></div>
+                  <div class="kcard"><div class="kt">SWE Intern</div><div class="kc" data-i18n="login.vis.s4_t2">1w ago</div></div>
+                  <div class="kcard"><div class="kt">Platform Eng</div><div class="kc" data-i18n="login.vis.s4_t3">2w ago</div></div>
                 </div>
               </div>
             </div>
           </div>
           <div class="copy">
-            <h2>从收藏到面试，一条队列管完</h2>
-            <p>收藏、优化、投递、模拟四个状态集中管理，不再开五个表格。</p>
+            <h2 data-i18n="login.vis.s4_h2">From bookmark to offer, managed in one pipeline</h2>
+            <p data-i18n="login.vis.s4_p">Track saved, tailored, applied, and practiced roles in one place instead of juggling five spreadsheets.</p>
           </div>
         </div>
 
       </div>
 
       <div class="ctrl">
-        <button class="arw" id="prev" aria-label="上一个">
+        <button class="arw" id="prev" data-i18n-aria="login.vis.prev" aria-label="Previous slide">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>
         </button>
-        <div class="dots" id="dots" role="tablist" aria-label="轮播进度"></div>
-        <button class="arw" id="next" aria-label="下一个">
+        <div class="dots" id="dots" role="tablist" data-i18n-aria="login.vis.dots" aria-label="Slide navigation"></div>
+        <button class="arw" id="next" data-i18n-aria="login.vis.next" aria-label="Next slide">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
         </button>
       </div>
 
       <div class="vis-foot" aria-hidden="true">
-        <span>LIORVIX / 求职工作台</span>
+        <span data-i18n="login.vis.foot">LIORVIX / WORKSPACE</span>
         <span>US · CA · UK · SG</span>
       </div>
     </section>
@@ -645,7 +654,20 @@
 
 <script>
 (function(){
-  /* ---------- 轮播 ---------- */
+  var I18N = window.LXR_I18N;
+  function tr(key, vars, fb){
+    if (I18N && typeof I18N.t === 'function') return I18N.t(key, vars, fb);
+    return fb !== undefined ? fb : key;
+  }
+  function fmtNum(n){
+    if (n == null) return '—';
+    return (I18N && typeof I18N.fmtNum === 'function') ? I18N.fmtNum(n) : Number(n).toLocaleString('en-US');
+  }
+  function i18nHeaders(extra){
+    return (I18N && typeof I18N.headers === 'function') ? I18N.headers(extra) : (extra || {});
+  }
+
+  /* ---------- Carousel ---------- */
   var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
   var dotsBox = document.getElementById('dots');
   var idx = 0, timer = null, DELAY = 6500;
@@ -655,7 +677,7 @@
     var b = document.createElement('button');
     b.className = 'dot' + (i === 0 ? ' on' : '');
     b.setAttribute('role', 'tab');
-    b.setAttribute('aria-label', '第 ' + (i + 1) + ' 张');
+    b.setAttribute('aria-label', tr('login.vis.slide_n', { n: i + 1 }, 'Slide ' + (i + 1)));
     b.setAttribute('aria-selected', i === 0 ? 'true' : 'false');
     b.addEventListener('click', function(){ go(i, true); });
     dotsBox.appendChild(b);
@@ -688,7 +710,7 @@
   pane.addEventListener('focusin', function(){ clearInterval(timer); });
   pane.addEventListener('focusout', restart);
 
-  /* 触摸滑动 */
+  /* Touch swipe */
   var sx = 0;
   pane.addEventListener('touchstart', function(e){ sx = e.touches[0].clientX; }, {passive:true});
   pane.addEventListener('touchend', function(e){
@@ -696,7 +718,7 @@
     if(Math.abs(dx) > 42) go(idx + (dx < 0 ? 1 : -1), true);
   }, {passive:true});
 
-  /* 键盘 */
+  /* Keyboard */
   pane.addEventListener('keydown', function(e){
     if(e.key === 'ArrowLeft'){ go(idx - 1, true); }
     if(e.key === 'ArrowRight'){ go(idx + 1, true); }
@@ -706,7 +728,7 @@
   go(q ? Math.max(0, Math.min(slides.length - 1, parseInt(q, 10) - 1)) : 0);
   restart();
 
-  /* ---------- 表单：登录 / 注册 / 验证码 / 重置 ---------- */
+  /* ---------- Auth Form: sign in / sign up / OTP / reset ---------- */
   var SESSION_KEY = 'liorvix.auth.session.v1';
   var OWNER_KEY = 'liorvix.auth.owner.v1';
   var LOGGED_OUT_KEY = 'liorvix.auth.logged_out.v1';
@@ -719,55 +741,81 @@
   var $ = function(id){ return document.getElementById(id); };
   var $$ = function(sel){ return Array.prototype.slice.call(document.querySelectorAll(sel)); };
   var toastEl = $('toast'), toastTimer = null;
-  function say(t){
+  function say(msg){
     if(!toastEl) return;
-    toastEl.textContent = t;
+    toastEl.textContent = msg;
     toastEl.classList.add('on');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ toastEl.classList.remove('on'); }, 3200);
   }
 
-  var META = {
-    login:  { h: '登录',     sub: '欢迎回来。一键登录，或用邮箱继续你的求职。',       btn: '登录' },
-    signup: { h: '注册',     sub: '一个邮箱就够。注册后邮箱会收到 6 位验证码。', btn: '创建账户' },
-    otp:    { h: '验证码登录', sub: '填邮箱获取 6 位验证码，新邮箱将自动创建账户。', btn: '发送验证码' },
-    verify: { h: '输入验证码', sub: '6 位数字，从邮件里复制过来就行。',      btn: '验证并进入' },
-    reset:  { h: '重置密码',  sub: '填注册邮箱，我们发一封重置邮件给你。',      btn: '发送重置邮件' },
-    update: { h: '设置新密码', sub: '重置链接有效期内可以改一次密码。',         btn: '保存新密码' }
+  var MODE_KEYS = {
+    login:  { h: 'login.mode.login.h',  sub: 'login.mode.login.sub',  btn: 'login.mode.login.btn' },
+    signup: { h: 'login.mode.signup.h', sub: 'login.mode.signup.sub', btn: 'login.mode.signup.btn' },
+    otp:    { h: 'login.mode.otp.h',    sub: 'login.mode.otp.sub',    btn: 'login.mode.otp.btn' },
+    verify: { h: 'login.mode.verify.h', sub: 'login.mode.verify.sub', btn: 'login.mode.verify.btn' },
+    reset:  { h: 'login.mode.reset.h',  sub: 'login.mode.reset.sub',  btn: 'login.mode.reset.btn' },
+    update: { h: 'login.mode.update.h', sub: 'login.mode.update.sub', btn: 'login.mode.update.btn' }
   };
 
   var mode = 'login';
-  var verifyKind = 'signup';   // verify 模式下验的是哪种码
+  var verifyKind = 'signup';
   var pendingEmail = '';
   var captchaPayload = null;
   var captchaOn = false;
   var cfg = null;
+  var lastPwdErrKey = '';
+  var resendTimer = 0;
+  var resendLeft = 0;
+  var statSmallCount = null;
+  var statFreshCount = null;
+  var signedBound = false;
 
   var h1 = $('authTitle'), sub = $('authSub'), submitBtn = $('submitBtn');
   var email = $('email'), pwd = $('pwd'), code = $('code'), username = $('username');
 
-  function setMode(next){
+  function paintModeCopy(){
+    var mk = MODE_KEYS[mode] || MODE_KEYS.login;
+    var heading = tr(mk.h);
+    h1.textContent = heading;
+    sub.textContent = tr(mk.sub);
+    submitBtn.textContent = tr(mk.btn);
+    document.title = tr('login.meta.title_mode', { mode: heading }, heading + ' — Liorvix');
+
+    var newPwd = mode === 'signup' || mode === 'update';
+    $('pwdOpt').textContent = newPwd ? tr('login.field.pwd_opt') : '';
+    if (lastPwdErrKey && $('pwdWrap') && $('pwdWrap').classList.contains('err')) {
+      $('pwdHint').textContent = tr(lastPwdErrKey);
+    } else {
+      $('pwdHint').textContent = newPwd ? tr('login.err.pwd_complex') : tr('login.err.pwd_empty');
+    }
+
+    if ($('codeSent')) {
+      $('codeSent').textContent = pendingEmail
+        ? tr('login.verify.sent_to', { email: pendingEmail })
+        : tr('login.verify.sent');
+    }
+    paintResendLabel();
+    syncEyeLabel();
+  }
+
+  function setMode(next, opts){
     mode = next;
+    lastPwdErrKey = '';
     document.body.setAttribute('data-mode', next);
     $$('[data-m]').forEach(function(el){
       var wants = el.getAttribute('data-m').split(/\s+/);
       el.classList.toggle('hidden', wants.indexOf(next) < 0);
     });
-    var meta = META[next] || META.login;
-    h1.textContent = meta.h;
-    sub.textContent = meta.sub;
-    submitBtn.textContent = meta.btn;
-    document.title = 'Liorvix · ' + meta.h;
+    paintModeCopy();
     submitBtn.classList.remove('busy');
     submitBtn.disabled = false;
 
-    /* 密码规则与浏览器自动填充跟着模式走：登录只校验非空，注册/改密才套复杂度 */
+    /* Password rules and autocomplete follow auth mode */
     var newPwd = next === 'signup' || next === 'update';
     pwd.setAttribute('autocomplete', newPwd ? 'new-password' : 'current-password');
-    $('pwdOpt').textContent = newPwd ? '至少 12 位' : '';
-    $('pwdHint').textContent = newPwd ? '至少 12 位，含大小写字母、数字和符号' : '请输入密码';
 
-    /* 底部链接：登录态给「注册」，其它模式给「返回登录」 */
+    /* Footer signup link is only shown on login mode */
     $('footLink').classList.toggle('hidden', next !== 'login');
     $('modeNote').textContent = '';
     $$('#authTabs [data-tab-mode]').forEach(function(tab){
@@ -777,15 +825,15 @@
     });
     updatePwdRules();
 
-    /* 人机验证只在这三种模式需要 */
     if (next === 'signup' || next === 'otp' || next === 'reset') ensureCaptcha();
     syncCaptcha();
-    var focusTarget = { login: email, signup: username, otp: email, reset: email, verify: code, update: pwd }[next];
-    if (focusTarget) setTimeout(function(){ try { focusTarget.focus(); } catch (e) {} }, 60);
+    if (!opts || !opts.keepFocus) {
+      var focusTarget = { login: email, signup: username, otp: email, reset: email, verify: code, update: pwd }[next];
+      if (focusTarget) setTimeout(function(){ try { focusTarget.focus(); } catch (e) {} }, 60);
+    }
   }
 
-  /* 配置是异步拿的：setMode 可能先于 /api/auth/config 跑完，
-     所以「显示哪些模式 + 是否启用」两个条件要分开算，配置回来后再同步一次。 */
+  /* Config loads asynchronously; re-sync captcha visibility after config arrives */
   function syncCaptcha(){
     var needsCaptcha = mode === 'signup' || mode === 'otp' || mode === 'reset';
     var field = $('captchaField');
@@ -793,7 +841,7 @@
     if (captchaOn && needsCaptcha) ensureCaptcha();
   }
 
-  /* ---------- 人机验证（ALTCHA） ---------- */
+  /* ---------- Captcha (ALTCHA) ---------- */
   var widget = $('captcha');
   if (widget) {
     widget.addEventListener('statechange', function(e){
@@ -803,20 +851,18 @@
     });
   }
   function ensureCaptcha(){
-    /* 等待用户主动勾选「我不是机器人」，不再自动静默触发验证 */
     if (!captchaOn || !widget || captchaPayload) return;
   }
   function captchaToken(){
     return captchaPayload || null;
   }
 
-  /* ---------- 会话 ---------- */
+  /* ---------- Session ---------- */
   function readSession(){
     try {
       var raw = localStorage.getItem(SESSION_KEY);
       var s = raw ? JSON.parse(raw) : null;
       if (!s || !s.access_token) return null;
-      /* 过期 token 不当作已登录：否则 401 → /login?next= → 又跳回 /app，来回死循环 */
       if (s.expires_at && Number(s.expires_at) * 1000 < Date.now() + 30000) {
         localStorage.removeItem(SESSION_KEY);
         return null;
@@ -847,7 +893,7 @@
     if (p && p.charAt(0) === '/' && p.charAt(1) !== '/' && !/^\/login(\/|$|\?)/.test(p)) return p;
     return '/app';
   }
-  function goTo(target){ location.replace(target); }   /* 别叫 go：轮播那个 go() 在同一个作用域里 */
+  function goTo(target){ location.replace(target); }
   function finish(session){
     saveSession(session);
     goTo(safeNext());
@@ -856,7 +902,7 @@
   function api(path, body){
     return fetch(path, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: i18nHeaders({ 'content-type': 'application/json' }),
       body: JSON.stringify(body || {})
     }).then(function(r){
       return r.json().catch(function(){ return {}; }).then(function(d){
@@ -864,25 +910,23 @@
       });
     });
   }
-  function fail(res, fallback){
-    say((res && res.data && res.data.error) || fallback || '请求失败，请稍后重试');
+  function fail(res, fallbackKey){
+    say((res && res.data && res.data.error) || tr(fallbackKey || 'login.err.request'));
   }
   function busy(on){
     submitBtn.classList.toggle('busy', !!on);
     submitBtn.disabled = !!on;
   }
 
-  /* ---------- 校验 ---------- */
-  /* 与服务端 src/lib/auth-shared.ts 的 validatePassword 保持一致：
-     注册 / 改密先在前端讲清楚哪一条没过，别等接口回一句 400。 */
-  function passwordIssue(v){
-    if (v.length < 12) return '密码至少需要 12 位';
-    if (v.length > 128) return '密码不能超过 128 位';
-    if (/\s/.test(v)) return '密码不能包含空格';
-    if (!/[a-z]/.test(v)) return '密码需要包含小写字母';
-    if (!/[A-Z]/.test(v)) return '密码需要包含大写字母';
-    if (!/[0-9]/.test(v)) return '密码需要包含数字';
-    if (!/[^A-Za-z0-9]/.test(v)) return '密码需要包含特殊字符';
+  /* ---------- Validation (aligned with server src/lib/auth-shared.ts) ---------- */
+  function passwordIssueKey(v){
+    if (v.length < 12) return 'login.err.pwd_min';
+    if (v.length > 128) return 'login.err.pwd_max';
+    if (/\s/.test(v)) return 'login.err.pwd_space';
+    if (!/[a-z]/.test(v)) return 'login.err.pwd_lower';
+    if (!/[A-Z]/.test(v)) return 'login.err.pwd_upper';
+    if (!/[0-9]/.test(v)) return 'login.err.pwd_num';
+    if (!/[^A-Za-z0-9]/.test(v)) return 'login.err.pwd_sym';
     return '';
   }
   function validEmail(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v); }
@@ -896,7 +940,10 @@
   }
   [[email, 'emailWrap', 'emailHint'], [pwd, 'pwdWrap', 'pwdHint'],
    [code, 'codeWrap', 'codeHint'], [username, 'usernameWrap', 'usernameHint']].forEach(function(row){
-    if (row[0]) row[0].addEventListener('input', function(){ markErr($(row[1]), $(row[2]), false); });
+    if (row[0]) row[0].addEventListener('input', function(){
+      if (row[0] === pwd) lastPwdErrKey = '';
+      markErr($(row[1]), $(row[2]), false);
+    });
   });
   function updatePwdRules(){
     var box = $('pwdRules');
@@ -919,20 +966,25 @@
     });
   }
 
-  /* ---------- 显示 / 隐藏密码 ---------- */
+  /* ---------- Password visibility toggle ---------- */
   var eye = $('eye');
   var eyeOpen = '<path d="M2.2 12S5.6 5.8 12 5.8 21.8 12 21.8 12 18.4 18.2 12 18.2 2.2 12 2.2 12z"/><circle cx="12" cy="12" r="2.8"/>';
   var eyeOff  = '<path d="M3 3l18 18"/><path d="M10.6 6.1A8.9 8.9 0 0 1 12 6c6.4 0 9.8 6 9.8 6a17 17 0 0 1-2.9 3.5"/><path d="M6.3 7.9A16.6 16.6 0 0 0 2.2 12s3.4 6 9.8 6a9.6 9.6 0 0 0 4-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>';
+  function syncEyeLabel(){
+    if (!eye || !pwd) return;
+    var shown = pwd.type === 'text';
+    eye.setAttribute('aria-pressed', shown ? 'true' : 'false');
+    eye.setAttribute('aria-label', tr(shown ? 'login.field.hide_pwd' : 'login.field.show_pwd'));
+  }
   if (eye) eye.addEventListener('click', function(){
     var show = pwd.type === 'password';
     pwd.type = show ? 'text' : 'password';
-    eye.setAttribute('aria-pressed', show ? 'true' : 'false');
-    eye.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+    syncEyeLabel();
     eye.querySelector('svg').innerHTML = show ? eyeOff : eyeOpen;
     pwd.focus();
   });
 
-  /* ---------- 提交 ---------- */
+  /* ---------- Form submission ---------- */
   $('authForm').addEventListener('submit', function(e){
     e.preventDefault();
     if (submitBtn.disabled) return;
@@ -945,13 +997,15 @@
       markErr($('emailWrap'), $('emailHint'), true); email.focus(); return;
     }
     if (mode === 'login' && !(pwd.value || '')) {
-      $('pwdHint').textContent = '请输入密码';
+      lastPwdErrKey = 'login.err.pwd_empty';
+      $('pwdHint').textContent = tr(lastPwdErrKey);
       markErr($('pwdWrap'), $('pwdHint'), true); pwd.focus(); return;
     }
     if (mode === 'signup' || mode === 'update') {
-      var pwdError = passwordIssue(pwd.value || '');
-      if (pwdError) {
-        $('pwdHint').textContent = pwdError;
+      var pwdErrKey = passwordIssueKey(pwd.value || '');
+      if (pwdErrKey) {
+        lastPwdErrKey = pwdErrKey;
+        $('pwdHint').textContent = tr(pwdErrKey);
         markErr($('pwdWrap'), $('pwdHint'), true); pwd.focus(); return;
       }
     }
@@ -962,11 +1016,11 @@
       }
     }
     if (mode === 'verify' && !/^\d{6}$/.test((code.value || '').trim())) {
-      $('codeHint').textContent = '验证码是 6 位数字';
+      $('codeHint').textContent = tr('login.err.code_invalid');
       markErr($('codeWrap'), $('codeHint'), true); code.focus(); return;
     }
     if (mode === 'signup' || mode === 'otp' || mode === 'reset') {
-      if (captchaOn && !captchaToken()) { ensureCaptcha(); say('请先完成人机验证'); return; }
+      if (captchaOn && !captchaToken()) { ensureCaptcha(); say(tr('login.err.captcha')); return; }
     }
 
     busy(true);
@@ -978,26 +1032,31 @@
     if (mode === 'update')  return doUpdate();
   });
 
-  var resendTimer = 0;
-  function startResendCooldown(secs){
+  function paintResendLabel(){
     var el = $('resend');
     if (!el) return;
-    clearInterval(resendTimer);
-    var left = Math.max(1, Number(secs) || 60);
-    var paint = function(){
-      if (left <= 0) {
-        clearInterval(resendTimer);
-        el.classList.remove('is-cool');
-        el.setAttribute('aria-disabled', 'false');
-        el.textContent = '重新发送';
-        return;
-      }
+    if (resendLeft <= 0) {
+      el.classList.remove('is-cool');
+      el.setAttribute('aria-disabled', 'false');
+      el.textContent = tr('login.link.resend');
+    } else {
       el.classList.add('is-cool');
       el.setAttribute('aria-disabled', 'true');
-      el.textContent = left + 's 后可重发';
-    };
-    paint();
-    resendTimer = setInterval(function(){ left -= 1; paint(); }, 1000);
+      el.textContent = tr('login.link.resend_cool', { s: resendLeft });
+    }
+  }
+  function startResendCooldown(secs){
+    clearInterval(resendTimer);
+    resendLeft = Math.max(1, Number(secs) || 60);
+    paintResendLabel();
+    resendTimer = setInterval(function(){
+      resendLeft -= 1;
+      if (resendLeft <= 0) {
+        resendLeft = 0;
+        clearInterval(resendTimer);
+      }
+      paintResendLabel();
+    }, 1000);
   }
   function resetCaptcha(){
     captchaPayload = null;
@@ -1008,11 +1067,11 @@
     api('/api/auth/login', { email: mail, password: pwd.value })
       .then(function(r){
         busy(false);
-        if (!r.ok || !r.data.session) return fail(r, '登录失败，请稍后重试');
+        if (!r.ok || !r.data.session) return fail(r, 'login.err.login_fail');
         pendingEmail = mail;
         finish(r.data.session);
       })
-      .catch(function(){ busy(false); say('网络异常，请稍后重试'); });
+      .catch(function(){ busy(false); say(tr('login.err.network')); });
   }
 
   function doSignup(mail){
@@ -1024,14 +1083,13 @@
       captchaToken: captchaToken()
     }).then(function(r){
       busy(false);
-      if (!r.ok) { resetCaptcha(); return fail(r, '注册失败，请稍后重试'); }
-      captchaPayload = null;   /* 这一次的证明已经用掉，回注册页要重新解一次 */
+      if (!r.ok) { resetCaptcha(); return fail(r, 'login.err.signup_fail'); }
+      captchaPayload = null;
       verifyKind = 'signup';
-      $('codeSent').textContent = '验证码已发到 ' + mail;
       setMode('verify');
       startResendCooldown(30);
-      say('验证码已发送，去邮箱收一下');
-    }).catch(function(){ busy(false); say('网络异常，请稍后重试'); });
+      say(tr('login.toast.code_sent'));
+    }).catch(function(){ busy(false); say(tr('login.err.network')); });
   }
 
   function doSendOtp(mail){
@@ -1039,26 +1097,25 @@
     api('/api/auth/otp', { email: mail, captchaToken: captchaToken() })
       .then(function(r){
         busy(false);
-        if (!r.ok) { resetCaptcha(); return fail(r, '验证码发送失败，请稍后重试'); }
+        if (!r.ok) { resetCaptcha(); return fail(r, 'login.err.otp_fail'); }
         captchaPayload = null;
         verifyKind = 'otp';
-        $('codeSent').textContent = '验证码已发到 ' + mail;
         setMode('verify');
         startResendCooldown(30);
-        say('验证码已发送，去邮箱收一下');
+        say(tr('login.toast.code_sent'));
       })
-      .catch(function(){ busy(false); say('网络异常，请稍后重试'); });
+      .catch(function(){ busy(false); say(tr('login.err.network')); });
   }
 
   function doReset(mail){
     api('/api/auth/reset', { email: mail, captchaToken: captchaToken() })
       .then(function(r){
         busy(false);
-        if (!r.ok) { resetCaptcha(); return fail(r, '发送失败，请稍后重试'); }
-        say('重置邮件已发送，去邮箱点链接');
+        if (!r.ok) { resetCaptcha(); return fail(r, 'login.err.reset_fail'); }
+        say(tr('login.toast.reset_sent'));
         resetCaptcha();
       })
-      .catch(function(){ busy(false); say('网络异常，请稍后重试'); });
+      .catch(function(){ busy(false); say(tr('login.err.network')); });
   }
 
   function doVerify(mail){
@@ -1066,17 +1123,17 @@
     api(path, { email: mail || pendingEmail, token: (code.value || '').trim() })
       .then(function(r){
         busy(false);
-        if (!r.ok || !r.data.session) return fail(r, '验证码验证失败');
+        if (!r.ok || !r.data.session) return fail(r, 'login.err.verify_fail');
         pendingEmail = mail || pendingEmail;
         finish(r.data.session);
       })
-      .catch(function(){ busy(false); say('网络异常，请稍后重试'); });
+      .catch(function(){ busy(false); say(tr('login.err.network')); });
   }
 
-  /* 改密码走 Supabase 自己的 /auth/v1/user：浏览器带 anon key + 重置链接换来的 access_token */
+  /* Update password via Supabase /auth/v1/user using reset session token */
   function doUpdate(){
     var s = readSession();
-    if (!s || !cfg || !cfg.url || !cfg.anonKey) { busy(false); return say('重置链接已失效，请重新申请'); }
+    if (!s || !cfg || !cfg.url || !cfg.anonKey) { busy(false); return say(tr('login.err.reset_expired')); }
     fetch(cfg.url.replace(/\/+$/, '') + '/auth/v1/user', {
       method: 'PUT',
       headers: {
@@ -1087,15 +1144,15 @@
       body: JSON.stringify({ password: pwd.value })
     }).then(function(r){
       busy(false);
-      if (!r.ok) return say('密码没改成，请重新申请重置链接');
+      if (!r.ok) return say(tr('login.err.update_fail'));
       try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
-      say('密码已更新，用新密码登录');
+      say(tr('login.toast.pwd_updated'));
       pwd.value = '';
       setMode('login');
-    }).catch(function(){ busy(false); say('网络异常，请稍后重试'); });
+    }).catch(function(){ busy(false); say(tr('login.err.network')); });
   }
 
-  /* ---------- 模式切换入口 ---------- */
+  /* ---------- Mode switcher handlers ---------- */
   function on(id, fn){ var el = $(id); if (el) el.addEventListener('click', function(e){ e.preventDefault(); fn(); }); }
   $$('#authTabs [data-tab-mode]').forEach(function(tab){
     tab.addEventListener('click', function(){ setMode(tab.getAttribute('data-tab-mode') || 'login'); });
@@ -1112,22 +1169,19 @@
     if (!validEmail(mail)) { setMode(verifyKind === 'otp' ? 'otp' : 'signup'); return; }
     if (captchaOn && !captchaToken()) {
       setMode(verifyKind === 'otp' ? 'otp' : 'signup');
-      say('请先完成人机验证');
+      say(tr('login.err.captcha'));
       return;
     }
     pendingEmail = mail;
     if (verifyKind === 'otp') doSendOtp(mail);
     else api('/api/auth/resend', { email: mail, captchaToken: captchaToken() })
-      .then(function(r){ if (r.ok) { startResendCooldown(30); say('验证码已重新发送'); resetCaptcha(); } else fail(r, '发送失败'); })
-      .catch(function(){ say('网络异常'); });
+      .then(function(r){ if (r.ok) { startResendCooldown(30); say(tr('login.toast.code_resent')); resetCaptcha(); } else fail(r, 'login.err.resend_fail'); })
+      .catch(function(){ say(tr('login.err.network')); });
   });
 
-  /* ---------- OAuth：Google / GitHub ----------
-     Supabase 的 /auth/v1/authorize 直接跳转，回跳统一落在 /auth/callback；
-     上游回调页会把 access_token 写回 localStorage['liorvix.auth.session.v1']，
-     所以 /app 与 bridge.js 读得到同一份会话。GitHub 需要在 Supabase 后台开启 provider。 */
+  /* ---------- OAuth: Google / GitHub via Supabase authorize -> /auth/callback ---------- */
   function startOAuth(provider, label){
-    if (!cfg || !cfg.url || !cfg.anonKey) return say(label + ' 登录暂时不可用');
+    if (!cfg || !cfg.url || !cfg.anonKey) return say(tr('login.err.oauth_unavail', { provider: label }));
     var back = location.origin + '/auth/callback?next=' + encodeURIComponent(safeNext());
     location.href = cfg.url.replace(/\/+$/, '') + '/auth/v1/authorize?provider=' +
       encodeURIComponent(provider) + '&redirect_to=' + encodeURIComponent(back);
@@ -1135,37 +1189,63 @@
   on('googleBtn', function(){ startOAuth('google', 'Google'); });
   on('githubBtn', function(){ startOAuth('github', 'GitHub'); });
 
-  /* ---------- 已登录提示 ---------- */
-  function paintSigned(){
+  /* ---------- Signed-in banner ---------- */
+  function paintSigned(skipRedirect){
     var s = readSession();
     var bar = $('signedBar');
     if (!s || !bar) return;
-    var who = (s.user && (s.user.email || (s.user.user_metadata && s.user.user_metadata.username))) || '已登录';
-    $('signedWho').textContent = '已登录 · ' + who;
+    var who = (s.user && (s.user.email || (s.user.user_metadata && s.user.user_metadata.username))) || '';
+    $('signedWho').textContent = who ? tr('login.signed.who', { who: who }) : tr('login.signed.label');
     bar.classList.remove('hidden');
-    $('signedGo').addEventListener('click', function(e){ e.preventDefault(); goTo(safeNext()); });
-    $('signedOut').addEventListener('click', function(e){
-      e.preventDefault();
-      try {
-        localStorage.removeItem(SESSION_KEY);
-        localStorage.setItem(LOGGED_OUT_KEY, '1');
-      } catch (err) {}
-      clearUserCache();
-      bar.classList.add('hidden');
-      say('已退出登录');
-    });
-    /* 带着 next 进来（被 401 踢回来）就直接送回去 */
-    if (new URLSearchParams(location.search).get('next')) goTo(safeNext());
+    if (!signedBound) {
+      signedBound = true;
+      $('signedGo').addEventListener('click', function(e){ e.preventDefault(); goTo(safeNext()); });
+      $('signedOut').addEventListener('click', function(e){
+        e.preventDefault();
+        try {
+          localStorage.removeItem(SESSION_KEY);
+          localStorage.setItem(LOGGED_OUT_KEY, '1');
+        } catch (err) {}
+        clearUserCache();
+        bar.classList.add('hidden');
+        say(tr('login.toast.signed_out'));
+      });
+    }
+    if (!skipRedirect && new URLSearchParams(location.search).get('next')) goTo(safeNext());
   }
 
-  /* ---------- 启动 ---------- */
+  function paintVisStats(){
+    var b = $('statSmall');
+    if (b) {
+      b.textContent = statSmallCount != null
+        ? tr('login.vis.s1_stat', { n: fmtNum(statSmallCount) })
+        : tr('login.vis.s1_stat_default');
+    }
+    var f = $('statFresh');
+    if (f) {
+      f.textContent = statFreshCount != null ? '+' + fmtNum(statFreshCount) : '—';
+    }
+  }
+
+  if (I18N && typeof I18N.onChange === 'function') {
+    I18N.onChange(function(){
+      paintModeCopy();
+      paintSigned(true);
+      paintVisStats();
+      dots.forEach(function(d, i){
+        d.setAttribute('aria-label', tr('login.vis.slide_n', { n: i + 1 }, 'Slide ' + (i + 1)));
+      });
+    });
+  }
+
+  /* ---------- Boot ---------- */
   var params = new URLSearchParams(location.search);
   var startMode = params.get('mode');
   var remembered = '';
   try { remembered = localStorage.getItem(LAST_EMAIL) || ''; } catch (e) {}
   if (remembered) email.value = remembered;
 
-  fetch('/api/auth/config', { cache: 'no-store' }).then(function(r){ return r.ok ? r.json() : null; })
+  fetch('/api/auth/config', { headers: i18nHeaders(), cache: 'no-store' }).then(function(r){ return r.ok ? r.json() : null; })
     .then(function(c){
       cfg = c || null;
       captchaOn = !!(c && c.captchaEnabled);
@@ -1181,33 +1261,41 @@
       }
       syncCaptcha();
     })
-    .catch(function(){ /* 配置拿不到就当没有人机验证，提交时后端会拦 */ });
+    .catch(function(){});
 
   if (params.get('verify') === '1') {
     verifyKind = 'signup';
-    /* 点邮件里的确认链接回来时 /auth/callback 已经建好会话，直接进工作台 */
     if (readSession()) { goTo(safeNext()); return; }
     setMode('verify');
   }
-  else if (startMode === 'update-password') { setMode(readSession() ? 'update' : 'reset'); if (!readSession()) say('重置链接已失效，请重新申请'); }
+  else if (startMode === 'update-password') { setMode(readSession() ? 'update' : 'reset'); if (!readSession()) say(tr('login.err.reset_expired')); }
   else if (startMode === 'signup') { setMode('signup'); }
   else { setMode('login'); }
 
-  paintSigned();
+  paintSigned(false);
+  paintVisStats();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function(){
+      paintModeCopy();
+      paintSigned(true);
+      paintVisStats();
+    });
+  }
 
-  /* 右栏那一屏的数字也走真接口，拿不到就留「—」 */
+  /* Live job counts for the right-hand preview card */
   (function(){
-    var fmt = function(n){ return n==null ? '—' : Number(n).toLocaleString('en-US'); };
     var KIND = 'kind=' + encodeURIComponent('实习') + '&kind=' + encodeURIComponent('校招');
-    fetch('/api/jobs?limit=1&summary=1&sort=posted&' + KIND).then(function(r){ return r.ok ? r.json() : null; })
+    fetch('/api/jobs?limit=1&summary=1&sort=posted&' + KIND, { headers: i18nHeaders() }).then(function(r){ return r.ok ? r.json() : null; })
       .then(function(d){
         var n = d && d.pagination && d.pagination.total; if (n == null) return;
-        var b = $('statSmall'); if (b) b.textContent = fmt(n) + ' 条在招 · 15 分钟核对';
+        statSmallCount = n;
+        paintVisStats();
       }).catch(function(){});
-    fetch('/api/jobs?limit=1&summary=1&posted=24h').then(function(r){ return r.ok ? r.json() : null; })
+    fetch('/api/jobs?limit=1&summary=1&posted=24h', { headers: i18nHeaders() }).then(function(r){ return r.ok ? r.json() : null; })
       .then(function(d){
         var n = d && d.pagination && d.pagination.total; if (n == null) return;
-        var el = $('statFresh'); if (el) el.textContent = '+' + fmt(n);
+        statFreshCount = n;
+        paintVisStats();
       }).catch(function(){});
   })();
 

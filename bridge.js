@@ -38,6 +38,19 @@
   // twice (which would duplicate every listener bound inside its IIFE).
   var appLoaded = false;
 
+  function curLocale() {
+    return window.LXR_I18N && typeof window.LXR_I18N.getLocale === 'function'
+      ? window.LXR_I18N.getLocale()
+      : 'en';
+  }
+
+  function bt(key, vars, fallback) {
+    if (window.LXR_I18N && typeof window.LXR_I18N.t === 'function') {
+      return window.LXR_I18N.t(key, vars, fallback);
+    }
+    return fallback || key;
+  }
+
   function emit(name, detail) {
     try {
       window.dispatchEvent(new CustomEvent(name, { detail: detail || {} }));
@@ -138,7 +151,7 @@
     overlay.appendChild(text);
     if (retry) {
       var btn = document.createElement('button');
-      btn.textContent = '重试';
+      btn.textContent = bt('ui.retry', null, 'Retry');
       btn.setAttribute(
         'style',
         'margin-top:6px;padding:8px 18px;border:1px solid #001D21;border-radius:999px;' +
@@ -158,7 +171,7 @@
 
   function fail(error) {
     console.error('[LXR] boot failed', error);
-    showOverlay('工作台数据加载失败：' + (error && error.message ? error.message : '未知错误'), true);
+    showOverlay(bt('bridge.loadFailed', { msg: error && error.message ? error.message : bt('bridge.unknownError') }), true);
   }
 
   function readSession() {
@@ -406,6 +419,7 @@
 
     function sendWithToken(accessToken, retried) {
       var headers = new Headers(opts.headers || {});
+      headers.set('X-Liorvix-Locale', curLocale());
       if (accessToken) headers.set('Authorization', 'Bearer ' + accessToken);
       if (opts.body && typeof opts.body === 'string' && !headers.has('Content-Type')) {
         headers.set('Content-Type', 'application/json');
@@ -423,7 +437,7 @@
             return refreshSession().then(function (nextToken) {
               if (nextToken) return sendWithToken(nextToken, true);
               if (!lastRefreshRejected && readSession()) {
-                var transientErr = new Error('认证服务暂时不可达，请稍后重试');
+                var transientErr = new Error(bt('bridge.authTransient'));
                 transientErr.status = 503;
                 transientErr.transient = true;
                 throw transientErr;
@@ -457,9 +471,8 @@
   /* 401 的统一出口：清会话 → 通知页面（就地登录框）或直接跳登录页。
      `optionalAuth` 的请求只抛「未登录」，不跳转（见 api() / SSE 的用法）。 */
   function handleAuthExpired(optionalAuth, sentToken) {
-    // 访客未携带 token 访问 optionalAuth 接口（如 /api/jobs/stats）：不要清会话或覆盖状态。
     if (optionalAuth && !sentToken) {
-      var guestErr = new Error('未登录');
+      var guestErr = new Error(bt('bridge.notSignedIn'));
       guestErr.status = 401;
       guestErr.unauthenticated = true;
       throw guestErr;
@@ -477,20 +490,20 @@
       emit('lxr:auth', { signedIn: false, reason: '401' });
     }
     if (optionalAuth) {
-      var unauthError = new Error('未登录');
+      var unauthError = new Error(bt('bridge.notSignedIn'));
       unauthError.status = 401;
       unauthError.unauthenticated = true;
       throw unauthError;
     }
     if (window.LXR && typeof window.LXR.onAuthRequired === 'function') {
       window.LXR.onAuthRequired();
-      var authErr = new Error('登录已过期，请重新登录');
+      var authErr = new Error(bt('bridge.sessionExpired'));
       authErr.status = 401;
       authErr.unauthenticated = true;
       throw authErr;
     }
     location.href = loginUrl();
-    throw new Error('登录已过期');
+    throw new Error(bt('bridge.sessionExpiredShort'));
   }
 
   /* ---------- 岗位的结构字段：只认服务端受控词表 ----------
@@ -544,7 +557,7 @@
     var card = job.card_v2 || job.card;
     if (!card) return null;
     var company = card.company || {};
-    var name = company.name || job.company || '未知公司';
+    var name = company.name || job.company || bt('bridge.unknownCompany');
     var salary = mapSalary(card.salary);
     var mode = card.location && card.location.workModel;
     var posted = card.postedAt || job.posted_at || job.first_seen_at || job.created_at || null;
@@ -589,7 +602,7 @@
       id: String(card.id || job.id || ''),
       c: name,
       i: String(name).trim().charAt(0).toUpperCase() || '?',
-      title: card.title || job.title || '未命名岗位',
+      title: card.title || job.title || bt('bridge.untitledRole'),
       ind: industryText,
       city: (card.location && card.location.label) || job.region || '—',
       /* 公司画像：onel 简介 / sz 规模档 / emp 精确人数 / lst 上市状态 / tick 代码 / exch 交易所 / web 官网 */
@@ -611,12 +624,12 @@
       mode: mapMode(mode),
       level: mapLevel(card.level),
       exp: job.experience_min_years
-        ? job.experience_min_years + '+ 年'
+        ? bt('bridge.expMin', { n: job.experience_min_years })
         : job.experience_max_years
-          ? '≤' + job.experience_max_years + ' 年'
+          ? bt('bridge.expMax', { n: job.experience_max_years })
           : '',
       pay: salary.pay,
-      payText: salary.payText || job.salary_range || '面议',
+      payText: salary.payText || job.salary_range || bt('bridge.salaryNegotiable'),
       postedAt: posted,
       postedTs: postedTs,
       ago: ago,
@@ -655,7 +668,7 @@
   function mapJobDetail(payload) {
     var job = payload && payload.job ? payload.job : payload;
     if (!job || job.id === null || job.id === undefined || job.id === '') {
-      var invalid = new Error('详情接口没有返回岗位');
+      var invalid = new Error(bt('bridge.detailMissing'));
       invalid.status = 502;
       throw invalid;
     }
@@ -719,7 +732,7 @@
     var key = String(id === null || id === undefined ? '' : id);
     var opts = options || {};
     if (!/^\d+$/.test(key)) {
-      var invalid = new Error('岗位 ID 无效');
+      var invalid = new Error(bt('bridge.invalidJobId'));
       invalid.status = 400;
       return Promise.reject(invalid);
     }
@@ -773,8 +786,8 @@
     var when = resume.updated_at || resume.created_at;
     var date = when ? new Date(when) : null;
     var upd = date && !Number.isNaN(date.getTime())
-      ? date.getMonth() + 1 + ' 月 ' + date.getDate() + ' 日'
-      : '未知';
+      ? (window.LXR_I18N && window.LXR_I18N.fmtDate ? window.LXR_I18N.fmtDate(date, { month: 'short', day: 'numeric' }) : date.toISOString().slice(0, 10))
+      : bt('bridge.unknown');
     var segmentation = resume.segmentation && typeof resume.segmentation === 'object' ? resume.segmentation : null;
     var profile = resume.profile && typeof resume.profile === 'object' ? resume.profile : null;
     var intention = (profile && profile.intention) || {};
@@ -783,16 +796,16 @@
     var needsConfirmation = !confirmed && (status === 'needs_confirmation' || status === 'ready');
     return {
       id: 'r' + resume.id,
-      name: resume.file_name || '简历 #' + resume.id,
+      name: resume.file_name || bt('bridge.resumeNum', { id: resume.id }),
       folder: 'f0',
-      ver: resume.is_primary ? '主简历' : '原始简历',
+      ver: resume.is_primary ? bt('bridge.primaryResume') : bt('bridge.originalResume'),
       isPrimary: Boolean(resume.is_primary),
       vnum: 1,
       size: '—',
       upd: upd,
       score: null,
       jobKey: null,
-      job: '通用版',
+      job: bt('bridge.generalVersion'),
       accept: null,
       realId: resume.id,
       processingStatus: status,
@@ -816,13 +829,13 @@
 
   function visaLabel(value) {
     var labels = {
-      us_h1b: 'H-1B · 需要 sponsor',
+      us_h1b: bt('bridge.visa.us_h1b'),
       us_opt: 'F-1 OPT',
       us_stem_opt: 'F-1 STEM OPT',
       us_cpt: 'F-1 CPT',
-      us_gc: '美国绿卡',
-      us_citizen: '美国公民',
-      uk_graduate: '英国 Graduate Route',
+      us_gc: bt('bridge.visa.us_gc'),
+      us_citizen: bt('bridge.visa.us_citizen'),
+      uk_graduate: bt('bridge.visa.uk_graduate'),
     };
     if (!value) return '';
     return labels[String(value).toLowerCase()] || String(value).replace(/_/g, ' ');
@@ -834,22 +847,12 @@
     var education = (profile.education && profile.education[0]) || {};
     var intent = profile.intention || {};
     var account = window.LXR.profile || {};
-    var regionLabels = {
-      us: '美国',
-      uk: '英国',
-      ca: '加拿大',
-      sg: '新加坡',
-      au: '澳大利亚',
-      de: '德国',
-      nl: '荷兰',
-      ie: '爱尔兰',
-      jp: '日本',
-      cn: '中国',
-      hk: '中国香港',
-    };
     var locations = (intent.locations || [])
       .map(function (code) {
-        return regionLabels[String(code).toLowerCase()] || '';
+        var c = String(code || '').toUpperCase();
+        if (!c) return '';
+        if (window.LXR_I18N && window.LXR_I18N.fmtCountry) return window.LXR_I18N.fmtCountry(c, c);
+        return c;
       })
       .filter(Boolean);
     var skills = [];
@@ -868,7 +871,7 @@
       mail: mail,
       school: info.school || education.school || '',
       major: [info.degree || education.degree, info.major || education.major].filter(Boolean).join(' · '),
-      cohort: education.endYear ? education.endYear + ' 届' : '',
+      cohort: education.endYear ? bt('bridge.cohortYear', { year: education.endYear }) : '',
       visa: visaLabel(intent.visaStatus),
       loc: [info.region || '', locations.join(' / ')].filter(Boolean).join(' · '),
       type: 'Full-time',
@@ -892,7 +895,7 @@
       roles: facts.roles,
       stack: facts.stack,
       fieldsCount: facts.count,
-      upd: '来自简历',
+      upd: bt('bridge.fromResume'),
     };
   }
 
@@ -905,14 +908,14 @@
       })
       .then(function (payload) {
         var resume = payload && payload.resume ? payload.resume : payload;
-        if (!resume || !resume.id) throw new Error('上传接口未返回简历');
+        if (!resume || !resume.id) throw new Error(bt('bridge.uploadEmpty'));
         return resume;
       });
   }
 
   function optimizeStreamError(event) {
     var message = (event && typeof event.error === 'string' && event.error)
-      || '优化失败，请稍后重试';
+      || bt('bridge.optFailed');
     var error = new Error(message);
     error.serverMessage = message;
     if (event && event.status != null) error.status = event.status;
@@ -944,18 +947,16 @@
         }
         if (event.type === 'error') settle(reject, optimizeStreamError(event));
       }).then(function () {
-        if (!settled) settle(reject, new Error('优化流已结束，但没有返回结果'));
+        if (!settled) settle(reject, new Error(bt('bridge.optStreamEmpty')));
       }, function (error) {
         settle(reject, error);
       });
     });
   }
 
-  /* ATS 优化：带 stream:true 走 SSE，旧后端回退普通 JSON。
-     api() 复用 token / 401 refresh / AbortController；AbortError 原样抛出。 */
   function optimizeResume(payload, options) {
     var opts = options || {};
-    var body = Object.assign({}, payload || {}, { stream: true });
+    var body = Object.assign({ locale: curLocale() }, payload || {}, { stream: true });
     return api('/api/ai/optimize', {
       method: 'POST',
       headers: { Accept: 'text/event-stream' },
@@ -1033,9 +1034,10 @@
   /* 诊断：零 LLM、零积分、可复现（契约见 docs/ats-diagnose-contract.md §1）。
      走 api() 所以 401 仍会 refresh 一次再跳登录。 */
   function diagnoseAts(payload) {
+    var body = Object.assign({ locale: curLocale() }, payload || {});
     return api('/api/ai/optimize/diagnose', {
       method: 'POST',
-      body: JSON.stringify(payload || {}),
+      body: JSON.stringify(body),
     }).then(function (response) {
       return response.json();
     });
@@ -1077,7 +1079,7 @@
     var encoded = JSON.stringify(body);
 
     function send(accessToken, retried) {
-      var headers = new Headers({ 'Content-Type': 'application/json', Accept: '*/*' });
+      var headers = new Headers({ 'Content-Type': 'application/json', Accept: '*/*', 'X-Liorvix-Locale': curLocale() });
       if (accessToken) headers.set('Authorization', 'Bearer ' + accessToken);
       return fetch(apiUrl('/api/ai/optimize/export'), {
         method: 'POST',
@@ -1180,7 +1182,7 @@
   // chunks are dropped instead of breaking the whole turn.
   function readSse(response, onEvent) {
     if (!response || !response.body || typeof response.body.getReader !== 'function') {
-      return Promise.reject(new Error('当前浏览器不支持流式响应'));
+      return Promise.reject(new Error(bt('bridge.streamUnsupported')));
     }
     var reader = response.body.getReader();
     var decoder = new TextDecoder('utf-8');
@@ -1235,7 +1237,7 @@
     var opts = options || {};
 
     function sendSse(accessToken, retried) {
-      var headers = new Headers({ 'Content-Type': 'application/json', Accept: 'text/event-stream' });
+      var headers = new Headers({ 'Content-Type': 'application/json', Accept: 'text/event-stream', 'X-Liorvix-Locale': curLocale() });
       if (accessToken) headers.set('Authorization', 'Bearer ' + accessToken);
       return fetch(apiUrl(path), {
         method: 'POST',
@@ -1251,12 +1253,12 @@
               if (nextToken) return sendSse(nextToken, true);
               removeSession();
               location.href = loginUrl();
-              throw new Error('登录已过期');
+              throw new Error(bt('bridge.sessionExpiredShort'));
             });
           }
           removeSession();
           location.href = loginUrl();
-          throw new Error('登录已过期');
+          throw new Error(bt('bridge.sessionExpiredShort'));
         }
         if (!response.ok) {
           return response.text().then(function (text) {
@@ -1272,7 +1274,6 @@
             error.serverMessage = message;
             if (data && data.code) error.code = data.code;
             if (data && typeof data.revision === 'number') error.revision = data.revision;
-            // 429 的 Retry-After 交给调用方做倒计时，避免前端自己猜等待时间。
             var retryAfter = Number(response.headers.get('Retry-After'));
             if (Number.isFinite(retryAfter) && retryAfter > 0) error.retryAfter = retryAfter;
             throw error;
@@ -1287,7 +1288,7 @@
             } catch (e) {
               data = null;
             }
-            var error = new Error((data && data.error) || '面试接口没有返回流式数据');
+            var error = new Error((data && data.error) || bt('bridge.interviewNoStream'));
             error.status = response.status;
             if (data && data.code) error.code = data.code;
             if (data && typeof data.revision === 'number') error.revision = data.revision;
@@ -1304,13 +1305,13 @@
   }
 
   function interviewChat(payload, onEvent, options) {
-    return ssePost('/api/interview/chat', payload, onEvent, options);
+    return ssePost('/api/interview/chat', Object.assign({ locale: curLocale() }, payload || {}), onEvent, options);
   }
 
   function interviewSummary(sessionId, language, onEvent, options) {
     return ssePost(
       '/api/interview/summary',
-      { sessionId: Number(sessionId), language: language === 'en' ? 'en' : 'zh' },
+      { sessionId: Number(sessionId), language: language === 'en' ? 'en' : 'zh', locale: curLocale() },
       onEvent,
       options
     );
@@ -1422,6 +1423,7 @@
     var params = new URLSearchParams();
     if (resumeId) params.set('resumeId', String(resumeId));
     if (options && options.refresh) params.set('refresh', '1');
+    params.set('locale', curLocale());
     var qs = params.toString() ? '?' + params.toString() : '';
     var reqOpts = options && options.signal ? { signal: options.signal } : {};
     return api('/api/jobs/recommendations' + qs, reqOpts)
@@ -1458,12 +1460,12 @@
           var resume = list.filter(function (item) {
             return String(item.id) === String(id);
           })[0];
-          if (!resume) throw new Error('未找到刚上传的简历');
+          if (!resume) throw new Error(bt('bridge.resumeNotFound'));
           var status = resume.processing_status || '';
           if (onStatus) onStatus(status);
           if (status === 'ready' || status === 'needs_confirmation') return resume;
-          if (status === 'failed') throw new Error(resume.processing_error || '简历解析失败');
-          if (Date.now() > deadline) throw new Error('简历解析超时');
+          if (status === 'failed') throw new Error(resume.processing_error || bt('bridge.resumeParseFailed'));
+          if (Date.now() > deadline) throw new Error(bt('bridge.resumeParseTimeout'));
           return new Promise(function (resolve) {
             setTimeout(resolve, 1500);
           }).then(poll);
@@ -1823,7 +1825,7 @@
   function applyQueryJobsResult(data, filters) {
     var jobs = (data.jobs || []).map(mapJob).filter(Boolean);
     var filtered = hasServerFilters(filters);
-    if (!jobs.length && !filtered) throw new Error('接口未返回岗位');
+    if (!jobs.length && !filtered) throw new Error(bt('bridge.jobsEmpty'));
     window.LRX_JOBS = jobs;
     window.LXR.jobs = jobs;
     window.LXR.jobsOffset = 0;
@@ -2048,7 +2050,7 @@
       data.timeZone !== 'Asia/Shanghai' ||
       data.todayExact !== true
     ) {
-      throw new Error('岗位统计返回格式异常');
+      throw new Error(bt('bridge.statsBadFormat'));
     }
     return { today: data.today, date: data.date, timeZone: data.timeZone };
   }
@@ -2068,7 +2070,7 @@
         return stats;
       })
       .catch(function (err) {
-        var message = err && err.message ? err.message : '今日新增岗位暂时无法获取';
+        var message = err && err.message ? err.message : bt('bridge.statsUnavailable');
         window.LXR.jobStatsError = message;
         emit('lxr:jobstats', { error: true, message: message });
         return null;
@@ -2213,7 +2215,7 @@
     var path = '/api/jobs/suggest' + (q ? '?q=' + encodeURIComponent(q) : '');
     return fetch(apiUrl(path), {
       credentials: 'same-origin',
-      headers: { Accept: 'application/json' },
+      headers: { Accept: 'application/json', 'X-Liorvix-Locale': curLocale() },
     }).then(function (res) {
       if (!res.ok) return { query: q, companies: [], cities: [], roles: [] };
       return res.json();
@@ -2244,7 +2246,7 @@
     script.src = '/app.js';
     script.onload = markAppReady;
     script.onerror = function () {
-      fail(new Error('app.js 加载失败'));
+      fail(new Error(bt('bridge.appLoadFail')));
     };
     document.body.appendChild(script);
   }
@@ -2272,7 +2274,7 @@
   function loadAuthMe(explicitToken) {
     var getToken = explicitToken !== undefined ? Promise.resolve(explicitToken) : prepareAccessToken();
     return getToken.then(function (accessToken) {
-      var headers = new Headers();
+      var headers = new Headers({ 'X-Liorvix-Locale': curLocale() });
       if (accessToken) headers.set('Authorization', 'Bearer ' + accessToken);
       return fetch(apiUrl('/api/auth/me'), {
         headers: headers,
@@ -2299,9 +2301,9 @@
   function postAuthJson(path, body) {
     return fetch(apiUrl(path), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Liorvix-Locale': curLocale() },
       credentials: 'same-origin',
-      body: JSON.stringify(body || {}),
+      body: JSON.stringify(Object.assign({ locale: curLocale() }, body || {})),
     }).then(function (response) {
       return response.json().catch(function () {
         return {};
@@ -2330,7 +2332,7 @@
   function startOAuth(provider, nextPath) {
     return loadAuthConfig().then(function (cfg) {
       if (!cfg || !cfg.url || !cfg.anonKey) {
-        return { ok: false, error: '第三方登录配置不可用' };
+        return { ok: false, error: bt('bridge.oauthUnavailable') };
       }
       var backTarget = nextPath || (location.pathname + location.search + location.hash);
       var callbackUrl = location.origin + '/auth/callback?next=' + encodeURIComponent(backTarget);
@@ -2405,11 +2407,11 @@
           emit('lxr:jobs', {
             error: true,
             stale: true,
-            message: error && error.message ? error.message : '岗位刷新失败',
+            message: error && error.message ? error.message : bt('bridge.jobsRefreshFail'),
           });
           return null;
         }
-        emit('lxr:jobs', { error: true, message: error && error.message ? error.message : '岗位加载失败' });
+        emit('lxr:jobs', { error: true, message: error && error.message ? error.message : bt('bridge.jobsLoadFail') });
         throw error;
       });
     return initialJobsPromise;
@@ -2535,7 +2537,7 @@
 
   function retryBoot() {
     initialJobsPromise = null;
-    showOverlay('正在加载岗位…');
+    showOverlay(bt('bridge.loadingJobs'));
     if (!appLoaded) loadApp();
     startData();
   }

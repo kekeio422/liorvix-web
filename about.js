@@ -189,12 +189,23 @@
     {sx:116,sy:-58,delay:70,dur:370}
   ];
 
-  var CAPS=[
-    '01 · 地区、职能、届别三层过滤，签证与薪资直接标在卡片上。',
-    '02 · 一次收藏，同时生成 ATS 与 AI Mock 两条待办。',
-    '03 · 按 JD 对齐关键词，给命中率与可直接采纳的改法。',
-    '04 · 同一份 JD 出 6 道题，答完看分项报告再决定投不投。'
+  var CAP_KEYS=[
+    'about.demo.cap1',
+    'about.demo.cap2',
+    'about.demo.cap3',
+    'about.demo.cap4'
   ];
+  var CAP_FALLBACK=[
+    '01 · Filter by region, function, and class year with visa & pay shown upfront.',
+    '02 · One click to save queues both ATS tailoring and AI Mock prep.',
+    '03 · Match keywords against the JD with hit rates and actionable edits.',
+    '04 · Six JD-specific questions with a detailed scorecard before applying.'
+  ];
+  function getCap(i){
+    var key = CAP_KEYS[i] || CAP_KEYS[0];
+    var fb = CAP_FALLBACK[i] || CAP_FALLBACK[0];
+    return (window.LXR_I18N && typeof window.LXR_I18N.t === 'function') ? window.LXR_I18N.t(key, null, fb) : fb;
+  }
   var DUR=[1850,1950,2050,2250], HOLD=[900,900,900,900];
   var locked=false;   /* 用户点过章节后停止自动轮转 */
   var hovered=false;  /* 鼠标停在演示上时暂停，避免一直动 */
@@ -239,7 +250,7 @@
     markFlow(i);
     steps.forEach(function(s,j){ s.classList.toggle('on', j===i); });
     if(cap){
-      cap.textContent=CAPS[i];
+      cap.textContent=getCap(i);
       if(player.classList.contains('run')){ cap.classList.remove('in'); void cap.offsetWidth; cap.classList.add('in'); }
     }
     if(countEl) countEl.textContent=pad(i+1)+' / 04';
@@ -311,6 +322,12 @@
     });
   });
   paint(0);
+  if(window.LXR_I18N && typeof window.LXR_I18N.onChange === 'function'){
+    window.LXR_I18N.onChange(function(){
+      if(cap) cap.textContent = getCap(idx);
+      markFlow(idx);
+    });
+  }
   if(prog) prog.style.width='0%';
   window.addEventListener('resize', function(){ markFlow(idx); });
   window.addEventListener('load', function(){ markFlow(idx); });
