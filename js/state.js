@@ -430,12 +430,12 @@ export function applyCredits(credits) {
       const cat = String(entry.category);
       return { category: cat, labelKey: 'pts.cat.' + cat, label: t('pts.cat.' + cat) };
     }
-    if (entry.category && entry.category_label) {
-      return { category: String(entry.category), labelKey: '', label: String(entry.category_label) };
-    }
-    if (entryType === 'consume' || entryType === 'reserve') {
+    if (entry.category === 'consume' || entryType === 'consume' || entryType === 'reserve') {
       const lk = KNOWN_METRICS.has(metric) ? ('pts.metric.' + metric) : 'pts.metric.consume';
       return { category: 'consume', labelKey: lk, label: t(lk) };
+    }
+    if (entry.category && entry.category_label) {
+      return { category: String(entry.category), labelKey: '', label: String(entry.category_label) };
     }
     if (entryType === 'signup_grant' || source === 'signup_welcome') {
       return { category: 'signup_welcome', labelKey: 'pts.cat.signup_welcome', label: t('pts.cat.signup_welcome') };
@@ -511,6 +511,7 @@ export function applyCredits(credits) {
       cost: -delta,
       bal: Number(entry.balance_after) || 0,
       job: entry.reason || (defaultReasonKey ? t(defaultReasonKey) : label),
+      rawReason: entry.reason ? String(entry.reason) : '',
       jobKey: entry.reason ? '' : defaultReasonKey,
       c: '',
       label,

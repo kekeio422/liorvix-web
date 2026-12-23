@@ -159,6 +159,134 @@ export function renderPointsRules() {
   }).join('');
 }
 
+const EXACT_LEDGER_REASON_KEYS = new Map([
+  ['积分账户取整补齐', 'pts.reason.rounding'],
+  ['旧版积分小数余额向上取整补足', 'pts.reason.rounding'],
+  ['積分帳戶取整補足', 'pts.reason.rounding'],
+  ['Credit balance rounding adjustment', 'pts.reason.rounding'],
+  ['预扣积分', 'pts.reason.credit_hold'],
+  ['預扣積分', 'pts.reason.credit_hold'],
+  ['Credit hold', 'pts.reason.credit_hold'],
+  ['AI 调用失败退回积分', 'pts.reason.ai_fail_refund'],
+  ['AI 呼叫失敗退回積分', 'pts.reason.ai_fail_refund'],
+  ['Refunded due to AI request failure', 'pts.reason.ai_fail_refund'],
+  ['过期预扣自动退回积分', 'pts.reason.expired_hold_refund'],
+  ['历史过期预扣自动退回积分', 'pts.reason.expired_hold_refund'],
+  ['逾期預扣自動退回積分', 'pts.reason.expired_hold_refund'],
+  ['Auto-refunded expired credit hold', 'pts.reason.expired_hold_refund'],
+  ['按实际语音时长结算', 'pts.reason.audio_settled'],
+  ['依實際語音時長結算', 'pts.reason.audio_settled'],
+  ['Settled by actual audio duration', 'pts.reason.audio_settled'],
+  ['语音调用未产生有效用量，已退回', 'pts.reason.audio_no_usage'],
+  ['語音呼叫未產生有效用量，已退回', 'pts.reason.audio_no_usage'],
+  ['No billable audio usage; credits refunded', 'pts.reason.audio_no_usage'],
+  ['语音识别失败，已退回预留积分', 'pts.reason.asr_fail_refund'],
+  ['語音辨識失敗，已退回預留積分', 'pts.reason.asr_fail_refund'],
+  ['Speech recognition failed; held credits refunded', 'pts.reason.asr_fail_refund'],
+  ['语音合成失败，已退回预留积分', 'pts.reason.tts_fail_refund'],
+  ['語音合成失敗，已退回預留積分', 'pts.reason.tts_fail_refund'],
+  ['Speech synthesis failed; held credits refunded', 'pts.reason.tts_fail_refund'],
+  ['TTS 连接已关闭', 'pts.reason.tts_closed'],
+  ['語音合成連線已關閉', 'pts.reason.tts_closed'],
+  ['Speech synthesis connection closed', 'pts.reason.tts_closed'],
+  ['支付退款扣回积分', 'pts.reason.pay_refund_deduct'],
+  ['支付退款扣回積分', 'pts.reason.pay_refund_deduct'],
+  ['Credits deducted for payment refund', 'pts.reason.pay_refund_deduct'],
+  ['支付退款失败，积分已恢复', 'pts.reason.pay_refund_restore'],
+  ['支付退款失敗，積分已恢復', 'pts.reason.pay_refund_restore'],
+  ['Payment refund failed; credits restored', 'pts.reason.pay_refund_restore'],
+  ['支付渠道退款回调', 'pts.reason.pay_refund_callback'],
+  ['支付管道退款回呼', 'pts.reason.pay_refund_callback'],
+  ['Payment provider refund callback', 'pts.reason.pay_refund_callback'],
+  ['支付渠道退款失败', 'pts.reason.pay_refund_failed'],
+  ['支付管道退款失敗', 'pts.reason.pay_refund_failed'],
+  ['Payment provider refund failed', 'pts.reason.pay_refund_failed'],
+  ['运营活动赠送积分', 'pts.reason.grant_campaign'],
+  ['營運活動贈送積分', 'pts.reason.grant_campaign'],
+  ['Campaign bonus credits', 'pts.reason.grant_campaign'],
+  ['内测体验官专属积分', 'pts.reason.grant_beta'],
+  ['內測體驗官專屬積分', 'pts.reason.grant_beta'],
+  ['Beta tester exclusive credits', 'pts.reason.grant_beta'],
+  ['邀请好友奖励积分', 'pts.reason.grant_referral'],
+  ['邀請好友獎勵積分', 'pts.reason.grant_referral'],
+  ['Referral reward credits', 'pts.reason.grant_referral'],
+  ['校园/合作机构专属赠分', 'pts.reason.grant_vip'],
+  ['校園／合作機構專屬贈分', 'pts.reason.grant_vip'],
+  ['Campus & partner exclusive credits', 'pts.reason.grant_vip'],
+  ['服务体验补偿积分', 'pts.reason.grant_compensation'],
+  ['服務體驗補償積分', 'pts.reason.grant_compensation'],
+  ['Service compensation credits', 'pts.reason.grant_compensation'],
+  ['异常消费积分退回', 'pts.reason.grant_consume_refund'],
+  ['異常消費積分退回', 'pts.reason.grant_consume_refund'],
+  ['Refund for abnormal credit deduction', 'pts.reason.grant_consume_refund'],
+  ['官方客服发放积分', 'pts.reason.grant_manual'],
+  ['官方客服發放積分', 'pts.reason.grant_manual'],
+  ['Official support credit grant', 'pts.reason.grant_manual'],
+  ['管理员人工调账', 'pts.reason.grant_adjust'],
+  ['管理員人工調帳', 'pts.reason.grant_adjust'],
+  ['Manual account adjustment', 'pts.reason.grant_adjust'],
+  ['ATS 简历优化', 'pts.reason.ats_optimize'],
+  ['ATS 履歷優化', 'pts.reason.ats_optimize'],
+  ['ATS Resume Optimization', 'pts.reason.ats_optimize'],
+  ['ATS 简历评分对比', 'pts.reason.ats_score'],
+  ['ATS 履歷評分對比', 'pts.reason.ats_score'],
+  ['ATS Resume Score Comparison', 'pts.reason.ats_score'],
+  ['简历翻译（英文）', 'pts.reason.translate_en'],
+  ['履歷翻譯（英文）', 'pts.reason.translate_en'],
+  ['Resume translation (English)', 'pts.reason.translate_en'],
+  ['简历翻译（中文）', 'pts.reason.translate_zh'],
+  ['履歷翻譯（中文）', 'pts.reason.translate_zh'],
+  ['Resume translation (Chinese)', 'pts.reason.translate_zh'],
+  ['网申智能预填', 'pts.reason.prefill'],
+  ['網申智慧預填', 'pts.reason.prefill'],
+  ['Smart application autofill', 'pts.reason.prefill'],
+  ['Networking 人脉建议', 'pts.reason.networking'],
+  ['Networking 人脈建議', 'pts.reason.networking'],
+  ['Networking recommendations', 'pts.reason.networking'],
+  ['求职档案 AI 生成', 'pts.reason.app_profile'],
+  ['求職檔案 AI 產生', 'pts.reason.app_profile'],
+  ['AI application profile generation', 'pts.reason.app_profile'],
+  ['未提交有效回答，免扣积分', 'pts.reason.no_answer_free'],
+  ['未提交有效回答，免扣積分', 'pts.reason.no_answer_free'],
+  ['No valid answer submitted; no credits charged', 'pts.reason.no_answer_free'],
+]);
+
+function localizeLedgerReason(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const exactKey = EXACT_LEDGER_REASON_KEYS.get(s);
+  if (exactKey) return t(exactKey);
+
+  let m = s.match(/^(?:语音合成|語音合成)\s*([\d.]+)\s*秒[，,]\s*(?:按|依)(?:实际|實際)(?:时|時)(?:长|長)(?:结算|結算)$/)
+    || s.match(/^Speech synthesis\s*·\s*([\d.]+)s\s*\(settled by actual duration\)$/i);
+  if (m) return t('pts.reason.tts_settled', { sec: m[1] });
+
+  m = s.match(/^(?:语音识别|語音辨識)\s*([\d.]+)\s*秒[，,]\s*(?:按|依)(?:实际|實際)(?:时|時)(?:长|長)(?:结算|結算)$/)
+    || s.match(/^Speech recognition\s*·\s*([\d.]+)s\s*\(settled by actual duration\)$/i);
+  if (m) return t('pts.reason.asr_settled', { sec: m[1] });
+
+  m = s.match(/^(?:新用户注册赠送|新用戶註冊贈送)\s*([\d.]+)\s*(?:积分|積分)$/)
+    || s.match(/^Welcome bonus:\s*([\d.]+)\s*credits$/i);
+  if (m) return t('pts.reason.signup_welcome_amount', { amount: m[1] });
+
+  m = s.match(/^(?:AI\s*模拟面试|AI\s*模擬面試|AI\s*Mock\s*Interview)\s*[·•]\s*(.+?)\s*[（(]\s*(\d+)\s*(?:分钟|分鐘|min)\s*[）)]$/i);
+  if (m) return t('pts.reason.interview_company', { company: m[1].trim(), mins: m[2] });
+
+  m = s.match(/^(?:AI\s*模拟面试|AI\s*模擬面試|AI\s*Mock\s*Interview)\s*[（(]\s*(\d+)\s*(?:分钟|分鐘|min)\s*[）)]$/i);
+  if (m) return t('pts.reason.interview_simple', { mins: m[1] });
+
+  m = s.match(/^(?:ATS\s*简历优化|ATS\s*履歷優化|ATS\s*Resume\s*Optimization)\s*[·•]\s*(.+)$/i);
+  if (m) return t('pts.reason.ats_optimize_target', { target: m[1].trim() });
+
+  m = s.match(/^(?:简历解析与画像|履歷解析與畫像|Resume\s*Parsing\s*&\s*Profile|Resume\s*Parse\s*&\s*Profile)\s*[·•]\s*(.+)$/i);
+  if (m) return t('pts.reason.resume_parse_file', { file: m[1].trim() });
+
+  m = s.match(/^(?:重新解析简历|重新解析履歷|Re-parse\s*resume)\s*[·•]\s*(.+)$/i);
+  if (m) return t('pts.reason.resume_reparse_file', { file: m[1].trim() });
+
+  return s;
+}
+
 export function renderPoints() {
   const balEl = $('#ptsBal');
   if (!balEl) return;
@@ -217,9 +345,9 @@ export function renderPoints() {
           ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>'
           : '';
       const cost = x.cost < 0 ? '+' + fmtN(Math.abs(x.cost)) : '−' + fmtN(x.cost);
-      const who = x.jobKey ? t(x.jobKey) : (x.job || lbl);
+      const who = x.jobKey ? t(x.jobKey) : (localizeLedgerReason(x.rawReason || x.job) || lbl);
       return '<div class="pitem">'
-        + '<span class="pk ' + cls + '">' + ico + esc(lbl) + '</span>'
+        + '<span class="pk ' + cls + '" title="' + esc(lbl) + '">' + ico + '<span class="pk-t">' + esc(lbl) + '</span></span>'
         + '<div class="pwho"><b>' + esc(who) + '</b>' + (x.c ? '<span>' + esc(x.c) + '</span>' : '') + '</div>'
         + '<span class="pcost ' + (x.cost < 0 ? 'plus' : '') + '">' + cost + '</span>'
         + '<div class="pmt">' + fmtTs(x.ts) + '<b>' + esc(t('pts.balAfter', { bal: fmtN(x.bal) })) + '</b></div>'

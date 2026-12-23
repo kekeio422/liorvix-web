@@ -259,4 +259,85 @@ test.describe('Global i18n (English default -> 繁體中文 -> 简体中文)', (
     await settle(page);
     expectCleanConsole(diagnostics);
   });
+
+  test('Credits & History (#pts) displays badges without clipping and localizes historical ledger reasons across en / zh-TW / zh-CN', async ({ page, baseURL, diagnostics }) => {
+    await page.route('**/api/credits', (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            balance: 851,
+            frozenBalance: 50,
+            lifetimeGranted: 1500,
+            lifetimeSpent: 639.15,
+            lifetimeRefunded: 0,
+            totalSpendCount: 136,
+            totalSpentCredits: 639.15,
+            prices: [
+              { metric: 'interview_minute', display_name: 'AI 模拟面试', unit_name: '分钟', creditCost: 10 },
+              { metric: 'resume_optimize', display_name: 'ATS 简历优化', unit_name: '次', creditCost: 15 },
+              { metric: 'resume_parse', display_name: '简历解析与画像', unit_name: '份', creditCost: 20 },
+            ],
+            ledger: [
+              { id: 10, ledger_version: 2, entry_type: 'admin_adjust', category: 'system_rounding', category_label: 'Rounding adjustment', delta: 0.15, balance_after: 901, metric: null, reason: '积分账户取整补齐', created_at: '2026-12-22T05:36:00Z' },
+              { id: 9, ledger_version: 1, entry_type: 'reserve', category: 'consume', category_label: 'ATS Resume Optimization', delta: -15, balance_after: 900.85, metric: 'resume_optimize', reason: '预扣积分', created_at: '2026-12-22T02:37:00Z' },
+              { id: 8, ledger_version: 1, entry_type: 'consume', category: 'consume', category_label: 'Speech Synthesis', delta: -0.22, balance_after: 915.24, metric: 'tts_minutes', reason: '语音合成 3.3 秒，按实际时长结算', created_at: '2026-12-21T04:44:00Z' },
+              { id: 7, ledger_version: 1, entry_type: 'consume', category: 'consume', category_label: 'Speech Recognition', delta: -0.39, balance_after: 915.85, metric: 'asr_minutes', reason: '语音识别 20.9 秒，按实际时长结算', created_at: '2026-12-21T04:44:00Z' },
+              { id: 6, ledger_version: 2, entry_type: 'consume', category: 'consume', category_label: 'AI Mock Interview', delta: -40, balance_after: 916.24, metric: 'interview_minute', reason: 'AI 模拟面试 · Northwind Labs（4 分钟）', created_at: '2026-12-20T04:44:00Z' },
+            ],
+          },
+          error: null,
+        },
+      })
+    );
+
+    await page.goto(`${baseURL}/app#pts`);
+    await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+    await expect(page.locator('#ptsLog .pitem')).toHaveCount(5);
+
+    // 1) English default: zero CJK in entire #v-pts and zero badge text clipping
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    const enPtsText = await page.locator('#v-pts').innerText();
+    expect(enPtsText, '#v-pts EN must contain zero CJK characters').not.toMatch(CJK_RE);
+    expect(enPtsText).toContain('ATS Resume Optimization');
+    expect(enPtsText).toContain('Credit balance rounding adjustment');
+    expect(enPtsText).toContain('Speech synthesis · 3.3s (settled by actual duration)');
+    expect(enPtsText).toContain('Speech recognition · 20.9s (settled by actual duration)');
+
+    for (const loc of ['en', 'zh-TW', 'zh-CN'] as const) {
+      if (loc !== 'en') {
+        await page.locator('.side-prefs [data-lang-switch="side"] .lrx-lang-btn').click();
+        await page.locator(`.side-prefs [data-lang-switch="side"] [data-lang-choice="${loc}"]`).click();
+      }
+      const clipReport = await page.evaluate(() => {
+        const bad: string[] = [];
+        document.querySelectorAll('#ptsLog .pk').forEach((el) => {
+          const tEl = el.querySelector('.pk-t') as HTMLElement | null;
+          if (el.scrollWidth > el.clientWidth + 1) bad.push(`pk:${el.textContent}:${el.scrollWidth}>${el.clientWidth}`);
+          if (tEl && tEl.scrollWidth > tEl.clientWidth + 1) bad.push(`pkt:${tEl.textContent}:${tEl.scrollWidth}>${tEl.clientWidth}`);
+        });
+        return bad;
+      });
+      expect(clipReport, `No badge clipping in #pts (${loc})`).toEqual([]);
+    }
+
+    // Verify Traditional Chinese and Simplified Chinese translations rendered live
+    await page.locator('.side-prefs [data-lang-switch="side"] .lrx-lang-btn').click();
+    await page.locator('.side-prefs [data-lang-switch="side"] [data-lang-choice="zh-TW"]').click();
+    const twText = await page.locator('#ptsLog').innerText();
+    expect(twText).toContain('ATS 履歷優化');
+    expect(twText).toContain('積分帳戶取整補足');
+    expect(twText).toContain('語音合成 3.3 秒，依實際時長結算');
+    expect(twText).toContain('語音辨識 20.9 秒，依實際時長結算');
+
+    await page.locator('.side-prefs [data-lang-switch="side"] .lrx-lang-btn').click();
+    await page.locator('.side-prefs [data-lang-switch="side"] [data-lang-choice="zh-CN"]').click();
+    const cnText = await page.locator('#ptsLog').innerText();
+    expect(cnText).toContain('ATS 简历优化');
+    expect(cnText).toContain('积分账户取整补齐');
+    expect(cnText).toContain('语音合成 3.3 秒，按实际时长结算');
+    expect(cnText).toContain('语音识别 20.9 秒，按实际时长结算');
+
+    await settle(page);
+    expectCleanConsole(diagnostics);
+  });
 });
