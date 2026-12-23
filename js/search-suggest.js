@@ -1,6 +1,7 @@
 // Instant company / city / role autocomplete dropdown for #v-jobs search box.
 import { state } from './state.js';
 import { esc, companyMonogram, companyTone } from './ui.js';
+import { t } from './i18n-mod.js';
 
 const SUGGEST_CACHE = new Map();
 const MAX_CACHE = 80;
@@ -45,7 +46,7 @@ export function initSearchSuggest({ input, host, onPick }) {
     pop.id = 'qSuggest';
     pop.className = 'search-suggest';
     pop.setAttribute('role', 'listbox');
-    pop.setAttribute('aria-label', '搜索建议');
+    pop.setAttribute('aria-label', t('suggest.aria'));
     pop.hidden = true;
     host.appendChild(pop);
   }
@@ -103,7 +104,7 @@ export function initSearchSuggest({ input, host, onPick }) {
         const mono = companyMonogram(c.name);
         const tone = companyTone(c.name);
         const cnt = formatCount(c.jobCount);
-        const badge = cnt ? cnt + ' 在招' : (c.ticker || '公司');
+        const badge = cnt ? t('suggest.openBadge', { n: cnt }) : (c.ticker || t('suggest.companyFallback'));
         const mark = c.logoUrl
           ? '<span class="ss-av"><img src="' + esc(c.logoUrl) + '" alt="" loading="lazy" onerror="this.parentNode.textContent=\'' + esc(mono) + '\'"/></span>'
           : '<span class="ss-av ss-av-m" style="background:' + tone.bg + ';color:' + tone.fg + '">' + esc(mono) + '</span>';
@@ -115,7 +116,7 @@ export function initSearchSuggest({ input, host, onPick }) {
           + '<span class="ss-meta">' + esc(badge) + '</span>'
           + '</button>';
       }).join('');
-      sections.push('<div class="ss-sec"><div class="ss-hd">公司 · 精准直达</div>' + rows + '</div>');
+      sections.push('<div class="ss-sec"><div class="ss-hd">' + esc(t('suggest.secCompanies')) + '</div>' + rows + '</div>');
     }
 
     if (cities.length) {
@@ -128,7 +129,7 @@ export function initSearchSuggest({ input, host, onPick }) {
           + (c.countryCode ? '<span class="ss-meta">' + esc(c.countryCode) + '</span>' : '')
           + '</button>';
       }).join('');
-      sections.push('<div class="ss-sec"><div class="ss-hd">城市</div>' + rows + '</div>');
+      sections.push('<div class="ss-sec"><div class="ss-hd">' + esc(t('suggest.secCities')) + '</div>' + rows + '</div>');
     }
 
     if (roles.length) {
@@ -138,10 +139,10 @@ export function initSearchSuggest({ input, host, onPick }) {
         return '<button type="button" class="ss-item" role="option" aria-selected="false" data-ss-idx="' + idx + '">'
           + '<span class="ss-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>'
           + '<span class="ss-main"><span class="ss-name">' + highlightMatch(r.label, query) + '</span></span>'
-          + '<span class="ss-meta">岗位</span>'
+          + '<span class="ss-meta">' + esc(t('suggest.roleBadge')) + '</span>'
           + '</button>';
       }).join('');
-      sections.push('<div class="ss-sec"><div class="ss-hd">岗位方向</div>' + rows + '</div>');
+      sections.push('<div class="ss-sec"><div class="ss-hd">' + esc(t('suggest.secRoles')) + '</div>' + rows + '</div>');
     }
 
     if (!sections.length) {

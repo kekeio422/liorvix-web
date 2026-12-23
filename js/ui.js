@@ -1,4 +1,5 @@
 import { K_MINI, K_SET, PPL, hooks, lookupCompanyLogo, lsGet, lsSet, state } from './state.js';
+import { t, fmtNum } from './i18n-mod.js';
 
 export const LAST_VIEW_KEY = 'lrx_last_view_v1';
 const viewScroll = {};
@@ -44,22 +45,20 @@ export const IC = {
 };
 
 export function ago(m) {
-  if (m < 60) return m + ' 分钟前';
+  if (m < 60) return t('ui.agoMin', { n: m });
   const h = Math.round(m / 60);
-  if (h < 24) return h + ' 小时前';
+  if (h < 24) return t('ui.agoHour', { n: h });
   const d = Math.round(h / 24);
-  if (d === 1) return '昨天';
-  if (d < 7) return d + ' 天前';
-  return Math.round(d / 7) + ' 周前';
+  if (d === 1) return t('ui.yesterday');
+  if (d < 7) return t('ui.agoDay', { n: d });
+  return t('ui.agoWeek', { n: Math.round(d / 7) });
 }
-
-const NUM_FMT = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
 
 export function fmtN(n) {
   const num = Number(n);
   if (!Number.isFinite(num)) return String(n ?? '');
   const rounded = Math.abs(num - Math.round(num)) < 1e-6 ? Math.round(num) : Math.round(num * 100) / 100;
-  return NUM_FMT.format(rounded);
+  return fmtNum(rounded, { maximumFractionDigits: 2 });
 }
 
 export function fmtTs(ts) {
@@ -85,7 +84,7 @@ export function renderPlgPager(total, page) {
   if (total <= 1) { pg.innerHTML = ''; return; }
   const chevL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg>';
   const chevR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m10 6 6 6-6 6"/></svg>';
-  let html = '<button class="pg" data-ppg="prev"' + (page === 1 ? ' disabled' : '') + ' aria-label="上一页">' + chevL + '</button>';
+  let html = '<button class="pg" data-ppg="prev"' + (page === 1 ? ' disabled' : '') + ' aria-label="' + esc(t('ui.prevPage')) + '">' + chevL + '</button>';
   const shown = [];
   for (let n = 1; n <= total; n++) {
     if (total <= 7 || n === 1 || n === total || Math.abs(n - page) <= 1) shown.push(n);
@@ -96,7 +95,7 @@ export function renderPlgPager(total, page) {
       ? '<span class="pgd">…</span>'
       : '<button class="pg ' + (n === page ? 'on' : '') + '" data-ppg="' + n + '">' + n + '</button>';
   });
-  html += '<button class="pg" data-ppg="next"' + (page === total ? ' disabled' : '') + ' aria-label="下一页">' + chevR + '</button>';
+  html += '<button class="pg" data-ppg="next"' + (page === total ? ' disabled' : '') + ' aria-label="' + esc(t('ui.nextPage')) + '">' + chevR + '</button>';
   pg.innerHTML = html;
 }
 
@@ -106,39 +105,55 @@ const VISIBLE_PRICE_METRICS = [
   'resume_parse',
 ];
 
-const RULE_DEFAULT_NOTES = {
-  interview_minute: '按有效活跃面试时长计费（含语音识别与合成），整场结束汇总扣 1 笔；未提交有效回答不扣费',
-  resume_optimize: '针对目标岗位生成定制优化版简历与逐条改动对比',
-  resume_parse: '上传一份简历并生成结构化画像与分层评估',
-};
+function ruleNoteFor(metric, fallback) {
+  if (metric === 'interview_minute') return t('pts.ruleNote.interview_minute');
+  if (metric === 'resume_optimize') return t('pts.ruleNote.resume_optimize');
+  if (metric === 'resume_parse') return t('pts.ruleNote.resume_parse');
+  return fallback || t('pts.ruleNote.default');
+}
 
-const FALLBACK_PRICE_RULES = [
-  { metric: 'interview_minute', display_name: 'AI 模拟面试', unit_name: '分钟', creditCost: 10, notes: RULE_DEFAULT_NOTES.interview_minute },
-  { metric: 'resume_optimize', display_name: 'ATS 简历优化', unit_name: '次', creditCost: 15, notes: RULE_DEFAULT_NOTES.resume_optimize },
-  { metric: 'resume_parse', display_name: '简历解析与画像', unit_name: '份', creditCost: 20, notes: RULE_DEFAULT_NOTES.resume_parse },
-];
+function ruleUnitFor(metric, rawUnit) {
+  if (metric === 'interview_minute') return t('pts.unit.minute');
+  if (metric === 'resume_optimize') return t('pts.unit.run');
+  if (metric === 'resume_parse') return t('pts.unit.resume');
+  return String(rawUnit || t('pts.unit.run')).trim() || t('pts.unit.run');
+}
+
+function ruleNameFor(metric, fallback) {
+  const key = 'pts.metric.' + metric;
+  const val = t(key, null, '');
+  return val && val !== key ? val : (fallback || metric);
+}
+
+function fallbackPriceRules() {
+  return [
+    { metric: 'interview_minute', creditCost: 10 },
+    { metric: 'resume_optimize', creditCost: 15 },
+    { metric: 'resume_parse', creditCost: 20 },
+  ];
+}
 
 export function renderPointsRules() {
   const body = $('#ptsRulesBody');
   if (!body) return;
   const raw = Array.isArray(state.ptsPrices) && state.ptsPrices.length
     ? state.ptsPrices
-    : FALLBACK_PRICE_RULES;
+    : fallbackPriceRules();
   const visibleSet = new Set(VISIBLE_PRICE_METRICS);
   const orderOf = (m) => VISIBLE_PRICE_METRICS.indexOf(String(m || ''));
   const rows = raw
     .filter((item) => item && visibleSet.has(String(item.metric || '')) && Number(item.creditCost ?? item.credit_cost) > 0)
     .slice()
     .sort((a, b) => orderOf(a.metric) - orderOf(b.metric));
-  const list = rows.length ? rows : FALLBACK_PRICE_RULES;
+  const list = rows.length ? rows : fallbackPriceRules();
   body.innerHTML = list.map((rule) => {
     const cost = Number(rule.creditCost ?? rule.credit_cost) || 0;
-    const unit = String(rule.unit_name || '次').trim() || '次';
-    const displayName = rule.metric === 'resume_optimize' ? 'ATS 简历优化' : (rule.display_name || rule.metric);
-    const note = String(RULE_DEFAULT_NOTES[rule.metric] || rule.notes || '按实际成功调用计费').trim();
+    const unit = ruleUnitFor(rule.metric, rule.unit_name);
+    const displayName = ruleNameFor(rule.metric, rule.display_name);
+    const note = ruleNoteFor(rule.metric, rule.notes);
     return '<tr>'
       + '<td class="prules-name"><b>' + esc(displayName) + '</b></td>'
-      + '<td class="prules-cost"><b>' + fmtN(cost) + '</b><span>积分 / ' + esc(unit) + '</span></td>'
+      + '<td class="prules-cost"><b>' + fmtN(cost) + '</b><span>' + esc(t('pts.unitPer', { unit })) + '</span></td>'
       + '<td class="prules-desc">' + esc(note) + '</td>'
       + '</tr>';
   }).join('');
@@ -159,8 +174,8 @@ export function renderPoints() {
     const hintEmpty = $('#ptsHint');
     if (hintEmpty) {
       hintEmpty.innerHTML = PTS === null
-        ? '积分账户还没读出来，稍后刷新重试'
-        : '还没有扣分记录：用一次 ATS 优化或 AI 面试后，这里会生成流水';
+        ? t('pts.loadFailHint')
+        : t('pts.emptyHint');
     }
     return;
   }
@@ -178,10 +193,10 @@ export function renderPoints() {
   const hintEl = $('#ptsHint');
   if (hintEl) {
     const baseText = spendN
-      ? '累计使用 <b>' + spendN + '</b> 次 · 共扣 <b>' + fmtN(spendSum) + '</b> 分'
-      : '还没有扣分记录';
+      ? t('pts.spentSummary', { count: spendN, sum: fmtN(spendSum) })
+      : t('pts.noRecordsHint');
     hintEl.innerHTML = frozenBal > 0
-      ? baseText + ' · 进行中冻结 <b>' + fmtN(frozenBal) + '</b> 分'
+      ? baseText + t('pts.frozenSuffix', { frozen: fmtN(frozenBal) })
       : baseText;
   }
   const totalP = Math.max(1, Math.ceil(PLOG.length / PPL));
@@ -190,24 +205,24 @@ export function renderPoints() {
   const from0 = (state.pLogPage - 1) * PPL;
   const pageRows = PLOG.slice(from0, from0 + PPL);
   const cntEl = $('#ptsCount');
-  if (cntEl) cntEl.innerHTML = '第 ' + (from0 + 1) + '–' + (from0 + pageRows.length) + ' 条 · 共 <b>' + PLOG.length + '</b> 条';
+  if (cntEl) cntEl.innerHTML = t('pts.pageRange', { from: from0 + 1, to: from0 + pageRows.length, total: PLOG.length });
   if (list) {
     list.innerHTML = pageRows.map((x) => {
       const allowedKinds = new Set(['ats', 'mock', 'signup', 'promo', 'refund', 'purchase', 'grant', 'adjust', 'other']);
       const cls = allowedKinds.has(x.kind) ? x.kind : (x.kind === 'gift' ? 'signup' : 'other');
-      const lbl = x.label || (x.kind === 'ats' ? 'ATS 优化' : x.kind === 'mock' ? 'AI Mock' : '积分变动');
+      const lbl = x.labelKey ? t(x.labelKey) : (x.label || (x.kind === 'ats' ? t('nav.ats') : x.kind === 'mock' ? t('nav.mock') : t('pts.metric.change')));
       const ico = cls === 'ats'
         ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.6"/></svg>'
         : cls === 'mock'
           ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>'
           : '';
       const cost = x.cost < 0 ? '+' + fmtN(Math.abs(x.cost)) : '−' + fmtN(x.cost);
-      const who = x.job || lbl;
+      const who = x.jobKey ? t(x.jobKey) : (x.job || lbl);
       return '<div class="pitem">'
         + '<span class="pk ' + cls + '">' + ico + esc(lbl) + '</span>'
         + '<div class="pwho"><b>' + esc(who) + '</b>' + (x.c ? '<span>' + esc(x.c) + '</span>' : '') + '</div>'
         + '<span class="pcost ' + (x.cost < 0 ? 'plus' : '') + '">' + cost + '</span>'
-        + '<div class="pmt">' + fmtTs(x.ts) + '<b>余额 ' + fmtN(x.bal) + '</b></div>'
+        + '<div class="pmt">' + fmtTs(x.ts) + '<b>' + esc(t('pts.balAfter', { bal: fmtN(x.bal) })) + '</b></div>'
         + '</div>';
     }).join('');
   }
@@ -276,7 +291,7 @@ export function applyMini(on) {
   const b = $('#sideToggle');
   if (!b) return;
   b.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-  const label = collapsed ? '展开侧边栏' : '收起侧边栏';
+  const label = collapsed ? t('nav.expandSide') : t('nav.collapseSide');
   b.setAttribute('aria-label', label);
   b.setAttribute('title', label);
 }
@@ -389,8 +404,8 @@ export function initTheme() {
   const root = document.documentElement;
   const btn = document.getElementById('themeBtn');
   if (!btn) return;
-  function label(t) {
-    const txt = t === 'dark' ? '切换到浅色模式' : '切换到深色模式';
+  function label(mode) {
+    const txt = mode === 'dark' ? t('nav.themeToLight') : t('nav.themeToDark');
     btn.setAttribute('aria-label', txt);
     btn.title = txt;
   }

@@ -1,6 +1,7 @@
 // R-3a: Resume-driven one-time filter prefill ("相关岗位").
 import { state, hooks, DIMS, lsGet, lsSet, isGuestSession } from './state.js';
 import { $, toast } from './ui.js';
+import { t } from './i18n-mod.js';
 import { applyServerFilters, syncVisaUI, renderAutoBar } from './filters.js';
 
 const K_REC_PREFILL = 'lrx_app_rec_prefill_v1';
@@ -93,8 +94,8 @@ export function applyResumeContextPrefill(resumeId, options) {
     .then((ctx) => {
       prefillInFlight = false;
       if (!ctx || ctx.status !== 'ready' || !ctx.filters) {
-        if (!silent && ctx && ctx.status === 'parsing') toast('简历正在解析中，稍后再试');
-        else if (!silent && ctx && ctx.status === 'empty_mapping') toast('暂未识别出可自动预填的筛选维度，已展示全部岗位');
+        if (!silent && ctx && ctx.status === 'parsing') toast(t('prefill.parsingToast'));
+        else if (!silent && ctx && ctx.status === 'empty_mapping') toast(t('prefill.emptyToast'));
         return false;
       }
 
@@ -118,7 +119,7 @@ export function applyResumeContextPrefill(resumeId, options) {
       applyServerFilters();
       renderAutoBar();
       if (hooks.renderFilterDock) hooks.renderFilterDock();
-      if (!silent) toast('已按简历预填相关岗位筛选，可随时修改或清除');
+      if (!silent) toast(t('prefill.appliedToast'));
       return true;
     })
     .catch(() => {

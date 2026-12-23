@@ -7,6 +7,7 @@ import {
 } from './state.js';
 import { $, key, esc, toast, syncSearchUI } from './ui.js';
 import { inQueue, isSaved, isOpt } from './queue.js';
+import { t, fmtNum } from './i18n-mod.js';
 
 export function baseList() {
   if (state.S.tab !== 'saved') return state.jobs.slice();
@@ -130,7 +131,7 @@ export function activeFilters() {
       out.push({ f: d.st, v, g: d.chip, t: dimText(d, v) });
     });
   });
-  if (S.payMin || S.payMax) out.push({ f: 'payRange', v: '1', g: '薪资', t: payRangeText() });
+  if (S.payMin || S.payMax) out.push({ f: 'payRange', v: '1', g: t('dim.salary.chip'), t: payRangeText() });
   return out;
 }
 
@@ -142,7 +143,7 @@ export function renderAutoBar() {
   bar.hidden = !S.auto;
   if (!S.auto) return;
   const n = visibleTotal(l.length);
-  $('#autoTxt').textContent = '已按简历预填，可修改/清除 · 命中 ' + n + ' 个岗位';
+  $('#autoTxt').textContent = t('jobs.autoPrefillHit', { n: fmtNum(n) });
   const parts = [];
   DIMS.forEach((d) => {
     if (d.st === 'band' && S.band.length && isContiguousBands(S.band)) {
@@ -166,17 +167,17 @@ export function renderFilterBar(total) {
     + '<span>' + esc(a.t) + '</span><i class="x" aria-hidden="true">×</i></button>'
   )).join('');
   if (rest > 0) html += '<button type="button" class="fmore" id="fMore">+' + rest + '</button>';
-  else if (state.S.chipsAll && list.length > 4) html += '<button type="button" class="fmore" id="fMore">收起</button>';
+  else if (state.S.chipsAll && list.length > 4) html += '<button type="button" class="fmore" id="fMore">' + esc(t('ui.collapse')) + '</button>';
   if (!list.length) {
-    html = '<span class="fempty">' + (tot > 0 ? '还没加条件 · 先看全部 ' + tot.toLocaleString() + ' 个岗位' : '还没加条件') + '</span>';
+    html = '<span class="fempty">' + esc(tot > 0 ? t('filter.noneWithTot', { n: fmtNum(tot) }) : t('filter.none')) + '</span>';
   }
   box.innerHTML = html;
   const r = $('#resetAll');
-  if (r) { r.hidden = !list.length; r.textContent = '清空'; }
+  if (r) { r.hidden = !list.length; r.textContent = t('ui.clear'); }
   const cnt = $('#fCnt');
   if (cnt) { cnt.textContent = String(list.length); cnt.hidden = !list.length; }
   const fCount = $('#fCount');
-  if (fCount) fCount.textContent = Number(tot || 0).toLocaleString();
+  if (fCount) fCount.textContent = fmtNum(Number(tot || 0));
 }
 
 export function syncVisaUI() {
@@ -357,6 +358,6 @@ export function applyServerFilters() {
     if (seq !== state.searchSeq) return;
     if (rows) rows.classList.remove('is-filtering');
     if (err && err.name === 'AbortError') return;
-    toast('筛选失败，请稍后重试');
+    toast(t('jobs.filterFailedToast'));
   });
 }

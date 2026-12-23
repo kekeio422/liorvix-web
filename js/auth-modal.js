@@ -1,20 +1,19 @@
 // Contextual in-app auth modal (Google/GitHub + email OTP) and pending-action resume.
 import { isGuestSession } from './state.js';
 import { $, $$, go, toast } from './ui.js';
+import { t } from './i18n-mod.js';
 
 const PENDING_KEY = 'liorvix.pending_action.v1';
 const LAST_EMAIL_KEY = 'liorvix.auth.last-email.v1';
 const PENDING_TTL_MS = 15 * 60 * 1000;
 
 export const PROTECTED_VIEWS = new Set(['diag', 'resume', 'ats', 'mock', 'pts', 'me']);
-export const VIEW_AUTH_REASONS = {
-  diag: '登录后即可使用诊断工作台对简历与岗位 JD 进行深度评估',
-  resume: '登录后即可上传、解析并管理你的个人简历',
-  ats: '登录后即可针对目标岗位进行 ATS 简历优化',
-  mock: '登录后即可进入全真 AI 模拟面试与查看报告',
-  pts: '登录后即可查看你的积分余额与消耗流水',
-  me: '登录后即可查看和编辑个人求职档案',
-};
+export function viewAuthReason(v) {
+  return t('auth.reason.' + v, null, t('auth.subDefault'));
+}
+export const VIEW_AUTH_REASONS = new Proxy({}, {
+  get(_, prop) { return typeof prop === 'string' ? viewAuthReason(prop) : ''; },
+});
 
 let pendingEmail = '';
 let resendTimer = 0;
@@ -121,13 +120,13 @@ export function resumePendingAction(handlers) {
   const action = readPendingAction();
   clearPendingAction();
   if (!action || !handlers) return false;
-  if (action.type === 'save' && action.k && handlers.toggleSaved) { handlers.toggleSaved(action.k, action.id); toast('已登录，已为你自动收藏该岗位'); return true; }
+  if (action.type === 'save' && action.k && handlers.toggleSaved) { handlers.toggleSaved(action.k, action.id); toast(t('auth.toastSaved')); return true; }
   if (action.type === 'ats' && action.k && handlers.openAts) { handlers.openAts(action.k); return true; }
   if (action.type === 'mock' && action.k && handlers.openMock) { handlers.openMock(action.k); return true; }
   if (action.type === 'recommendations') { go('jobs'); if (handlers.openRecommendations) handlers.openRecommendations(); return true; }
   if (action.type === 'resume') { go('resume'); return true; }
   if (action.type === 'view' && action.view) { go(action.view); return true; }
-  if (action.type === 'jobs_more') { if (handlers.unlockJobs) handlers.unlockJobs(); toast('已登录，已为你解锁全部岗位'); return true; }
+  if (action.type === 'jobs_more') { if (handlers.unlockJobs) handlers.unlockJobs(); toast(t('auth.toastUnlocked')); return true; }
   return false;
 }
 
@@ -158,11 +157,11 @@ function startCooldown(secs) {
     if (left <= 0) {
       clearInterval(resendTimer);
       btn.disabled = false;
-      btn.textContent = '重新发送';
+      btn.textContent = t('auth.resend');
       return;
     }
     btn.disabled = true;
-    btn.textContent = left + 's 后可重发';
+    btn.textContent = t('auth.resendIn', { s: left });
   };
   paint();
   resendTimer = setInterval(() => { left -= 1; paint(); }, 1000);
@@ -175,7 +174,7 @@ export function openAuthModal(reasonText) {
     return;
   }
   const sub = $('#amSub');
-  if (sub) sub.textContent = reasonText || '一键继续，新邮箱将自动完成注册，无需额外设密码。';
+  if (sub) sub.textContent = reasonText || t('auth.subDefault');
   const emailEl = $('#amEmail');
   if (emailEl && !emailEl.value) {
     try { emailEl.value = localStorage.getItem(LAST_EMAIL_KEY) || ''; } catch (e) {}
@@ -233,7 +232,7 @@ export function initAuthModal(onAuthenticated) {
         window.LXR.startOAuth(provider, location.pathname + location.search + location.hash).then((res) => {
           if (res && !res.ok) {
             btn.disabled = false;
-            setMsg(res.error || '第三方登录暂时不可用，请用下方邮箱或完整登录页', true);
+            setMsg(res.error || t('auth.errOauth'), true);
           }
         });
       } else {
@@ -275,7 +274,7 @@ export function initAuthModal(onAuthenticated) {
     const emailInput = $('#amEmail');
     const mail = String(emailInput ? emailInput.value : '').trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) {
-      setMsg('请输入有效的邮箱地址', true);
+      setMsg(t('auth.errEmail'), true);
       if (emailInput) emailInput.focus();
       return;
     }
@@ -287,7 +286,7 @@ export function initAuthModal(onAuthenticated) {
       if (!captchaEnabled) return null;
       if (amCaptchaToken) return amCaptchaToken;
       if (amCaptchaState === 'verifying') {
-        setMsg('正在完成人机验证…', false);
+        setMsg(t('auth.verifyingCaptcha'), false);
         return waitForModalCaptcha(8000);
       }
       return null;
@@ -296,11 +295,11 @@ export function initAuthModal(onAuthenticated) {
       const needsCaptcha = Boolean(wrap && !wrap.hidden);
       if (needsCaptcha && !captchaToken) {
         if (sendBtn) sendBtn.disabled = false;
-        setMsg('请先勾选上方「我不是机器人」完成人机验证', true);
+        setMsg(t('auth.errCaptcha'), true);
         return null;
       }
       if (!window.LXR || typeof window.LXR.sendOtp !== 'function') {
-        throw new Error('验证码接口未就绪');
+        throw new Error(t('auth.errOtpNotReady'));
       }
       return window.LXR.sendOtp(mail, captchaToken || null);
     }).then((res) => {
@@ -308,7 +307,7 @@ export function initAuthModal(onAuthenticated) {
       if (!res) return;
       if (!res.ok) {
         resetModalCaptcha(false);
-        setMsg((res.data && res.data.error) || '验证码发送失败，请稍后重试', true);
+        setMsg((res.data && res.data.error) || t('auth.errSendFail'), true);
         return;
       }
       amCaptchaToken = null;
@@ -322,7 +321,7 @@ export function initAuthModal(onAuthenticated) {
     }).catch(() => {
       if (sendBtn) sendBtn.disabled = false;
       resetModalCaptcha(false);
-      setMsg('网络异常，请稍后重试', true);
+      setMsg(t('auth.errNetwork'), true);
     });
   };
 
@@ -359,7 +358,7 @@ export function initAuthModal(onAuthenticated) {
       e.preventDefault();
       const token = String(codeInput ? codeInput.value : '').trim();
       if (!/^\d{6}$/.test(token)) {
-        setMsg('请输入 6 位数字验证码', true);
+        setMsg(t('auth.errCode'), true);
         if (codeInput) codeInput.focus();
         return;
       }
@@ -369,7 +368,7 @@ export function initAuthModal(onAuthenticated) {
       window.LXR.verifyOtp(pendingEmail, token).then((res) => {
         if (!res || !res.ok) {
           if (verifyBtn) verifyBtn.disabled = false;
-          setMsg((res && res.data && res.data.error) || '验证码不正确或已过期', true);
+          setMsg((res && res.data && res.data.error) || t('auth.errVerifyFail'), true);
           return null;
         }
         return window.LXR && typeof window.LXR.reloadUserData === 'function'
@@ -382,7 +381,7 @@ export function initAuthModal(onAuthenticated) {
         if (afterLoginHook) afterLoginHook();
       }).catch(() => {
         if (verifyBtn) verifyBtn.disabled = false;
-        setMsg('登录完成但同步资料失败，请刷新重试', true);
+        setMsg(t('auth.errSyncFail'), true);
       });
     });
   }

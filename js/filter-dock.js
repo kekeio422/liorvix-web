@@ -11,6 +11,7 @@ import {
   applyServerFilters, clearFilters, syncVisaUI, renderFilterBar, activeFilters, jobFiltered,
 } from './filters.js';
 import { fnFromRoles } from './me.js';
+import { t, fmtNum } from './i18n-mod.js';
 
 const PRIORITY_COUNTRIES = ['US', 'CA', 'GB', 'CN', 'HK', 'SG', 'AU'];
 const FUNC_ORDER = [
@@ -18,11 +19,13 @@ const FUNC_ORDER = [
   'operations', 'legal', 'hr', 'healthcare', 'education', 'admin', 'trades',
 ];
 const MODE_ORDER = ['hybrid', 'remote', 'onsite'];
-const SPONSOR_OPTIONS = [
-  { v: '', label: '不限', title: '' },
-  { v: 'explicit', label: '支持 SPONSOR', title: '仅筛选岗位明示支持签证赞助的岗位' },
-  { v: 'supported', label: '模糊支持', title: '含岗位明示及企业官方历史赞助记录' },
-];
+function sponsorOptions() {
+  return [
+    { v: '', label: t('filter.sec.sponsorAny'), title: '' },
+    { v: 'explicit', label: t('filter.sec.sponsorExplicit'), title: t('filter.sec.sponsorExplicitTitle') },
+    { v: 'supported', label: t('filter.sec.sponsorSupported'), title: t('filter.sec.sponsorSupportedTitle') },
+  ];
+}
 
 let drawerOpen = false;
 let query = { country: '', state: '' };
@@ -120,7 +123,7 @@ function facetJobs(list, value) {
 
 function countBadge(n) {
   if (typeof n !== 'number' || !Number.isFinite(n)) return '';
-  return '<b>' + n.toLocaleString() + '</b>';
+  return '<b>' + esc(fmtNum(n)) + '</b>';
 }
 
 function resumeFunctions() {
@@ -157,8 +160,8 @@ function rangeHTML(kind, max, step, lo, hi, loLabel, hiLabel) {
 function locationSectionHTML() {
   const S = state.S, list = vocabList('country');
   if (!list.length) {
-    return secHTML('地区', 'LOCATION',
-      '<div class="fsec-empty">' + (state.vocabLoading ? '国家词表加载中…' : '暂时拿不到国家词表，稍后重试') + '</div>',
+    return secHTML(esc(t('filter.sec.location')), 'LOCATION',
+      '<div class="fsec-empty">' + esc(state.vocabLoading ? t('filter.sec.locationLoading') : t('filter.sec.locationEmpty')) + '</div>',
       '', true);
   }
   const q = query.country.trim().toLowerCase();
@@ -188,8 +191,8 @@ function locationSectionHTML() {
     }
   }
   let inner = '<div class="fsec-tools">'
-    + '<input class="fsec-search" data-fdq="country" value="' + esc(query.country) + '" placeholder="搜索国家 / 地区（如 美国、加拿大、香港、新加坡）" aria-label="搜索国家">'
-    + (S.country.length ? '<button type="button" class="fsec-clr" data-fdclr="location">清空地区</button>' : '')
+    + '<input class="fsec-search" data-fdq="country" value="' + esc(query.country) + '" placeholder="' + esc(t('filter.sec.countryPh')) + '" aria-label="' + esc(t('filter.sec.countryAria')) + '">'
+    + (S.country.length ? '<button type="button" class="fsec-clr" data-fdclr="location">' + esc(t('filter.sec.clearLocation')) + '</button>' : '')
     + '</div>'
     + '<div class="fgrid">'
     + top.map((row) => optBtn('country', row.v, countryLabel(row.v), row.jobs, S.country.indexOf(row.v) > -1)).join('')
@@ -206,18 +209,18 @@ function locationSectionHTML() {
       });
       const selected = S.state.filter((v) => String(v).indexOf(cc + ':') === 0);
       inner += '<div class="fsubbox" data-subcc="' + esc(cc) + '">'
-        + '<div class="fsubbox-h"><span>' + esc(countryLabel(cc)) + ' · 按州 / 省细分（可多选）</span>'
-        + '<input class="fsec-search sm" data-fdq="state" value="' + esc(query.state) + '" placeholder="搜索州 / 省" aria-label="搜索州或省">'
+        + '<div class="fsubbox-h"><span>' + esc(t('filter.sec.subHeader', { country: countryLabel(cc) })) + '</span>'
+        + '<input class="fsec-search sm" data-fdq="state" value="' + esc(query.state) + '" placeholder="' + esc(t('filter.sec.subPh')) + '" aria-label="' + esc(t('filter.sec.subAria')) + '">'
         + '</div>'
         + '<div class="fgrid">'
-        + optBtn('state', '__all__', '整个 ' + countryLabel(cc), null, selected.length === 0)
+        + optBtn('state', '__all__', t('filter.sec.subAll', { country: countryLabel(cc) }), null, selected.length === 0)
         + (subs.length
           ? subs.slice(0, sq ? 40 : 20).map((row) => optBtn('state', row.v, row.name, null, S.state.indexOf(row.v) > -1)).join('')
-          : '<span class="fsec-empty">没有匹配的州 / 省</span>')
+          : '<span class="fsec-empty">' + esc(t('filter.sec.subEmpty')) + '</span>')
         + '</div></div>';
     }
   }
-  return secHTML('地区', 'LOCATION', inner, '支持多选国家 / 地区；单选支持细分的国家后可继续按州 / 省多选。', true);
+  return secHTML(esc(t('filter.sec.location')), 'LOCATION', inner, esc(t('filter.sec.locationHint')), true);
 }
 
 function functionSectionHTML() {
@@ -230,17 +233,17 @@ function functionSectionHTML() {
     const isMatched = matched.indexOf(key) > -1;
     return optBtn('func', key, LABEL.func[key] || key, facetJobs(list, key), S.func.indexOf(key) > -1, isMatched ? 'is-match' : '');
   }).join('') + '</div>';
-  const hint = matched.length ? '已按你的简历方向将匹配职能排在前面，可多选。' : '覆盖 13 个核心职能大类，支持多选。';
-  return secHTML('岗位类型', 'FUNCTION', grid, hint, true);
+  const hint = matched.length ? t('filter.sec.funcHintMatched') : t('filter.sec.funcHint');
+  return secHTML(esc(t('filter.sec.func')), 'FUNCTION', grid, esc(hint), true);
 }
 
 function bandSectionHTML() {
   const { lo, hi } = expRangeFromBands(state.S.band);
   return '<section class="fsec">'
-    + '<div class="frhead"><h4>经验要求</h4><span>EXPERIENCE</span><b id="expOut">' + esc(expRangeText()) + '</b></div>'
-    + rangeHTML('exp', EXP_BAND_ORDER.length, 1, lo, hi, '最低经验要求', '最高经验要求')
-    + '<div class="frscale"><span>0 年</span><span>1 年</span><span>2 年</span><span>4 年</span><span>7 年</span><span>不限</span></div>'
-    + '<p class="fsec-hint">两端可拖 · 最右为不限上限；按岗位经验年限区间实时筛选。</p>'
+    + '<div class="frhead"><h4>' + esc(t('filter.sec.exp')) + '</h4><span>EXPERIENCE</span><b id="expOut">' + esc(expRangeText()) + '</b></div>'
+    + rangeHTML('exp', EXP_BAND_ORDER.length, 1, lo, hi, esc(t('filter.sec.expMinAria')), esc(t('filter.sec.expMaxAria')))
+    + '<div class="frscale"><span>' + esc(t('filter.sec.expScale0')) + '</span><span>' + esc(t('filter.sec.expScale1')) + '</span><span>' + esc(t('filter.sec.expScale2')) + '</span><span>' + esc(t('filter.sec.expScale4')) + '</span><span>' + esc(t('filter.sec.expScale7')) + '</span><span>' + esc(t('filter.sec.expScaleAny')) + '</span></div>'
+    + '<p class="fsec-hint">' + esc(t('filter.sec.expHint')) + '</p>'
     + '</section>';
 }
 
@@ -249,25 +252,25 @@ function modeSectionHTML() {
   const grid = '<div class="fgrid">' + MODE_ORDER.map((key) => (
     optBtn('mode', key, LABEL.mode[key] || key, facetJobs(list, key), S.mode.indexOf(key) > -1)
   )).join('') + '</div>';
-  return secHTML('工作形式', 'WORK MODEL', grid, '远程 / 混合办公 / 线下办公，可多选。', false);
+  return secHTML(esc(t('filter.sec.mode')), 'WORK MODEL', grid, esc(t('filter.sec.modeHint')), false);
 }
 
 function paySectionHTML() {
   const S = state.S;
   return '<section class="fsec">'
-    + '<div class="frhead"><h4>薪资范围</h4><span>SALARY</span><b id="payOut">' + esc(payRangeText()) + '</b></div>'
-    + rangeHTML('pay', PAY_MAX, PAY_STEP, S.payMin, S.payMax, '年薪下限', '年薪上限')
-    + '<div class="frscale"><span>$0</span><span>$200K</span><span>不限上限</span></div>'
-    + '<p class="fsec-hint">两端可拖 · 最右为不限上限；按公开年薪折算筛选。</p>'
+    + '<div class="frhead"><h4>' + esc(t('filter.sec.pay')) + '</h4><span>SALARY</span><b id="payOut">' + esc(payRangeText()) + '</b></div>'
+    + rangeHTML('pay', PAY_MAX, PAY_STEP, S.payMin, S.payMax, esc(t('filter.sec.payMinAria')), esc(t('filter.sec.payMaxAria')))
+    + '<div class="frscale"><span>$0</span><span>$200K</span><span>' + esc(t('filter.sec.payScaleMax')) + '</span></div>'
+    + '<p class="fsec-hint">' + esc(t('filter.sec.payHint')) + '</p>'
     + '</section>';
 }
 
 function sponsorSectionHTML() {
   const S = state.S, cur = S.sponsor || '';
-  const grid = '<div class="fgrid">' + SPONSOR_OPTIONS.map((o) => (
+  const grid = '<div class="fgrid">' + sponsorOptions().map((o) => (
     optBtn('sponsor', o.v, o.label, null, cur === o.v, '', o.title)
   )).join('') + '</div>';
-  return secHTML('签证支持', 'SPONSORSHIP', grid, '「支持 SPONSOR」为岗位明示支持；「模糊支持」含岗位明示及企业官方历史赞助记录。', false);
+  return secHTML(esc(t('filter.sec.sponsor')), 'SPONSORSHIP', grid, esc(t('filter.sec.sponsorHint')), false);
 }
 
 function syncCounts() {
@@ -280,8 +283,13 @@ function syncCounts() {
   const fCount = $('#fCount');
   if (fCount) {
     const n = visibleTotal(jobFiltered().length);
-    fCount.textContent = Number(n || 0).toLocaleString();
+    fCount.textContent = fmtNum(Number(n || 0));
   }
+}
+
+export function rebuildFilterDrawer() {
+  if (drawerOpen) renderDrawerBody();
+  syncCounts();
 }
 
 function renderDrawerBody() {

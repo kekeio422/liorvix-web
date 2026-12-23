@@ -1,4 +1,5 @@
 /* ==================================================== 共享状态、词表与持久化 */
+import { t, fmtCountry, onLocaleChange } from './i18n-mod.js';
 
 export const K_ATS = 'lrx_app_ats';
 export const K_MOCK = 'lrx_app_mock';
@@ -42,25 +43,25 @@ export function lsSet(k, v) {
    抽屉分段（chip / title）、标签文案与「是否多选 / 是否走服务端」。
    值一律是服务端词表里的原值；中文只出现在 LABEL / COUNTRY_ZH / 词表返回的 name 里。 */
 export const DIMS = [
-  { st: 'continent', hash: 'continent', param: 'continents', voc: 'continent', chip: '地区', title: '地区 · 洲', en: 'REGION', multi: true, server: true },
-  { st: 'country', hash: 'country', param: 'countries', voc: 'country', chip: '地区', title: '地区 · 国家', en: 'LOCATION', multi: true, server: true, dock: true,
-    hint: '先选国家，再选州/省' },
-  { st: 'state', hash: 'state', param: 'states', voc: 'subdivision', chip: '地区', title: '地区 · 州/省', en: 'SUBDIVISION', multi: true, server: true, hidden: true, dock: true,
-    hint: '按岗位地点文本匹配州/省；没有细分地点的岗位不会出现在这里' },
-  { st: 'kind', hash: 'kind', param: 'kinds', voc: 'kind', chip: '工作类型', title: '工作类型', en: 'JOB TYPE', multi: true, server: true, dock: true },
-  { st: 'func', hash: 'function', param: 'functions', voc: 'func', chip: '岗位类型', title: '岗位类型', en: 'JOB FUNCTION', multi: true, server: true, dock: true },
-  { st: 'dir', hash: 'direction', param: 'directions', voc: 'dir', chip: '方向', title: '方向', en: 'TRACK', multi: true, server: true, hidden: true,
-    hint: '方向由服务端按 JD 关键词归类，约一半岗位落入兜底值，分类尚在校准' },
-  { st: 'sponsor', hash: 'sponsor', param: 'sponsorship', voc: 'sponsor', chip: 'Sponsor', title: 'Sponsor', en: 'SPONSORSHIP', multi: false, server: true,
-    hint: '「支持 SPONSOR」为岗位明示支持；「模糊支持」含岗位明示及企业官方历史赞助记录（USCIS H-1B / UK 持牌雇主）' },
-  { st: 'mode', hash: 'mode', param: 'modes', voc: 'mode', chip: '方式', title: '工作方式', en: 'WORK MODEL', multi: true, server: true,
-    hint: '服务端把「未标注」当作没有该字段，不列为筛选项' },
-  { st: 'band', hash: 'band', param: 'bands', voc: 'band', chip: '经验', title: '经验要求', en: 'EXPERIENCE', multi: true, server: true, dock: true,
-    hint: '服务端把「未标注」当作没有该字段，不列为筛选项' },
-  { st: 'posted', hash: 'posted', param: 'posted', voc: 'posted', chip: '时间', title: '更新时间', en: 'POSTED', multi: false, server: true, dock: true,
-    hint: '单选：只看最近发布的岗位' },
-  { st: 'skills', hash: 'skill', param: '', voc: '', chip: '技能', title: '技能', en: 'SKILLS', multi: true, server: false,
-    hint: '服务端暂不支持按技能筛选：只在已加载的岗位里过滤' },
+  { st: 'continent', hash: 'continent', param: 'continents', voc: 'continent', get chip() { return t('dim.continent.chip'); }, get title() { return t('dim.continent.title'); }, en: 'REGION', multi: true, server: true },
+  { st: 'country', hash: 'country', param: 'countries', voc: 'country', get chip() { return t('dim.country.chip'); }, get title() { return t('dim.country.title'); }, en: 'LOCATION', multi: true, server: true, dock: true,
+    get hint() { return t('dim.country.hint'); } },
+  { st: 'state', hash: 'state', param: 'states', voc: 'subdivision', get chip() { return t('dim.state.chip'); }, get title() { return t('dim.state.title'); }, en: 'SUBDIVISION', multi: true, server: true, hidden: true, dock: true,
+    get hint() { return t('dim.state.hint'); } },
+  { st: 'kind', hash: 'kind', param: 'kinds', voc: 'kind', get chip() { return t('dim.kind.chip'); }, get title() { return t('dim.kind.title'); }, en: 'JOB TYPE', multi: true, server: true, dock: true },
+  { st: 'func', hash: 'function', param: 'functions', voc: 'func', get chip() { return t('dim.func.chip'); }, get title() { return t('dim.func.title'); }, en: 'JOB FUNCTION', multi: true, server: true, dock: true },
+  { st: 'dir', hash: 'direction', param: 'directions', voc: 'dir', get chip() { return t('dim.dir.chip'); }, get title() { return t('dim.dir.title'); }, en: 'TRACK', multi: true, server: true, hidden: true,
+    get hint() { return t('dim.dir.hint'); } },
+  { st: 'sponsor', hash: 'sponsor', param: 'sponsorship', voc: 'sponsor', get chip() { return t('dim.sponsor.chip'); }, get title() { return t('dim.sponsor.title'); }, en: 'SPONSORSHIP', multi: false, server: true,
+    get hint() { return t('dim.sponsor.hint'); } },
+  { st: 'mode', hash: 'mode', param: 'modes', voc: 'mode', get chip() { return t('dim.mode.chip'); }, get title() { return t('dim.mode.title'); }, en: 'WORK MODEL', multi: true, server: true,
+    get hint() { return t('dim.mode.hint'); } },
+  { st: 'band', hash: 'band', param: 'bands', voc: 'band', get chip() { return t('dim.band.chip'); }, get title() { return t('dim.band.title'); }, en: 'EXPERIENCE', multi: true, server: true, dock: true,
+    get hint() { return t('dim.band.hint'); } },
+  { st: 'posted', hash: 'posted', param: 'posted', voc: 'posted', get chip() { return t('dim.posted.chip'); }, get title() { return t('dim.posted.title'); }, en: 'POSTED', multi: false, server: true, dock: true,
+    get hint() { return t('dim.posted.hint'); } },
+  { st: 'skills', hash: 'skill', param: '', voc: '', get chip() { return t('dim.skills.chip'); }, get title() { return t('dim.skills.title'); }, en: 'SKILLS', multi: true, server: false,
+    get hint() { return t('dim.skills.hint'); } },
 ];
 
 export const DIM_BY_ST = {};
@@ -75,70 +76,55 @@ export const ALLOWED = {
   posted: ['24h', '3d', '7d', '30d'],
 };
 
+const KIND_KEY_MAP = { '实习': 'intern', '校招': 'newgrad', '社招': 'exp', '兼职': 'parttime', '合同': 'contract', unknown: 'unknown' };
+
+function dynMap(prefix, keyTransform) {
+  return new Proxy({}, {
+    get(_, prop) {
+      if (typeof prop !== 'string') return undefined;
+      const mapped = keyTransform ? keyTransform(prop) : prop;
+      if (!mapped) return undefined;
+      const fullKey = prefix + '.' + mapped;
+      const val = t(fullKey, null, '');
+      return val && val !== fullKey ? val : undefined;
+    },
+  });
+}
+
 export const LABEL = {
-  kind: { '实习': '实习', '校招': '校招', '社招': '社招', '兼职': '兼职', '合同': '合同', unknown: '未注明' },
-  mode: { remote: '远程 (Remote)', hybrid: '混合办公 (Hybrid)', onsite: '线下办公 (On-site)', unknown: '未标注' },
-  band: { '0-1': '0–1 年', '2': '2 年', '3-4': '3–4 年', '5-7': '5–7 年', '8+': '8 年以上', unknown: '未标注' },
-  func: {
-    engineering: '软件与工程研发',
-    data: '数据科学与 AI',
-    product_design: '产品管理与设计',
-    finance: '金融与财务会计',
-    marketing: '市场营销与品牌',
-    sales: '商务拓展与销售',
-    operations: '业务运营与供应链',
-    legal: '法务与合规管理',
-    hr: '人力资源与招聘',
-    healthcare: '医疗与临床健康',
-    education: '教育与学术教研',
-    admin: '行政与客户支持',
-    trades: '制造技师与运维',
-  },
-  sponsor: {
-    explicit: '支持 SPONSOR',
-    supported: '模糊支持',
-    exclude_no: '隐藏不支持',
-    yes: '支持 SPONSOR',
-    no: '不支持',
-    unknown: 'Sponsor 未知',
-  },
-  posted: { '24h': '过去 24 小时', '3d': '过去 3 天', '7d': '过去 7 天', '30d': '过去 30 天' },
-  continent: { north_america: '北美', europe: '欧洲', asia: '亚洲', oceania: '大洋洲', south_america: '南美', africa: '非洲' },
-  dir: {
-    'SDE': '软件开发', 'ML/AI': '机器学习 / AI', 'Data': '数据', 'PM': '产品', 'Quant': '量化', 'Finance': '金融',
-    'IBD/S&T': '投行 / 交易', 'Consulting': '咨询', 'Risk': '风控', 'MKT': '市场', 'Legal': '法务',
-  },
+  kind: dynMap('label.kind', (p) => KIND_KEY_MAP[p] || ''),
+  mode: dynMap('label.mode'),
+  band: dynMap('label.band'),
+  func: dynMap('label.func'),
+  sponsor: dynMap('label.sponsor'),
+  posted: dynMap('label.posted'),
+  continent: dynMap('label.continent'),
+  dir: dynMap('label.dir'),
 };
 
-export const COUNTRY_ZH = {
-  US: '美国', CA: '加拿大', GB: '英国', AU: '澳大利亚', NZ: '新西兰', SG: '新加坡', JP: '日本', KR: '韩国',
-  CN: '中国', HK: '中国香港', MO: '中国澳门', TW: '中国台湾', IN: '印度', DE: '德国', FR: '法国', NL: '荷兰', IE: '爱尔兰',
-  CH: '瑞士', SE: '瑞典', NO: '挪威', DK: '丹麦', FI: '芬兰', ES: '西班牙', PT: '葡萄牙', IT: '意大利', PL: '波兰',
-  CZ: '捷克', AT: '奥地利', BE: '比利时', LU: '卢森堡', AE: '阿联酋', SA: '沙特阿拉伯', QA: '卡塔尔', IL: '以色列',
-  TR: '土耳其', BR: '巴西', MX: '墨西哥', AR: '阿根廷', CL: '智利', CO: '哥伦比亚', ZA: '南非', EG: '埃及', TH: '泰国',
-  VN: '越南', MY: '马来西亚', ID: '印尼', PH: '菲律宾', UA: '乌克兰', RO: '罗马尼亚', GR: '希腊', HU: '匈牙利',
-};
+export const COUNTRY_ZH = new Proxy({}, {
+  get(_, prop) {
+    if (typeof prop !== 'string') return undefined;
+    const resolved = fmtCountry(prop, '');
+    return resolved || undefined;
+  },
+});
 
 export const SORTS = [
-  { k: 'rec', t: '综合推荐' },
-  { k: 'match', t: '匹配度优先' },
-  { k: 'new', t: '最新发布' },
-  { k: 'fresh', t: '今日新增优先' },
-  { k: 'pay', t: '薪资从高到低' },
+  { k: 'rec', get t() { return t('sort.rec'); } },
+  { k: 'match', get t() { return t('sort.match'); } },
+  { k: 'new', get t() { return t('sort.new'); } },
+  { k: 'fresh', get t() { return t('sort.fresh'); } },
+  { k: 'pay', get t() { return t('sort.pay'); } },
 ];
 
-/* 将前端排序键映射到 /api/jobs 的服务端 sort 参数；默认综合推荐保持空串不传。 */
 export function serverSortOf(sort) {
   if (sort === 'new' || sort === 'fresh') return 'posted';
   if (sort === 'pay') return 'salary';
   return '';
 }
 
-export const JD_RECOMMEND_LABELS = {
-  apply_now: '现在就能投',
-  improve_then_apply: '先补一项再投',
-  low_priority: '暂不建议投',
-};
+export const JD_RECOMMEND_LABELS = dynMap('rec.verdict');
 
 export function dirFromRoles(roles) {
   const out = [];
@@ -206,7 +192,7 @@ try {
 const initialResData = (() => {
   const raw = lsGet(K_RES, null);
   const data = (!raw || !Array.isArray(raw.items) || !Array.isArray(raw.folders))
-    ? { folders: [{ id: 'f0', name: '默认' }], items: [] }
+    ? { folders: [{ id: 'f0', name: t('ui.defaultFolder') }], items: [] }
     : raw;
   const cleaned = data.items.filter((it) => !!(it && it.realId));
   if (cleaned.length !== data.items.length) {
@@ -337,12 +323,12 @@ export function vocabList(st) {
 
 export function countryLabel(code) {
   if (!code) return '';
-  if (COUNTRY_ZH[code]) return COUNTRY_ZH[code];
   const list = vocabList('country');
+  let fallback = '';
   for (let i = 0; i < list.length; i++) {
-    if (list[i].v === code && list[i].name) return list[i].name;
+    if (list[i].v === code && list[i].name) { fallback = list[i].name; break; }
   }
-  return code;
+  return fmtCountry(code, fallback || code);
 }
 
 export function subdivisionLabel(value) {
@@ -423,35 +409,15 @@ if (applyBridgeFavorites()) state.bridgeApplied.favorites = true;
 
 export function applyCredits(credits) {
   if (!credits) return;
-  const METRIC_LABEL = {
-    resume_parse: '简历解析与画像',
-    resume_optimize: 'ATS 简历优化',
-    resume_score: 'ATS 简历评分',
-    resume_translate: '简历中英翻译',
-    ai_match: 'AI 选岗',
-    interview_minute: 'AI 模拟面试',
-    interview_turn: 'AI 模拟面试',
-    asr_minutes: '语音识别',
-    tts_minutes: '语音合成',
-    application_profile: '求职档案生成',
-    application_prefill: '网申智能预填',
-    career_plan_refine: '求职规划',
-    networking_recommendation: 'Networking 建议',
-  };
-  const CATEGORY_LABEL = {
-    signup_welcome: '注册赠送',
-    campaign: '活动赠送',
-    beta_reward: '内测福利',
-    referral: '邀请奖励',
-    vip_bonus: '合作专属',
-    compensation: '服务补偿',
-    consume_refund: '异常退回',
-    purchase: '充值购买',
-    purchase_refund: '退款扣回',
-    manual_grant: '官方发放',
-    system_rounding: '精度补足',
-    admin_adjust: '账务调整',
-  };
+  const KNOWN_METRICS = new Set([
+    'resume_parse', 'resume_optimize', 'resume_score', 'resume_translate', 'ai_match',
+    'interview_minute', 'interview_turn', 'asr_minutes', 'tts_minutes',
+    'application_profile', 'application_prefill', 'career_plan_refine', 'networking_recommendation',
+  ]);
+  const KNOWN_CATS = new Set([
+    'signup_welcome', 'campaign', 'beta_reward', 'referral', 'vip_bonus', 'compensation',
+    'consume_refund', 'purchase', 'purchase_refund', 'manual_grant', 'system_rounding', 'admin_adjust',
+  ]);
   const classifyEntry = (entry) => {
     const entryType = String(entry.entry_type || '').trim();
     const metric = String(entry.metric || '').trim();
@@ -460,43 +426,49 @@ export function applyCredits(credits) {
     const source = typeof meta.source === 'string' ? meta.source.trim() : '';
     const metaCat = typeof meta.grant_category === 'string' ? meta.grant_category.trim() : '';
 
+    if (entry.category && KNOWN_CATS.has(String(entry.category))) {
+      const cat = String(entry.category);
+      return { category: cat, labelKey: 'pts.cat.' + cat, label: t('pts.cat.' + cat) };
+    }
     if (entry.category && entry.category_label) {
-      return { category: String(entry.category), label: String(entry.category_label) };
+      return { category: String(entry.category), labelKey: '', label: String(entry.category_label) };
     }
     if (entryType === 'consume' || entryType === 'reserve') {
-      return { category: 'consume', label: METRIC_LABEL[metric] || '功能消耗' };
+      const lk = KNOWN_METRICS.has(metric) ? ('pts.metric.' + metric) : 'pts.metric.consume';
+      return { category: 'consume', labelKey: lk, label: t(lk) };
     }
     if (entryType === 'signup_grant' || source === 'signup_welcome') {
-      return { category: 'signup_welcome', label: CATEGORY_LABEL.signup_welcome };
+      return { category: 'signup_welcome', labelKey: 'pts.cat.signup_welcome', label: t('pts.cat.signup_welcome') };
     }
     if (entryType === 'purchase') {
-      return { category: 'purchase', label: CATEGORY_LABEL.purchase };
+      return { category: 'purchase', labelKey: 'pts.cat.purchase', label: t('pts.cat.purchase') };
     }
     if (entryType === 'purchase_refund') {
-      return { category: 'purchase_refund', label: CATEGORY_LABEL.purchase_refund };
+      return { category: 'purchase_refund', labelKey: 'pts.cat.purchase_refund', label: t('pts.cat.purchase_refund') };
     }
     if (entryType === 'consume_refund' || entryType === 'refund') {
-      return { category: 'consume_refund', label: CATEGORY_LABEL.consume_refund };
+      return { category: 'consume_refund', labelKey: 'pts.cat.consume_refund', label: t('pts.cat.consume_refund') };
     }
     if (entryType === 'admin_adjust' || entryType === 'adjustment') {
       if (source === 'migration_0199_ceil' || /向上取整/.test(reason)) {
-        return { category: 'system_rounding', label: CATEGORY_LABEL.system_rounding };
+        return { category: 'system_rounding', labelKey: 'pts.cat.system_rounding', label: t('pts.cat.system_rounding') };
       }
-      return { category: 'admin_adjust', label: CATEGORY_LABEL.admin_adjust };
+      return { category: 'admin_adjust', labelKey: 'pts.cat.admin_adjust', label: t('pts.cat.admin_adjust') };
     }
     if (entryType === 'admin_grant' || entryType === 'grant') {
-      if (metaCat && CATEGORY_LABEL[metaCat]) {
-        return { category: metaCat, label: CATEGORY_LABEL[metaCat] };
+      if (metaCat && KNOWN_CATS.has(metaCat)) {
+        return { category: metaCat, labelKey: 'pts.cat.' + metaCat, label: t('pts.cat.' + metaCat) };
       }
-      if (/新用户注册|开通账户|注册礼遇|注册赠送/.test(reason)) return { category: 'signup_welcome', label: CATEGORY_LABEL.signup_welcome };
-      if (/内测|体验官|反馈奖励|灰度/.test(reason)) return { category: 'beta_reward', label: CATEGORY_LABEL.beta_reward };
-      if (/邀请|推荐好友|拉新/.test(reason)) return { category: 'referral', label: CATEGORY_LABEL.referral };
-      if (/校园|合作|机构|大使|专属/.test(reason)) return { category: 'vip_bonus', label: CATEGORY_LABEL.vip_bonus };
-      if (/补偿|赔偿|故障|异常退回/.test(reason)) return { category: 'compensation', label: CATEGORY_LABEL.compensation };
-      if (/活动|福利|节日|礼包|抽奖/.test(reason)) return { category: 'campaign', label: CATEGORY_LABEL.campaign };
-      return { category: 'manual_grant', label: CATEGORY_LABEL.manual_grant };
+      if (/新用户注册|开通账户|注册礼遇|注册赠送/.test(reason)) return { category: 'signup_welcome', labelKey: 'pts.cat.signup_welcome', label: t('pts.cat.signup_welcome') };
+      if (/内测|体验官|反馈奖励|灰度/.test(reason)) return { category: 'beta_reward', labelKey: 'pts.cat.beta_reward', label: t('pts.cat.beta_reward') };
+      if (/邀请|推荐好友|拉新/.test(reason)) return { category: 'referral', labelKey: 'pts.cat.referral', label: t('pts.cat.referral') };
+      if (/校园|合作|机构|大使|专属/.test(reason)) return { category: 'vip_bonus', labelKey: 'pts.cat.vip_bonus', label: t('pts.cat.vip_bonus') };
+      if (/补偿|赔偿|故障|异常退回/.test(reason)) return { category: 'compensation', labelKey: 'pts.cat.compensation', label: t('pts.cat.compensation') };
+      if (/活动|福利|节日|礼包|抽奖/.test(reason)) return { category: 'campaign', labelKey: 'pts.cat.campaign', label: t('pts.cat.campaign') };
+      return { category: 'manual_grant', labelKey: 'pts.cat.manual_grant', label: t('pts.cat.manual_grant') };
     }
-    return { category: 'admin_adjust', label: METRIC_LABEL[metric] || '积分变动' };
+    const lk = KNOWN_METRICS.has(metric) ? ('pts.metric.' + metric) : 'pts.metric.change';
+    return { category: 'admin_adjust', labelKey: lk, label: t(lk) };
   };
   const badgeKindOf = (category, metric) => {
     if (category === 'consume') {
@@ -525,22 +497,24 @@ export function applyCredits(credits) {
   state.plog = (credits.ledger || []).map((entry) => {
     const delta = Number(entry.delta) || 0;
     const metric = String(entry.metric || '');
-    const { category, label } = classifyEntry(entry);
+    const { category, labelKey, label } = classifyEntry(entry);
     const kind = badgeKindOf(category, metric);
-    const defaultReason = category === 'signup_welcome'
-      ? '新用户注册赠送积分'
+    const defaultReasonKey = category === 'signup_welcome'
+      ? 'pts.reason.signup_welcome'
       : category === 'purchase'
-        ? '套餐充值购买积分'
-        : label;
+        ? 'pts.reason.purchase'
+        : labelKey;
     return {
       ts: entry.created_at ? new Date(entry.created_at).getTime() : Date.now(),
       kind,
       category,
       cost: -delta,
       bal: Number(entry.balance_after) || 0,
-      job: entry.reason || defaultReason,
+      job: entry.reason || (defaultReasonKey ? t(defaultReasonKey) : label),
+      jobKey: entry.reason ? '' : defaultReasonKey,
       c: '',
       label,
+      labelKey,
     };
   });
   if (document.getElementById('ptsBal')) hooks.renderPoints();
@@ -617,7 +591,7 @@ const AUTO_RELAX = [
     if (!state.S.country.length) return false;
     state.S.country = [];
     state.S.countryLoose = true;
-    hooks.toast('这份简历的意向地区暂时没有对口岗位，已放宽地区');
+    hooks.toast(t('state.relaxRegion'));
     return true;
   },
 ];
@@ -669,7 +643,7 @@ export function resetUserRuntimeState() {
   state.ptsSummary = null;
   state.plog = [];
   state.pLogPage = 1;
-  state.resData = { folders: [{ id: 'f0', name: '默认' }], items: [] };
+  state.resData = { folders: [{ id: 'f0', name: t('ui.defaultFolder') }], items: [] };
   state.resCur = '';
   state.meState = { parsed: false, ver: ME_VER };
   state.syncStamp = '';
@@ -744,22 +718,22 @@ export function expRangeText(bands) {
     const idx = EXP_BAND_ORDER.indexOf(arr[i]);
     if (idx > -1 && idxs.indexOf(idx) < 0) idxs.push(idx);
   }
-  if (!idxs.length || idxs.length >= EXP_BAND_ORDER.length) return '不限';
+  if (!idxs.length || idxs.length >= EXP_BAND_ORDER.length) return t('state.any');
   idxs.sort((a, b) => a - b);
   if (idxs[idxs.length - 1] - idxs[0] + 1 !== idxs.length) {
     return idxs.map((i) => LABEL.band[EXP_BAND_ORDER[i]] || EXP_BAND_ORDER[i]).join(' / ');
   }
   const lo = idxs[0];
   const hi = idxs[idxs.length - 1] + 1;
-  if (hi >= EXP_BAND_ORDER.length) return EXP_START[lo] + ' 年以上';
+  if (hi >= EXP_BAND_ORDER.length) return t('state.expPlus', { n: EXP_START[lo] });
   const s = EXP_START[lo];
   const e = EXP_END[hi - 1];
-  return s === e ? (s + ' 年') : (s + '–' + e + ' 年');
+  return s === e ? t('state.expSingle', { n: s }) : t('state.expRange', { s, e });
 }
 
 export function payRangeText() {
   const lo = state.S.payMin, hi = state.S.payMax;
-  if (!lo && !hi) return '不限';
+  if (!lo && !hi) return t('state.any');
   if (lo && hi) return '$' + lo + 'K – $' + hi + 'K';
   if (lo) return '≥ $' + lo + 'K';
   return '≤ $' + hi + 'K';
@@ -791,9 +765,9 @@ function fallbackQueueJob(k) {
         const nid = it.jobId ? String(it.jobId) : rawK;
         return {
           id: nid,
-          c: '岗位 #' + nid,
+          c: t('state.jobNum', { id: nid }),
           i: '#',
-          title: '正在加载岗位 #' + nid + '…',
+          title: t('state.jobLoading', { id: nid }),
           city: '',
           level: '',
           ind: '',
@@ -804,7 +778,7 @@ function fallbackQueueJob(k) {
         };
       }
       const sep = rawK.indexOf('|');
-      const c = (sep > -1 ? rawK.slice(0, sep) : rawK).trim() || '未知公司';
+      const c = (sep > -1 ? rawK.slice(0, sep) : rawK).trim() || t('bridge.unknownCompany');
       const title = (sep > -1 ? rawK.slice(sep + 1) : '').trim() || c;
       const hit = lookupCompanyLogo(c);
       return {
@@ -880,7 +854,7 @@ export function normalizeResCur() {
 
 export function applyBridgeResumes() {
   if (!(window.LXR && window.LXR.resumesReady)) return false;
-  const folders = state.resData.folders.length ? state.resData.folders : [{ id: 'f0', name: '默认' }];
+  const folders = state.resData.folders.length ? state.resData.folders : [{ id: 'f0', name: t('ui.defaultFolder') }];
   const validFolderIds = new Set(folders.map((f) => f.id));
   const prevFolderById = new Map();
   (state.resData.items || []).forEach((it) => {
@@ -911,22 +885,38 @@ export function saveRes() {
 }
 
 export function resFolderName(id) {
-  if (id === ':ats') return 'ATS 优化';
-  if (!id) return '原始简历';
+  if (id === ':ats') return t('ui.atsResumeFolder');
+  if (!id) return t('ui.originalResumeFolder');
   for (let i = 0; i < state.resData.folders.length; i++) {
-    if (state.resData.folders[i].id === id) return state.resData.folders[i].name;
+    if (state.resData.folders[i].id === id) {
+      const f = state.resData.folders[i];
+      if (f.id === 'f0' && (f.name === '默认' || f.name === '預設' || f.name === 'Default')) {
+        return t('ui.defaultFolder');
+      }
+      return f.name;
+    }
   }
-  return '原始简历';
+  return t('ui.originalResumeFolder');
 }
 
 export function realResumeId() {
   let hit = null;
   state.resData.items.forEach((it) => {
     if (!it.realId) return;
-    if (!hit || it.ver === '主简历') hit = it;
+    if (!hit || it.isPrimary || it.ver === '主简历' || it.ver === '主履歷' || it.ver === 'Primary') hit = it;
   });
   return hit ? hit.realId : null;
 }
+
+onLocaleChange(() => {
+  if (state.resData && Array.isArray(state.resData.folders)) {
+    state.resData.folders.forEach((f) => {
+      if (f && f.id === 'f0' && (f.name === '默认' || f.name === '預設' || f.name === 'Default')) {
+        f.name = t('ui.defaultFolder');
+      }
+    });
+  }
+});
 
 export function resById(id) {
   for (let i = 0; i < state.resData.items.length; i++) {

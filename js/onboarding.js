@@ -1,6 +1,7 @@
 // 2-step lightweight onboarding modal for newly registered users without a resume yet.
 import { state, isGuestSession, saveFilters, resetList } from './state.js';
 import { $, $$, toast } from './ui.js';
+import { t } from './i18n-mod.js';
 import { applyServerFilters } from './filters.js';
 import { upRun } from './me-upload.js';
 
@@ -103,7 +104,7 @@ export function initOnboarding() {
     }
     if (e.target === mask || e.target.closest('[data-obskip]')) {
       closeOnboarding(true);
-      toast('已跳过新手引导，随时可在筛选区或简历页设置');
+      toast(t('onb.toastSkip'));
     }
   });
 
@@ -130,7 +131,7 @@ export function initOnboarding() {
   if (finishBtn) {
     finishBtn.addEventListener('click', () => {
       closeOnboarding(true);
-      toast('已按你的意向定制岗位流');
+      toast(t('onb.toastDone'));
     });
   }
 
@@ -143,7 +144,7 @@ export function initOnboarding() {
       if (!f) return;
       closeOnboarding(true);
       upRun(f.name, f);
-      toast('正在后台解析简历，解析完成后将自动开启智能推荐');
+      toast(t('onb.toastParsing'));
     });
   }
 }

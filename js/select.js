@@ -14,6 +14,8 @@
  * `$('#xxx').value` / `addEventListener('change')` 的代码都不用改。
  */
 
+import { t } from './i18n-mod.js';
+
 const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9.2 6 6 6-6"/></svg>';
 const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.8 12.4 4.6 4.6L19.2 7"/></svg>';
 
@@ -41,7 +43,7 @@ export function selectHTML(o) {
   const opt = o || {};
   const raw = Array.isArray(opt.options) ? opt.options.filter(Boolean) : [];
   const empty = raw.length === 0;
-  const list = empty ? [{ value: '', text: opt.placeholder || '暂无可选项' }] : raw;
+  const list = empty ? [{ value: '', text: opt.placeholder || t('ui.noOptions') }] : raw;
   const cur = list.find((it) => String(it.value) === String(opt.value)) || list[0];
   const id = String(opt.id || '');
   const popId = id ? id + '-pop' : '';
@@ -70,7 +72,7 @@ export function selectHTML(o) {
     + '>'
     + '<button type="button" class="lxsel-btn" role="combobox" aria-haspopup="listbox"'
     + ' aria-expanded="false"' + (popId ? ' aria-controls="' + esc(popId) + '"' : '')
-    + ' aria-label="' + esc(label ? label + '：' + cur.text : cur.text) + '"'
+    + ' aria-label="' + esc(label ? label + ': ' + cur.text : cur.text) + '"'
     + (disabled ? ' disabled' : '') + '>'
     + (opt.icon ? '<span class="lxsel-ic" aria-hidden="true">' + opt.icon + '</span>' : '')
     + '<span class="lxsel-val">' + esc(cur.text) + '</span>'
@@ -221,7 +223,7 @@ function paint(wrap, opt) {
   const btn = wrap.querySelector('.lxsel-btn');
   if (btn) {
     const label = wrap.dataset.label || '';
-    btn.setAttribute('aria-label', label ? label + '：' + text : text);
+    btn.setAttribute('aria-label', label ? label + ': ' + text : text);
   }
   if (input) input.value = opt.dataset.v;
 }

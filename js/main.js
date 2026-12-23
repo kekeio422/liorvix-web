@@ -5,7 +5,8 @@ import {
   applyCredits, applyBridgeResumes, resetList, loadFilters, hasServerFilterSelection, serverSortOf,
   isGuestSession, guestShuffle, resetUserRuntimeState,
 } from './state.js';
-import { $, go, toast, renderPoints, initTheme, initSidebar, initSet, LAST_VIEW_KEY } from './ui.js';
+import { $, go, toast, renderPoints, initTheme, initSidebar, applyMini, initSet, LAST_VIEW_KEY } from './ui.js';
+import { t, onLocaleChange, mountSwitchers, applyDom } from './i18n-mod.js';
 import { paintBadges, renderQueue, toggleSaved, isDone, enqueueAtsOptimizedToMock, healNumericQueueKeys } from './queue.js';
 import { openAsk, startMockJob } from './queue-modals.js';
 import {
@@ -18,7 +19,7 @@ import {
   parseJobsHash, applyHashFilters, applyServerFilters, activeFilters,
 } from './filters.js';
 import { renderJobs, scheduleSkeleton, clearSkeleton, cancelPageFetch } from './jobs.js';
-import { initFilterDock } from './filter-dock.js';
+import { initFilterDock, rebuildFilterDrawer } from './filter-dock.js';
 import { startOpt, openRunner } from './ats.js';
 import { startCustomOpt, openHistoryOpt, refreshAtsCompareView, getAtsVersion } from './ats.js';
 import { bindAtsWorkspaceInputs, getAtsHistoryState, refreshAtsHistory, syncAtsFavoriteOption } from './ats-workspace.js';
@@ -35,7 +36,7 @@ import {
   discardSavedInterview,
 } from './mock.js';
 import { ensureMockSetupLoaded, bindMockSetupInputs, stopPreflightMedia, selectMockJob, getMockHistoryItems, onAtsHistoryUpdatedForMock } from './mock-setup.js';
-import { refreshJobDialogActions } from './detail.js';
+import { refreshJobDialogActions, getJobCtx, reloadJobDetail } from './detail.js';
 import { renderRes } from './resume.js';
 import {
   meData, applyBridgeProfile, paintMe, syncMeCard, saveParsedProfile, applyResumeFilters, initMe,
@@ -153,7 +154,7 @@ initAuthModal(() => {
   runPostAuthHooks();
 });
 if (window.LXR) {
-  window.LXR.onAuthRequired = () => openAuthModal('登录状态已过期，请重新登录以继续');
+  window.LXR.onAuthRequired = () => openAuthModal(t('auth.reason.expired'));
 }
 initOnboarding();
 
@@ -324,7 +325,7 @@ function scheduleBridgeRefresh(mode) {
   state.que[ty].forEach((it) => {
     delete it.h;
     if (it.s === 'run') it.s = 'wait';
-    if (it.s === 'done' && !it.summary) it.summary = (ty === 'ats' ? '优化结果已保存' : '面试报告已生成');
+    if (it.s === 'done' && !it.summary) it.summary = (ty === 'ats' ? t('queue.summaryAts') : t('queue.summaryMock'));
   });
   lsSet(ty === 'ats' ? K_ATS : K_MOCK, state.que[ty]);
 });
@@ -442,3 +443,34 @@ window.addEventListener('hashchange', () => {
 });
 
 if (window.LXR && window.LXR.markAppReady) window.LXR.markAppReady();
+
+mountSwitchers(document);
+applyDom(document);
+
+onLocaleChange(() => {
+  applyDom(document);
+  applyMini(document.documentElement.classList.contains('side-mini'));
+  const themeBtn = $('#themeBtn');
+  if (themeBtn) {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const lbl = isDark ? t('nav.themeToLight') : t('nav.themeToDark');
+    themeBtn.setAttribute('aria-label', lbl);
+    themeBtn.title = lbl;
+  }
+  syncMeCard();
+  paintMe();
+  renderPoints();
+  renderJobs();
+  rebuildFilterDrawer();
+  renderQueue('ats');
+  renderQueue('mock');
+  if (state.view === 'diag' || state.view === 'ats') {
+    renderAtsView();
+    refreshAtsCompareView();
+  } else if (state.view === 'mock') {
+    ensureMockSetupLoaded();
+  } else if (state.view === 'resume') {
+    renderRes();
+  }
+  if (getJobCtx()) reloadJobDetail();
+});

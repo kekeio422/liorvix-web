@@ -8,11 +8,9 @@ import {
   activeRealResumeId, applyResumeContextPrefill, maybeAutoPrefillFromResume,
   markPrefillTouched, resetPrefillFlag,
 } from './jobs-prefill.js';
+import { t, onLocaleChange } from './i18n-mod.js';
 
 export { maybeAutoPrefillFromResume, markPrefillTouched };
-
-const DEFAULT_DISCLAIMER = '按简历硬条件估算，非录用概率';
-const DEFAULT_SCOPE_NOTE = '按简历全市场估算 Top30，不受当前列表筛选条件影响';
 
 let recOpen = false;
 let recLoading = false;
@@ -103,22 +101,22 @@ function recSkeletonHTML() {
     + '</div>'
   )).join('');
   return '<div class="rec-head">'
-    + '<div><h3>为你推荐 · 正在按简历估算全市场 Top30…</h3>'
-    + '<p class="rec-sub">' + DEFAULT_SCOPE_NOTE + '</p></div>'
-    + '<button class="btn-ghost" type="button" data-rec-back>返回相关岗位</button>'
+    + '<div><h3>' + esc(t('rec.loadingTitle')) + '</h3>'
+    + '<p class="rec-sub">' + esc(t('rec.scopeNote')) + '</p></div>'
+    + '<button class="btn-ghost" type="button" data-rec-back>' + esc(t('rec.backToJobs')) + '</button>'
     + '</div><div class="rec-list">' + cards + '</div>';
 }
 
 function recEmptyStateHTML(title, body, ctaHtml) {
   return '<div class="rec-head">'
-    + '<div><h3>为你推荐</h3><p class="rec-sub">' + DEFAULT_SCOPE_NOTE + '</p></div>'
-    + '<button class="btn-ghost" type="button" data-rec-back>返回相关岗位</button>'
+    + '<div><h3>' + esc(t('jobs.forYou')) + '</h3><p class="rec-sub">' + esc(t('rec.scopeNote')) + '</p></div>'
+    + '<button class="btn-ghost" type="button" data-rec-back>' + esc(t('rec.backToJobs')) + '</button>'
     + '</div>'
     + '<div class="rec-empty">'
     + '<h4>' + esc(title) + '</h4>'
     + '<p>' + esc(body) + '</p>'
     + '<div class="rec-empty-acts">' + (ctaHtml || '')
-    + '<button class="btn-ghost" type="button" data-rec-back>返回相关岗位</button>'
+    + '<button class="btn-ghost" type="button" data-rec-back>' + esc(t('rec.backToJobs')) + '</button>'
     + '</div></div>';
 }
 
@@ -148,9 +146,9 @@ function recCardHTML(j, showScore) {
 
   const metaBits = [];
   if (j.city && j.city !== '—') metaBits.push(j.city);
-  if (j.kind) metaBits.push(j.kind);
+  if (j.kind) metaBits.push(j.kind === '实习' ? t('label.kind.intern') : j.kind === '校招' ? t('label.kind.newgrad') : j.kind === '社招' ? t('label.kind.exp') : j.kind === '兼职' ? t('label.kind.parttime') : j.kind === '合同' ? t('label.kind.contract') : j.kind);
   if (j.level) metaBits.push(j.level);
-  if (j.pay > 0 && j.payText && j.payText !== '面议') metaBits.push(j.payText);
+  if (j.pay > 0 && j.payText && j.payText !== '面议' && j.payText !== '面議' && j.payText !== 'Negotiable') metaBits.push(j.payText);
 
   return '<article class="rec-card" data-open="' + esc(jid) + '" tabindex="0">'
     + '<div class="rec-top">'
@@ -164,18 +162,18 @@ function recCardHTML(j, showScore) {
     + (metaBits.length ? ' <span>· ' + esc(metaBits.join(' · ')) + '</span>' : '') + '</div>'
     + '</div>'
     + (score !== null
-      ? '<div class="rec-score" title="' + esc(DEFAULT_DISCLAIMER) + '"><b>' + score + '</b><span>推荐分</span></div>'
+      ? '<div class="rec-score" title="' + esc(t('rec.disclaimer')) + '"><b>' + score + '</b><span>' + esc(t('detail.match.scoreLbl')) + '</span></div>'
       : '')
     + '</div>'
     + (reasons.length
-      ? '<ul class="rec-reasons">' + reasons.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>'
+      ? '<ul class="rec-reasons">' + reasons.map((txt) => '<li>' + esc(txt) + '</li>').join('') + '</ul>'
       : '')
-    + (gap ? '<div class="rec-gap"><span>提醒：</span>' + esc(gap) + '</div>' : '')
+    + (gap ? '<div class="rec-gap"><span>' + esc(t('rec.gapPrefix')) + '</span>' + esc(gap) + '</div>' : '')
     + '<div class="rec-acts">'
-    + '<button type="button" class="btn-ghost" data-view="' + esc(jid) + '">查看详情</button>'
-    + '<button type="button" class="btn-ghost' + (sv ? ' on' : '') + '" data-save="' + esc(k) + '"' + (jid ? ' data-save-id="' + esc(jid) + '"' : '') + '>' + (sv ? '已收藏' : '收藏') + '</button>'
-    + '<button type="button" class="btn-ghost' + (od ? ' done' : '') + '" data-ats="' + esc(k) + '">' + (od ? '已优化' : atsQueued ? '待优化' : 'ATS 优化') + '</button>'
-    + '<button type="button" class="btn-ghost" data-mock="' + esc(k) + '">' + (mockQueued ? '待模拟' : 'AI Mock') + '</button>'
+    + '<button type="button" class="btn-ghost" data-view="' + esc(jid) + '">' + esc(t('detail.sim.viewDetails')) + '</button>'
+    + '<button type="button" class="btn-ghost' + (sv ? ' on' : '') + '" data-save="' + esc(k) + '"' + (jid ? ' data-save-id="' + esc(jid) + '"' : '') + '>' + esc(sv ? t('jobs.card.saved') : t('jobs.card.save')) + '</button>'
+    + '<button type="button" class="btn-ghost' + (od ? ' done' : '') + '" data-ats="' + esc(k) + '">' + esc(od ? t('jobs.card.atsDone') : atsQueued ? t('jobs.card.atsWait') : t('jobs.card.ats')) + '</button>'
+    + '<button type="button" class="btn-ghost" data-mock="' + esc(k) + '">' + esc(mockQueued ? t('jobs.card.mockWait') : t('jobs.card.mock')) + '</button>'
     + '</div>'
     + '</article>';
 }
@@ -188,7 +186,7 @@ export function renderRecommendationsPanel() {
 
   if (recLoading) { panel.innerHTML = recSkeletonHTML(); return; }
   if (recError) {
-    panel.innerHTML = recEmptyStateHTML('推荐暂时加载失败', recError, '<button class="btn-lime" type="button" data-rec-retry>重试</button>');
+    panel.innerHTML = recEmptyStateHTML(t('rec.errTitle'), recError, '<button class="btn-lime" type="button" data-rec-retry>' + esc(t('ui.retry')) + '</button>');
     return;
   }
   const data = recData;
@@ -198,33 +196,33 @@ export function renderRecommendationsPanel() {
 
   if (status === 'no_resume') {
     panel.innerHTML = recEmptyStateHTML(
-      '先上传一份简历',
-      '上传并确认求职画像后，系统会基于你的硬条件与目标岗位生成免费的全市场 Top30 推荐。',
-      '<button class="btn-lime" type="button" data-go="resume">去上传简历</button>',
+      t('rec.noResumeTitle'),
+      t('rec.noResumeDesc'),
+      '<button class="btn-lime" type="button" data-go="resume">' + esc(t('rec.goUpload')) + '</button>',
     );
     return;
   }
   if (status === 'parsing') {
     panel.innerHTML = recEmptyStateHTML(
-      '简历正在解析中',
-      '请稍等片刻，解析完成后即可查看为你推荐的岗位。',
-      '<button class="btn-lime" type="button" data-rec-retry>重新检查</button>',
+      t('rec.parsingTitle'),
+      t('rec.parsingDesc'),
+      '<button class="btn-lime" type="button" data-rec-retry>' + esc(t('rec.recheck')) + '</button>',
     );
     return;
   }
   if (status === 'needs_confirmation') {
     const rid = meta.resumeId || activeRealResumeId();
     panel.innerHTML = recEmptyStateHTML(
-      '先确认你的求职画像',
-      '确认求职阶段、目标地区与岗位方向后，推荐结果才能按你的真实条件过滤不匹配岗位。',
-      '<button class="btn-lime" type="button" data-rec-confirm="' + esc(String(rid || '')) + '">去确认求职画像</button>',
+      t('rec.confirmTitle'),
+      t('rec.confirmDesc'),
+      '<button class="btn-lime" type="button" data-rec-confirm="' + esc(String(rid || '')) + '">' + esc(t('rec.goConfirm')) + '</button>',
     );
     return;
   }
   if (status === 'disabled' || status === 'market_unavailable') {
     panel.innerHTML = recEmptyStateHTML(
-      status === 'disabled' ? '为你推荐暂未开放' : '当前目标市场暂未开放推荐分',
-      meta.reason || '该市场暂只保留「相关岗位」列表与筛选排序，你可以继续使用上方筛选条件查找最新岗位。',
+      status === 'disabled' ? t('rec.disabledTitle') : t('rec.marketTitle'),
+      meta.reason || t('rec.marketFallback'),
       '',
     );
     return;
@@ -232,26 +230,26 @@ export function renderRecommendationsPanel() {
   const items = Array.isArray(data.items) ? data.items : [];
   if (status === 'no_candidates' || !items.length) {
     panel.innerHTML = recEmptyStateHTML(
-      '暂无完全符合当前硬条件的推荐岗位',
-      '系统不会把不满足地区或职级条件的岗位硬塞进 Top30。建议先在相关岗位中放宽条件查看。',
-      '<button class="btn-lime" type="button" data-rec-refresh>重新估算</button>',
+      t('rec.noCandTitle'),
+      t('rec.noCandDesc'),
+      '<button class="btn-lime" type="button" data-rec-refresh>' + esc(t('rec.recompute')) + '</button>',
     );
     return;
   }
 
   const showScore = meta.showScore !== false;
-  const disclaimer = meta.disclaimer || DEFAULT_DISCLAIMER;
-  const scopeNote = meta.scopeNote || DEFAULT_SCOPE_NOTE;
-  const cacheTag = meta.cached ? '<span class="rec-badge">已命中 6h 缓存</span>' : '';
+  const disclaimer = meta.disclaimer || t('rec.disclaimer');
+  const scopeNote = meta.scopeNote || t('rec.scopeNote');
+  const cacheTag = meta.cached ? '<span class="rec-badge">' + esc(t('rec.cachedBadge')) + '</span>' : '';
 
   panel.innerHTML = '<div class="rec-head">'
     + '<div>'
-    + '<div class="rec-headline"><h3>为你推荐 Top ' + items.length + '</h3>' + cacheTag + '</div>'
+    + '<div class="rec-headline"><h3>' + esc(t('rec.topTitle', { n: items.length })) + '</h3>' + cacheTag + '</div>'
     + '<p class="rec-sub">' + esc(scopeNote) + ' · ' + esc(disclaimer) + '</p>'
     + '</div>'
     + '<div class="rec-hacts">'
-    + '<button class="btn-ghost" type="button" data-rec-refresh>刷新推荐</button>'
-    + '<button class="btn-ghost" type="button" data-rec-back>返回相关岗位</button>'
+    + '<button class="btn-ghost" type="button" data-rec-refresh>' + esc(t('rec.refresh')) + '</button>'
+    + '<button class="btn-ghost" type="button" data-rec-back>' + esc(t('rec.backToJobs')) + '</button>'
     + '</div>'
     + '</div>'
     + '<div class="rec-list">' + items.map((item) => recCardHTML(item, showScore)).join('') + '</div>';
@@ -259,7 +257,7 @@ export function renderRecommendationsPanel() {
 
 export function openRecommendations(options) {
   const refresh = Boolean(options && options.refresh);
-  requireAuth({ type: 'recommendations' }, '登录后即可根据你的简历查看全市场为你推荐岗位', () => {
+  requireAuth({ type: 'recommendations' }, t('rec.authReason'), () => {
     if (state.view !== 'jobs') go('jobs');
     recOpen = true;
     recLoading = true;
@@ -270,7 +268,7 @@ export function openRecommendations(options) {
 
     if (!window.LXR || typeof window.LXR.jobRecommendations !== 'function') {
       recLoading = false;
-      recError = '推荐服务暂不可用，请刷新页面后重试';
+      recError = t('rec.serviceUnavailable');
       renderRecommendationsPanel();
       return;
     }
@@ -293,11 +291,15 @@ export function openRecommendations(options) {
       .catch((err) => {
         if (err && err.name === 'AbortError') return;
         recLoading = false;
-        recError = (err && err.message) || '网络异常，无法加载推荐结果';
+        recError = (err && err.message) || t('rec.networkErr');
         renderRecommendationsPanel();
       });
   });
 }
+
+onLocaleChange(() => {
+  if (recOpen) openRecommendations({ refresh: false });
+});
 
 export function handleRecClick(e) {
   if (e.target.closest('[data-rec-open]')) {

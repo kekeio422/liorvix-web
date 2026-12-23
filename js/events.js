@@ -46,6 +46,7 @@ import {
 import { openSegPanel, handleSegPanelClick } from './resume-seg.js';
 import { upRun } from './me.js';
 import { handleRecClick, closeRecommendations } from './jobs-recommend.js';
+import { t } from './i18n-mod.js';
 
 function closeFloating() {
   const sp = $('#sortPop');
@@ -108,11 +109,11 @@ function handleMainClick(e) {
   if (e.target.closest('#visaFriendly')) {
     const on = S.sponsor === 'supported' || S.sponsor === 'yes' || S.sponsor === 'explicit';
     setVisa(!on);
-    toast(!on ? '已开启：仅看支持签证赞助的岗位' : '已关闭签证友好筛选');
+    toast(!on ? t('jobs.visaOnToast') : t('jobs.visaOffToast'));
     return;
   }
   if (e.target.closest('#autoEdit')) { openFilters(); return; }
-  if (e.target.closest('#autoClear')) { clearFilters(); toast('已清空筛选，回到全部岗位'); return; }
+  if (e.target.closest('#autoClear')) { clearFilters(); toast(t('jobs.clearedFiltersToast')); return; }
   const frmChip = e.target.closest('[data-frm]');
   if (frmChip) { toggleFilter(frmChip.dataset.frm, frmChip.dataset.fv); return; }
   if (e.target.closest('[data-loose]')) { toggleFilter('loose'); return; }
@@ -175,17 +176,17 @@ function handleMainClick(e) {
   if (e.target.closest('[data-dvsave]')) { closeDirty(); if (getAtsOpt() && getAtsOpt().real) saveRealOpt(); return; }
   if (e.target.closest('[data-cvdiscard]')) { discardOpt(); return; }
   if (e.target.closest('[data-cvsave]')) { if (getAtsOpt() && getAtsOpt().real) saveRealOpt(); return; }
-  const t = e.target.closest('[data-go]');
-  if (t) {
+  const goEl = e.target.closest('[data-go]');
+  if (goEl) {
     e.preventDefault();
-    const targetView = t.dataset.go;
+    const targetView = goEl.dataset.go;
     go(targetView);
     return;
   }
 
   const guestUnlock = e.target.closest('[data-guest-unlock]');
   if (guestUnlock) {
-    requireAuth({ type: 'jobs_more' }, '登录后即可浏览全部在招岗位，解锁不限量翻页与精准筛选');
+    requireAuth({ type: 'jobs_more' }, t('auth.reason.jobsMore'));
     return;
   }
 
@@ -193,17 +194,17 @@ function handleMainClick(e) {
   if (more) {
     if (more.disabled) return;
     more.disabled = true;
-    more.textContent = '加载中…';
+    more.textContent = t('ui.loading');
     loadMoreJobs().then((res) => {
       if (res && res.guestCapped) {
-        requireAuth({ type: 'jobs_more' }, '已达游客 20 条预览上限，登录后即可解锁全部岗位');
+        requireAuth({ type: 'jobs_more' }, t('auth.reason.guestCap'));
         renderJobs();
         return;
       }
-      if (!res || !res.added) toast('没有更多岗位了');
+      if (!res || !res.added) toast(t('jobs.noMore'));
       renderJobs();
     }).catch(() => {
-      toast('加载失败，请重试');
+      toast(t('jobs.loadFail'));
       renderJobs();
     });
     return;
@@ -216,7 +217,7 @@ function handleMainClick(e) {
 
   const guestLogin = e.target.closest('#guestLogin');
   if (guestLogin) {
-    requireAuth({ type: 'resume' }, '登录后即可上传简历并按求职方向精准匹配岗位', () => {
+    requireAuth({ type: 'resume' }, t('auth.reason.uploadResume'), () => {
       go('resume');
     });
     return;
@@ -226,7 +227,7 @@ function handleMainClick(e) {
   if (save) {
     const sk = save.dataset.save;
     const saveId = save.dataset.saveId || undefined;
-    requireAuth({ type: 'save', k: sk, id: saveId }, '登录后即可跨设备收藏岗位并同步申请进度', () => {
+    requireAuth({ type: 'save', k: sk, id: saveId }, t('auth.reason.save'), () => {
       toggleSaved(sk, null, saveId);
     });
     return;
@@ -235,8 +236,8 @@ function handleMainClick(e) {
   const ats = e.target.closest('[data-ats]');
   if (ats) {
     const ak = ats.dataset.ats;
-    if (offJobs.has(ak) && !ats.classList.contains('done')) { toast('该岗位已下线，不能再做 ATS 优化'); return; }
-    requireAuth({ type: 'ats', k: ak }, '登录后即可针对该岗位生成 ATS 简历优化方案', () => {
+    if (offJobs.has(ak) && !ats.classList.contains('done')) { toast(t('jobs.card.offlineNoAts')); return; }
+    requireAuth({ type: 'ats', k: ak }, t('auth.reason.atsJob'), () => {
       if (ats.classList.contains('done')) { go('ats'); openRunner('ats', ak); }
       else openAsk('ats', ak);
     });
@@ -246,8 +247,8 @@ function handleMainClick(e) {
   const mck = e.target.closest('[data-mock]');
   if (mck) {
     const mk = mck.dataset.mock;
-    if (offJobs.has(mk) && !isDone('mock', mk)) { toast('该岗位已下线，不能再做 AI Mock'); return; }
-    requireAuth({ type: 'mock', k: mk }, '登录后即可开始该岗位的 AI 模拟面试', () => {
+    if (offJobs.has(mk) && !isDone('mock', mk)) { toast(t('jobs.card.offlineNoMock')); return; }
+    requireAuth({ type: 'mock', k: mk }, t('auth.reason.mockJob'), () => {
       if (isDone('mock', mk)) { startMockJob(mk); }
       else openAsk('mock', mk);
     });
@@ -259,7 +260,7 @@ function handleMainClick(e) {
   if (e.target.closest('[data-jdsave]')) {
     const ctxS = getJobCtx();
     if (!ctxS || !ctxS.k) return;
-    requireAuth({ type: 'save', k: ctxS.k, id: ctxS.id }, '登录后即可收藏该岗位并同步到多设备', () => {
+    requireAuth({ type: 'save', k: ctxS.k, id: ctxS.id }, t('auth.reason.save'), () => {
       toggleSaved(ctxS.k, () => {
         refreshJobDialogActions();
       }, ctxS.id);
@@ -271,7 +272,7 @@ function handleMainClick(e) {
     if (!ctxA) return;
     const popup = window.open('/api/jobs/' + encodeURIComponent(ctxA.id) + '/open', '_blank');
     if (popup) { try { popup.opener = null; } catch (err) {} }
-    else toast('浏览器拦截了新窗口，请允许弹窗后重试');
+    else toast(t('jobs.card.popupBlocked'));
     return;
   }
   const jdAtsBtn = e.target.closest('[data-jdats]');
@@ -284,7 +285,7 @@ function handleMainClick(e) {
     const histId = jdAtsBtn.dataset.jdatsHist || '';
     closeJob();
     closeMockPickModal();
-    requireAuth({ type: 'ats', k: jdAtsK }, '登录后即可针对该岗位生成 ATS 简历优化方案', () => {
+    requireAuth({ type: 'ats', k: jdAtsK }, t('auth.reason.atsJob'), () => {
       if (act === 'view' || isDone('ats', jdAtsK)) {
         if (state.realAts[jdAtsK] && state.realAts[jdAtsK].data) { go('ats'); openRunner('ats', jdAtsK); return; }
         if (histId) {
@@ -307,7 +308,7 @@ function handleMainClick(e) {
     const mTone = jdMockBtn.dataset.jdmockTone || 'none';
     closeJob();
     closeMockPickModal();
-    requireAuth({ type: 'mock', k: jdMockK }, '登录后即可开始该岗位的 AI 模拟面试', () => {
+    requireAuth({ type: 'mock', k: jdMockK }, t('auth.reason.mockJob'), () => {
       if (mTone === 'done' || mTone === 'wait' || mTone === 'run' || isDone('mock', jdMockK)) { startMockJob(jdMockK); }
       else openAsk('mock', jdMockK);
     });
@@ -321,7 +322,7 @@ function handleMainClick(e) {
       const next = !prose.classList.contains('is-expanded');
       prose.classList.toggle('is-expanded', next);
       jdCoToggle.setAttribute('aria-expanded', next ? 'true' : 'false');
-      jdCoToggle.textContent = next ? '收起介绍' : '展开完整介绍';
+      jdCoToggle.textContent = next ? t('detail.co.collapseOverview') : t('detail.co.expandOverview');
     }
     return;
   }
@@ -345,7 +346,7 @@ function handleMainClick(e) {
     else renderJobs();
     const vj = $('#v-jobs');
     if (vj) window.scrollTo({ top: Math.max(0, vj.offsetTop - 24), behavior: 'smooth' });
-    toast('已筛选「' + company + '」在招岗位');
+    toast(t('jobs.filteredByCompany', { company }));
     return;
   }
   const jdSim = e.target.closest('[data-jdsim]');
@@ -373,7 +374,7 @@ function handleMainClick(e) {
     target = Math.max(1, Math.min(totalP, target));
     if (target === S.page) return;
     if (isGuestSession() && S.tab === 'all' && target > 1) {
-      requireAuth({ type: 'jobs_more' }, '登录后即可浏览全部在招岗位，解锁不限量翻页与精准筛选');
+      requireAuth({ type: 'jobs_more' }, t('auth.reason.jobsMore'));
       return;
     }
     S.page = target;
@@ -388,10 +389,10 @@ function handleMainClick(e) {
     const inp = $('#pgJump');
     const totalP = Math.max(1, state.pagerPages || 1);
     const raw = inp ? parseInt(inp.value, 10) : NaN;
-    if (!Number.isFinite(raw)) { toast('请输入页码'); return; }
+    if (!Number.isFinite(raw)) { toast(t('jobs.enterPageToast')); return; }
     const target = Math.max(1, Math.min(totalP, raw));
     if (isGuestSession() && S.tab === 'all' && target > 1) {
-      requireAuth({ type: 'jobs_more' }, '登录后即可浏览全部在招岗位，解锁不限量翻页与精准筛选');
+      requireAuth({ type: 'jobs_more' }, t('auth.reason.jobsMore'));
       return;
     }
     if (inp) inp.value = String(target);
@@ -424,7 +425,7 @@ function handleMainClick(e) {
   if (favorites) {
     const nextTab = S.tab === 'saved' ? 'all' : 'saved';
     if (nextTab === 'saved' && isGuestSession()) {
-      requireAuth({ type: 'view', view: 'jobs' }, '登录后即可查看你的收藏与已优化岗位');
+      requireAuth({ type: 'view', view: 'jobs' }, t('auth.reason.savedTab'));
       return;
     }
     closeRecommendations(true);
@@ -454,7 +455,7 @@ function handleMainClick(e) {
     const act = mockAtsBtn.dataset.mockAtsAct || 'start';
     const histId = mockAtsBtn.dataset.mockAtsHist || '';
     if (!mk) return;
-    if (offJobs.has(mk) && act !== 'view') { toast('该岗位已下线，不能再做 ATS 优化'); return; }
+    if (offJobs.has(mk) && act !== 'view') { toast(t('jobs.card.offlineNoAts')); return; }
     if (act === 'view') {
       if (state.realAts[mk] && state.realAts[mk].data) {
         go('ats');
@@ -477,7 +478,7 @@ function handleMainClick(e) {
   const run = e.target.closest('[data-run]');
   if (run) {
     const rt = run.dataset.run, rk = run.dataset.k;
-    if (offJobs.has(rk) && !isDone(rt, rk)) { toast('该岗位已下线，这个入口暂时不可用'); return; }
+    if (offJobs.has(rk) && !isDone(rt, rk)) { toast(t('jobs.card.offlineNoRun')); return; }
     if (rt === 'ats') {
       if (isDone('ats', rk) && state.realAts[rk] && state.realAts[rk].data) { go('ats'); openRunner('ats', rk); }
       else startOpt(rk);
@@ -506,7 +507,7 @@ function handleMainClick(e) {
   const rr = e.target.closest('[data-rerun]');
   if (rr) {
     const rrT = rr.dataset.rerun, rrK = rr.dataset.k;
-    if (offJobs.has(rrK)) { toast('该岗位已下线，不能再重跑'); return; }
+    if (offJobs.has(rrK)) { toast(t('jobs.card.offlineNoRerun')); return; }
     if (rrT === 'mock') { startMockJob(rrK); return; }
     if (rrT === 'ats') {
       if (state.realAts[rrK]) { delete state.realAts[rrK]; lsSet(K_REAL_ATS, state.realAts); }
@@ -624,7 +625,7 @@ function handleMainClick(e) {
     S.foldOpen = {};
     closeFloating();
     const sortLabel = $('#sortLabel');
-    if (sortLabel) sortLabel.textContent = (SORTS.filter((s) => s.k === S.sort)[0] || { t: '综合推荐' }).t;
+    if (sortLabel) sortLabel.textContent = (SORTS.filter((s) => s.k === S.sort)[0] || { t: t('sort.rec') }).t;
     $$('#sortPop button').forEach((b) => { b.classList.toggle('on', b.dataset.sort === S.sort); });
     saveFilters();
     const curServerSort = String((window.LXR && window.LXR.filters && window.LXR.filters.sort) || '');
@@ -647,12 +648,12 @@ function activateResumeItem(it) {
   state.resCur = it.id;
   lsSet(K_RES_CUR, state.resCur);
   renderRes();
-  toast('ATS 会用「' + it.name + '」');
+  toast(t('view.resume.activeToast', { name: it.name }));
   if (it.realId && window.LXR && typeof window.LXR.setActiveResume === 'function') {
     window.LXR.setActiveResume(it.realId).then(() => {
       renderRes();
     }).catch((error) => {
-      toast((error && (error.serverMessage || error.message)) || '切换主简历失败，请稍后重试');
+      toast((error && (error.serverMessage || error.message)) || t('view.resume.activeFail'));
     });
   }
 }
@@ -660,12 +661,12 @@ function activateResumeItem(it) {
 function handleResumeClick(e) {
   if (handleSegPanelClick(e)) return;
   if (e.target.closest('[data-res-upload-blocked]')) {
-    toast('上传简历仅支持上传进「原始简历」，请先切换到「原始简历」');
+    toast(t('view.resume.uploadBlocked'));
     return;
   }
   if (e.target.closest('[data-res-upload]')) {
     if (!canUploadInCurrentFolder()) {
-      toast('上传简历仅支持上传进「原始简历」，请先切换到「原始简历」');
+      toast(t('view.resume.uploadBlocked'));
       return;
     }
     const inp = $('#upFile');
@@ -687,10 +688,10 @@ function handleResumeClick(e) {
     const prevTxt = rreparse.textContent;
     rreparse.disabled = true;
     if (isIco) rreparse.classList.add('is-spin');
-    else rreparse.textContent = '解析中…';
+    else rreparse.textContent = t('view.resume.reparsing');
     window.LXR.reparseResume(rid).then(() => {
       renderRes();
-      toast('已重新触发简历解析');
+      toast(t('view.resume.reparseStarted'));
       if (window.LXR.waitForResume) {
         return window.LXR.waitForResume(rid).then((res) => {
           return window.LXR.resumes().then(() => {
@@ -705,8 +706,8 @@ function handleResumeClick(e) {
     }).catch((error) => {
       rreparse.disabled = false;
       if (isIco) rreparse.classList.remove('is-spin');
-      else rreparse.textContent = prevTxt || '重解析';
-      toast((error && (error.serverMessage || error.message)) || '重解析失败，请稍后重试');
+      else rreparse.textContent = prevTxt || t('view.resume.reparse');
+      toast((error && (error.serverMessage || error.message)) || t('view.resume.reparseFail'));
     });
     return;
   }
@@ -730,7 +731,7 @@ function handleResumeClick(e) {
     const pvUse = $('#pvUse');
     if (pvUse) pvUse.hidden = true;
     const ps = $('#pvSub');
-    if (ps && !ps.querySelector('.pvcur')) ps.insertAdjacentHTML('beforeend', '<span class="pvcur">ATS 使用中</span>');
+    if (ps && !ps.querySelector('.pvcur')) ps.insertAdjacentHTML('beforeend', '<span class="pvcur">' + t('view.resume.atsActiveBadge') + '</span>');
     return;
   }
   const ruse = e.target.closest('[data-ruse]');
@@ -951,7 +952,7 @@ export function initEvents() {
   $('#btnRefresh').addEventListener('click', function () {
     const svg = this.querySelector('svg');
     svg.style.transition = 'transform .55s'; svg.style.transform = 'rotate(360deg)';
-    toast('正在刷新页面…');
+    toast(t('ui.refreshingPage'));
     setTimeout(() => { location.reload(); }, 480);
   });
   const jobsRetry = $('#jobsRetry');
@@ -961,7 +962,7 @@ export function initEvents() {
   if (dz) {
     const triggerDropUpload = () => {
       if (!canUploadInCurrentFolder()) {
-        toast('上传简历仅支持上传进「原始简历」，请先切换到「原始简历」');
+        toast(t('view.resume.uploadBlocked'));
         return;
       }
       $('#upFile').click();
@@ -979,7 +980,7 @@ export function initEvents() {
     dz.addEventListener('drop', (e) => {
       e.preventDefault(); dz.classList.remove('drop');
       if (!canUploadInCurrentFolder()) {
-        toast('上传简历仅支持上传进「原始简历」，请先切换到「原始简历」');
+        toast(t('view.resume.uploadBlocked'));
         return;
       }
       const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
@@ -989,7 +990,7 @@ export function initEvents() {
   $('#pvMask').addEventListener('click', function (e) { if (e.target === this) closePv(); });
   $('#btnLogout').addEventListener('click', () => {
     if (isGuestSession()) {
-      openAuthModal('登录后可跨设备同步简历、收藏与优化记录');
+      openAuthModal(t('auth.reason.syncAccount'));
       return;
     }
     if (window.LXR && typeof window.LXR.signOut === 'function') {

@@ -1,6 +1,7 @@
 import { K_OPT, findJob, hooks, lsSet, state } from './state.js';
 import { $, go, toast } from './ui.js';
 import { addQueue, isAtsOptimized, isDone, markMockDismissed, paintBadges, persist, renderQueue } from './queue.js';
+import { t } from './i18n-mod.js';
 
 let askCtx = null;
 let delCtx = null;
@@ -12,13 +13,13 @@ export function openAsk(type, k) {
   if (!j) return;
   askCtx = { type, k };
   $('#askBadge').textContent = type === 'ats' ? 'ATS OPTIMIZE' : 'AI MOCK';
-  $('#askTitle').textContent = type === 'ats' ? '现在就开始 ATS 优化吗？' : '现在就开始 AI Mock 吗？';
+  $('#askTitle').textContent = type === 'ats' ? t('qmodal.askAtsTitle') : t('qmodal.askMockTitle');
   $('#askTile').textContent = j.i;
   $('#askJob').textContent = j.title;
-  $('#askMeta').textContent = j.c + ' · ' + j.city;
-  $('#askNote').textContent = '现在开始会直接进入' + (type === 'ats' ? '优化页' : '模拟练习页') + '；也可以先放进列表，等准备好再来处理。';
-  $('#askLater').textContent = type === 'ats' ? '稍后优化' : '稍后练习';
-  $('#askNow').textContent = type === 'ats' ? '立即优化' : '立即开始';
+  $('#askMeta').textContent = [j.c, j.city].filter(Boolean).join(' · ');
+  $('#askNote').textContent = type === 'ats' ? t('qmodal.askAtsNote') : t('qmodal.askMockNote');
+  $('#askLater').textContent = type === 'ats' ? t('qmodal.askAtsLater') : t('qmodal.askMockLater');
+  $('#askNow').textContent = type === 'ats' ? t('qmodal.askAtsNow') : t('qmodal.askMockNow');
   $('#askMask').classList.add('on');
 }
 
@@ -31,13 +32,11 @@ export function openDel(type, k) {
   const j = findJob(k);
   if (!j) return;
   delCtx = { type, k };
-  $('#delBadge').textContent = type === 'ats' ? '删除 ATS 记录' : '删除模拟记录';
+  $('#delBadge').textContent = type === 'ats' ? t('qmodal.delAtsBadge') : t('qmodal.delMockBadge');
   $('#delTile').textContent = j.i;
   $('#delJob').textContent = j.title;
-  $('#delMeta').textContent = j.c + ' · ' + j.city;
-  $('#delNote').textContent = type === 'ats'
-    ? '删除后，这个岗位的 ATS 优化结果和历次快照（每一版的关键词命中）都会一并删除，且无法恢复。AI Mock 里的模拟记录不受影响。'
-    : '删除后，这个岗位的模拟记录和面试报告（分项评分、逐题回答）都会一并删除，且无法恢复。ATS 优化记录不受影响。';
+  $('#delMeta').textContent = [j.c, j.city].filter(Boolean).join(' · ');
+  $('#delNote').textContent = type === 'ats' ? t('qmodal.delAtsNote') : t('qmodal.delMockNote');
   $('#delMask').classList.add('on');
 }
 
@@ -54,8 +53,8 @@ export function doRemove(type, k, verbose) {
   renderQueue(type);
   if (type === 'ats') renderQueue('mock');
   hooks.renderJobs();
-  toast(verbose ? (type === 'ats' ? '已删除这条 ATS 记录' : '已删除这条模拟记录')
-    : (type === 'ats' ? '已从这个岗位移除 ATS 优化' : '已从这个岗位移除 AI Mock'));
+  toast(verbose ? (type === 'ats' ? t('qmodal.removedAtsDone') : t('qmodal.removedMockDone'))
+    : (type === 'ats' ? t('qmodal.removedAts') : t('qmodal.removedMock')));
 }
 
 export function confirmDel() {
@@ -79,7 +78,7 @@ export function openGuard(k) {
   gdK = k;
   const tile = $('#gdTile'), job = $('#gdJob'), meta = $('#gdMeta');
   if (tile) tile.textContent = j.i || (j.c ? j.c[0] : 'M');
-  if (job) job.textContent = j.title || '目标岗位';
+  if (job) job.textContent = j.title || t('detail.targetRoleFallback');
   if (meta) meta.textContent = [j.c, j.city].filter(Boolean).join(' · ');
   const mask = $('#gdMask');
   if (mask) mask.classList.add('on');
@@ -97,7 +96,7 @@ export function guardStartRaw() {
   if (!k) return;
   closeGuard();
   startMockJob(k, { skipGuard: true });
-  toast('已按当前简历进入面试准备页');
+  toast(t('qmodal.guardRawToast'));
 }
 
 export function guardGoAts() {
@@ -105,7 +104,7 @@ export function guardGoAts() {
   if (!k) return;
   closeGuard();
   if (typeof hooks.startOpt === 'function') hooks.startOpt(k);
-  toast('已切到 ATS 优化，完成后回到 AI Mock 即可用优化版出题');
+  toast(t('qmodal.guardAtsToast'));
 }
 
 /**
@@ -126,7 +125,7 @@ export function startMockJob(k, opts) {
   if (setup) setup.hidden = false;
   const box = $('#mockBox');
   if (box) box.hidden = false;
-  toast('未找到该岗位的完整信息，可点击「从公司库选岗」重新选择');
+  toast(t('qmodal.missingJobToast'));
   return false;
 }
 
@@ -137,7 +136,7 @@ export function onAskLater() {
   closeAsk();
   renderQueue(type);
   hooks.renderJobs();
-  toast('已放入' + (type === 'ats' ? ' ATS 优化' : ' AI Mock') + '列表，随时可以从左侧进入');
+  toast(type === 'ats' ? t('qmodal.addedLaterAts') : t('qmodal.addedLaterMock'));
 }
 
 export function openClear(type) {
@@ -147,10 +146,10 @@ export function openClear(type) {
   const liveArr = all.filter((x) => !state.offJobs.has(x.k));
   const doneN = liveArr.filter((x) => x.s === 'done').length;
   const waitN = liveArr.length - doneN;
-  $('#clrTitle').textContent = '清空' + (type === 'ats' ? ' ATS 优化' : ' AI Mock ') + '列表？';
+  $('#clrTitle').textContent = type === 'ats' ? t('qmodal.clrAtsTitle') : t('qmodal.clrMockTitle');
   $('#clrNote').innerHTML = all.length
-    ? '队列内共 <b>' + all.length + '</b> 份记录（待' + (type === 'ats' ? '优化' : '模拟') + ' ' + waitN + ' 份、' + (type === 'ats' ? '已完成' : '已模拟') + ' ' + doneN + ' 份、已下线 ' + offN + ' 份），清空后会从队列、岗位状态和结果入口一起移除。'
-    : '当前队列里没有记录。';
+    ? t(type === 'ats' ? 'qmodal.clrNoteAts' : 'qmodal.clrNoteMock', { all: all.length, wait: waitN, done: doneN, off: offN })
+    : t('qmodal.clrEmpty');
   $('#clrMask').classList.add('on');
 }
 
@@ -168,7 +167,7 @@ export function doClear(type) {
     state.runCtx.ats = null;
     renderQueue('ats');
     hooks.renderJobs();
-    toast('已清空 ATS 列表，岗位恢复为「ATS 优化」');
+    toast(t('qmodal.clearedAts'));
   } else {
     const keys = state.que.mock.map((x) => x.k);
     state.que.mock = [];
@@ -183,7 +182,7 @@ export function doClear(type) {
     if (mBox) mBox.hidden = false;
     renderQueue('mock');
     hooks.renderJobs();
-    toast('已清空 AI Mock 列表，岗位恢复为「AI Mock」');
+    toast(t('qmodal.clearedMock'));
   }
   paintBadges();
 }
