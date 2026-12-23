@@ -1,6 +1,7 @@
 /* ATS 右栏报告：评分环 + 四维横条 + 当前状态、关键词覆盖卡、助理动作卡。
    全部只读诊断响应（docs/ats-diagnose-contract.md §1），前端不算分、不四舍五入。 */
 import { esc } from './ui.js';
+import { t, getLocale } from './i18n-mod.js';
 import { getAtsVersion } from './ats.js';
 
 const RING_R = 52;
@@ -34,14 +35,30 @@ function levelClass(v) {
   return 'lv-fail';
 }
 
+function dimLabel(dim) {
+  const key = dim && dim.key;
+  switch (key) {
+    case 'ats': return t('ats.dim.ats');
+    case 'keywords': return t('ats.dim.keywords');
+    case 'experience': return t('ats.dim.experience');
+    case 'evidence': return t('ats.dim.evidence');
+    case 'region': return t('ats.dim.region');
+    case 'profile_fit': return t('ats.dim.profile_fit');
+    default: return getLocale() === 'en'
+      ? ((dim && (dim.labelEn || dim.label)) || '')
+      : ((dim && (dim.label || dim.labelEn)) || '');
+  }
+}
+
 function barRow(dim, optScore) {
   const applied = !dim || dim.applied !== false;
   const v = Math.max(0, Math.min(100, Number(dim && dim.score) || 0));
   const note = dim && dim.note ? ' title="' + esc(dim.note) + '"' : '';
+  const lbl = dimLabel(dim);
   if (!applied) {
     return '<div class="atsd-bar muted"' + note + '>'
-      + '<span class="lbl">' + esc(dim && dim.labelEn ? dim.labelEn : dim.label || '') + '</span>'
-      + '<span class="val">未评估</span>'
+      + '<span class="lbl">' + esc(lbl) + '</span>'
+      + '<span class="val">' + esc(t('ats.score.notEvaluated')) + '</span>'
       + '<span class="tk"><i class="lv-off" style="width:0%"></i></span>'
       + '</div>';
   }
@@ -52,7 +69,7 @@ function barRow(dim, optScore) {
     ? '<span class="val has-opt"><s>' + v + '%</s><b class="' + (ov > v ? 'up' : 'down') + '">' + ov + '%</b></span>'
     : '<span class="val">' + v + '%</span>';
   return '<div class="atsd-bar"' + note + '>'
-    + '<span class="lbl">' + esc(dim && dim.labelEn ? dim.labelEn : dim.label || '') + '</span>'
+    + '<span class="lbl">' + esc(lbl) + '</span>'
     + valHTML
     + '<span class="tk"><i class="' + levelClass(ov) + '" style="width:' + ov + '%"></i></span>'
     + '</div>';
@@ -66,11 +83,13 @@ function optScoreStripHTML(overall, savedOpt) {
     ? Number(savedOpt.beforeScore)
     : overall;
   const diff = after - base;
-  const diffTxt = diff > 0 ? '+' + diff + ' 分' : diff < 0 ? diff + ' 分' : '持平';
+  const diffTxt = diff > 0 ? t('ats.score.ptsDelta', { delta: '+' + diff })
+    : diff < 0 ? t('ats.score.ptsDelta', { delta: String(diff) })
+      : t('ats.score.flat');
   const diffCls = diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat';
   return '<div class="atsd-opt-score">'
-    + '<div class="atsd-opt-score-l"><span>已保存优化版评分</span>'
-    + '<small>同口径对比 · 原简历 ' + base + ' 分</small></div>'
+    + '<div class="atsd-opt-score-l"><span>' + esc(t('ats.report.savedOptScore')) + '</span>'
+    + '<small>' + esc(t('ats.report.sameScaleOrig', { score: base })) + '</small></div>'
     + '<div class="atsd-opt-score-r"><b>' + after + '</b><i>/ 100</i>'
     + '<em class="' + diffCls + '">' + esc(diffTxt) + '</em></div>'
     + '</div>';
@@ -94,7 +113,7 @@ function scoreCardHTML(score, dimensions, savedOpt) {
   const icon = GRADE_ICON[s.grade] || GRADE_ICON.risk;
   const optStrip = optScoreStripHTML(overall, savedOpt);
   return '<section class="atsd-card atsd-scorecard">'
-    + '<div class="atsd-card-h"><h2>ATS 评分报告</h2><span>Scoring &amp; ATS Report</span></div>'
+    + '<div class="atsd-card-h"><h2>' + esc(t('ats.report.scoreCardTitle')) + '</h2><span>' + esc(t('ats.report.scoreCardSub')) + '</span></div>'
     + optStrip
     + '<div class="atsd-score">'
     + '<div class="atsd-ring ' + cls + '">'
@@ -104,19 +123,19 @@ function scoreCardHTML(score, dimensions, savedOpt) {
     + '" stroke-dashoffset="' + offset.toFixed(1) + '"/>'
     + '</svg>'
     + '<div class="atsd-ring-v"><b>' + overall + '</b><span>/ 100</span>'
-    + '<em>' + esc(savedOpt && savedOpt.afterScore != null ? '原简历' : (s.label || '')) + '</em></div>'
+    + '<em>' + esc(savedOpt && savedOpt.afterScore != null ? t('ats.report.origResume') : (s.label || '')) + '</em></div>'
     + '</div>'
     + '<div class="atsd-bars">' + bars
-    + '<div class="atsd-passline">通过线 80 · '
+    + '<div class="atsd-passline">' + esc(t('ats.report.passLinePrefix'))
     + (savedOpt && savedOpt.afterScore != null
-      ? '原简历 <b>' + overall + '</b> → 优化版 <b>' + savedOpt.afterScore + '</b>'
-      : '当前 <b>' + overall + '</b>')
+      ? esc(t('ats.report.origResume')) + ' <b>' + overall + '</b> → ' + esc(t('ats.report.optVersion')) + ' <b>' + savedOpt.afterScore + '</b>'
+      : esc(t('ats.report.currentLabel')) + ' <b>' + overall + '</b>')
     + '</div>'
     + '</div>'
     + '</div>'
     + '<div class="atsd-verdict ' + cls + '">'
     + '<i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + icon + '</svg></i>'
-    + '<div><b>当前状态</b><p>' + esc(s.verdict || '引擎没有给出结论') + '</p></div>'
+    + '<div><b>' + esc(t('ats.report.currentStatus')) + '</b><p>' + esc(s.verdict || t('ats.report.noVerdict')) + '</p></div>'
     + '</div>'
     + '</section>';
 }
@@ -136,27 +155,28 @@ function keywordsCardHTML(keywords) {
     ...(Array.isArray(soft.missing) ? soft.missing.map((x) => ({ x, ok: false })) : [])];
   const softHTML = softRows.length
     ? softRows.map(({ x, ok }) => tagHTML(x && (x.name || x), ok ? 'ok' : 'soft')).join('')
-    : '<span class="atsd-tagmuted">该 JD 没有提取到软技能</span>';
+    : '<span class="atsd-tagmuted">' + esc(t('ats.report.noSoftSkills')) + '</span>';
+  const matchedCount = hard.matchedCount != null ? hard.matchedCount : matched.length;
+  const totalCount = hard.total != null ? hard.total : matched.length + missing.length;
+  const missingCount = hard.missingCount != null ? hard.missingCount : missing.length;
   return '<section class="atsd-card atsd-kwcard">'
-    + '<div class="atsd-card-h"><h2>岗位关键词覆盖</h2><span>Keyword Coverage</span></div>'
+    + '<div class="atsd-card-h"><h2>' + esc(t('ats.report.kwCardTitle')) + '</h2><span>' + esc(t('ats.report.kwCardSub')) + '</span></div>'
     + '<div class="atsd-kws">'
-    + '<div class="atsd-kwg"><div class="h">技术架构（已命中 ' + (hard.matchedCount != null ? hard.matchedCount : matched.length)
-    + '/' + (hard.total != null ? hard.total : matched.length + missing.length) + '）</div>'
+    + '<div class="atsd-kwg"><div class="h">' + esc(t('ats.report.hardMatchedHead', { matched: matchedCount, total: totalCount })) + '</div>'
     + '<div class="atsd-tags">' + (matched.length
       ? matched.map((x) => tagHTML(x && (x.name || x), 'ok')).join('')
-      : '<span class="atsd-tagmuted">还没有命中任何硬技能</span>') + '</div></div>'
-    + '<div class="atsd-kwg"><div class="h">核心空缺（建议补充 '
-    + (hard.missingCount != null ? hard.missingCount : missing.length) + '）</div>'
+      : '<span class="atsd-tagmuted">' + esc(t('ats.report.noHardMatched')) + '</span>') + '</div></div>'
+    + '<div class="atsd-kwg"><div class="h">' + esc(t('ats.report.hardMissingHead', { count: missingCount })) + '</div>'
     + '<div class="atsd-tags">' + (missing.length
       ? missing.map((x) => tagHTML(x && (x.name || x), 'miss')).join('')
-      : '<span class="atsd-tagmuted">硬技能无缺口</span>') + '</div></div>'
-    + '<div class="atsd-kwg"><div class="h">软技能</div><div class="atsd-tags">' + softHTML + '</div></div>'
+      : '<span class="atsd-tagmuted">' + esc(t('ats.report.noHardGaps')) + '</span>') + '</div></div>'
+    + '<div class="atsd-kwg"><div class="h">' + esc(t('ats.kw.softGroup')) + '</div><div class="atsd-tags">' + softHTML + '</div></div>'
     + '</div>'
     + '</section>';
 }
 
 function actRow(kind, icon, label, enabled, hint) {
-  const go = enabled ? (hint || '可用') : '先优化一次';
+  const go = enabled ? (hint || t('ats.assist.ready')) : t('ats.assist.optFirst');
   return '<button type="button" class="atsd-act" data-ats-export="' + kind + '"'
     + (enabled ? '' : ' disabled aria-disabled="true"') + '>'
     + '<i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
@@ -169,21 +189,21 @@ function histRow() {
   return '<button type="button" class="atsd-act" data-atsd-hist>'
     + '<i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
     + ACT_ICON.hist + '</svg></i>'
-    + '<span>历史回看</span><em class="go">打开历史</em></button>';
+    + '<span>' + esc(t('ats.assist.history')) + '</span><em class="go">' + esc(t('ats.assist.openHistory')) + '</em></button>';
 }
 
 function assistantCardHTML() {
   const st = getAtsVersion();
   const ready = Boolean(st && st.resumeData);
   return '<section class="atsd-card atsd-assist">'
-    + '<div class="atsd-card-h"><h2>AI 简历润色助理</h2><span>Assistant</span></div>'
+    + '<div class="atsd-card-h"><h2>' + esc(t('ats.assist.title')) + '</h2><span>' + esc(t('ats.assist.sub')) + '</span></div>'
     + '<div class="atsd-acts">'
-    + actRow('pdf', ACT_ICON.pdf, '导出 PDF（打印视图）', ready)
-    + actRow('docx', ACT_ICON.docx, '导出 Word（.docx）', ready)
-    + actRow('md', ACT_ICON.md, '下载 Markdown', ready)
+    + actRow('pdf', ACT_ICON.pdf, t('ats.assist.exportPdf'), ready)
+    + actRow('docx', ACT_ICON.docx, t('ats.assist.exportDocx'), ready)
+    + actRow('md', ACT_ICON.md, t('ats.assist.exportMd'), ready)
     + histRow()
     + '</div>'
-    + (ready ? '' : '<p class="atsd-assist-note">导出的对象是「已采纳的优化版本」：先在上面发起一次优化，导出才会亮起。</p>')
+    + (ready ? '' : '<p class="atsd-assist-note">' + esc(t('ats.assist.note')) + '</p>')
     + '</section>';
 }
 

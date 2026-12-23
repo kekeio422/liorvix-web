@@ -1,10 +1,21 @@
 // ATS optimization pure helpers: apply change acceptance, same-scale score comparison UI, and resume export.
 import { esc, toast } from './ui.js';
+import { t, htmlLang } from './i18n-mod.js';
 
-const REAL_SECTION_LABEL = {
-  summary: '个人简介', skills: '技能', experience: '经历', education: '教育',
-  projects: '项目', certifications: '证书', contact: '联系方式',
-};
+const KNOWN_SECTIONS = new Set(['summary', 'skills', 'experience', 'education', 'projects', 'certifications', 'contact']);
+
+function sectionLabel(secKey, fallbackKey) {
+  switch (secKey) {
+    case 'summary': return t('ats.sec.summary');
+    case 'skills': return t('ats.sec.skills');
+    case 'experience': return t('ats.sec.experience');
+    case 'education': return t('ats.sec.education');
+    case 'projects': return t('ats.sec.projects');
+    case 'certifications': return t('ats.sec.certifications');
+    case 'contact': return t('ats.sec.contact');
+    default: return fallbackKey === 'change' ? t('ats.sec.change') : t('ats.sec.other');
+  }
+}
 
 export function sectionsFromOriginal(od) {
   od = od || {};
@@ -24,7 +35,7 @@ export function sectionsFromOriginal(od) {
   (od.education || []).forEach((e) => {
     edu.push([e.school, e.degree, e.major, e.period, e.gpa ? 'GPA: ' + e.gpa : ''].filter(Boolean).join(' — '));
   });
-  push('education', '教育', edu, edu.map(() => 'plain'));
+  push('education', sectionLabel('education'), edu, edu.map(() => 'plain'));
   const proj = [];
   const projRoles = [];
   (od.projects || []).forEach((p) => {
@@ -33,7 +44,7 @@ export function sectionsFromOriginal(od) {
     if (p.description) { proj.push(String(p.description)); projRoles.push('bullet'); }
     (p.highlights || []).forEach((x) => { proj.push(String(x)); projRoles.push('bullet'); });
   });
-  push('projects', '项目', proj, projRoles);
+  push('projects', sectionLabel('projects'), proj, projRoles);
   const exp = [];
   const expRoles = [];
   (od.experience || []).forEach((e) => {
@@ -41,10 +52,10 @@ export function sectionsFromOriginal(od) {
     if (head) { exp.push(head); expRoles.push('head'); }
     (e.highlights || []).forEach((x) => { exp.push(String(x)); expRoles.push('bullet'); });
   });
-  push('experience', '经历', exp, expRoles);
-  push('skills', '技能', (od.skills || []).map(String));
-  push('summary', '个人简介', [od.summary]);
-  push('certifications', '证书', (od.certifications || []).map(String));
+  push('experience', sectionLabel('experience'), exp, expRoles);
+  push('skills', sectionLabel('skills'), (od.skills || []).map(String));
+  push('summary', sectionLabel('summary'), [od.summary]);
+  push('certifications', sectionLabel('certifications'), (od.certifications || []).map(String));
   return sections;
 }
 
@@ -54,13 +65,13 @@ export function mapRealOptimization(data) {
     for (let i = 0; i < sections.length; i++) {
       if (sections[i].key === secKey) return i;
     }
-    sections.push({ key: secKey, h: REAL_SECTION_LABEL[secKey] || '其他', lines: [] });
+    sections.push({ key: secKey, h: sectionLabel(secKey), lines: [] });
     return sections.length - 1;
   }
   const changes = [];
   (data.change_items || []).forEach((item, idx) => {
     let secKey = String(item.section || '').toLowerCase();
-    if (!REAL_SECTION_LABEL[secKey]) secKey = 'summary';
+    if (!KNOWN_SECTIONS.has(secKey)) secKey = 'summary';
     const sec = sectionIndex(secKey);
     const before = String(item.before || '').trim();
     let line = -1;
@@ -73,7 +84,7 @@ export function mapRealOptimization(data) {
     const add = !before || line < 0;
     changes.push({
       id: idx, sec, line: add ? sections[sec].lines.length : line, add,
-      before, after: String(item.after || ''), kind: REAL_SECTION_LABEL[secKey] || '改动',
+      before, after: String(item.after || ''), kind: sectionLabel(secKey, 'change'),
       label: String(item.title || '').slice(0, 40), w: 4,
       serverId: item.id, section: secKey, title: item.title, rationale: item.rationale,
       status: item.status || 'accepted',
@@ -91,21 +102,23 @@ export function verificationFlags(data) {
   const list = (data && data.verification && data.verification.flagged) || [];
   (Array.isArray(list) ? list : []).forEach((f) => {
     if (!f || f.changeId == null) return;
-    map[String(f.changeId)] = String(f.detail || '') || '引擎判定这条改动缺少原文依据';
+    map[String(f.changeId)] = String(f.detail || '') || t('ats.verify.missingEvidence');
   });
   return map;
 }
 
 export { changeType, cvLineLeft, cvLineRight, formatDiffTextHTML } from './ats-diff-render.js';
 
-const SCORE_DIMS = [
-  { k: 'ats', t: 'ATS 规范' },
-  { k: 'keywords', t: '关键词命中' },
-  { k: 'experience', t: '经历相关性' },
-  { k: 'evidence', t: '量化证据' },
-  { k: 'region', t: '地区适配' },
-  { k: 'profile_fit', t: '画像契合' },
-];
+function scoreDims() {
+  return [
+    { k: 'ats', label: t('ats.dim.ats') },
+    { k: 'keywords', label: t('ats.dim.keywordsHit') },
+    { k: 'experience', label: t('ats.dim.experience') },
+    { k: 'evidence', label: t('ats.dim.evidence') },
+    { k: 'region', label: t('ats.dim.region') },
+    { k: 'profile_fit', label: t('ats.dim.profile_fit') },
+  ];
+}
 
 function splitSkillList(text) {
   return String(text || '').split(/[,;，；、·|]/).map((x) => x.trim()).filter(Boolean);
@@ -178,36 +191,36 @@ export function scoreComparisonHTML(comparison, loading, optimizationId, engine,
   const o = opts || {};
   const isSaved = Boolean(canScore);
   const mockBtn = o.mockJobKey
-    ? '<button class="btn-ghost atsx-loop-mock" type="button" data-ats-to-mock="' + esc(o.mockJobKey) + '">去 AI Mock 模拟该岗位 →</button>'
+    ? '<button class="btn-ghost atsx-loop-mock" type="button" data-ats-to-mock="' + esc(o.mockJobKey) + '">' + esc(t('ats.score.goMockJob')) + '</button>'
     : '';
   const loopActions = isSaved
     ? '<div class="ass-next">'
-      + '<button class="btn-lime" type="button" data-ats-export="docx">导出 Word (.docx)</button>'
-      + '<button class="btn-ghost" type="button" data-ats-export="pdf">导出 PDF</button>'
+      + '<button class="btn-lime" type="button" data-ats-export="docx">' + esc(t('ats.export.docxFull')) + '</button>'
+      + '<button class="btn-ghost" type="button" data-ats-export="pdf">' + esc(t('ats.export.pdfFull')) + '</button>'
       + mockBtn
-      + '<button class="btn-ghost" type="button" data-back="ats">返回诊断台</button>'
+      + '<button class="btn-ghost" type="button" data-back="ats">' + esc(t('ats.nav.backDiag')) + '</button>'
       + '</div>'
     : '';
   /* 引擎快照重评（迁移 0193）零积分；旧记录回退 LLM 评分。只在真是引擎时标注。 */
   const engineLine = engine && engine.mode === 'engine'
-    ? '<em class="ass-engine">引擎重评 · 零积分</em>'
+    ? '<em class="ass-engine">' + esc(t('ats.score.engineZeroCredit')) + '</em>'
     : '';
   if (!comparison) {
     /* 评分接口读的是服务端 reviewed_content。没保存时它还是模型生成的全量版本，
        不是用户此刻逐条采纳的版本；此时给按钮会算出一个「不是当前版本」的分数。 */
     if (!canScore) {
       return '<div class="ats-score-card atsx-score-slim" id="atsScoreCard">'
-        + '<div class="ass-head"><div><strong>同口径评分对比</strong>'
-        + '<span>先保存当前采纳版，服务端将按当前勾选版本零积分重评</span></div></div></div>';
+        + '<div class="ass-head"><div><strong>' + esc(t('ats.score.title')) + '</strong>'
+        + '<span>' + esc(t('ats.score.saveFirstHint')) + '</span></div></div></div>';
     }
     return '<div class="ats-score-card atsx-loop-card" id="atsScoreCard">'
       + '<div class="ass-head"><div class="ass-status-col">'
-      + '<div class="savedbar ass-saved-pill"><b>✓ 已保存这次优化</b>'
-      + '<span>' + (loading ? '正在按当前采纳版零积分重评分数…' : '服务端已归档当前采纳版本') + '</span></div>'
-      + '<span class="ass-sub">用完全相同的六维标准对比「优化前原文」与「当前采纳版」</span></div>'
+      + '<div class="savedbar ass-saved-pill"><b>' + esc(t('ats.score.savedBadge')) + '</b>'
+      + '<span>' + esc(loading ? t('ats.score.rescoringHint') : t('ats.score.archivedHint')) + '</span></div>'
+      + '<span class="ass-sub">' + esc(t('ats.score.rubricHint')) + '</span></div>'
       + '<div class="ass-tot">'
       + '<button class="btn-ghost" type="button" data-ats-score' + (loading ? ' disabled' : '') + '>'
-      + (loading ? '评分对比中…' : '计算优化前后评分') + '</button>'
+      + esc(loading ? t('ats.score.scoringBtn') : t('ats.score.calcBtn')) + '</button>'
       + engineLine + '</div></div>'
       + loopActions + '</div>';
   }
@@ -218,33 +231,33 @@ export function scoreComparisonHTML(comparison, loading, optimizationId, engine,
   const diffCls = diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat';
   const bOrig = (comparison.original && comparison.original.score_breakdown) || {};
   const bOpt = (comparison.optimized && comparison.optimized.score_breakdown) || {};
-  const bars = SCORE_DIMS.map((d) => {
+  const bars = scoreDims().map((d) => {
     const v0 = Number(bOrig[d.k]) || 0;
     const v1 = Number(bOpt[d.k]) || 0;
     if (v0 === 0 && v1 === 0 && d.k === 'profile_fit') {
-      return '<div class="ass-row muted"><span class="ass-k">' + esc(d.t) + '</span>'
-        + '<span class="ass-vals"><i>未评估</i></span>'
+      return '<div class="ass-row muted"><span class="ass-k">' + esc(d.label) + '</span>'
+        + '<span class="ass-vals"><i>' + esc(t('ats.score.notEvaluated')) + '</i></span>'
         + '<span class="ass-track"><i style="width:0%"></i></span></div>';
     }
     const cls = v1 > v0 ? ' class="up"' : v1 < v0 ? ' class="down"' : '';
-    return '<div class="ass-row"><span class="ass-k">' + esc(d.t) + '</span>'
+    return '<div class="ass-row"><span class="ass-k">' + esc(d.label) + '</span>'
       + '<span class="ass-vals"><i>' + v0 + '</i> → <b' + cls + '>' + v1 + '</b></span>'
       + '<span class="ass-track"><i style="width:' + Math.max(0, Math.min(100, v1)) + '%"></i></span></div>';
   }).join('');
   const changes = Array.isArray(comparison.key_changes) ? comparison.key_changes : [];
   const headLeft = isSaved
     ? '<div class="ass-status-col">'
-      + '<div class="savedbar ass-saved-pill"><b>✓ 已保存这次优化</b>'
-      + '<span>已按当前采纳版本完成同口径重评</span></div>'
-      + '<span class="ass-sub">基于同一岗位与相同六维标尺实时重评</span></div>'
-    : '<div><strong>同口径评分对比</strong><span>基于同一岗位与相同六维标尺实时重评</span></div>';
+      + '<div class="savedbar ass-saved-pill"><b>' + esc(t('ats.score.savedBadge')) + '</b>'
+      + '<span>' + esc(t('ats.score.rescoredHint')) + '</span></div>'
+      + '<span class="ass-sub">' + esc(t('ats.score.sameRubricSub')) + '</span></div>'
+    : '<div><strong>' + esc(t('ats.score.title')) + '</strong><span>' + esc(t('ats.score.sameRubricSub')) + '</span></div>';
   return '<div class="ats-score-card' + (isSaved ? ' atsx-loop-card' : '') + '" id="atsScoreCard">'
     + '<div class="ass-head">' + headLeft
-    + '<div class="ass-tot"><span>优化前 <b>' + orig + '</b></span>'
-    + '<span>优化后 <b>' + opt + '</b></span>'
-    + '<em class="ass-diff ' + diffCls + '">' + esc(diffText) + ' 分</em>'
+    + '<div class="ass-tot"><span>' + esc(t('ats.score.beforeLabel')) + ' <b>' + orig + '</b></span>'
+    + '<span>' + esc(t('ats.score.afterLabel')) + ' <b>' + opt + '</b></span>'
+    + '<em class="ass-diff ' + diffCls + '">' + esc(t('ats.score.ptsDelta', { delta: diffText })) + '</em>'
     + '<button class="btn-ghost" type="button" data-ats-score' + (loading ? ' disabled' : '') + '>'
-    + (loading ? '重评中…' : '重新评分') + '</button>' + engineLine + '</div></div>'
+    + esc(loading ? t('ats.score.rescoringBtn') : t('ats.score.rescoreBtn')) + '</button>' + engineLine + '</div></div>'
     + (comparison.summary ? '<p class="ass-sum">' + esc(comparison.summary) + '</p>' : '')
     + '<div class="ass-grid">' + bars + '</div>'
     + (changes.length ? '<ul class="ass-list">' + changes.map((c) => '<li>' + esc(c) + '</li>').join('') + '</ul>' : '')
@@ -259,17 +272,17 @@ export function resumeToMarkdown(data) {
   const contact = d.contact || {};
   const meta = [contact.email, contact.phone, contact.location, contact.linkedin].filter(Boolean);
   if (meta.length) lines.push(meta.join(' | '));
-  if (d.summary) lines.push('', '## Summary', d.summary);
-  if (Array.isArray(d.skills) && d.skills.length) lines.push('', '## Skills', d.skills.join(', '));
+  if (d.summary) lines.push('', '## ' + t('ats.export.mdSummary'), d.summary);
+  if (Array.isArray(d.skills) && d.skills.length) lines.push('', '## ' + t('ats.export.mdSkills'), d.skills.join(', '));
   if (Array.isArray(d.experience) && d.experience.length) {
-    lines.push('', '## Experience');
+    lines.push('', '## ' + t('ats.export.mdExperience'));
     d.experience.forEach((e) => {
       lines.push('### ' + [e.title, e.company, e.location, e.period].filter(Boolean).join(' · '));
       (e.highlights || []).forEach((h) => lines.push('- ' + h));
     });
   }
   if (Array.isArray(d.projects) && d.projects.length) {
-    lines.push('', '## Projects');
+    lines.push('', '## ' + t('ats.export.mdProjects'));
     d.projects.forEach((p) => {
       lines.push('### ' + [p.name, p.role, p.period].filter(Boolean).join(' · '));
       if (p.description) lines.push(p.description);
@@ -277,13 +290,13 @@ export function resumeToMarkdown(data) {
     });
   }
   if (Array.isArray(d.education) && d.education.length) {
-    lines.push('', '## Education');
+    lines.push('', '## ' + t('ats.export.mdEducation'));
     d.education.forEach((e) => {
       lines.push('- ' + [e.degree, e.school, e.major, e.period, e.gpa ? 'GPA ' + e.gpa : ''].filter(Boolean).join(' · '));
     });
   }
   if (Array.isArray(d.certifications) && d.certifications.length) {
-    lines.push('', '## Certifications', d.certifications.map((c) => '- ' + c).join('\n'));
+    lines.push('', '## ' + t('ats.export.mdCertifications'), d.certifications.map((c) => '- ' + c).join('\n'));
   }
   return lines.join('\n').trim() + '\n';
 }
@@ -292,7 +305,7 @@ export function resumeToMarkdown(data) {
 export function downloadBlob(blob, fileName) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = fileName || 'ats-resume';
+  a.download = fileName || t('ats.export.defaultFileBase');
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 300);
@@ -302,16 +315,17 @@ export function exportAtsResume(kind, data, title) {
   const md = resumeToMarkdown(data);
   if (kind === 'md') {
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
-    downloadBlob(blob, (String(title || 'resume-ats').replace(/[^\w\u4e00-\u9fff-]+/g, '_') || 'resume-ats') + '.md');
-    toast('已导出 Markdown 简历');
+    const base = String(title || t('ats.export.defaultFileBase')).replace(/[^\w\u4e00-\u9fff-]+/g, '_') || t('ats.export.defaultFileBase');
+    downloadBlob(blob, base + '.md');
+    toast(t('ats.export.mdDone'));
     return;
   }
   if (kind === 'copy') {
     const plain = md.replace(/^#{1,3}\s+/gm, '').replace(/^- /gm, '• ');
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(plain).then(() => toast('已复制优化版简历纯文本')).catch(() => toast('复制失败'));
+      navigator.clipboard.writeText(plain).then(() => toast(t('ats.export.copyDone'))).catch(() => toast(t('ats.export.copyFail')));
     } else {
-      toast('当前浏览器不支持自动复制');
+      toast(t('ats.export.copyUnsupported'));
     }
     return;
   }
@@ -319,7 +333,7 @@ export function exportAtsResume(kind, data, title) {
     /* 不要带 noopener：按规范 window.open(..., 'noopener') 会返回 null，
        这里又是同源、自己写入的空白文档，必须拿到 win 才能 write / print。 */
     const win = window.open('', '_blank', 'width=840,height=920');
-    if (!win) { toast('请允许弹窗后再导出 PDF'); return; }
+    if (!win) { toast(t('ats.export.pdfPopupBlocked')); return; }
     try { win.opener = null; } catch (e) {}
     const htmlBody = md.split('\n').map((line) => {
       if (line.startsWith('# ')) return '<h1>' + esc(line.slice(2)) + '</h1>';
@@ -328,7 +342,7 @@ export function exportAtsResume(kind, data, title) {
       if (line.startsWith('- ')) return '<li>' + esc(line.slice(2)) + '</li>';
       return line ? '<p>' + esc(line) + '</p>' : '';
     }).join('');
-    win.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(title || 'ATS Resume')
+    win.document.write('<!doctype html><html lang="' + esc(htmlLang()) + '"><head><meta charset="utf-8"><title>' + esc(title || t('ats.export.pdfTitle'))
       + '</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:740px;margin:32px auto;padding:0 24px;color:#001D21;line-height:1.6}h1{font-size:22px;margin:0 0 6px}h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;border-bottom:1px solid #d5d8d6;padding-bottom:4px;margin:18px 0 8px}h3{font-size:14px;margin:10px 0 4px}p,li{font-size:12.5px;margin:2px 0}</style></head><body>'
       + htmlBody + '</body></html>');
     win.document.close();
@@ -338,14 +352,12 @@ export function exportAtsResume(kind, data, title) {
 }
 
 export function atsGuideHTML(hasResume, done, k) {
-  const title = done ? '这份记录暂未缓存在本机' : '暂时不能开始 ATS 优化';
-  const note = done
-    ? '请从「历史优化记录」或「简历管理 → ATS 优化」点击对应版本恢复完整左右对照，或点击下方重跑一次。'
-    : '优化接口暂时不可用，请稍后重试，或返回诊断工作台切换其他目标岗位。';
-  return '<div class="rsec"><h4>' + title + '</h4>'
-    + '<p class="dnanote">' + note + '</p>'
+  const title = done ? t('ats.guide.uncachedTitle') : t('ats.guide.unavailableTitle');
+  const note = done ? t('ats.guide.uncachedNote') : t('ats.guide.unavailableNote');
+  return '<div class="rsec"><h4>' + esc(title) + '</h4>'
+    + '<p class="dnanote">' + esc(note) + '</p>'
     + '<div class="ractions">'
-    + (hasResume && done && k ? '<button class="btn-lime" data-rerun="ats" data-k="' + esc(k) + '">重跑一次</button>' : '')
-    + (hasResume && (!done || !k) ? '<button class="btn-lime" type="button" data-atsd-go>重新优化</button>' : '')
-    + '<button class="btn-ghost" data-back="ats">返回诊断台</button></div></div>';
+    + (hasResume && done && k ? '<button class="btn-lime" data-rerun="ats" data-k="' + esc(k) + '">' + esc(t('ats.guide.rerun')) + '</button>' : '')
+    + (hasResume && (!done || !k) ? '<button class="btn-lime" type="button" data-atsd-go>' + esc(t('ats.guide.reoptimize')) + '</button>' : '')
+    + '<button class="btn-ghost" data-back="ats">' + esc(t('ats.nav.backDiag')) + '</button></div></div>';
 }

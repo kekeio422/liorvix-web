@@ -4,6 +4,7 @@
    在切目标、切简历时重跑；请求带序号，晚到的旧响应直接丢弃，不会覆盖新目标的诊断结果。 */
 import { state, hooks, lsGet, lsSet } from './state.js';
 import { markJobOffline } from './queue.js';
+import { t } from './i18n-mod.js';
 
 const K_TARGET = 'lrx_app_atstarget';
 const MAX_JD = 20000;
@@ -109,31 +110,31 @@ export function refreshDiagnose() {
 
 /* 发起优化的请求体：诊断用的同一份目标 + 用户点选的优先覆盖关键词。 */
 export function optimizePayload() {
-  const t = D.target;
-  if (!t || !t.resumeId) return null;
-  const payload = { resumeId: Number(t.resumeId) };
-  if (t.jobId) payload.jobId = Number(t.jobId);
-  if (t.targetPosition) payload.targetPosition = t.targetPosition;
-  if (t.targetCompany) payload.targetCompany = t.targetCompany;
-  if (t.targetRegion) payload.targetRegion = t.targetRegion;
-  if (t.jdContent) payload.jdContent = t.jdContent;
+  const target = D.target;
+  if (!target || !target.resumeId) return null;
+  const payload = { resumeId: Number(target.resumeId) };
+  if (target.jobId) payload.jobId = Number(target.jobId);
+  if (target.targetPosition) payload.targetPosition = target.targetPosition;
+  if (target.targetCompany) payload.targetCompany = target.targetCompany;
+  if (target.targetRegion) payload.targetRegion = target.targetRegion;
+  if (target.jdContent) payload.jdContent = target.jdContent;
   if (D.focus.length) payload.focusKeywords = D.focus.slice();
   return payload;
 }
 
-function diagnosePayload(t) {
-  const payload = { resumeId: Number(t.resumeId) };
-  if (t.jobId) payload.jobId = Number(t.jobId);
-  if (t.targetPosition) payload.targetPosition = t.targetPosition;
-  if (t.targetCompany) payload.targetCompany = t.targetCompany;
-  if (t.targetRegion) payload.targetRegion = t.targetRegion;
-  if (t.jdContent) payload.jdContent = t.jdContent;
+function diagnosePayload(target) {
+  const payload = { resumeId: Number(target.resumeId) };
+  if (target.jobId) payload.jobId = Number(target.jobId);
+  if (target.targetPosition) payload.targetPosition = target.targetPosition;
+  if (target.targetCompany) payload.targetCompany = target.targetCompany;
+  if (target.targetRegion) payload.targetRegion = target.targetRegion;
+  if (target.jdContent) payload.jdContent = target.jdContent;
   return payload;
 }
 
 function requestDiagnose() {
-  const t = D.target;
-  if (!t || !t.resumeId) {
+  const target = D.target;
+  if (!target || !target.resumeId) {
     D.seq++;
     D.loading = false;
     D.data = null;
@@ -145,7 +146,7 @@ function requestDiagnose() {
     D.seq++;
     D.loading = false;
     D.data = null;
-    D.error = { message: '诊断接口不可用：window.LXR.diagnoseAts 未注册', offline: true };
+    D.error = { message: t('ats.diag.apiUnavailable'), i18nKey: 'ats.diag.apiUnavailable', offline: true };
     notify();
     return;
   }
@@ -153,7 +154,7 @@ function requestDiagnose() {
   D.loading = true;
   D.error = null;
   notify();
-  window.LXR.diagnoseAts(diagnosePayload(t)).then((data) => {
+  window.LXR.diagnoseAts(diagnosePayload(target)).then((data) => {
     if (seq !== D.seq) return;
     D.loading = false;
     if (data && typeof data === 'object' && data.score) {
@@ -161,17 +162,17 @@ function requestDiagnose() {
       D.error = null;
     } else {
       D.data = null;
-      D.error = { message: '诊断接口返回的结构不是契约格式（缺少 score）' };
+      D.error = { message: t('ats.diag.invalidContract'), i18nKey: 'ats.diag.invalidContract' };
     }
     notify();
   }).catch((error) => {
     if (seq !== D.seq) return;
     D.loading = false;
     D.data = null;
-    D.error = error || { message: '诊断失败' };
-    if (error && (error.status === 404 || error.status === 410) && t && Number(t.jobId) > 0) {
-      const k = (t.targetCompany && t.targetPosition) ? (t.targetCompany + '|' + t.targetPosition) : '';
-      markJobOffline(k, Number(t.jobId));
+    D.error = error || { message: t('ats.diag.failed'), i18nKey: 'ats.diag.failed' };
+    if (error && (error.status === 404 || error.status === 410) && target && Number(target.jobId) > 0) {
+      const k = (target.targetCompany && target.targetPosition) ? (target.targetCompany + '|' + target.targetPosition) : '';
+      markJobOffline(k, Number(target.jobId));
     }
     notify();
   });

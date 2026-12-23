@@ -2,6 +2,7 @@
    - 防御性格式化 JSON 数组/对象字符串（避免旧记录或模型偶发序列化把原始 JSON 暴露给用户）
    - 左右对照卡片：明确的「✓ 采纳 / ✕ 跳过」双态分段开关 + 无歧义状态徽章 + 跳过态清晰还原原文（不给原文加删除线） */
 import { esc } from './ui.js';
+import { t } from './i18n-mod.js';
 
 function hasNumber(value) {
   return /\d/.test(String(value || ''));
@@ -10,10 +11,10 @@ function hasNumber(value) {
 /* 接口只给 before / after / evidence / jd_keywords / verification，没有改动类型字段。
    这里的「新增 / 强化 / 替换」是展示层按这些真实字段推导的，不写回服务端。 */
 export function changeType(c) {
-  if (c.add) return { key: 'add', text: '新增', issue: '缺失' };
+  if (c.add) return { key: 'add', text: t('ats.diff.typeAdd'), issue: t('ats.diff.issueMissing') };
   const strengthened = Boolean(c.evidence) || (hasNumber(c.after) && !hasNumber(c.before));
-  if (strengthened) return { key: 'up', text: '强化', issue: '待强化' };
-  return { key: 'replace', text: '替换', issue: '待替换' };
+  if (strengthened) return { key: 'up', text: t('ats.diff.typeUp'), issue: t('ats.diff.issueUp') };
+  return { key: 'replace', text: t('ats.diff.typeReplace'), issue: t('ats.diff.issueReplace') };
 }
 
 function tryParseJsonBlock(raw) {
@@ -86,12 +87,12 @@ export function formatDiffTextHTML(raw) {
   return esc(s);
 }
 
-export function cvLineLeft(c, t) {
+export function cvLineLeft(c, origText) {
   const issue = c.label || c.title || '';
   const kind = changeType(c);
   return '<div class="cvline old">'
     + '<b class="cnum">' + (c.id + 1) + '</b>'
-    + '<div class="cvtext"><div class="cvold">' + formatDiffTextHTML(t) + '</div>'
+    + '<div class="cvtext"><div class="cvold">' + formatDiffTextHTML(origText) + '</div>'
     + (issue
       ? '<span class="cvissue" title="' + esc(c.title || issue) + '"><b>⚠ ' + esc(kind.issue)
         + '</b>' + esc(issue) + '</span>'
@@ -101,57 +102,59 @@ export function cvLineLeft(c, t) {
 
 function whyDetailsHTML(c) {
   const why = [];
-  if (c.rationale) why.push('<span class="cvwhy">理由：' + esc(c.rationale) + '</span>');
-  if (c.evidence) why.push('<span class="cvwhy">依据：' + esc(c.evidence) + '</span>');
-  else if (c.flagDetail) why.push('<span class="cvwhy empty">无原文依据 · 引擎已标记，默认跳过</span>');
-  else why.push('<span class="cvwhy empty">接口未提供原文依据，采纳前请自行核对</span>');
+  if (c.rationale) why.push('<span class="cvwhy">' + esc(t('ats.diff.rationale', { text: c.rationale })) + '</span>');
+  if (c.evidence) why.push('<span class="cvwhy">' + esc(t('ats.diff.evidence', { text: c.evidence })) + '</span>');
+  else if (c.flagDetail) why.push('<span class="cvwhy empty">' + esc(t('ats.diff.noEvidenceFlagged')) + '</span>');
+  else why.push('<span class="cvwhy empty">' + esc(t('ats.diff.noEvidenceUnverified')) + '</span>');
   if (c.jdKeywords && c.jdKeywords.length) {
-    why.push('<span class="cvwhy kw">对齐关键词：' + esc(c.jdKeywords.join(' · ')) + '</span>');
+    why.push('<span class="cvwhy kw">' + esc(t('ats.diff.alignedKeywords', { list: c.jdKeywords.join(' · ') })) + '</span>');
   }
-  if (c.flagDetail) why.push('<span class="cvwhy flag">引擎校验：' + esc(c.flagDetail) + '</span>');
-  return '<details class="cvmore"><summary>改动依据</summary>' + why.join('') + '</details>';
+  if (c.flagDetail) why.push('<span class="cvwhy flag">' + esc(t('ats.diff.engineCheck', { detail: c.flagDetail })) + '</span>');
+  return '<details class="cvmore"><summary>' + esc(t('ats.diff.whySummary')) + '</summary>' + why.join('') + '</details>';
 }
 
-export function cvLineRight(c, t, on) {
+export function cvLineRight(c, origText, on) {
   const kind = changeType(c);
   const stateCls = on ? 'on' : (c.flagDetail ? 'flag' : 'skip');
   const stateLabel = on
-    ? '✓ 已采纳 · 写入优化版'
-    : (c.flagDetail ? '⚠ 需复核 · 当前保留原文' : '✕ 已跳过 · 保留原文');
+    ? t('ats.diff.stateAccepted')
+    : (c.flagDetail ? t('ats.diff.stateFlagged') : t('ats.diff.stateSkipped'));
 
   const tags = [];
   if (c.title || c.label) {
     tags.push('<span class="cvkind">' + (on ? '✓ ' : '↺ ') + esc(c.title || c.label) + '</span>');
   }
   if (c.jdKeywords && c.jdKeywords.length) {
-    tags.push('<span class="cvtag kw">' + (on ? '补齐关键词：' : '跳过关键词：')
-      + esc(c.jdKeywords.join(' · ')) + '</span>');
+    const kwText = on
+      ? t('ats.diff.kwAdded', { list: c.jdKeywords.join(' · ') })
+      : t('ats.diff.kwSkipped', { list: c.jdKeywords.join(' · ') });
+    tags.push('<span class="cvtag kw">' + esc(kwText) + '</span>');
   }
-  if (c.flagDetail) tags.push('<span class="cvtag flag">⚠ 需复核</span>');
+  if (c.flagDetail) tags.push('<span class="cvtag flag">' + esc(t('ats.diff.needsReview')) + '</span>');
 
   const bodyHTML = on
     ? '<div class="cvnew">' + formatDiffTextHTML(c.after) + '</div>'
-    : (t
-      ? '<div class="cvrestored"><span class="cvrestored-lbl">当前保留原简历原文</span>'
-        + '<div class="cvrestored-txt">' + formatDiffTextHTML(t) + '</div></div>'
-        + '<details class="cvmore cvskipped-prev"><summary>查看被跳过的 AI 改写</summary>'
+    : (origText
+      ? '<div class="cvrestored"><span class="cvrestored-lbl">' + esc(t('ats.diff.keepingOrig')) + '</span>'
+        + '<div class="cvrestored-txt">' + formatDiffTextHTML(origText) + '</div></div>'
+        + '<details class="cvmore cvskipped-prev"><summary>' + esc(t('ats.diff.viewSkippedRewrite')) + '</summary>'
         + '<div class="cvskipped-body">' + formatDiffTextHTML(c.after) + '</div></details>'
-      : '<div class="cvrestored"><span class="cvrestored-lbl">已跳过此条新增 · 不会写入优化版简历</span></div>'
-        + '<details class="cvmore cvskipped-prev"><summary>查看被跳过的新增内容</summary>'
+      : '<div class="cvrestored"><span class="cvrestored-lbl">' + esc(t('ats.diff.skippedAddition')) + '</span></div>'
+        + '<details class="cvmore cvskipped-prev"><summary>' + esc(t('ats.diff.viewSkippedAdd')) + '</summary>'
         + '<div class="cvskipped-body">' + formatDiffTextHTML(c.after) + '</div></details>');
 
   return '<div class="cvline mod' + (on ? ' is-accepted' : ' skip') + '" data-cvcard="' + c.id + '">'
     + '<div class="cvcard-head">'
     + '<div class="cvcard-meta">'
     + '<b class="cnum">' + (c.id + 1) + '</b>'
-    + '<span class="cvtype ' + kind.key + '">' + kind.text + '</span>'
-    + '<span class="cvstate ' + stateCls + '">' + stateLabel + '</span>'
+    + '<span class="cvtype ' + kind.key + '">' + esc(kind.text) + '</span>'
+    + '<span class="cvstate ' + stateCls + '">' + esc(stateLabel) + '</span>'
     + '</div>'
-    + '<div class="cvseg" role="group" aria-label="第 ' + (c.id + 1) + ' 处改动采纳状态">'
+    + '<div class="cvseg" role="group" aria-label="' + esc(t('ats.diff.ariaChangeGroup', { n: c.id + 1 })) + '">'
     + '<button class="cvseg-btn accept' + (on ? ' on' : '') + '" type="button" data-cvh="' + c.id
-    + '" data-cvh-set="accept" aria-pressed="' + (on ? 'true' : 'false') + '">✓ 采纳</button>'
+    + '" data-cvh-set="accept" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(t('ats.diff.acceptBtn')) + '</button>'
     + '<button class="cvseg-btn skip' + (!on ? ' on' : '') + '" type="button" data-cvh-id="' + c.id
-    + '" data-cvh-set="skip" aria-pressed="' + (!on ? 'true' : 'false') + '">✕ 跳过</button>'
+    + '" data-cvh-set="skip" aria-pressed="' + (!on ? 'true' : 'false') + '">' + esc(t('ats.diff.skipBtn')) + '</button>'
     + '</div></div>'
     + '<div class="cvtext">' + bodyHTML
     + (tags.length ? '<div class="cvtags">' + tags.join('') + '</div>' : '')

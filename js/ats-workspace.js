@@ -3,6 +3,7 @@
    由诊断状态模块统一发起 /api/ai/optimize/diagnose。 */
 import { K_OFF, K_OFF_IDS, hooks, lsSet, state } from './state.js';
 import { $, esc, toast } from './ui.js';
+import { t, fmtDate } from './i18n-mod.js';
 import { selectHTML } from './select.js';
 import { getTarget, setTarget, setTargetResume } from './ats-diagnose-state.js';
 import { targetFromHistoryRecord } from './ats-history-target.js';
@@ -24,7 +25,7 @@ const WS = {
   historyLoaded: false,
   historyLoading: false,
   historyHasMore: false,
-  historyError: '',
+  historyError: false,
   optionsSettled: false,
 };
 
@@ -106,7 +107,7 @@ function historyPage(data) {
 export function refreshAtsHistory() {
   if (WS.historyLoading || !window.LXR || typeof window.LXR.optimizeHistory !== 'function') return null;
   WS.historyLoading = true;
-  WS.historyError = '';
+  WS.historyError = false;
   return window.LXR.optimizeHistory(null, null, { limit: HISTORY_PAGE, offset: 0 }).then((data) => {
     const page = historyPage(data);
     WS.historyLoading = false;
@@ -145,7 +146,7 @@ export function refreshAtsHistory() {
   }).catch(() => {
     WS.historyLoading = false;
     WS.historyLoaded = true;
-    WS.historyError = '历史记录加载失败，请稍后重试';
+    WS.historyError = true;
     if (state.view === 'ats' || state.view === 'diag') {
       renderAtsWorkspace();
       hooks.renderAtsRunner();
@@ -193,7 +194,7 @@ export function loadMoreAtsHistory() {
       restoreHistoryFocus(prevCount);
     }
     if (state.view === 'resume' && typeof hooks.renderRes === 'function') hooks.renderRes();
-    toast('加载更多历史失败，请重试');
+    toast(t('ats.ws.histLoadMoreFailed'));
   });
 }
 
@@ -218,7 +219,7 @@ export function getAtsHistoryState() {
     loaded: WS.historyLoaded,
     loading: WS.historyLoading,
     hasMore: WS.historyHasMore,
-    error: WS.historyError,
+    error: WS.historyError ? t('ats.ws.histLoadFailed') : '',
   };
 }
 
@@ -245,11 +246,11 @@ export function isAtsPanelOpen() {
 function sourcePanelHTML() {
   if (WS.tab === 'saved') {
     const all = [
-      ...WS.favorites.map((j) => ({ ...j, tag: '收藏' })),
-      ...WS.applications.map((j) => ({ ...j, tag: '投递' })),
+      ...WS.favorites.map((j) => ({ ...j, tag: t('ats.ws.tagFav') })),
+      ...WS.applications.map((j) => ({ ...j, tag: t('ats.ws.tagApp') })),
     ];
     if (!all.length) {
-      return '<div class="ats-empty">还没有收藏或投递记录；可切换到「搜索站内 JD」直接选择目标岗位。</div>';
+      return '<div class="ats-empty">' + esc(t('ats.ws.emptySaved')) + '</div>';
     }
     return '<div class="ats-picks">' + all.slice(0, 12).map((j) => (
       '<button type="button" class="ats-pick" data-ats-pick-job="' + esc(j.id) + '" data-ats-title="' + esc(j.title) + '"'
@@ -259,69 +260,72 @@ function sourcePanelHTML() {
     )).join('') + '</div>';
   }
   const listHTML = WS.searching
-    ? '<div class="ats-empty">正在检索站内岗位 JD…</div>'
+    ? '<div class="ats-empty">' + esc(t('ats.ws.searchingJd')) + '</div>'
     : WS.searchResults.length
       ? '<div class="ats-picks">' + WS.searchResults.map((j) => (
         '<button type="button" class="ats-pick" data-ats-pick-job="' + esc(j.id) + '" data-ats-title="' + esc(j.title) + '"'
         + ' data-ats-company="' + esc(j.company) + '" data-ats-region="' + esc(j.region || '') + '">'
-        + '<span class="ap-tag">站内 JD</span>'
+        + '<span class="ap-tag">' + esc(t('ats.ws.tagSiteJd')) + '</span>'
         + '<b>' + esc(j.title) + '</b><em>' + esc(j.company) + (j.region ? ' · ' + esc(j.region) : '') + '</em></button>'
       )).join('') + '</div>'
-      : '<div class="ats-empty">输入公司或岗位关键词（如 Stripe / Backend Engineer），检索站内真实 JD 后自动诊断。</div>';
+      : '<div class="ats-empty">' + esc(t('ats.ws.searchHint')) + '</div>';
   return '<div class="ats-sbar">'
-    + '<input id="atsJdQuery" class="seg-input" type="search" value="' + esc(WS.searchQuery) + '" placeholder="输入岗位名称或公司名…">'
-    + '<button type="button" class="btn-lime" data-ats-search>搜索 JD</button></div>' + listHTML;
+    + '<input id="atsJdQuery" class="seg-input" type="search" value="' + esc(WS.searchQuery) + '" placeholder="' + esc(t('ats.ws.searchPlaceholder')) + '">'
+    + '<button type="button" class="btn-lime" data-ats-search>' + esc(t('ats.ws.searchBtn')) + '</button></div>' + listHTML;
 }
 
 function historyPanelHTML() {
   if (!WS.history.length) {
-    return '<div class="ats-hist" id="atsHistoryList"><div class="ah-head"><strong>服务端优化历史</strong>'
-      + '<span>' + esc(WS.historyError || (WS.historyLoaded ? '暂无历史记录' : '正在加载…')) + '</span></div></div>';
+    const emptyMsg = WS.historyError
+      ? t('ats.ws.histLoadFailed')
+      : (WS.historyLoaded ? t('ats.ws.histEmpty') : t('ats.hist.loading'));
+    return '<div class="ats-hist" id="atsHistoryList"><div class="ah-head"><strong>' + esc(t('ats.hist.serverTitle')) + '</strong>'
+      + '<span>' + esc(emptyMsg) + '</span></div></div>';
   }
   const rows = WS.history.map((item) => {
     const scoreBadge = item.original_score != null && item.optimized_score != null
       ? '<span class="ah-score">' + item.original_score + ' → <b>' + item.optimized_score + '</b></span>'
       : '';
     const date = item.updated_at || item.created_at;
-    const dt = date ? new Date(date).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' }) : '';
+    const dt = date ? fmtDate(date) : '';
     const jobInfo = Number(item.job_id) > 0
-      ? '<button type="button" class="ah-info jinfo-btn" data-job-info="' + esc(String(item.job_id)) + '">岗位信息</button>'
+      ? '<button type="button" class="ah-info jinfo-btn" data-job-info="' + esc(String(item.job_id)) + '">' + esc(t('ats.common.jobInfo')) + '</button>'
       : '';
     return '<div class="ah-row">'
       + '<button type="button" class="ah-item" data-ats-hist="' + esc(item.id) + '">'
-      + '<div class="ah-main"><b>' + esc(item.target_position || '未命名岗位') + '</b>'
-      + '<span>' + esc(item.target_company || '自定义 JD') + (dt ? ' · ' + esc(dt) : '') + '</span></div>'
-      + scoreBadge + '<span class="ah-go">查看对照</span></button>'
+      + '<div class="ah-main"><b>' + esc(item.target_position || t('ats.common.untitledRole')) + '</b>'
+      + '<span>' + esc(item.target_company || t('ats.common.customJd')) + (dt ? ' · ' + esc(dt) : '') + '</span></div>'
+      + scoreBadge + '<span class="ah-go">' + esc(t('ats.hist.viewDiff')) + '</span></button>'
       + jobInfo + '</div>';
   }).join('');
   const more = WS.historyHasMore
     ? '<div class="ah-more"><button type="button" class="btn-ghost" data-ats-hist-more'
       + (WS.historyLoading ? ' disabled' : '') + '>'
-      + (WS.historyLoading ? '正在加载…' : '加载更多') + '</button></div>'
+      + esc(WS.historyLoading ? t('ats.hist.loading') : t('ats.hist.loadMore')) + '</button></div>'
     : '';
-  return '<div class="ats-hist" id="atsHistoryList"><div class="ah-head"><strong>服务端优化历史</strong>'
-    + '<span>已显示 ' + WS.history.length + ' 条' + (WS.historyHasMore ? ' · 还有更多' : '')
+  return '<div class="ats-hist" id="atsHistoryList"><div class="ah-head"><strong>' + esc(t('ats.hist.serverTitle')) + '</strong>'
+    + '<span>' + esc(t('ats.hist.shownCount', { count: WS.history.length }) + (WS.historyHasMore ? t('ats.hist.hasMoreSuffix') : ''))
     + '</span></div><div class="ah-rows">' + rows + '</div>' + more + '</div>';
 }
 
 /* pre：还没有已确认简历的「预选」模式——不出简历选择器，选中的岗位先暂存。 */
 function targetPanelHTML(list, pre) {
   const rid = pre ? '' : selectedResumeId();
-  const pick = pre ? '' : '<div class="ats-res-pick"><label for="atsResPick">诊断使用简历</label>'
+  const pick = pre ? '' : '<div class="ats-res-pick"><label for="atsResPick">' + esc(t('ats.ws.resumeLabel')) + '</label>'
     + selectHTML({
-      id: 'atsResPick', label: '诊断使用简历', value: rid, options: list.map((it) => ({ value: String(it.realId), text: it.name })),
-      placeholder: '暂无已确认简历',
+      id: 'atsResPick', label: t('ats.ws.resumeLabel'), value: rid, options: list.map((it) => ({ value: String(it.realId), text: it.name })),
+      placeholder: t('ats.ws.noConfirmedResume'),
     }) + '</div>';
   return '<div class="card ats-ws-card">'
     + '<div class="ats-ws-top">' + pick
     + '<div class="ats-tabs">'
-    + '<button type="button" class="seg-chip' + (WS.tab === 'saved' ? ' on' : '') + '" data-ats-src="saved">收藏 / 已投递</button>'
-    + '<button type="button" class="seg-chip' + (WS.tab === 'search' ? ' on' : '') + '" data-ats-src="search">搜索站内 JD</button>'
+    + '<button type="button" class="seg-chip' + (WS.tab === 'saved' ? ' on' : '') + '" data-ats-src="saved">' + esc(t('ats.ws.tabSaved')) + '</button>'
+    + '<button type="button" class="seg-chip' + (WS.tab === 'search' ? ' on' : '') + '" data-ats-src="search">' + esc(t('ats.ws.tabSearch')) + '</button>'
     + '</div></div>'
     + sourcePanelHTML()
     + '<div class="ats-ws-foot"><span>'
-    + (pre ? '先预选岗位，简历确认后自动按它诊断，不消耗积分' : '换岗位后会自动重跑诊断，不消耗积分')
-    + '</span><button type="button" class="btn-ghost" data-atsd-panel-close>收起面板</button></div>'
+    + esc(pre ? t('ats.ws.footPre') : t('ats.ws.footReady'))
+    + '</span><button type="button" class="btn-ghost" data-atsd-panel-close>' + esc(t('ats.ws.closePanel')) + '</button></div>'
     + '</div>';
 }
 
@@ -348,8 +352,8 @@ export function renderAtsWorkspace() {
   box.setAttribute('data-mode', WS.mode);
   box.setAttribute('data-tab', WS.tab);
   box.innerHTML = WS.mode === 'history' ? '<div class="card ats-ws-card">' + historyPanelHTML()
-    + '<div class="ats-ws-foot"><span>历史记录来自服务端，可随时恢复左右对照</span>'
-    + '<button type="button" class="btn-ghost" data-atsd-panel-close>收起面板</button></div></div>'
+    + '<div class="ats-ws-foot"><span>' + esc(t('ats.ws.histFoot')) + '</span>'
+    + '<button type="button" class="btn-ghost" data-atsd-panel-close>' + esc(t('ats.ws.closePanel')) + '</button></div></div>'
     : targetPanelHTML(list, pre);
 }
 
@@ -357,7 +361,7 @@ export function renderAtsWorkspace() {
    诊断台的 ensureDefaultTarget 把简历接上。没有已确认简历时 resumeId 必须显式清空。 */
 function applyPick(target) {
   setTarget(Object.assign({ resumeId: selectedResumeId() }, target));
-  if (!confirmedResumes().length) toast('已预选目标岗位，确认简历后自动诊断');
+  if (!confirmedResumes().length) toast(t('ats.ws.preselectedToast'));
   closeAtsPanel();
 }
 
@@ -375,7 +379,7 @@ export function handleAtsWorkspaceClick(e) {
   if (e.target.closest('[data-ats-search]')) {
     const qEl = $('#atsJdQuery');
     WS.searchQuery = qEl ? qEl.value.trim() : '';
-    if (!WS.searchQuery) { toast('请输入岗位或公司关键词'); return true; }
+    if (!WS.searchQuery) { toast(t('ats.ws.searchEmptyToast')); return true; }
     if (!window.LXR || typeof window.LXR.searchJobJd !== 'function') return true;
     WS.searching = true;
     renderAtsWorkspace();
@@ -383,11 +387,11 @@ export function handleAtsWorkspaceClick(e) {
       WS.searching = false;
       WS.searchResults = Array.isArray(data && data.matches) ? data.matches
         : (data && data.source ? [{ id: data.source.jobId, title: data.source.title, company: data.source.company, region: data.source.region }] : []);
-      if (!WS.searchResults.length) toast('站内未找到匹配 JD，请换个公司或岗位关键词重试');
+      if (!WS.searchResults.length) toast(t('ats.ws.searchNoMatch'));
       renderAtsWorkspace();
     }).catch(() => {
       WS.searching = false;
-      toast('搜索站内 JD 失败，请重试');
+      toast(t('ats.ws.searchFailed'));
       renderAtsWorkspace();
     });
     return true;

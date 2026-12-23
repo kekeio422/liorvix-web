@@ -1,26 +1,30 @@
 // ATS 优化进度 UI：阶段文案与进度完全由服务端 SSE 的 stage / progress 事件驱动。
 // 旧 JSON 回退时保持「进行中」初始态，不伪造逐阶段完成。
 import { esc } from './ui.js';
+import { t } from './i18n-mod.js';
 
 /* at = 该阶段到达时的进度百分比；generate 是唯一带真实子进度的阶段，
    cap 把它限制在 92%，未收到 result 前进度条永远不会到 100%。 */
 export const OPT_STAGES = [
-  { key: 'precheck', label: '校验简历与目标岗位', at: 8 },
-  { key: 'diagnose', label: 'ATS 诊断与关键词提取', at: 20 },
-  { key: 'generate', label: 'AI 改写简历条目', at: 30, cap: 92 },
-  { key: 'verify', label: '溯源校验与同口径评分', at: 94 },
-  { key: 'score', label: '同口径评分', at: 96 },
-  { key: 'save', label: '保存优化版本', at: 98 },
+  { key: 'precheck', get label() { return t('ats.progress.stage.precheck'); }, at: 8 },
+  { key: 'diagnose', get label() { return t('ats.progress.stage.diagnose'); }, at: 20 },
+  { key: 'generate', get label() { return t('ats.progress.stage.generate'); }, at: 30, cap: 92 },
+  { key: 'verify', get label() { return t('ats.progress.stage.verify'); }, at: 94 },
+  { key: 'score', get label() { return t('ats.progress.stage.score'); }, at: 96 },
+  { key: 'save', get label() { return t('ats.progress.stage.save'); }, at: 98 },
 ];
 
-const STAGE_MESSAGE = {
-  precheck: '正在校验简历与目标岗位…',
-  diagnose: '正在做 ATS 诊断与关键词提取…',
-  generate: 'AI 正在生成… 已生成 0 字',
-  verify: '正在做溯源校验与同口径评分…',
-  score: '正在按同一口径评分…',
-  save: '正在保存优化版本…',
-};
+function stageMessage(key, fallbackLabel) {
+  switch (key) {
+    case 'precheck': return t('ats.progress.msg.precheck');
+    case 'diagnose': return t('ats.progress.msg.diagnose');
+    case 'generate': return t('ats.progress.msg.generate', { chars: 0 });
+    case 'verify': return t('ats.progress.msg.verify');
+    case 'score': return t('ats.progress.msg.score');
+    case 'save': return t('ats.progress.msg.save');
+    default: return t('ats.progress.msg.generic', { label: fallbackLabel || key });
+  }
+}
 
 let stageIndex = -1;
 let expectedChars = 0;
@@ -62,7 +66,7 @@ function paintSteps(active) {
 function paintElapsed() {
   const el = document.getElementById('optElapsed');
   if (!el || !startedAt) return;
-  el.textContent = ' · 已用时 ' + Math.max(0, Math.floor((Date.now() - startedAt) / 1000)) + 's';
+  el.textContent = t('ats.progress.elapsed', { sec: Math.max(0, Math.floor((Date.now() - startedAt) / 1000)) });
 }
 
 export function stopOptProgress() {
@@ -80,7 +84,7 @@ export function resetOptProgress() {
   if (wrap) wrap.dataset.stage = '';
   paintSteps(-1);
   setWidth(0);
-  setSub('正在提交优化请求…');
+  setSub(t('ats.progress.submitting'));
   const elapsed = document.getElementById('optElapsed');
   if (elapsed) elapsed.textContent = '';
   elapsedTimer = setInterval(paintElapsed, 1000);
@@ -101,7 +105,7 @@ export function applyOptEvent(event) {
       const exp = Number(event.expectedChars);
       expectedChars = Number.isFinite(exp) && exp > 0 ? exp : 0;
     }
-    setSub(STAGE_MESSAGE[stage.key] || ('正在' + stage.label + '…'));
+    setSub(stageMessage(stage.key, stage.label));
     return;
   }
   if (event.type === 'progress') {
@@ -114,7 +118,7 @@ export function applyOptEvent(event) {
     const ratio = expectedChars > 0 ? Math.min(1, chars / expectedChars) : 0;
     const stage = OPT_STAGES[gen];
     setWidth(stage.at + (stage.cap - stage.at) * ratio);
-    setSub('AI 正在生成… 已生成 ' + chars + ' 字');
+    setSub(t('ats.progress.msg.generate', { chars }));
   }
 }
 
@@ -127,13 +131,13 @@ export function finishOptProgress() {
 
 export function optStageHTML(jobTitle) {
   return '<div class="optwrap" id="optWrap">'
-    + '<div class="optbig">正在按「' + esc(jobTitle) + '」改写简历…</div>'
-    + '<div class="optsub"><span id="optSub">正在提交优化请求…</span>'
+    + '<div class="optbig">' + esc(t('ats.progress.rewritingTitle', { title: jobTitle })) + '</div>'
+    + '<div class="optsub"><span id="optSub">' + esc(t('ats.progress.submitting')) + '</span>'
     + '<span class="optelapsed" id="optElapsed"></span></div>'
-    + '<div class="optbar" id="optBar" role="progressbar" aria-label="ATS 优化进度" '
+    + '<div class="optbar" id="optBar" role="progressbar" aria-label="' + esc(t('ats.progress.ariaBar')) + '" '
     + 'aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="optFill"></i></div>'
     + '<ul class="optsteps">' + OPT_STAGES.map((stage, i) => (
-      '<li class="ostep" id="os' + i + '"><span class="ok">✓</span><span>' + stage.label + '</span></li>'
+      '<li class="ostep" id="os' + i + '"><span class="ok">✓</span><span>' + esc(stage.label) + '</span></li>'
     )).join('') + '</ul>'
-    + '<div class="ractions"><button type="button" class="btn-ghost" data-ats-cancel>取消优化</button></div></div>';
+    + '<div class="ractions"><button type="button" class="btn-ghost" data-ats-cancel>' + esc(t('ats.progress.cancel')) + '</button></div></div>';
 }

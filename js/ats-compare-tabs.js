@@ -1,13 +1,14 @@
 /* ATS 左右对比页的辅助标签视图（完整诊断报告 / 关键词覆盖雷达 / 历史版本）与评分状态读取。
    全部只读服务端返回的真实字段，不前端算分、不编造通过率。 */
 import { esc } from './ui.js';
+import { t, getLocale, fmtDate } from './i18n-mod.js';
 import { getAtsHistoryState } from './ats-workspace.js';
 
 export const COMPARE_TABS = [
-  { k: 'compare', label: '左右双栏对比' },
-  { k: 'report', label: '完整诊断报告' },
-  { k: 'keywords', label: '关键词覆盖雷达' },
-  { k: 'history', label: '历史版本' },
+  { k: 'compare', get label() { return t('ats.tab.compare'); } },
+  { k: 'report', get label() { return t('ats.tab.report'); } },
+  { k: 'keywords', get label() { return t('ats.tab.keywords'); } },
+  { k: 'history', get label() { return t('ats.tab.history'); } },
 ];
 
 const TAB_ICONS = {
@@ -17,12 +18,34 @@ const TAB_ICONS = {
   history: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>',
 };
 
-const DIM_LABEL = {
-  ats: 'ATS 规范', keywords: '关键词覆盖', experience: '经历相关性',
-  evidence: '量化证据', region: '地区适配', profile_fit: '画像契合',
-};
 const DIM_ORDER = ['ats', 'keywords', 'experience', 'evidence', 'region', 'profile_fit'];
-const CHECK_LABEL = { pass: '通过', warn: '需留意', fail: '不通过' };
+
+function dimLabel(key, rawDim) {
+  switch (key) {
+    case 'ats': return t('ats.dim.ats');
+    case 'keywords': return t('ats.dim.keywords');
+    case 'experience': return t('ats.dim.experience');
+    case 'evidence': return t('ats.dim.evidence');
+    case 'region': return t('ats.dim.region');
+    case 'profile_fit': return t('ats.dim.profile_fit');
+    default:
+      if (rawDim) {
+        return getLocale() === 'en'
+          ? (rawDim.labelEn || rawDim.label || key)
+          : (rawDim.label || rawDim.labelEn || key);
+      }
+      return key || '';
+  }
+}
+
+function checkLabel(status) {
+  switch (status) {
+    case 'pass': return t('ats.check.pass');
+    case 'fail': return t('ats.check.fail');
+    case 'warn': return t('ats.check.warn');
+    default: return '';
+  }
+}
 
 export function numOrNull(value) {
   if (value === null || value === undefined || value === '') return null;
@@ -92,17 +115,17 @@ export function diagSide(obj) {
 }
 
 export function tabOf(st) {
-  const list = COMPARE_TABS.map((t) => t.k);
+  const list = COMPARE_TABS.map((tab) => tab.k);
   return list.indexOf(st && st.tab) > -1 ? st.tab : 'compare';
 }
 
 export function tabsHTML(st) {
   const active = tabOf(st);
-  return '<div class="atsx-tabs" role="tablist" aria-label="ATS 优化结果视图">'
-    + COMPARE_TABS.map((t) => (
-      '<button class="atsx-tab' + (active === t.k ? ' on' : '') + '" type="button" role="tab"'
-      + ' data-atsx-tab="' + t.k + '" aria-selected="' + (active === t.k ? 'true' : 'false') + '">'
-      + (TAB_ICONS[t.k] || '') + '<span>' + t.label + '</span></button>'
+  return '<div class="atsx-tabs" role="tablist" aria-label="' + esc(t('ats.tabs.ariaLabel')) + '">'
+    + COMPARE_TABS.map((tab) => (
+      '<button class="atsx-tab' + (active === tab.k ? ' on' : '') + '" type="button" role="tab"'
+      + ' data-atsx-tab="' + tab.k + '" aria-selected="' + (active === tab.k ? 'true' : 'false') + '">'
+      + (TAB_ICONS[tab.k] || '') + '<span>' + esc(tab.label) + '</span></button>'
     )).join('')
     + '</div>';
 }
@@ -115,19 +138,19 @@ function dimsOf(st) {
   function add(key, label, before, after) {
     if (!key) return;
     if (!map[key]) {
-      map[key] = { key, label: label || DIM_LABEL[key] || key, before: null, after: null };
+      map[key] = { key, label: label || dimLabel(key), before: null, after: null };
       order.push(key);
     }
     if (before != null && map[key].before == null) map[key].before = before;
     if (after != null && map[key].after == null) map[key].after = after;
   }
-  (b ? b.dimensions : []).forEach((d) => { if (d) add(d.key, d.label || d.labelEn, numOrNull(d.score), null); });
-  (a ? a.dimensions : []).forEach((d) => { if (d) add(d.key, d.label || d.labelEn, null, numOrNull(d.score)); });
+  (b ? b.dimensions : []).forEach((d) => { if (d) add(d.key, dimLabel(d.key, d), numOrNull(d.score), null); });
+  (a ? a.dimensions : []).forEach((d) => { if (d) add(d.key, dimLabel(d.key, d), null, numOrNull(d.score)); });
   const cb = st && st.comparison && st.comparison.original && st.comparison.original.score_breakdown;
   const ca = st && st.comparison && st.comparison.optimized && st.comparison.optimized.score_breakdown;
   DIM_ORDER.forEach((k) => {
-    if (cb && cb[k] != null) add(k, DIM_LABEL[k], numOrNull(cb[k]), null);
-    if (ca && ca[k] != null) add(k, DIM_LABEL[k], null, numOrNull(ca[k]));
+    if (cb && cb[k] != null) add(k, dimLabel(k), numOrNull(cb[k]), null);
+    if (ca && ca[k] != null) add(k, dimLabel(k), null, numOrNull(ca[k]));
   });
   return order.map((k) => map[k]).filter((d) => d.before != null || d.after != null);
 }
@@ -143,11 +166,11 @@ function hardCountLine(label, side) {
     const total = hard.total != null ? hard.total : null;
     const missing = hard.missingCount != null ? hard.missingCount
       : (Array.isArray(hard.missing) ? hard.missing.length : null);
-    if (matched != null && total != null) parts.push('硬技能命中 ' + matched + '/' + total);
-    else if (matched != null) parts.push('硬技能命中 ' + matched + ' 个');
-    if (missing != null) parts.push('缺口 ' + missing);
+    if (matched != null && total != null) parts.push(t('ats.report.hardHitOf', { matched, total }));
+    else if (matched != null) parts.push(t('ats.report.hardHit', { matched }));
+    if (missing != null) parts.push(t('ats.report.gap', { count: missing }));
   }
-  if (typeof kw.coverage === 'number') parts.push('覆盖率 ' + Math.round(kw.coverage * 100) + '%');
+  if (typeof kw.coverage === 'number') parts.push(t('ats.report.coverage', { pct: Math.round(kw.coverage * 100) }));
   if (!parts.length) return '';
   return '<div class="atsx-metric"><span>' + esc(label) + '</span><b>' + esc(parts.join(' · ')) + '</b></div>';
 }
@@ -156,10 +179,10 @@ function impactLine(label, side) {
   const imp = side && side.impact;
   if (!imp) return '';
   const parts = [];
-  if (numOrNull(imp.score) != null) parts.push('量化得分 ' + numOrNull(imp.score));
-  if (imp.bulletCount != null) parts.push('要点 ' + imp.bulletCount + ' 条');
-  if (imp.quantifiedCount != null) parts.push('已量化 ' + imp.quantifiedCount + ' 条');
-  if (imp.strongOpenerCount != null) parts.push('强动词开头 ' + imp.strongOpenerCount + ' 条');
+  if (numOrNull(imp.score) != null) parts.push(t('ats.report.impactScore', { score: numOrNull(imp.score) }));
+  if (imp.bulletCount != null) parts.push(t('ats.report.bulletCount', { count: imp.bulletCount }));
+  if (imp.quantifiedCount != null) parts.push(t('ats.report.quantifiedCount', { count: imp.quantifiedCount }));
+  if (imp.strongOpenerCount != null) parts.push(t('ats.report.strongOpenerCount', { count: imp.strongOpenerCount }));
   if (!parts.length) return '';
   return '<div class="atsx-metric"><span>' + esc(label) + '</span><b>' + esc(parts.join(' · ')) + '</b></div>';
 }
@@ -170,11 +193,11 @@ export function reportTabHTML(st) {
   const sc = scoreState(st);
   const dims = dimsOf(st);
   const diff = sc.before != null && sc.after != null ? sc.after - sc.before : null;
-  const srcNote = sc.afterSource === 'comparison' ? '当前采纳版的同口径引擎重评分' : '全部采纳后的引擎实算得分';
+  const srcNote = sc.afterSource === 'comparison' ? t('ats.score.srcComparison') : t('ats.score.srcDiagnosis');
   const sum = (sc.before != null || sc.after != null)
-    ? '<div class="atsx-repsum"><span>优化前 <b>' + (sc.before != null ? sc.before : '—') + '</b></span>'
-      + '<i aria-hidden="true">→</i><span>优化后 <b>' + (sc.after != null ? sc.after : '—') + '</b></span>'
-      + (diff != null ? '<em>' + (diff > 0 ? '+' : '') + diff + ' 分</em>' : '')
+    ? '<div class="atsx-repsum"><span>' + esc(t('ats.score.beforeLabel')) + ' <b>' + (sc.before != null ? sc.before : '—') + '</b></span>'
+      + '<i aria-hidden="true">→</i><span>' + esc(t('ats.score.afterLabel')) + ' <b>' + (sc.after != null ? sc.after : '—') + '</b></span>'
+      + (diff != null ? '<em>' + esc(t('ats.score.ptsDelta', { delta: (diff > 0 ? '+' : '') + diff })) + '</em>' : '')
       + '<small>' + esc(srcNote) + '</small></div>'
     : '';
   const dimRows = dims.map((d) => {
@@ -186,7 +209,7 @@ export function reportTabHTML(st) {
   }).join('');
   const dimBlock = dims.length
     ? '<div class="atsx-dims">' + dimRows + '</div>'
-    : '<p class="atsx-emptyline">这次结果没有返回六维评分明细，只有总分。</p>';
+    : '<p class="atsx-emptyline">' + esc(t('ats.report.noDims')) + '</p>';
   const fmtB = b && b.format ? numOrNull(b.format.score) : null;
   const fmtA = a && a.format ? numOrNull(a.format.score) : null;
   const checks = b && b.format && Array.isArray(b.format.checks) ? b.format.checks : [];
@@ -194,44 +217,48 @@ export function reportTabHTML(st) {
     const status = c && c.status ? c.status : 'warn';
     const mark = status === 'pass' ? '✓' : status === 'fail' ? '✕' : '!';
     return '<li class="' + esc(status) + '"><i aria-hidden="true">' + mark + '</i>'
-      + '<span>' + esc((c && (c.label || c.key)) || '格式检查') + '</span>'
-      + '<em>' + esc((c && c.detail) || CHECK_LABEL[status] || '') + '</em></li>';
+      + '<span>' + esc((c && (c.label || c.key)) || t('ats.report.formatCheckFallback')) + '</span>'
+      + '<em>' + esc((c && c.detail) || checkLabel(status)) + '</em></li>';
   }).join('');
   const fmtLine = (fmtB != null || fmtA != null)
-    ? '<div class="atsx-metric"><span>格式得分</span><b>'
+    ? '<div class="atsx-metric"><span>' + esc(t('ats.report.formatScore')) + '</span><b>'
       + (fmtB != null ? fmtB : '—') + ' → ' + (fmtA != null ? fmtA : '—') + '</b></div>'
     : '';
   const fmtBlock = fmtLine || checkRows
     ? (fmtLine + (checkRows ? '<ul class="atsx-checks">' + checkRows + '</ul>' : ''))
-    : '<p class="atsx-emptyline">这次结果没有返回格式检查明细。</p>';
-  const metrics = [hardCountLine('优化前', b), hardCountLine('优化后（全量版本）', a),
-    impactLine('优化前', b), impactLine('优化后（全量版本）', a)].filter(Boolean).join('');
-  const metricsBlock = metrics || '<p class="atsx-emptyline">这次结果没有返回关键词与量化指标。</p>';
+    : '<p class="atsx-emptyline">' + esc(t('ats.report.noFormat')) + '</p>';
+  const metrics = [
+    hardCountLine(t('ats.score.beforeLabel'), b),
+    hardCountLine(t('ats.report.afterFullLabel'), a),
+    impactLine(t('ats.score.beforeLabel'), b),
+    impactLine(t('ats.report.afterFullLabel'), a),
+  ].filter(Boolean).join('');
+  const metricsBlock = metrics || '<p class="atsx-emptyline">' + esc(t('ats.report.noMetrics')) + '</p>';
   const vf = flaggedList(st);
   const hasVerification = Boolean(st.verification || (st.diagnosis && st.diagnosis.verification));
   const flagRows = vf.map((f) => {
     const hit = (st.changes || []).find((c) => String(c.serverId) === String(f && f.changeId));
-    return '<li><b>' + esc((hit && (hit.title || hit.label)) || ('改动 #' + (f && f.changeId))) + '</b>'
-      + '<span>' + esc((f && f.detail) || '引擎没有提供详情') + '</span></li>';
+    return '<li><b>' + esc((hit && (hit.title || hit.label)) || t('ats.report.changeNum', { id: f && f.changeId })) + '</b>'
+      + '<span>' + esc((f && f.detail) || t('ats.report.noFlagDetail')) + '</span></li>';
   }).join('');
   const flagBlock = vf.length
     ? '<ul class="atsx-flags">' + flagRows + '</ul>'
     : (hasVerification
-      ? '<p class="atsx-emptyline">引擎没有标记需要复核的改动。</p>'
-      : '<p class="atsx-emptyline">这份版本没有附带引擎校验信息。</p>');
+      ? '<p class="atsx-emptyline">' + esc(t('ats.report.noFlags')) + '</p>'
+      : '<p class="atsx-emptyline">' + esc(t('ats.report.noVerification')) + '</p>');
   const eng = st.engine || (st.diagnosis && st.diagnosis.engine) || null;
   const engLine = eng && eng.name
-    ? '<p class="atsx-engine">诊断引擎：' + esc(eng.name) + (eng.version ? ' v' + esc(eng.version) : '') + '</p>'
+    ? '<p class="atsx-engine">' + esc(t('ats.report.engineLine', { name: eng.name + (eng.version ? ' v' + eng.version : '') })) + '</p>'
     : '';
   if (!sum && !dims.length && !metrics && !fmtLine && !checkRows && !vf.length) {
-    return '<div class="atsx-panel"><div class="atsx-empty">这次结果没有附带完整诊断快照；可以返回诊断台查看当前简历的完整诊断报告。</div></div>';
+    return '<div class="atsx-panel"><div class="atsx-empty">' + esc(t('ats.report.emptySnapshot')) + '</div></div>';
   }
   return '<div class="atsx-panel">' + sum
     + '<div class="atsx-repgrid">'
-    + '<section class="atsx-repcard"><h3>六维评分变化</h3>' + dimBlock + '</section>'
-    + '<section class="atsx-repcard"><h3>关键词与量化</h3>' + metricsBlock + '</section>'
-    + '<section class="atsx-repcard"><h3>格式检查</h3>' + fmtBlock + '</section>'
-    + '<section class="atsx-repcard"><h3>引擎校验</h3>' + flagBlock + '</section>'
+    + '<section class="atsx-repcard"><h3>' + esc(t('ats.report.cardDims')) + '</h3>' + dimBlock + '</section>'
+    + '<section class="atsx-repcard"><h3>' + esc(t('ats.report.cardMetrics')) + '</h3>' + metricsBlock + '</section>'
+    + '<section class="atsx-repcard"><h3>' + esc(t('ats.report.cardFormat')) + '</h3>' + fmtBlock + '</section>'
+    + '<section class="atsx-repcard"><h3>' + esc(t('ats.report.cardVerify')) + '</h3>' + flagBlock + '</section>'
     + '</div>' + engLine + '</div>';
 }
 
@@ -248,18 +275,18 @@ function kwSideHTML(label, side) {
   const stat = [];
   const mc = hard.matchedCount != null ? hard.matchedCount : matched.length;
   const missc = hard.missingCount != null ? hard.missingCount : missing.length;
-  if (hard.total != null) stat.push('命中 ' + mc + '/' + hard.total);
-  else if (mc) stat.push('命中 ' + mc);
-  if (missc) stat.push('缺口 ' + missc);
-  if (typeof kw.coverage === 'number') stat.push('覆盖率 ' + Math.round(kw.coverage * 100) + '%');
+  if (hard.total != null) stat.push(t('ats.kw.hitOf', { matched: mc, total: hard.total }));
+  else if (mc) stat.push(t('ats.kw.hit', { matched: mc }));
+  if (missc) stat.push(t('ats.report.gap', { count: missc }));
+  if (typeof kw.coverage === 'number') stat.push(t('ats.report.coverage', { pct: Math.round(kw.coverage * 100) }));
   const groups = [];
   if (matched.length) {
-    groups.push('<div class="atsx-kwgroup"><b>已命中</b><div class="atsx-kwchips">'
+    groups.push('<div class="atsx-kwgroup"><b>' + esc(t('ats.kw.matchedGroup')) + '</b><div class="atsx-kwchips">'
       + matched.map((x) => '<span class="atsx-kwchip ok">' + esc(nameOf(x)) + '</span>').join('')
       + '</div></div>');
   }
   if (missing.length) {
-    groups.push('<div class="atsx-kwgroup"><b>待补齐</b><div class="atsx-kwchips">'
+    groups.push('<div class="atsx-kwgroup"><b>' + esc(t('ats.kw.missingGroup')) + '</b><div class="atsx-kwchips">'
       + missing.map((x) => '<span class="atsx-kwchip miss">' + esc(nameOf(x)) + '</span>').join('')
       + '</div></div>');
   }
@@ -267,7 +294,7 @@ function kwSideHTML(label, side) {
   const sm = Array.isArray(soft.matched) ? soft.matched : [];
   const smi = Array.isArray(soft.missing) ? soft.missing : [];
   if (sm.length || smi.length) {
-    groups.push('<div class="atsx-kwgroup"><b>软技能</b><div class="atsx-kwchips">'
+    groups.push('<div class="atsx-kwgroup"><b>' + esc(t('ats.kw.softGroup')) + '</b><div class="atsx-kwchips">'
       + sm.map((x) => '<span class="atsx-kwchip ok">' + esc(nameOf(x)) + '</span>').join('')
       + smi.map((x) => '<span class="atsx-kwchip miss">' + esc(nameOf(x)) + '</span>').join('')
       + '</div></div>');
@@ -297,23 +324,24 @@ function changeKeywordUsage(st) {
 export function keywordsTabHTML(st) {
   const b = diagSide(st.diagnosis && st.diagnosis.before);
   const a = diagSide(st.diagnosis && st.diagnosis.after);
-  const cards = [kwSideHTML('优化前', b), kwSideHTML('优化后（全量版本）', a)].filter(Boolean).join('');
+  const cards = [kwSideHTML(t('ats.score.beforeLabel'), b), kwSideHTML(t('ats.report.afterFullLabel'), a)].filter(Boolean).join('');
   const usage = changeKeywordUsage(st);
   const usageHTML = usage.map((k) => {
     const cls = k.accepted === k.total ? 'ok' : k.accepted === 0 ? 'miss' : 'part';
-    const text = '已采纳 ' + k.accepted + '/' + k.total + ' 处' + (k.flagged ? ' · 含需复核 ' + k.flagged : '');
+    const text = t('ats.kw.acceptedCount', { accepted: k.accepted, total: k.total })
+      + (k.flagged ? t('ats.kw.flaggedSuffix', { count: k.flagged }) : '');
     return '<span class="atsx-kwchip ' + cls + '">' + esc(k.name) + '<em>' + esc(text) + '</em></span>';
   }).join('');
   const sum = st.comparison && st.comparison.summary
     ? '<p class="atsx-kwsum">' + esc(st.comparison.summary) + '</p>'
     : '';
   if (!cards && !usageHTML && !sum) {
-    return '<div class="atsx-panel"><div class="atsx-empty">这次结果没有返回关键词覆盖明细；可以返回诊断台查看当前简历的完整关键词诊断。</div></div>';
+    return '<div class="atsx-panel"><div class="atsx-empty">' + esc(t('ats.kw.emptyTab')) + '</div></div>';
   }
   return '<div class="atsx-panel">' + sum
     + (cards ? '<div class="atsx-repgrid atsx-kwgrid">' + cards + '</div>' : '')
     + (usageHTML
-      ? '<section class="atsx-repcard"><h3>本次改动对齐的关键词 <small>按改动条目的 jd_keywords 统计</small></h3>'
+      ? '<section class="atsx-repcard"><h3>' + esc(t('ats.kw.alignedTitle')) + ' <small>' + esc(t('ats.kw.alignedSub')) + '</small></h3>'
         + '<div class="atsx-kwchips">' + usageHTML + '</div></section>'
       : '')
     + '</div>';
@@ -324,8 +352,8 @@ export function historyTabHTML() {
   const items = Array.isArray(hs.items) ? hs.items : [];
   if (!items.length) {
     const msg = hs.error || (hs.loading || !hs.loaded
-      ? '正在加载历史版本…'
-      : '还没有保存过优化版本。保存一次优化后，历史版本会出现在这里。');
+      ? t('ats.hist.loadingVersions')
+      : t('ats.hist.emptyVersions'));
     return '<div class="atsx-panel"><div class="atsx-empty">' + esc(msg) + '</div></div>';
   }
   const rows = items.map((item) => {
@@ -333,23 +361,23 @@ export function historyTabHTML() {
       ? '<span class="ah-score">' + item.original_score + ' → <b>' + item.optimized_score + '</b></span>'
       : '';
     const date = item.updated_at || item.created_at;
-    const dt = date ? new Date(date).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' }) : '';
+    const dt = date ? fmtDate(date) : '';
     const jobInfo = Number(item.job_id) > 0
-      ? '<button type="button" class="ah-info jinfo-btn" data-job-info="' + esc(String(item.job_id)) + '">岗位信息</button>'
+      ? '<button type="button" class="ah-info jinfo-btn" data-job-info="' + esc(String(item.job_id)) + '">' + esc(t('ats.common.jobInfo')) + '</button>'
       : '';
     return '<div class="ah-row">'
       + '<button type="button" class="ah-item" data-ats-hist="' + esc(item.id) + '">'
-      + '<div class="ah-main"><b>' + esc(item.target_position || '未命名岗位') + '</b>'
-      + '<span>' + esc(item.target_company || '自定义 JD') + (dt ? ' · ' + esc(dt) : '') + '</span></div>'
-      + scoreBadge + '<span class="ah-go">查看对照</span></button>'
+      + '<div class="ah-main"><b>' + esc(item.target_position || t('ats.common.untitledRole')) + '</b>'
+      + '<span>' + esc(item.target_company || t('ats.common.customJd')) + (dt ? ' · ' + esc(dt) : '') + '</span></div>'
+      + scoreBadge + '<span class="ah-go">' + esc(t('ats.hist.viewDiff')) + '</span></button>'
       + jobInfo + '</div>';
   }).join('');
   const more = hs.hasMore
     ? '<div class="ah-more"><button type="button" class="btn-ghost" data-ats-hist-more'
       + (hs.loading ? ' disabled' : '') + '>'
-      + (hs.loading ? '正在加载…' : '加载更多') + '</button></div>'
+      + esc(hs.loading ? t('ats.hist.loading') : t('ats.hist.loadMore')) + '</button></div>'
     : '';
-  return '<div class="atsx-panel"><div class="atsx-histhead"><b>服务端优化历史</b>'
-    + '<span>已显示 ' + items.length + ' 条' + (hs.hasMore ? ' · 还有更多' : '') + '</span></div>'
+  return '<div class="atsx-panel"><div class="atsx-histhead"><b>' + esc(t('ats.hist.serverTitle')) + '</b>'
+    + '<span>' + esc(t('ats.hist.shownCount', { count: items.length }) + (hs.hasMore ? t('ats.hist.hasMoreSuffix') : '')) + '</span></div>'
     + '<div class="ah-rows atsx-histrows">' + rows + '</div>' + more + '</div>';
 }
