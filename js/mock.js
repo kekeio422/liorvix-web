@@ -39,8 +39,26 @@ export function getResumableInterview() {
 
 export function discardSavedInterview() {
   if (!resumableSession) return;
+  const snap = resumableSession;
   resumableSession = null;
   try { window.dispatchEvent(new CustomEvent('lxr:mock-resumable')); } catch (e) {}
+  if (snap.sessionId && window.LXR && typeof window.LXR.interviewChat === 'function') {
+    window.LXR.interviewChat({
+      sessionId: snap.sessionId,
+      inputSource: 'system',
+      clientRequestId: riRand(),
+      jobId: snap.jobId,
+      resumeId: snap.resumeId,
+      language: snap.language || defaultInterviewLang(),
+      mode: snap.mode || 'single',
+      totalRounds: snap.totalRounds || 1,
+      endInterview: true,
+    }, () => {}).then(() => {
+      if (window.LXR && typeof window.LXR.refreshCredits === 'function') {
+        window.LXR.refreshCredits().catch(() => {});
+      }
+    }).catch(() => {});
+  }
 }
 
 function stopWaveCanvas() {
@@ -1003,6 +1021,10 @@ function riStartChat(run, kind, payload, turnMeta = null) {
 
 function launchRoom(cfg) {
   if (ri) closeRealInterview();
+  if (resumableSession) {
+    resumableSession = null;
+    try { window.dispatchEvent(new CustomEvent('lxr:mock-resumable')); } catch (e) {}
+  }
   stopPreflightMedia();
   const j = cfg.job || {};
   const optId = Number(cfg.optimizationId) > 0 ? Number(cfg.optimizationId) : null;

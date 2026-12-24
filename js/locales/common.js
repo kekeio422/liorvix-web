@@ -267,9 +267,9 @@
     'pts.balAfter': ['Bal {bal}', '餘額 {bal}', '余额 {bal}'],
     'pts.rulesHeading': ['Credit Pricing Rules', '積分規則表 · Credit Pricing', '积分规则表 · Credit Pricing'],
     'pts.rulesSub': [
-      'Synced live with platform rates. Credits are charged only after a task succeeds; failed, timed-out, or unanswered sessions automatically release held credits.',
-      '即時同步平台目前單價，僅於操作成功完成後正式扣分；失敗、逾時或面試未作答將自動退回凍結積分。',
-      '实时同步平台当前单价，仅在操作成功完成后正式扣分；失败、超时或面试未作答自动退回冻结积分',
+      'Synced live with platform rates. Credits are charged once a service succeeds; failed requests or unsuccessful interview openings automatically release held credits.',
+      '即時同步平台目前單價，僅於服務成功執行後正式扣分；系統異常或未成功開場將自動退回凍結積分。',
+      '实时同步平台当前单价，仅在服务成功执行后正式扣分；系统异常或未成功开场自动退回冻结积分',
     ],
     'pts.rulesAria': ['Credit pricing schedule', '功能積分收費標準', '功能积分收费标准'],
     'pts.colFeature': ['Feature', '功能項目', '功能项目'],
@@ -292,9 +292,9 @@
       '<b>注册赠送</b>、<b>活动赠送</b>、<b>内测福利</b>、<b>合作专属</b>、<b>服务补偿</b>与<b>异常退回</b>均在上方流水按来源清晰标注。',
     ],
     'pts.ruleNote.interview_minute': [
-      'Billed per active interview minute (includes voice ASR & TTS) in a single settled entry; 0 charge if no answer was submitted.',
-      '依有效活躍面試時長計費（含語音辨識與合成），整場結束彙總扣 1 筆；未提交有效回答不扣費。',
-      '按有效活跃面试时长计费（含语音识别与合成），整场结束汇总扣 1 笔；未提交有效回答不扣费',
+      'Billed per active interview minute (includes voice ASR & TTS), counting from the first minute once the AI interviewer opens; settled in one entry at session end (0 charge only if opening fails).',
+      '依有效活躍面試時長計費（含語音辨識與合成），AI 成功開場即計入首分鐘，整場結束彙總扣 1 筆；僅開場失敗時免扣。',
+      '按有效活跃面试时长计费（含语音识别与合成），AI 成功开场即计入首分钟，整场结束汇总扣 1 笔；仅开场失败时免扣',
     ],
     'pts.ruleNote.resume_optimize': [
       'Generates a tailored, JD-aligned resume with line-by-line diff review.',
