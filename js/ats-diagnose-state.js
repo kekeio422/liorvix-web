@@ -4,7 +4,7 @@
    在切目标、切简历时重跑；请求带序号，晚到的旧响应直接丢弃，不会覆盖新目标的诊断结果。 */
 import { state, hooks, lsGet, lsSet } from './state.js';
 import { markJobOffline } from './queue.js';
-import { t } from './i18n-mod.js';
+import { t, getLocale, onLocaleChange } from './i18n-mod.js';
 
 const K_TARGET = 'lrx_app_atstarget';
 const MAX_JD = 20000;
@@ -26,6 +26,7 @@ function normalizeTarget(raw) {
 const D = {
   target: normalizeTarget(lsGet(K_TARGET, null)),
   data: null,
+  dataLocale: null,
   error: null,
   loading: false,
   seq: 0,
@@ -46,6 +47,10 @@ export function getDiagnoseError() {
 
 export function isDiagnosing() {
   return D.loading;
+}
+
+export function isDiagnoseLocaleStale() {
+  return Boolean(D.data && D.dataLocale && D.dataLocale !== getLocale());
 }
 
 export function getFocusKeywords() {
@@ -83,6 +88,7 @@ export function setTarget(patch) {
   }
   D.focus = [];
   D.data = null;
+  D.dataLocale = null;
   D.error = null;
   try { lsSet(K_TARGET, next); } catch (e) {}
   requestDiagnose();
@@ -97,6 +103,7 @@ export function clearTarget() {
   D.seq++;
   D.target = null;
   D.data = null;
+  D.dataLocale = null;
   D.error = null;
   D.loading = false;
   D.focus = [];
@@ -138,6 +145,7 @@ function requestDiagnose() {
     D.seq++;
     D.loading = false;
     D.data = null;
+    D.dataLocale = null;
     D.error = null;
     notify();
     return;
@@ -146,11 +154,13 @@ function requestDiagnose() {
     D.seq++;
     D.loading = false;
     D.data = null;
+    D.dataLocale = null;
     D.error = { message: t('ats.diag.apiUnavailable'), i18nKey: 'ats.diag.apiUnavailable', offline: true };
     notify();
     return;
   }
   const seq = ++D.seq;
+  const reqLocale = getLocale();
   D.loading = true;
   D.error = null;
   notify();
@@ -159,9 +169,11 @@ function requestDiagnose() {
     D.loading = false;
     if (data && typeof data === 'object' && data.score) {
       D.data = data;
+      D.dataLocale = reqLocale;
       D.error = null;
     } else {
       D.data = null;
+      D.dataLocale = null;
       D.error = { message: t('ats.diag.invalidContract'), i18nKey: 'ats.diag.invalidContract' };
     }
     notify();
@@ -169,6 +181,7 @@ function requestDiagnose() {
     if (seq !== D.seq) return;
     D.loading = false;
     D.data = null;
+    D.dataLocale = null;
     D.error = error || { message: t('ats.diag.failed'), i18nKey: 'ats.diag.failed' };
     if (error && (error.status === 404 || error.status === 410) && target && Number(target.jobId) > 0) {
       const k = (target.targetCompany && target.targetPosition) ? (target.targetCompany + '|' + target.targetPosition) : '';
@@ -177,6 +190,27 @@ function requestDiagnose() {
     notify();
   });
 }
+
+onLocaleChange(() => {
+  const nextLocale = getLocale();
+  if (D.dataLocale === nextLocale && !D.error) return;
+  if (!D.target || !D.target.resumeId) {
+    D.data = null;
+    D.dataLocale = null;
+    return;
+  }
+  if (state.view === 'diag') {
+    // 诊断接口零 LLM、零积分、毫秒级；保留当前画面不闪白骨架，原地静默刷新为新语言文案。
+    requestDiagnose();
+  } else {
+    // 当前在其他页面时先清空旧语种缓存，下次切回诊断工作台自动按新语种拉取。
+    D.seq++;
+    D.data = null;
+    D.dataLocale = null;
+    D.error = null;
+    D.loading = false;
+  }
+});
 
 function notify() {
   if (typeof hooks.renderAtsDiag === 'function') hooks.renderAtsDiag();

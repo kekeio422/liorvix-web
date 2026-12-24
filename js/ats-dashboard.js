@@ -6,7 +6,7 @@ import { isJobOffline, similarJobBtnHTML } from './queue.js';
 import { openSimilarJobs } from './detail.js';
 import {
   getDiagnose, getDiagnoseError, getTarget, getFocusKeywords, hasFocus,
-  toggleFocus, refreshDiagnose, setTarget, isDiagnosing,
+  toggleFocus, refreshDiagnose, setTarget, isDiagnosing, isDiagnoseLocaleStale,
 } from './ats-diagnose-state.js';
 import {
   confirmedResumes, getSelectedAtsResumeId, renderAtsWorkspace, openAtsPanel, closeAtsPanel,
@@ -261,7 +261,7 @@ export function renderAtsView() {
     }
     ensureDefaultTarget();
     const target = getTarget();
-    if (target && !getDiagnose() && !getDiagnoseError() && !isDiagnosing()) refreshDiagnose();
+    if (target && (!getDiagnose() || isDiagnoseLocaleStale()) && !getDiagnoseError() && !isDiagnosing()) refreshDiagnose();
     const data = getDiagnose();
     const err = getDiagnoseError();
     const waitingOpts = !target && !optionsSettled();

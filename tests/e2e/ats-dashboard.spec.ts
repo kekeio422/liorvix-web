@@ -662,6 +662,57 @@ test('历史记录二次编辑与区块隔离：重开已跳过改动的历史�
   await expectCleanConsole(diagnostics);
 });
 
+test('诊断工作台实时切换语言：格式检查项与当前状态结论随语种自动刷新（零积分、无整页刷新）', async ({ page, diagnostics }) => {
+  await seedSession(page);
+  const seenLocales: string[] = [];
+  await page.route('**/api/ai/optimize/diagnose', async (route: any) => {
+    const req = route.request();
+    let body: any = {};
+    try { body = req.postDataJSON() || {}; } catch { body = {}; }
+    const loc = String(body.locale || req.headers()['x-liorvix-locale'] || 'en');
+    seenLocales.push(loc);
+    const upstream = await route.fetch();
+    const json = await upstream.json();
+    if (loc === 'en') {
+      json.score.verdict = 'High risk of ATS rejection due to missing core skills: LLM, Quantization, FlashAttention.';
+      json.format.checks = [
+        { key: 'text_extractable', label: 'Text extractability', status: 'pass', detail: '100% (1 page / 1,280 chars)' },
+        { key: 'layout_columns', label: 'Columns & tables', status: 'pass', detail: 'Single column, no tables — reading order is stable' },
+      ];
+    } else {
+      json.score.verdict = '被 ATS 初筛淘汰风险较高，主要原因是核心技能缺口：LLM、Quantization、FlashAttention。';
+      json.format.checks = [
+        { key: 'text_extractable', label: '文字可提取率', status: 'pass', detail: '100%（1 页 / 1,280 字符）' },
+        { key: 'layout_columns', label: '多栏 / 表格', status: 'pass', detail: '单栏、无表格，读取顺序稳定' },
+      ];
+    }
+    await route.fulfill({ json });
+  });
+
+  await openDashboard(page);
+  // 1) 初始英文态：格式检查与当前状态均为英文
+  await page.locator('[data-atsd-tab="format"]').click();
+  await expect(page.locator('#atsDashL .atsd-panel')).toContainText('Text extractability');
+  await expect(page.locator('#atsDashR .atsd-verdict')).toContainText('High risk of ATS rejection');
+
+  // 2) 在诊断页直接切到简体中文：零整页刷新，原地重拉诊断并切换成中文
+  await page.locator('.side-prefs [data-lang-switch="side"] .lrx-lang-btn').click();
+  await page.locator('.side-prefs [data-lang-switch="side"] [data-lang-choice="zh-CN"]').click();
+  await expect(page.locator('#atsDashL .atsd-panel')).toContainText('文字可提取率');
+  await expect(page.locator('#atsDashL .atsd-panel')).toContainText('单栏、无表格，读取顺序稳定');
+  await expect(page.locator('#atsDashR .atsd-verdict')).toContainText('被 ATS 初筛淘汰风险较高');
+
+  // 3) 切回英文：立刻再次刷新回英文，不再滞留中文缓存
+  await page.locator('.side-prefs [data-lang-switch="side"] .lrx-lang-btn').click();
+  await page.locator('.side-prefs [data-lang-switch="side"] [data-lang-choice="en"]').click();
+  await expect(page.locator('#atsDashL .atsd-panel')).toContainText('Text extractability');
+  await expect(page.locator('#atsDashR .atsd-verdict')).toContainText('High risk of ATS rejection');
+  expect(seenLocales).toContain('zh-CN');
+  expect(seenLocales[seenLocales.length - 1]).toBe('en');
+
+  await expectCleanConsole(diagnostics);
+});
+
 test('ATS 诊断工作台视觉基线：1440/390 × 亮/暗（atsd-*.png）', async ({ page, diagnostics }) => {
   fs.mkdirSync(BASELINE_DIR, { recursive: true });
   await seedSession(page);
