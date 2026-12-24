@@ -4576,7 +4576,7 @@ html[data-theme="dark"] .atse-rewrite .atse-spark.tr{color:#59C98D}
 .atsx-chip i{font-style:normal;flex:none;font-size:10px;letter-spacing:.04em;color:var(--muted-2)}
 
 /* 板块筛选内嵌于对比卡顶部，去掉多余灰盒 */
-.atsx-secbar{padding:10px 16px;border-bottom:1px solid var(--line-soft);background:var(--sur)}
+.atsx-secbar{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line-soft);background:var(--sur)}
 .atsx-secpills{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
 .atsx-secpill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--line-soft);background:var(--sur-2);font-family:inherit;font-size:11.5px;color:var(--muted);cursor:pointer;white-space:nowrap;transition:background .12s,border-color .12s,color .12s}
 .atsx-secpill:hover{border-color:var(--line-strong);color:var(--ink);background:var(--sur)}

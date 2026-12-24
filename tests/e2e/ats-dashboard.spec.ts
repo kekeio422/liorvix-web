@@ -172,7 +172,7 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
   await expect(page.locator('#atsRunner .cvtype.up')).toHaveCount(2);
   await expect(page.locator('#atsRunner .cvtype.up').first()).toContainText('Enhanced');
   await expect(page.locator('#atsRunner .cvtag.flag')).toHaveCount(1);
-  // 模块级确认：经历模块默认只采纳了 1/2；整块采纳不会绕过 flagged 的逐条确认
+  // 模块级确认：经历模块默认只采纳了 1/2；一键「✓ 全部采纳」直接全量采纳（含待复核条目，不阻断用户）
   const expMod = page.locator('#atsRunner .atsx-mod').filter({ hasText: 'Work Experience' });
   await expect(expMod.locator('.atsx-modstate')).toContainText('Partial (1/2)');
   await expMod.locator('[data-cvmodmode="skip"]').click();
@@ -180,8 +180,20 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
   await expect(expMod.locator('.atsx-modstate')).toContainText('All skipped');
   await expect(expMod).toHaveClass(/\bmod-skipped\b/);
   await expMod.locator('[data-cvmodmode="accept"]').click();
+  await expect(page.locator('.cmpstat')).toContainText('3 accepted');
+  await expect(expMod.locator('.atsx-modstate')).toContainText('All accepted (2/2)');
+  await expect(page.locator('#atsRunner [data-cvh="1"]')).toHaveAttribute('aria-pressed', 'true');
+
+  // 全局一键「↺ Revert All / ✓ Replace All」：全简历 3 处改动一键全退、一键全换
+  await page.locator('#atsRunner [data-atsx-bulk="skip"]').click();
+  await expect(page.locator('.cmpstat')).toContainText('0 accepted');
+  await expect(page.locator('#atsRunner [data-atsx-bulk="skip"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#atsRunner [data-atsx-bulk="accept"]').click();
+  await expect(page.locator('.cmpstat')).toContainText('3 accepted');
+  await expect(page.locator('#atsRunner [data-atsx-bulk="accept"]')).toHaveAttribute('aria-pressed', 'true');
+  // 手动跳过第 2 处待复核条目回到 2/3，继续验证后续标签页与单条切换契约
+  await page.locator('#atsRunner [data-cvh-id="1"][data-cvh-set="skip"]').click();
   await expect(page.locator('.cmpstat')).toContainText('2 accepted');
-  await expect(expMod.locator('.atsx-modstate')).toContainText('Partial (1/2)');
   await expect(page.locator('#atsRunner [data-cvh="1"]')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('#atsRunner [data-cvh-id="1"][data-cvh-set="skip"]')).toHaveAttribute('aria-pressed', 'true');
 
@@ -542,6 +554,111 @@ test('旧记录中的 JSON 数组改写：自动渲染成可读项目卡片，�
   await expect(page.locator('#atsRunner .cvnew')).not.toContainText('[{"name":');
   // 未改动板块（教育/工作/技能）自动折叠成单行提示条
   await expect(page.locator('#atsRunner .atsx-folded')).toContainText('3 unchanged section(s) collapsed');
+  await expectCleanConsole(diagnostics);
+});
+
+test('历史记录二次编辑与区块隔离：重开已跳过改动的历史版 → 一键全部替换双向写回，且跳过技能词不误伤经历正文', async ({ page, diagnostics }) => {
+  await seedSession(page);
+  const patchPayloads: any[] = [];
+  const legacySkippedRecord = {
+    id: 1350,
+    resume_id: 711,
+    job_id: 1003,
+    target_company: 'Meridian AI',
+    target_position: 'Machine Learning Engineer, New Grad',
+    target_region: 'sg',
+    original_data: {
+      name: 'David Chen',
+      contact: { email: 'david@university.edu', phone: '', location: 'Singapore', linkedin: '' },
+      summary: '',
+      skills: ['Python'],
+      experience: [{ title: 'SWE Intern', company: 'Google', location: 'SG', period: '2025', highlights: ['Built internal search service at Google'] }],
+      education: [{ degree: 'B.S.', school: 'NUS', major: 'CS', period: '2025', gpa: '' }],
+      projects: [],
+      certifications: [],
+    },
+    // 模拟此前两处改动均被跳过保存的历史记录（甚至未返回 optimized_content 仅返回 reviewed_content）
+    reviewed_content: {
+      name: 'David Chen',
+      contact: { email: 'david@university.edu', phone: '', location: 'Singapore', linkedin: '' },
+      summary: '',
+      skills: ['Python'],
+      experience: [{ title: 'SWE Intern', company: 'Google', location: 'SG', period: '2025', highlights: ['Built internal search service at Google'] }],
+      education: [{ degree: 'B.S.', school: 'NUS', major: 'CS', period: '2025', gpa: '' }],
+      projects: [],
+      certifications: [],
+    },
+    change_items: [
+      {
+        id: 'chg-skill-go',
+        section: 'skills',
+        title: 'Add Go',
+        before: '',
+        after: 'Go',
+        rationale: 'Cover Go keyword',
+        evidence: 'Go search service',
+        jd_keywords: ['Go'],
+        status: 'skipped',
+      },
+      {
+        id: 'chg-exp-go',
+        section: 'experience',
+        title: 'Strengthen Google search bullet',
+        before: 'Built internal search service at Google',
+        after: 'Engineered distributed Go search service at Google, cutting p99 latency by 35%',
+        rationale: 'Quantify search latency',
+        evidence: 'Built internal search service at Google',
+        jd_keywords: ['Go'],
+        status: 'skipped',
+      },
+    ],
+    original_score: 68,
+    optimized_score: 68,
+    updated_at: '2026-12-20T10:00:00Z',
+  };
+
+  await page.route('**/api/ai/optimize**', async (route: any) => {
+    const req = route.request();
+    const pathname = new URL(req.url()).pathname;
+    if (req.method() === 'GET' && pathname === '/api/ai/optimize') {
+      await route.fulfill({ json: { optimizations: [legacySkippedRecord], hasMore: false } });
+      return;
+    }
+    if (req.method() === 'PATCH' && pathname === '/api/ai/optimize') {
+      patchPayloads.push(req.postDataJSON());
+      await route.fulfill({ json: { optimization: { id: 1350 } } });
+      return;
+    }
+    await route.continue();
+  });
+
+  await openDashboard(page);
+  await page.locator('[data-atsd-hist]').first().click();
+  await page.locator('[data-ats-hist="1350"]').click();
+  await expect(page.locator('#atsRunner .cmp')).toBeVisible();
+  await expect(page.locator('.cmpstat')).toContainText('0 accepted');
+
+  // 1) 一键「✓ Replace All (2)」：此前已跳过的两处改动全部正向写回 resumeData
+  await page.locator('#atsRunner [data-atsx-bulk="accept"]').click();
+  await expect(page.locator('.cmpstat')).toContainText('2 accepted');
+  await page.locator('[data-cvsave]').click();
+  await expect.poll(() => patchPayloads.length).toBe(1);
+  expect(patchPayloads[0].resumeData.skills).toEqual(['Python', 'Go']);
+  expect(patchPayloads[0].resumeData.experience[0].highlights[0]).toBe(
+    'Engineered distributed Go search service at Google, cutting p99 latency by 35%'
+  );
+
+  // 2) 仅跳过 skills 栏的 "Go" 再次保存：experience 里的 "Google" 与 "Go search service" 绝不能被串区误伤成 "ogle"
+  await page.locator('#atsRunner [data-cvh-id="0"][data-cvh-set="skip"]').click();
+  await expect(page.locator('.cmpstat')).toContainText('1 accepted');
+  await page.locator('[data-cvsave]').click();
+  await expect.poll(() => patchPayloads.length).toBe(2);
+  expect(patchPayloads[1].resumeData.skills).toEqual(['Python']);
+  expect(patchPayloads[1].resumeData.experience[0].company).toBe('Google');
+  expect(patchPayloads[1].resumeData.experience[0].highlights[0]).toBe(
+    'Engineered distributed Go search service at Google, cutting p99 latency by 35%'
+  );
+
   await expectCleanConsole(diagnostics);
 });
 

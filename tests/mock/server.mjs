@@ -529,7 +529,7 @@ async function handle(req, res) {
     return;
   }
 
-  if (pathname === '/__mock/health') {
+  if (pathname === '/__mock/health' || pathname === '/api/health') {
     sendJson(req, res, 200, { ok: true, dataset: DATASET_NAME, jobs: jobs.length, favorites: [...favoriteIds] });
     return;
   }

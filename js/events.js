@@ -26,7 +26,7 @@ import {
   openSimilarJobs, closeSimilarJobs, getCachedSimilarJob,
 } from './detail.js';
 import {
-  getAtsOpt, startOpt, saveRealOpt, toggleChange, setChangeAcceptance, setModuleAcceptance,
+  getAtsOpt, startOpt, saveRealOpt, toggleChange, setChangeAcceptance, setModuleAcceptance, setAllAcceptance,
   setCompareTab, setCompareScope, setCompareSection, openRunner, closeRunner, openHistoryOpt, cancelRealOpt, runAtsScore, exportCurrentAts,
 } from './ats.js';
 import { closeDirty, keepOrigOpt, requestExit, discardOpt } from './ats-exit.js';
@@ -158,6 +158,11 @@ function handleMainClick(e) {
   if (cvtScope) { setCompareScope(cvtScope.dataset.atsxScope); return; }
   const cvtSec = e.target.closest('[data-atsx-sec]');
   if (cvtSec) { setCompareSection(cvtSec.dataset.atsxSec); return; }
+  const cvtBulk = e.target.closest('[data-atsx-bulk]');
+  if (cvtBulk) {
+    setAllAcceptance(cvtBulk.dataset.atsxBulk);
+    return;
+  }
   const cvmod = e.target.closest('[data-cvmod]');
   if (cvmod) {
     if (cvmod.disabled) return;

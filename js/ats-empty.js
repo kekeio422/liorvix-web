@@ -8,6 +8,7 @@ import { t, getLocale } from './i18n-mod.js';
 import { openSegPanel, restoreSegPanel } from './resume-seg.js';
 import { openAtsPanel } from './ats-workspace.js';
 import { getTarget, clearTarget } from './ats-diagnose-state.js';
+import { promoHTML } from './ats-empty-promo.js';
 
 const MAX_SIZE = 10 * 1024 * 1024; // 与后端 MAX_RESUME_FILE_SIZE_BYTES 一致
 const ACCEPT = ['.pdf', '.docx', '.txt'];
@@ -209,46 +210,6 @@ function cardHTML() {
     + '<div class="res-seg-panel" id="atsSegPanel" hidden></div>'
     + targetHTML()
     + '</div>';
-}
-
-/* ---------- 能力卡与三步流程（纯示意，不读任何接口） ---------- */
-
-function promoHTML() {
-  const ring = (v, hi) => '<span class="atse-ring' + (hi ? ' hi' : '') + '" style="--p:' + v + '">'
-    + '<svg viewBox="0 0 44 44" aria-hidden="true"><circle class="bg" cx="22" cy="22" r="18"/>'
-    + '<circle class="fg" cx="22" cy="22" r="18" pathLength="100"/></svg><b>' + v + '</b></span>';
-  const chip = (kind, icon, text) => '<span class="c' + (kind ? ' ' + kind : '') + '">' + icon + esc(text) + '</span>';
-  const bar = (w) => '<i' + (w ? ' class="' + w + '"' : '') + '></i>';
-  const feats = [
-    {
-      icon: I.gauge, title: t('ats.empty.feat1Title'),
-      desc: t('ats.empty.feat1Desc'),
-      ill: '<div class="atse-score">' + ring(68) + '<i class="atse-arrow">→</i>' + ring(94, true)
-        + '<span class="atse-spark a">' + I.spark + '</span><span class="atse-spark b">' + I.spark + '</span></div>',
-    },
-    {
-      icon: I.key, title: t('ats.empty.feat2Title'),
-      desc: t('ats.empty.feat2Desc'),
-      ill: '<div class="atse-chips">' + chip('', '', t('ats.empty.illJdHard')) + chip('ok', I.check, t('ats.empty.illCovered'))
-        + chip('bad', I.warn, t('ats.empty.illMissing')) + chip('ok', I.check, t('ats.empty.illEmbedded')) + '</div>',
-    },
-    {
-      icon: I.trend, title: t('ats.empty.feat3Title'),
-      desc: t('ats.empty.feat3Desc'),
-      ill: '<div class="atse-rewrite"><span class="atse-spark tr">' + I.trend + '</span>'
-        + '<div class="atse-paper">' + bar() + bar('s') + bar() + bar('s') + '</div>'
-        + '<i class="atse-curve">' + I.curve + '</i>'
-        + '<div class="atse-paper b">' + bar('k') + bar('k') + bar() + bar('s') + '<span class="ok">' + I.check + '</span></div></div>',
-    },
-  ];
-  return '<div class="atse-feats">' + feats.map((f) => (
-    '<div class="atsd-card atse-feat"><div class="atse-ill" aria-hidden="true">' + f.ill + '</div>'
-    + '<h3 class="atse-feat-t"><i class="ic">' + f.icon + '</i>' + esc(f.title) + '</h3>'
-    + '<p class="atse-feat-d">' + esc(f.desc) + '</p></div>'
-  )).join('') + '</div>'
-    + '<div class="atse-flow"><span class="atse-flow-lead"><i class="ic">' + I.rocket + '</i>' + esc(t('ats.empty.flowLead')) + '</span>'
-    + '<ol><li><b>1</b>' + esc(t('ats.empty.flowStep1')) + '</li><li><b>2</b>' + esc(t('ats.empty.flowStep2')) + '</li>'
-    + '<li><b>3</b>' + esc(t('ats.empty.flowStep3')) + '</li></ol></div>';
 }
 
 /* ---------- 画到页面上 ---------- */

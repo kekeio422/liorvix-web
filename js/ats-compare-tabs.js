@@ -170,7 +170,10 @@ function hardCountLine(label, side) {
     else if (matched != null) parts.push(t('ats.report.hardHit', { matched }));
     if (missing != null) parts.push(t('ats.report.gap', { count: missing }));
   }
-  if (typeof kw.coverage === 'number') parts.push(t('ats.report.coverage', { pct: Math.round(kw.coverage * 100) }));
+    if (typeof kw.coverage === 'number') {
+      const pct = kw.coverage <= 1 ? Math.round(kw.coverage * 100) : Math.round(kw.coverage);
+      parts.push(t('ats.report.coverage', { pct }));
+    }
   if (!parts.length) return '';
   return '<div class="atsx-metric"><span>' + esc(label) + '</span><b>' + esc(parts.join(' · ')) + '</b></div>';
 }
@@ -278,7 +281,10 @@ function kwSideHTML(label, side) {
   if (hard.total != null) stat.push(t('ats.kw.hitOf', { matched: mc, total: hard.total }));
   else if (mc) stat.push(t('ats.kw.hit', { matched: mc }));
   if (missc) stat.push(t('ats.report.gap', { count: missc }));
-  if (typeof kw.coverage === 'number') stat.push(t('ats.report.coverage', { pct: Math.round(kw.coverage * 100) }));
+  if (typeof kw.coverage === 'number') {
+    const pct = kw.coverage <= 1 ? Math.round(kw.coverage * 100) : Math.round(kw.coverage);
+    stat.push(t('ats.report.coverage', { pct }));
+  }
   const groups = [];
   if (matched.length) {
     groups.push('<div class="atsx-kwgroup"><b>' + esc(t('ats.kw.matchedGroup')) + '</b><div class="atsx-kwchips">'

@@ -120,71 +120,7 @@ function scoreDims() {
   ];
 }
 
-function splitSkillList(text) {
-  return String(text || '').split(/[,;，；、·|]/).map((x) => x.trim()).filter(Boolean);
-}
-
-export function applyAcceptedResume(data, changes, acc) {
-  const out = JSON.parse(JSON.stringify(data || {}));
-  const list = Array.isArray(changes) ? changes : [];
-  const accepted = acc || {};
-  function replaceText(value) {
-    if (typeof value !== 'string') return value;
-    for (let i = 0; i < list.length; i++) {
-      const c = list[i];
-      if (accepted[c.id] || !c.after) continue;
-      if (value.indexOf(c.after) > -1) value = value.replace(c.after, c.before || '');
-    }
-    return value;
-  }
-  list.forEach((c) => {
-    if (accepted[c.id] || !c.after) return;
-    if (c.section === 'skills') {
-      const afterSkills = splitSkillList(c.after), beforeSkills = splitSkillList(c.before);
-      const nextSkills = [];
-      (out.skills || []).forEach((skill) => {
-        let text = String(skill);
-        if (afterSkills.indexOf(text) > -1 || text === c.after) {
-          if (beforeSkills.indexOf(text) < 0) beforeSkills.forEach((x) => { if (nextSkills.indexOf(x) < 0) nextSkills.push(x); });
-          return;
-        }
-        if (text.indexOf(c.after) > -1) {
-          text = text.replace(c.after, c.before || '');
-          splitSkillList(text).forEach((x) => { if (nextSkills.indexOf(x) < 0) nextSkills.push(x); });
-          return;
-        }
-        if (nextSkills.indexOf(text) < 0) nextSkills.push(text);
-      });
-      beforeSkills.forEach((x) => {
-        if ((out.skills || []).indexOf(x) > -1 && nextSkills.indexOf(x) < 0) nextSkills.push(x);
-      });
-      out.skills = nextSkills;
-      return;
-    }
-    if (c.section === 'summary') { out.summary = replaceText(out.summary); return; }
-    if (c.section === 'experience') {
-      (out.experience || []).forEach((entry) => {
-        entry.title = replaceText(entry.title);
-        entry.company = replaceText(entry.company);
-        entry.highlights = (entry.highlights || []).map(replaceText).filter(Boolean);
-      });
-    } else if (c.section === 'projects') {
-      (out.projects || []).forEach((entry) => {
-        entry.name = replaceText(entry.name);
-        entry.description = replaceText(entry.description);
-        entry.highlights = (entry.highlights || []).map(replaceText).filter(Boolean);
-      });
-    } else if (c.section === 'education') {
-      (out.education || []).forEach((entry) => {
-        entry.degree = replaceText(entry.degree);
-        entry.major = replaceText(entry.major);
-      });
-    } else if (c.section === 'certifications') {
-      out.certifications = (out.certifications || []).map(replaceText).filter(Boolean);
-    }
-  });
-  return out;
-}
+export { applyAcceptedResume } from './ats-apply.js';
 
 export function scoreComparisonHTML(comparison, loading, optimizationId, engine, canScore, opts) {
   if (!optimizationId) return '';

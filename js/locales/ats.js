@@ -180,6 +180,26 @@
       '此板塊含待複核條目，請核對原文依據後手動點擊「✓ 採納」',
       '该板块含需复核条目，请核对原文依据后手动点「✓ 采纳」',
     ],
+    'ats.toast.acceptedWithFlagged': [
+      'Accepted all changes in section ({count} item(s) marked for review — verify before saving)',
+      '已採納本板塊全部改動（含 {count} 處待核對項，儲存前可隨時調整）',
+      '已采纳本板块全部改动（含 {count} 处待核对项，保存前可随时调整）',
+    ],
+    'ats.toast.allAccepted': [
+      'Replaced all {total} changes across your resume',
+      '已一鍵替換全部 {total} 處改動',
+      '已一键替换全部 {total} 处改动',
+    ],
+    'ats.toast.allAcceptedWithFlagged': [
+      'Replaced all {total} changes ({flagged} item(s) marked for review — verify before saving)',
+      '已一鍵替換全部 {total} 處改動（含 {flagged} 處待核對項，儲存前可隨時調整）',
+      '已一键替换全部 {total} 处改动（含 {flagged} 处待核对项，保存前可随时调整）',
+    ],
+    'ats.toast.allSkipped': [
+      'Reverted all {total} changes back to original resume text',
+      '已將全部 {total} 處改動還原為原履歷原文',
+      '已将全部 {total} 处改动还原为原简历原文',
+    ],
 
     /* ---- Exit / Discard (ats-exit.js) ---- */
     'ats.exit.dirtyNote': [
@@ -520,9 +540,9 @@
     'ats.runner.modAllSkipped': ['✕ All skipped (0/{total})', '✕ 已跳過 0/{total}', '✕ 已跳过 0/{total}'],
     'ats.runner.modPartial': ['◐ Partial ({accepted}/{total})', '◐ 部分採納 {accepted}/{total}', '◐ 部分采纳 {accepted}/{total}'],
     'ats.runner.modAcceptTipFlagged': [
-      'Contains {count} flagged item(s) — bulk accept skips flagged items for manual review',
-      '含 {count} 條待複核改動，整塊採納不會自動勾選，請在下方逐條確認',
-      '含 {count} 条需复核改动，整块采纳不会自动勾选，请在下方逐条确认',
+      'Accept all changes in this section (including {count} item(s) marked for review)',
+      '一鍵採納本板塊全部改動（含 {count} 處待複核條目）',
+      '一键采纳本板块全部改动（含 {count} 条需复核改动）',
     ],
     'ats.runner.modAcceptTip': ['Accept all changes in this section', '採納本板塊全部改動', '采纳本板块全部改动'],
     'ats.runner.modChangeCount': ['{count} changes', '共 {count} 處改動', '共 {count} 处改动'],
@@ -535,6 +555,19 @@
       '将本板块全部改动还原为原简历原文',
     ],
     'ats.runner.skipAll': ['✕ Skip all', '✕ 全部跳過', '✕ 全部跳过'],
+    'ats.runner.bulkAria': ['Global bulk change actions', '全履歷批次替換操作', '全简历批量替换操作'],
+    'ats.runner.replaceAllGlobal': ['✓ Replace All ({count})', '✓ 全部替換 ({count})', '✓ 全部替换 ({count})'],
+    'ats.runner.replaceAllGlobalTip': [
+      'Accept and replace all {count} changes across every section in one click',
+      '一鍵採納並替換全履歷所有 {count} 處改動',
+      '一键采纳并替换全简历所有 {count} 处改动',
+    ],
+    'ats.runner.revertAllGlobal': ['↺ Revert All', '↺ 全部還原', '↺ 全部还原'],
+    'ats.runner.revertAllGlobalTip': [
+      'Revert all changes back to your original resume text',
+      '一鍵將所有改動還原為原履歷原文',
+      '一键将所有改动还原为原简历原文',
+    ],
     'ats.runner.scopeAria': ['Comparison display scope', '對比顯示範圍', '对比显示范围'],
     'ats.runner.scopeChanges': ['Changes only ({count})', '僅看改動 ({count})', '仅看改动 ({count})'],
     'ats.runner.scopeFull': ['Full resume ({count})', '完整履歷 ({count})', '完整简历 ({count})'],
