@@ -18,7 +18,7 @@ import {
   syncVisaUI, jobsHash,
   parseJobsHash, applyHashFilters, applyServerFilters, activeFilters,
 } from './filters.js';
-import { renderJobs, scheduleSkeleton, clearSkeleton, cancelPageFetch } from './jobs.js';
+import { renderJobs, scheduleSkeleton, clearSkeleton, cancelPageFetch, syncJobsLoadingUI } from './jobs.js';
 import { initFilterDock, rebuildFilterDrawer } from './filter-dock.js';
 import { startOpt, openRunner } from './ats.js';
 import { startCustomOpt, openHistoryOpt, refreshAtsCompareView, getAtsVersion } from './ats.js';
@@ -43,7 +43,7 @@ import {
 } from './me.js';
 import {
   maybeAutoPrefillFromResume, openRecommendations, markPrefillTouched,
-  resetPrefillRuntime, syncRecVisibility, renderRecommendationsPanel,
+  resetPrefillRuntime, syncRecVisibility, renderRecommendationsPanel, isRecommendationsOpen,
 } from './jobs-recommend.js';
 import { initEvents } from './events.js';
 import { initSelects } from './select.js';
@@ -67,9 +67,13 @@ hooks.renderQueue = renderQueue;
 hooks.renderRes = renderRes;
 hooks.jobsHash = jobsHash;
 hooks.renderJobs = renderJobs;
+hooks.syncJobsLoadingUI = syncJobsLoadingUI;
+hooks.scheduleSkeleton = scheduleSkeleton;
+hooks.clearSkeleton = clearSkeleton;
 hooks.cancelPageFetch = cancelPageFetch;
 hooks.markPrefillTouched = markPrefillTouched;
 hooks.syncRecVisibility = syncRecVisibility;
+hooks.isRecOpen = isRecommendationsOpen;
 hooks.renderRecPanel = renderRecommendationsPanel;
 hooks.startOpt = startOpt;
 hooks.openRunner = openRunner;
@@ -243,7 +247,7 @@ function refreshBridgeState(mode) {
   }
   const jobsArrived = lxr.jobsReady === true || !!lxr.jobsError;
   const jobsMode = mode === 'jobs' || (mode === 'init' && jobsArrived);
-  if (jobsArrived) clearSkeleton();
+  if (jobsArrived && state.serverFilterPending === 0) clearSkeleton();
   const shouldPaintJobs =
     mode === 'init'
     || mode === 'jobs'

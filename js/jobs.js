@@ -342,6 +342,11 @@ function batchRows(ordered, shown) {
   return html;
 }
 
+function hasRenderedJobCards() {
+  const rows = $('#rows');
+  return Boolean(rows && rows.querySelector('.job'));
+}
+
 function isJobsPending() {
   if (state.S.tab === 'saved' && !isGuestSession() && window.LXR && !window.LXR.favoritesReady && !state.favoriteJobs.length && !state.saved.size) {
     return true;
@@ -349,15 +354,45 @@ function isJobsPending() {
   return !!window.LXR && !window.LXR.jobsReady && !window.LXR.jobsError;
 }
 
-export function scheduleSkeleton() {
+function isColdLoading() {
+  if (isJobsPending()) return true;
+  if (state.serverFilterPending > 0 && !hasRenderedJobCards()) {
+    const jempty = $('#jempty');
+    const jerr = $('#jerror');
+    const emptyVisible = Boolean(jempty && !jempty.hidden);
+    const errVisible = Boolean(jerr && !jerr.hidden);
+    if (!emptyVisible && !errVisible) return true;
+  }
+  return false;
+}
+
+export function syncJobsLoadingUI() {
+  const recOpen = Boolean(hooks.isRecOpen && hooks.isRecOpen());
+  const busy = !recOpen && (isJobsPending() || state.serverFilterPending > 0 || pageFetchingTarget > 0);
+  const bar = $('#jobsProgress');
+  if (bar) {
+    bar.classList.toggle('on', busy);
+    bar.setAttribute('aria-hidden', busy ? 'false' : 'true');
+  }
+  const rows = $('#rows');
+  if (rows) {
+    const hasCards = Boolean(rows.querySelector('.job'));
+    const filteringCards = !recOpen && state.serverFilterPending > 0 && hasCards;
+    rows.classList.toggle('is-filtering', filteringCards);
+  }
+}
+
+export function scheduleSkeleton(delayMs) {
+  syncJobsLoadingUI();
   if (skeletonTimer || skeletonDue) return;
-  if (!isJobsPending()) return;
+  if (!isColdLoading()) return;
+  const wait = Number.isFinite(delayMs) ? Math.max(0, delayMs) : 300;
   skeletonTimer = setTimeout(() => {
     skeletonTimer = 0;
-    if (!isJobsPending()) return;
+    if (!isColdLoading()) return;
     skeletonDue = true;
-    renderJobs();
-  }, 300);
+    renderJobsSkeleton();
+  }, wait);
 }
 
 function jobsSkeletonHTML() {
@@ -389,6 +424,7 @@ function renderJobsSkeleton(keepPager) {
   const rows = $('#rows');
   if (!rows) return;
   lastRowsHTML = '';
+  rows.classList.remove('is-filtering');
   if (!$('#jobsSkeleton')) rows.innerHTML = jobsSkeletonHTML();
   rows.setAttribute('aria-busy', 'true');
   const jerr = $('#jerror'); if (jerr) jerr.hidden = true;
@@ -396,6 +432,7 @@ function renderJobsSkeleton(keepPager) {
   if (!keepPager) {
     const pager = $('#pager'); if (pager) pager.hidden = true;
   }
+  syncJobsLoadingUI();
 }
 
 let pageFetchSeq = 0;
@@ -405,6 +442,7 @@ let lastRenderedPage = 1;
 export function cancelPageFetch() {
   pageFetchSeq += 1;
   pageFetchingTarget = 0;
+  syncJobsLoadingUI();
 }
 
 function fetchPageFor(page, prevPage, opts) {
@@ -432,6 +470,7 @@ function fetchPageFor(page, prevPage, opts) {
     }).catch((err) => {
       if (seq !== pageFetchSeq) return;
       pageFetchingTarget = 0;
+      syncJobsLoadingUI();
       if (err && err.name === 'AbortError') return;
       if (Number.isFinite(prevPage) && prevPage >= 1 && prevPage !== state.S.page) {
         state.S.page = prevPage;
@@ -455,6 +494,7 @@ function fetchPageFor(page, prevPage, opts) {
   }).catch(() => {
     if (seq !== pageFetchSeq) return;
     pageFetchingTarget = 0;
+    syncJobsLoadingUI();
     if (Number.isFinite(prevPage) && prevPage >= 1 && prevPage !== state.S.page) {
       state.S.page = prevPage;
     }
@@ -488,6 +528,7 @@ function renderTodayCount() {
 
 export function renderJobs() {
   if (isJobsPending()) {
+    syncJobsLoadingUI();
     if (skeletonDue) renderJobsSkeleton();
     return;
   }
@@ -531,6 +572,7 @@ export function renderJobs() {
     : (ordered.length < pageEnd && hasMore));
   if (needFetch) {
     if (pageFetchingTarget !== S.page) fetchPageFor(S.page, lastRenderedPage);
+    syncJobsLoadingUI();
     renderPager(total, totalPages, totalMeta.unknown, windowOffset + ordered.length, pageEnd);
     return;
   }
@@ -616,6 +658,7 @@ export function renderJobs() {
   const guestBar = $('#guestBar');
   if (guestBar) guestBar.hidden = !isGuestSession();
   if (hooks.syncRecVisibility) hooks.syncRecVisibility();
+  syncJobsLoadingUI();
 }
 
 function wireRowLogos(root) {

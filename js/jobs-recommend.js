@@ -70,6 +70,7 @@ export function syncRecVisibility() {
     fav.setAttribute('aria-pressed', on ? 'true' : 'false');
     fav.setAttribute('aria-selected', on ? 'true' : 'false');
   }
+  if (hooks.syncJobsLoadingUI) hooks.syncJobsLoadingUI();
 }
 
 export function closeRecommendations(skipRender) {

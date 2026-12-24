@@ -364,12 +364,18 @@ export function applyServerFilters() {
   if (!window.LXR || !window.LXR.filterJobs) { hooks.renderJobs(); return; }
   if (hooks.cancelPageFetch) hooks.cancelPageFetch();
   const seq = ++state.searchSeq;
-  const rows = $('#rows');
-  if (rows) rows.classList.add('is-filtering');
   state.serverFilterPending += 1;
+  hooks.syncJobsLoadingUI();
+  const rows = $('#rows');
+  if (rows && !rows.querySelector('.job')) {
+    hooks.scheduleSkeleton(160);
+  }
   window.LXR.filterJobs(serverParams()).then((result) => {
     state.serverFilterPending = Math.max(0, state.serverFilterPending - 1);
-    if (seq !== state.searchSeq) return;
+    if (seq !== state.searchSeq) {
+      hooks.syncJobsLoadingUI();
+      return;
+    }
     if (state.S.auto && result.jobs && !result.jobs.length && relaxAutoFilters()) {
       applyServerFilters();
       return;
@@ -377,12 +383,18 @@ export function applyServerFilters() {
     setJobs(result.jobs);
     buildDims();
     resetList();
-    if (rows) rows.classList.remove('is-filtering');
+    hooks.clearSkeleton();
     hooks.renderJobs();
+    hooks.syncJobsLoadingUI();
   }).catch((err) => {
     state.serverFilterPending = Math.max(0, state.serverFilterPending - 1);
-    if (seq !== state.searchSeq) return;
-    if (rows) rows.classList.remove('is-filtering');
+    if (seq !== state.searchSeq) {
+      hooks.syncJobsLoadingUI();
+      return;
+    }
+    hooks.clearSkeleton();
+    hooks.syncJobsLoadingUI();
+    if (rows && rows.querySelector('#jobsSkeleton')) hooks.renderJobs();
     if (err && err.name === 'AbortError') return;
     toast(t('jobs.filterFailedToast'));
   });

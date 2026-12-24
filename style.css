@@ -6160,19 +6160,78 @@ html[data-theme="dark"] #v-resume .seg-badge{background:rgba(245,193,92,.14);col
   #v-resume .res-seg-panel{padding:14px}
 }
 
-/* ==================== 性能优化：筛选加载条 / 列表虚拟化 / 公司列表分页 ==================== */
-@keyframes lrxFilterBar{
-  0%{transform:translateX(-100%) scaleX(.35)}
-  50%{transform:translateX(20%) scaleX(.6)}
-  100%{transform:translateX(140%) scaleX(.35)}
+/* ==================== 性能优化：筛选加载轨道 / 列表虚拟化 / 公司列表分页 ==================== */
+/* 独立裁切轨道：紧贴筛选栏底边，严格限制在卡片内宽且零布局偏移，杜绝穿模与遮挡卡片 */
+@keyframes lrxProgressPrimary{
+  0%{transform:translate3d(-35%,0,0) scaleX(.18)}
+  45%{transform:translate3d(28%,0,0) scaleX(.46)}
+  100%{transform:translate3d(105%,0,0) scaleX(.18)}
+}
+@keyframes lrxProgressSecondary{
+  0%{transform:translate3d(-25%,0,0) scaleX(.14)}
+  55%{transform:translate3d(42%,0,0) scaleX(.32)}
+  100%{transform:translate3d(108%,0,0) scaleX(.14)}
+}
+.jobs-progress{
+  position:relative;
+  height:2px;
+  margin:-1px 0;
+  width:100%;
+  overflow:hidden;
+  overflow:clip;
+  contain:strict;
+  pointer-events:none;
+  opacity:0;
+  background:transparent;
+  z-index:2;
+  transition:opacity 180ms var(--ease-out);
+}
+.jobs-progress.on{
+  opacity:1;
+  background:rgba(0,29,33,.06);
+}
+html[data-theme="dark"] .jobs-progress.on{
+  background:rgba(255,255,255,.07);
+}
+.jobs-progress-bar,.jobs-progress-bar2{
+  position:absolute;
+  top:0;
+  bottom:0;
+  left:0;
+  width:100%;
+  border-radius:999px;
+  transform:translate3d(-35%,0,0) scaleX(.18);
+  transform-origin:left center;
+  will-change:transform;
+  background:linear-gradient(90deg,transparent 0%,rgba(11,61,46,.42) 16%,var(--lime-deep) 54%,var(--lime) 84%,transparent 100%);
+}
+html[data-theme="dark"] .jobs-progress-bar,
+html[data-theme="dark"] .jobs-progress-bar2{
+  background:linear-gradient(90deg,transparent 0%,rgba(185,204,18,.55) 18%,var(--lime) 72%,rgba(228,242,34,.85) 88%,transparent 100%);
+}
+.jobs-progress.on .jobs-progress-bar{
+  animation:lrxProgressPrimary 1.6s cubic-bezier(.4,0,.2,1) infinite;
+}
+.jobs-progress.on .jobs-progress-bar2{
+  opacity:.7;
+  animation:lrxProgressSecondary 1.6s cubic-bezier(.4,0,.2,1) .72s infinite;
+}
+@media (prefers-reduced-motion:reduce){
+  .jobs-progress.on .jobs-progress-bar{
+    transform:none!important;
+    opacity:.65;
+  }
+  .jobs-progress.on .jobs-progress-bar2{display:none}
 }
 #rows{position:relative}
-#rows.is-filtering{opacity:.58;transition:opacity 120ms ease}
-#rows.is-filtering::before{
-  content:"";position:sticky;top:0;left:0;right:0;z-index:6;display:block;height:2.5px;margin-bottom:-2.5px;
-  background:linear-gradient(90deg,transparent,var(--lime-deep) 35%,var(--lime) 65%,transparent);
-  transform-origin:left center;animation:lrxFilterBar 1.05s cubic-bezier(.4,0,.2,1) infinite;pointer-events:none;
+#rows.is-filtering{opacity:.58;transition:opacity 150ms var(--ease-out)}
+#v-jobs .jskel{gap:10px}
+#v-jobs .jskel-text{margin:2px 4px 0;font-size:12px;color:var(--muted-2)}
+#v-jobs .jskel-card{
+  grid-template-columns:46px minmax(0,1fr);gap:0 13px;
+  padding:14px 15px 12px;border-radius:14px;box-shadow:none;
 }
+#v-jobs .jskel-av{width:46px;height:46px;flex:0 0 46px;border-radius:11px}
 #rows .job{content-visibility:auto;contain-intrinsic-size:auto 190px}
 /* ==================== 独立诊断工作台（#v-diag）外观精修与下拉岗位选择器 ==================== */
 #v-diag .diag-head{margin-bottom:20px}
