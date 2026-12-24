@@ -2169,7 +2169,7 @@
      都是全库口径、不随当前筛选变化；内存 + sessionStorage 缓存 5 分钟。哪一份失败只让对应维度
      没有选项或计数（geo / counts 为 false、dir 为空），不影响岗位列表本身。 */
   var VOCAB_TTL = 5 * 60 * 1000;
-  var VOCAB_STORAGE_KEY = 'lxr.vocab.cache.v1';
+  var VOCAB_STORAGE_KEY = 'lxr.vocab.cache.v2';
   var vocabCache = null;
   var vocabPending = null;
 
@@ -2227,21 +2227,55 @@
             return vocabOption(row && row.value, row && row.jobs);
           });
         }
+        function normalizeContinentVal(raw) {
+          return String(raw || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+        }
+        var countryByCode = Object.create(null);
+        var dedupedCountries = [];
+        (geo && Array.isArray(geo.countries) ? geo.countries : []).forEach(function (row) {
+          var code = countryCode(row && row.code);
+          if (!code) return;
+          var cont = normalizeContinentVal(row && row.continent);
+          var jobs = Number(row && row.jobs) || 0;
+          var existing = countryByCode[code];
+          if (existing) {
+            existing.jobs += jobs;
+            if (!existing.continent && cont) existing.continent = cont;
+            if (!existing.name && row && row.name) existing.name = String(row.name);
+          } else {
+            var item = {
+              v: code,
+              name: String((row && row.name) || ''),
+              continent: cont,
+              jobs: jobs,
+            };
+            countryByCode[code] = item;
+            dedupedCountries.push(item);
+          }
+        });
+        var continentByVal = Object.create(null);
+        var dedupedContinents = [];
+        (geo && Array.isArray(geo.continents) ? geo.continents : []).forEach(function (row) {
+          var v = normalizeContinentVal(row && row.value);
+          if (!v) return;
+          var jobs = Number(row && row.jobs) || 0;
+          var countriesCount = Number(row && row.countries) || 0;
+          var existing = continentByVal[v];
+          if (existing) {
+            existing.jobs += jobs;
+            existing.countries += countriesCount;
+          } else {
+            var item = { v: v, jobs: jobs, countries: countriesCount };
+            continentByVal[v] = item;
+            dedupedContinents.push(item);
+          }
+        });
         var data = {
           geo: Boolean(geo && !geo.unavailable),
           counts: Boolean(facets && facets.dimensions && !facets.unavailable),
           total: geo && typeof geo.total === 'number' ? geo.total : 0,
-          continent: (geo && Array.isArray(geo.continents) ? geo.continents : []).map(function (row) {
-            return { v: String(row.value), jobs: Number(row.jobs) || 0, countries: Number(row.countries) || 0 };
-          }),
-          country: (geo && Array.isArray(geo.countries) ? geo.countries : []).map(function (row) {
-            return {
-              v: countryCode(row.code),
-              name: String(row.name || ''),
-              continent: String(row.continent || ''),
-              jobs: Number(row.jobs) || 0,
-            };
-          }).filter(function (row) { return row.v; }),
+          continent: dedupedContinents,
+          country: dedupedCountries,
           subdivision: (geo && Array.isArray(geo.subdivisions) ? geo.subdivisions : []).map(function (row) {
             var country = countryCode(row && row.country);
             var token = String((row && row.token) || '').trim().toLowerCase();

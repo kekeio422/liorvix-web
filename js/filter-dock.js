@@ -194,7 +194,21 @@ function rangeHTML(kind, max, step, lo, hi, loLabel, hiLabel) {
 }
 
 function locationSectionHTML() {
-  const S = state.S, list = vocabList('country');
+  const S = state.S, rawList = vocabList('country');
+  const seenCode = Object.create(null);
+  const list = [];
+  for (let i = 0; i < rawList.length; i++) {
+    const row = rawList[i];
+    const code = row && row.v ? String(row.v).trim().toUpperCase() : '';
+    if (!code) continue;
+    if (seenCode[code]) {
+      seenCode[code].jobs = (seenCode[code].jobs || 0) + (row.jobs || 0);
+    } else {
+      const copy = Object.assign({}, row, { v: code, jobs: row.jobs || 0 });
+      seenCode[code] = copy;
+      list.push(copy);
+    }
+  }
   if (!list.length) {
     return secHTML(esc(t('filter.sec.location')), 'LOCATION',
       '<div class="fsec-empty">' + esc(state.vocabLoading ? t('filter.sec.locationLoading') : t('filter.sec.locationEmpty')) + '</div>',

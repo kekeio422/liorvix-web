@@ -160,3 +160,42 @@ test('编辑筛选弹窗：多选地区排序、职位类型、发布时间、�
   await settle(page);
   expectCleanConsole(diagnostics);
 });
+
+test('编辑筛选弹窗：服务端返回大小写不一致大洲导致重复国家码时，地区卡片严格去重且排序正确', async ({ page, diagnostics }) => {
+  await page.route('**/api/jobs/filters*', async (route) => {
+    const upstream = await route.fetch();
+    const json = await upstream.json();
+    // 复现脏 continent（'North America' / 'Asia'）拆出重复 US / CA / SG 行的线上故障场景
+    json.continents = [
+      ...(json.continents || []),
+      { value: 'North America', label: 'North America', jobs: 29, countries: 2 },
+      { value: 'Asia', label: 'Asia', jobs: 2, countries: 1 },
+    ];
+    json.countries = [
+      ...(json.countries || []),
+      { code: 'US', name: 'United States', continent: 'North America', jobs: 28 },
+      { code: 'SG', name: 'Singapore', continent: 'Asia', jobs: 2 },
+      { code: 'CA', name: 'Canada', continent: 'North America', jobs: 1 },
+    ];
+    await route.fulfill({ json });
+  });
+
+  await page.goto(`http://127.0.0.1:${webPort}/app#jobs`);
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await page.waitForFunction(() => Boolean((window as any).LXR?.jobsReady));
+
+  await page.locator('#fEdit').click();
+  await expect(page.locator('#fdrawer')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#fBody [data-fdim="country"]').first()).toBeVisible();
+
+  const codes = await page.locator('#fBody [data-fdim="country"]').evaluateAll((els) =>
+    els.map((el) => el.getAttribute('data-fv')),
+  );
+  expect(new Set(codes).size, '地区卡片国家码必须严格唯一，不能出现重复美国/加拿大/新加坡').toBe(codes.length);
+  expect(codes.filter((c) => c === 'US')).toHaveLength(1);
+  expect(codes.filter((c) => c === 'CA')).toHaveLength(1);
+  expect(codes.filter((c) => c === 'SG')).toHaveLength(1);
+
+  await settle(page);
+  expectCleanConsole(diagnostics);
+});
