@@ -541,31 +541,30 @@ export function syncThemeSeg(mode) {
   });
 }
 
-export function setTheme(mode) {
-  const next = mode === 'dark' ? 'dark' : 'light';
-  const root = document.documentElement;
-  root.setAttribute('data-theme', next);
-  const btn = document.getElementById('themeBtn');
-  if (btn) {
-    const txt = next === 'dark' ? t('nav.themeToLight') : t('nav.themeToDark');
+export function syncThemeControls(mode) {
+  const cur = mode || (document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+  const txt = cur === 'dark' ? t('nav.themeToLight') : t('nav.themeToDark');
+  $$('#themeBtn, [data-theme-toggle]').forEach((btn) => {
     btn.setAttribute('aria-label', txt);
     btn.title = txt;
-  }
-  syncThemeSeg(next);
+  });
+  syncThemeSeg(cur);
+}
+
+export function setTheme(mode) {
+  const next = mode === 'dark' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', next);
+  syncThemeControls(next);
   try { localStorage.setItem('lrx_theme', next); } catch (e) {}
 }
 
 export function initTheme() {
   const root = document.documentElement;
   const btn = document.getElementById('themeBtn');
-  const cur = root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
   if (btn) {
-    const txt = cur === 'dark' ? t('nav.themeToLight') : t('nav.themeToDark');
-    btn.setAttribute('aria-label', txt);
-    btn.title = txt;
     btn.addEventListener('click', () => {
       setTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
     });
   }
-  syncThemeSeg(cur);
+  syncThemeControls();
 }

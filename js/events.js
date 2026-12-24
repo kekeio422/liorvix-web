@@ -601,6 +601,12 @@ function handleMainClick(e) {
   if (e.target.closest('[data-ri-nextround]')) { nextGauntletRound(); return; }
   if (e.target.closest('[data-riend]')) { endRealInterview(); return; }
 
+  const themeToggle = e.target.closest('[data-theme-toggle]');
+  if (themeToggle) {
+    setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    return;
+  }
+
   const themeChoice = e.target.closest('[data-theme-choice]');
   if (themeChoice) {
     setTheme(themeChoice.getAttribute('data-theme-choice') || 'light');

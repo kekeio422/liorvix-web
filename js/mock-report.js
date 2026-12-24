@@ -148,6 +148,12 @@ function topbarHTML({ badge, title, subtitle, showPrint, showAgain }) {
     + '<rect x="6" y="14" width="12" height="8"/></svg>';
   const backSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
     + '<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>';
+  const moonSvg = '<svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    + '<path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8Z"/></svg>';
+  const sunSvg = '<svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    + '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2M12 19.6v2M2.4 12h2M19.6 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/></svg>';
+  const isDark = typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'dark';
+  const themeLbl = esc(t(isDark ? 'nav.themeToLight' : 'nav.themeToDark'));
   return '<header class="rirep-topbar"><div class="rirep-topbar-in">'
     + '<div class="rirep-tb-l">'
     + '<span class="rirep-tb-ico">' + iconSvg + '</span>'
@@ -158,6 +164,7 @@ function topbarHTML({ badge, title, subtitle, showPrint, showAgain }) {
     + (subtitle ? '<p class="rirep-tb-sub">' + esc(subtitle) + '</p>' : '')
     + '</div></div>'
     + '<div class="rirep-topbar-acts">'
+    + '<button type="button" class="rir-themebtn" data-theme-toggle aria-label="' + themeLbl + '" title="' + themeLbl + '">' + moonSvg + sunSvg + '</button>'
     + (showPrint ? '<button type="button" class="rirep-tbtn" data-ri-print>' + printSvg + '<span>' + esc(t('mock.report.printExport')) + '</span></button>' : '')
     + (showAgain ? '<button type="button" class="rirep-tbtn" data-riagain>' + esc(t('mock.report.retryInterview')) + '</button>' : '')
     + '<button type="button" class="rirep-tbtn primary" data-ri-back>' + backSvg + '<span>' + esc(t('mock.report.backToSetup')) + '</span></button>'

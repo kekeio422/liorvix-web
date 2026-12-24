@@ -5,7 +5,7 @@ import {
   applyCredits, applyBridgeResumes, resetList, loadFilters, hasServerFilterSelection, serverSortOf,
   isGuestSession, guestShuffle, resetUserRuntimeState,
 } from './state.js';
-import { $, go, toast, renderPoints, initTheme, initSidebar, applyMini, initSet, LAST_VIEW_KEY } from './ui.js';
+import { $, go, toast, renderPoints, initTheme, initSidebar, applyMini, initSet, syncThemeControls, LAST_VIEW_KEY } from './ui.js';
 import { t, onLocaleChange, mountSwitchers, applyDom } from './i18n-mod.js';
 import { paintBadges, renderQueue, toggleSaved, isDone, enqueueAtsOptimizedToMock, healNumericQueueKeys } from './queue.js';
 import { openAsk, startMockJob } from './queue-modals.js';
@@ -462,13 +462,7 @@ applyDom(document);
 onLocaleChange(() => {
   applyDom(document);
   applyMini(document.documentElement.classList.contains('side-mini'));
-  const themeBtn = $('#themeBtn');
-  if (themeBtn) {
-    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-    const lbl = isDark ? t('nav.themeToLight') : t('nav.themeToDark');
-    themeBtn.setAttribute('aria-label', lbl);
-    themeBtn.title = lbl;
-  }
+  syncThemeControls();
   syncMeCard();
   paintMe();
   renderPoints();

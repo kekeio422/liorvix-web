@@ -738,3 +738,75 @@ test('免麦纯文字练习 + 意外退出会话恢复横幅 + 结束时 409 版
   expect(diagnostics.failedRequests).toEqual([]);
   expect(diagnostics.consoleErrors.filter((m) => !m.includes('status of 409'))).toEqual([]);
 });
+
+test('全真面试间支持日间/夜间主题切换并同步全局 data-theme 与 localStorage', async ({ page, diagnostics }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('liorvix.auth.session.v1', JSON.stringify({
+      access_token: 'mock-theme-tok',
+      refresh_token: 'mock-theme-ref',
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      user: { id: 'u-theme', email: 'david@university.edu' },
+    }));
+    localStorage.setItem('lrx_theme', 'light');
+  });
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user: { id: 'u-theme', email: 'david@university.edu', displayName: 'David', avatarUrl: null, preferredRegion: 'us' },
+        hasResume: true,
+        onboardingCompleted: true,
+      },
+    }));
+  await page.route('**/api/resume', (route) => route.fulfill({ json: { resumes: [confirmedResume] } }));
+  await page.route('**/api/favorites', (route) => route.fulfill({ json: { favorites: [], jobs: [] } }));
+  await page.route('**/api/interview/chat', async (route) => {
+    await route.fulfill({
+      status: 200,
+      headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+      body: sseResponse([
+        { type: 'session.ready', sessionId: 605, revision: 1, language: 'en' },
+        { type: 'turn.started', round: 1, interviewer: { name: 'Hiring Manager' }, revision: 1 },
+        { type: 'interviewer.delta', content: 'Tell me about a system you designed from scratch.' },
+        { type: 'turn.completed', revision: 1 },
+      ]),
+    });
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`http://127.0.0.1:${webPort}/app#mock`);
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await page.locator('#mockCustomOpen').click();
+  await expect(page.locator('#mockPickConfirm')).toBeEnabled();
+  await page.locator('#mockPickConfirm').click();
+  await page.locator('[data-mock-start-text]').click();
+
+  await expect(page.locator('#riMask')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#riThemeBtn')).toBeVisible();
+
+  // Starts in Light mode with Liorvix warm ivory paper background (#F1F0EC -> rgb(241, 240, 236))
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  const lightBg = await page.locator('#riMask').evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(lightBg).toBe('rgb(241, 240, 236)');
+
+  // Toggle to Dark mode inside the interview room -> obsidian paper (#0B0D0F -> rgb(11, 13, 15))
+  await page.locator('#riThemeBtn').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  const darkState = await page.evaluate(() => ({
+    bg: getComputedStyle(document.getElementById('riMask')!).backgroundColor,
+    stored: localStorage.getItem('lrx_theme'),
+  }));
+  expect(darkState.bg).toBe('rgb(11, 13, 15)');
+  expect(darkState.stored).toBe('dark');
+
+  // Toggle back to Light mode & check mobile 390px overflow
+  await page.locator('#riThemeBtn').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobOverflow = await page.locator('#riMask').evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(mobOverflow).toBeLessThanOrEqual(1);
+
+  await page.locator('.rir-exit[data-riclose]').click();
+  await settle(page);
+  expectCleanConsole(diagnostics);
+});

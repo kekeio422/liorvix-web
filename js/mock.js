@@ -50,7 +50,7 @@ function stopWaveCanvas() {
   }
 }
 
-// 经典 56 柱水平声波图（#C46A4A → #B5BEB0）：真实 TTS 频谱驱动，静音或未播放时回退自然波形
+// Liorvix 主题 56 柱水平声波图（实时响应日间/夜间主题色）：真实 TTS 频谱驱动，静音或未播放时回退自然波形
 function startWaveCanvas(run) {
   stopWaveCanvas();
   const canvas = $('#riWaveCanvas');
@@ -73,14 +73,23 @@ function startWaveCanvas(run) {
         if (peak < 4) hasFreq = false;
       }
     }
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
     const bars = 56;
     const gap = 3;
     const bw = (W - gap * (bars - 1)) / bars;
     const nowSec = Date.now() / 1000;
     const grad = ctx2d.createLinearGradient(0, 0, W, 0);
-    grad.addColorStop(0, '#C46A4A');
-    grad.addColorStop(1, '#B5BEB0');
+    if (isDark) {
+      grad.addColorStop(0, '#E4F222');
+      grad.addColorStop(0.55, '#B9CC12');
+      grad.addColorStop(1, '#59C98D');
+    } else {
+      grad.addColorStop(0, '#001D21');
+      grad.addColorStop(0.55, '#155652');
+      grad.addColorStop(1, '#9EB50C');
+    }
     ctx2d.fillStyle = grad;
+    const r = Math.min(bw / 2, 3);
     for (let i = 0; i < bars; i += 1) {
       let amp;
       if (hasFreq) {
@@ -94,8 +103,16 @@ function startWaveCanvas(run) {
       } else {
         amp = 0.05 + 0.015 * Math.sin(nowSec * 1.5 + i * 0.4);
       }
-      const h = Math.max(3, amp * H * 0.92);
-      ctx2d.fillRect(i * (bw + gap), (H - h) / 2, bw, h);
+      const h = Math.max(4, amp * H * 0.92);
+      const x = i * (bw + gap);
+      const y = (H - h) / 2;
+      if (typeof ctx2d.roundRect === 'function') {
+        ctx2d.beginPath();
+        ctx2d.roundRect(x, y, bw, h, r);
+        ctx2d.fill();
+      } else {
+        ctx2d.fillRect(x, y, bw, h);
+      }
     }
   };
   render();
@@ -280,7 +297,8 @@ function paintRoomStatic(run) {
   if (resumeEl) {
     const isAts = Boolean(run.optimizationId || run.resumeSourceKind === 'ats_optimized');
     const tag = resumeVersionTagOf(run);
-    resumeEl.innerHTML = esc(resumeLabelOf(run))
+    const fn = resumeLabelOf(run);
+    resumeEl.innerHTML = '<span class="rir-res-fn" title="' + esc(fn) + '">' + esc(fn) + '</span>'
       + '<span class="rir-res-tag ' + (isAts ? 'is-ats' : 'is-orig') + '">' + esc(tag) + '</span>';
   }
   const cfgEl = $('#rirConfig');

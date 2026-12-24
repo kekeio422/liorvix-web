@@ -28,7 +28,7 @@
 <script src="/js/locales/ats.js?v=20261223-i18n1"></script>
 <script src="/js/locales/mock.js?v=20261223-i18n1"></script>
 <script src="/js/locales/resume.js?v=20261223-me1"></script>
-<link rel="stylesheet" href="/style.css?v=20261223-me1">
+<link rel="stylesheet" href="/style.css?v=20261224-room4">
 <script type="importmap">
 {
   "imports": {
@@ -48,7 +48,7 @@
     "/js/ats.js": "/js/ats.js?v=20261223-i18n1",
     "/js/auth-modal.js": "/js/auth-modal.js?v=20261223-i18n1",
     "/js/detail.js": "/js/detail.js?v=20261223-i18n1",
-    "/js/events.js": "/js/events.js?v=20261223-me1",
+    "/js/events.js": "/js/events.js?v=20261224-room1",
     "/js/filter-dock.js": "/js/filter-dock.js?v=20261223-filter2",
     "/js/filters.js": "/js/filters.js?v=20261223-filter1",
     "/js/flags.js": "/js/flags.js?v=20261223-filter2",
@@ -56,15 +56,15 @@
     "/js/jobs-prefill.js": "/js/jobs-prefill.js?v=20261223-i18n1",
     "/js/jobs-recommend.js": "/js/jobs-recommend.js?v=20261223-i18n1",
     "/js/jobs.js": "/js/jobs.js?v=20261223-i18n1",
-    "/js/main.js": "/js/main.js?v=20261223-me1",
+    "/js/main.js": "/js/main.js?v=20261224-room1",
     "/js/me-avatar.js": "/js/me-avatar.js?v=20261223-me1",
     "/js/me-upload.js": "/js/me-upload.js?v=20261223-me1",
     "/js/me.js": "/js/me.js?v=20261223-me1",
     "/js/mock-audio.js": "/js/mock-audio.js?v=20261223-i18n1",
     "/js/mock-pcm.js": "/js/mock-pcm.js?v=20261223-i18n1",
-    "/js/mock-report.js": "/js/mock-report.js?v=20261223-i18n1",
+    "/js/mock-report.js": "/js/mock-report.js?v=20261224-room1",
     "/js/mock-setup.js": "/js/mock-setup.js?v=20261223-me1",
-    "/js/mock.js": "/js/mock.js?v=20261223-i18n1",
+    "/js/mock.js": "/js/mock.js?v=20261224-room3",
     "/js/onboarding.js": "/js/onboarding.js?v=20261223-i18n1",
     "/js/queue-modals.js": "/js/queue-modals.js?v=20261223-i18n1",
     "/js/queue.js": "/js/queue.js?v=20261223-i18n1",
@@ -74,19 +74,19 @@
     "/js/search-suggest.js": "/js/search-suggest.js?v=20261223-i18n1",
     "/js/select.js": "/js/select.js?v=20261223-i18n1",
     "/js/state.js": "/js/state.js?v=20261223-filter1",
-    "/js/ui.js": "/js/ui.js?v=20261223-me1"
+    "/js/ui.js": "/js/ui.js?v=20261224-room1"
   }
 }
 </script>
 <link rel="modulepreload" href="/js/i18n-mod.js?v=20261223-i18n1">
-<link rel="modulepreload" href="/js/main.js?v=20261223-me1">
+<link rel="modulepreload" href="/js/main.js?v=20261224-room1">
 <link rel="modulepreload" href="/js/state.js?v=20261223-filter1">
-<link rel="modulepreload" href="/js/ui.js?v=20261223-me1">
+<link rel="modulepreload" href="/js/ui.js?v=20261224-room1">
 <link rel="modulepreload" href="/js/filters.js?v=20261223-filter1">
 <link rel="modulepreload" href="/js/jobs.js?v=20261223-i18n1">
 <link rel="modulepreload" href="/js/filter-dock.js?v=20261223-filter2">
 <link rel="modulepreload" href="/js/flags.js?v=20261223-filter2">
-<link rel="modulepreload" href="/js/events.js?v=20261223-me1">
+<link rel="modulepreload" href="/js/events.js?v=20261224-room1">
 <link rel="modulepreload" href="/js/me.js?v=20261223-me1">
 <link rel="modulepreload" href="/js/me-avatar.js?v=20261223-me1">
 <link rel="modulepreload" href="/js/queue.js?v=20261223-i18n1">
@@ -1147,11 +1147,14 @@
             <span class="ripill" id="riPill" data-i18n="room.connecting">Connecting</span>
           </div>
           <div class="rir-brandsub">
-            <span id="riTitle">—</span><i>·</i>
-            <span id="riSub">—</span><i>·</i>
-            <span id="rirResumeName">—</span>
-            <button class="rir-jobinfo jinfo-btn" type="button" id="riJobInfoBtn" hidden data-i18n="room.jobInfo">Role Details</button>
-            <span class="rir-sess" id="riSession" data-i18n="room.sessionPending">Session pending</span>
+            <div class="rir-brand-role">
+              <span id="riTitle">—</span><i>·</i><span id="riSub">—</span>
+            </div>
+            <div class="rir-brand-meta">
+              <span id="rirResumeName">—</span>
+              <button class="rir-jobinfo jinfo-btn" type="button" id="riJobInfoBtn" hidden data-i18n="room.jobInfo">Role Details</button>
+              <span class="rir-sess" id="riSession" data-i18n="room.sessionPending">Session pending</span>
+            </div>
           </div>
         </div>
       </div>
@@ -1159,7 +1162,9 @@
       <div class="rir-center-prog" data-i18n-aria="room.progressAria" aria-label="Rounds and timer">
         <div class="rir-rbars" id="rirRoundBars" aria-hidden="true"></div>
         <span class="rir-rtxt" id="riRoundPill" data-i18n="room.roundInit">Round 1/1</span>
+        <span class="rir-prog-dot" aria-hidden="true">·</span>
         <span class="rir-rolebadge" id="rirStageLine" data-i18n="room.stageDefault">Comprehensive Assessment</span>
+        <span class="rir-prog-sep" aria-hidden="true"></span>
         <span class="rir-clock">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 9.4V13l2.4 1.5"/><path d="M9.4 3.2h5.2"/></svg>
           <b id="rirTimer">00:00</b>
@@ -1167,15 +1172,24 @@
       </div>
 
       <div class="rir-metabar">
-        <button class="rir-subbtn on" type="button" id="riSubToggle" data-ri-subtoggle aria-pressed="true" data-i18n="room.subtitlesOn">Captions On</button>
-        <button class="rir-chatbtn" type="button" data-ri-chat aria-expanded="false" aria-controls="rirChatDrawer">
-          <span data-i18n="room.transcript">Transcript</span> <b id="rirChatN">0</b>
-        </button>
-        <button class="rir-endpill" type="button" data-riend id="riEnd">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="22" y1="2" x2="2" y2="22"/></svg>
-          <span data-i18n="room.endInterview">End Interview</span>
-        </button>
-        <button class="rir-exit" type="button" data-riclose data-i18n="room.exit" data-i18n-aria="room.exitAria" aria-label="Exit interview room">Exit</button>
+        <div class="rir-view-grp">
+          <button class="rir-subbtn on" type="button" id="riSubToggle" data-ri-subtoggle aria-pressed="true" data-i18n="room.subtitlesOn">Captions On</button>
+          <button class="rir-chatbtn" type="button" data-ri-chat aria-expanded="false" aria-controls="rirChatDrawer">
+            <span data-i18n="room.transcript">Transcript</span> <b id="rirChatN">0</b>
+          </button>
+          <button class="rir-themebtn" id="riThemeBtn" type="button" data-theme-toggle data-i18n-aria="nav.themeToDark" data-i18n-title="nav.themeTitle" aria-label="Switch to dark mode" title="Light / Dark mode">
+            <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8Z"/></svg>
+            <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2M12 19.6v2M2.4 12h2M19.6 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/></svg>
+          </button>
+        </div>
+        <span class="rir-top-sep" aria-hidden="true"></span>
+        <div class="rir-act-grp">
+          <button class="rir-endpill" type="button" data-riend id="riEnd">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="22" y1="2" x2="2" y2="22"/></svg>
+            <span data-i18n="room.endInterview">End Interview</span>
+          </button>
+          <button class="rir-exit" type="button" data-riclose data-i18n="room.exit" data-i18n-aria="room.exitAria" aria-label="Exit interview room">Exit</button>
+        </div>
       </div>
     </header>
 
@@ -1235,42 +1249,51 @@
         <p class="rir-ask-hint" id="rirAskLabel" data-i18n="room.waitingQuestion">Waiting for interviewer question…</p>
       </div>
 
-      <div class="rir-dockbtns">
-        <div class="rir-micwrap">
-          <button class="rir-btn" type="button" data-ri-mute id="riMuteBtn" disabled>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.8" width="6" height="10.4" rx="3"/><path d="M6 11.2a6 6 0 0 0 12 0"/><path d="M12 17.2v3.4M9 20.6h6"/></svg>
-            <span data-i18n="room.mute">Mute</span>
-          </button>
-          <button class="rir-btn rir-micswitch" type="button" data-ri-mic-menu id="riMicSwitchBtn" data-i18n-title="room.switchMicTitle" data-i18n-aria="room.switchMicTitle" title="Switch microphone input device" aria-label="Switch microphone input device" disabled>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-            <span data-i18n="room.switchMic">Switch Mic</span>
-          </button>
-          <div class="rir-micmenu" id="riMicMenu" role="listbox" data-i18n-aria="room.selectMicAria" aria-label="Select microphone" hidden></div>
+      <div class="rir-console">
+        <div class="rir-dockbtns">
+          <div class="rir-dock-grp rir-dock-dev">
+            <div class="rir-micwrap">
+              <button class="rir-btn rir-mic-main" type="button" data-ri-mute id="riMuteBtn" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.8" width="6" height="10.4" rx="3"/><path d="M6 11.2a6 6 0 0 0 12 0"/><path d="M12 17.2v3.4M9 20.6h6"/></svg>
+                <span data-i18n="room.mute">Mute</span>
+              </button>
+              <button class="rir-btn rir-micswitch" type="button" data-ri-mic-menu id="riMicSwitchBtn" data-i18n-title="room.switchMicTitle" data-i18n-aria="room.switchMicTitle" title="Switch microphone input device" aria-label="Switch microphone input device" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                <span data-i18n="room.switchMic">Switch Mic</span>
+              </button>
+              <div class="rir-micmenu" id="riMicMenu" role="listbox" data-i18n-aria="room.selectMicAria" aria-label="Select microphone" hidden></div>
+            </div>
+            <span class="rir-mic" aria-hidden="true"><i id="riMicBar"></i></span>
+            <span class="rir-dock-sep" aria-hidden="true"></span>
+            <button class="rir-btn" type="button" data-ri-cam id="rirCamToggle">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.2" y="6.4" width="12.2" height="11.2" rx="2.4"/><path d="m15.4 11.2 5-2.8v7.2l-5-2.8Z"/></svg>
+              <span id="rirCamToggleLabel" data-i18n="room.camOnBtn">Turn on Camera</span>
+            </button>
+          </div>
+          <div class="rir-dock-grp rir-dock-flow">
+            <button class="rir-btn" type="button" data-ri-pause id="rirPauseBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 5.4v13.2M15 5.4v13.2"/></svg>
+              <span id="rirPauseLabel" data-i18n="room.pause">Pause</span>
+            </button>
+            <button class="rir-btn" type="button" data-ri-skip id="rirSkipBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5.6l8 6.4-8 6.4Z"/><path d="M18 5.4v13.2"/></svg>
+              <span data-i18n="room.skip">Skip Question</span>
+            </button>
+            <button class="rir-btn rir-next" type="button" data-ri-nextround id="riNextRound" hidden data-i18n="room.nextRound">Next Round</button>
+            <button class="rir-btn rir-interrupt" type="button" data-ri-interrupt id="riInterrupt" hidden data-i18n="room.interrupt">Interrupt</button>
+          </div>
         </div>
-        <button class="rir-btn" type="button" data-ri-cam id="rirCamToggle">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.2" y="6.4" width="12.2" height="11.2" rx="2.4"/><path d="m15.4 11.2 5-2.8v7.2l-5-2.8Z"/></svg>
-          <span id="rirCamToggleLabel" data-i18n="room.camOnBtn">Turn on Camera</span>
-        </button>
-        <button class="rir-btn" type="button" data-ri-pause id="rirPauseBtn">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 5.4v13.2M15 5.4v13.2"/></svg>
-          <span id="rirPauseLabel" data-i18n="room.pause">Pause</span>
-        </button>
-        <button class="rir-btn" type="button" data-ri-skip id="rirSkipBtn">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5.6l8 6.4-8 6.4Z"/><path d="M18 5.4v13.2"/></svg>
-          <span data-i18n="room.skip">Skip Question</span>
-        </button>
-        <button class="rir-btn rir-next" type="button" data-ri-nextround id="riNextRound" hidden data-i18n="room.nextRound">Next Round</button>
-        <button class="rir-btn rir-interrupt" type="button" data-ri-interrupt id="riInterrupt" hidden data-i18n="room.interrupt">Interrupt</button>
-        <span class="rir-mic" aria-hidden="true"><i id="riMicBar"></i></span>
+
+        <div class="rir-answerrow">
+          <textarea id="riText" rows="1" data-i18n-placeholder="room.textPh" data-i18n-aria="room.textAria" placeholder="Or type your answer (Enter to send, Shift+Enter for new line)…" aria-label="Type answer"></textarea>
+          <button class="rir-send" type="button" id="riSend" disabled data-i18n="room.send">Send</button>
+        </div>
       </div>
 
-      <div class="rir-answerrow">
-        <textarea id="riText" rows="1" data-i18n-placeholder="room.textPh" data-i18n-aria="room.textAria" placeholder="Or type your answer (Enter to send, Shift+Enter for new line)…" aria-label="Type answer"></textarea>
-        <button class="rir-send" type="button" id="riSend" disabled data-i18n="room.send">Send</button>
+      <div class="rir-dock-meta">
+        <div class="ristatus" id="riStatus" role="status" aria-live="polite" data-i18n="room.statusInit">Establishing session…</div>
         <span class="rihint" id="riHint" data-i18n="room.hint">Interrupt anytime · Live captions synced</span>
       </div>
-
-      <div class="ristatus" id="riStatus" role="status" aria-live="polite" data-i18n="room.statusInit">Establishing session…</div>
     </div>
 
     <div class="rirep" id="riRep" hidden></div>
@@ -1279,7 +1302,7 @@
 
 <script src="/config.js"></script>
 <script src="/bridge.js?v=20261223-me1"></script>
-<script type="module" src="/js/main.js?v=20261223-me1"></script>
+<script type="module" src="/js/main.js?v=20261224-room1"></script>
 
 
 </body>
