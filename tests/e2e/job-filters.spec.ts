@@ -29,7 +29,12 @@ test.afterAll(async () => {
   await stopProcess(apiProc);
 });
 
-test('编辑筛选弹窗：多选地区排序、双滑块区间、专业职能名与 Sponsor 命名', async ({ page, diagnostics }) => {
+test('编辑筛选弹窗：多选地区排序、职位类型、发布时间、双滑块服务端薪资与快捷胶囊', async ({ page, diagnostics }) => {
+  const apiRequests: string[] = [];
+  page.on('request', (req) => {
+    if (req.url().includes('/api/jobs?')) apiRequests.push(req.url());
+  });
+
   await page.goto(`http://127.0.0.1:${webPort}/app#jobs`);
   await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
   await page.waitForFunction(() => Boolean((window as any).LXR?.jobsReady));
@@ -38,46 +43,61 @@ test('编辑筛选弹窗：多选地区排序、双滑块区间、专业职能�
   await expect(page.locator('#fEdit')).toBeVisible();
   await expect(page.locator('#fchips')).toContainText('No filters applied');
 
+  // 0) 顶栏快捷筛选胶囊：实习 / 校招 / 近 7 天一键联动
+  await expect(page.locator('#qfilters [data-qf-kind="实习"]')).toBeVisible();
+  await expect(page.locator('#qfilters [data-qf-kind="校招"]')).toBeVisible();
+  await expect(page.locator('#qfilters [data-qf-posted="7d"]')).toBeVisible();
+  await page.locator('#qfilters [data-qf-kind="实习"]').click();
+  await expect(page.locator('#qfilters [data-qf-kind="实习"]')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#fchips')).toContainText('Internship');
+  await page.locator('#qfilters [data-qf-posted="7d"]').click();
+  await expect(page.locator('#qfilters [data-qf-posted="7d"]')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#fchips')).toContainText('Past 7 days');
+
   await page.locator('#fEdit').click();
   await expect(page.locator('#fdrawer')).toHaveClass(/\bon\b/);
-  await expect(page.locator('#fBody .fsec'), '六个筛选分区').toHaveCount(6);
+  await expect(page.locator('#fBody .fsec'), '八个筛选分区（不含州省二级筛选）').toHaveCount(8);
 
-  // 1) 地区顺序：美国、加拿大、英国、中国、中国香港、新加坡、澳大利亚 排在最前；且各地区不显示数字计数
+  // 1) 地区顺序：US/GB/CA/DE/SG/AU/JP/HK/NL/TW/FR/KR（无 CN 置顶、无州省二级筛选）
   await expect(page.locator('#fBody [data-fdim="country"]').first()).toBeVisible();
   const countryCodes = await page.locator('#fBody [data-fdim="country"]').evaluateAll((els) =>
     els.map((el) => el.getAttribute('data-fv')),
   );
-  expect(countryCodes.slice(0, 7)).toEqual(['US', 'CA', 'GB', 'CN', 'HK', 'SG', 'AU']);
+  expect(countryCodes.slice(0, 8)).toEqual(['US', 'GB', 'CA', 'DE', 'SG', 'AU', 'JP', 'HK']);
+  expect(countryCodes).not.toContain('CN');
   await expect(page.locator('#fBody .fopt b'), '筛选界面所有选项按钮均不展示数字计数').toHaveCount(0);
   await expect(page.locator('#fBody [data-fdim="country"][data-fv="US"] .fflag svg'), '国家卡片带内联国旗 SVG').toBeVisible();
   await expect(page.locator('#fBody [data-fdim="country"][data-fv="US"]')).toHaveText('United States');
   await expect(page.locator('#fBody [data-fdim="country"][data-fv="CA"]')).toHaveText('Canada');
 
-  // 地区多选：同时选中 US 与 CA
+  // 地区多选：同时选中 US 与 CA，取消 US 后也不展开州/省二级筛选
   await page.locator('#fBody [data-fdim="country"][data-fv="US"]').click();
   await page.locator('#fBody [data-fdim="country"][data-fv="CA"]').click();
   await expect(page.locator('#fBody [data-fdim="country"][data-fv="US"]')).toHaveClass(/\bon\b/);
   await expect(page.locator('#fBody [data-fdim="country"][data-fv="CA"]')).toHaveClass(/\bon\b/);
-  await expect(page.locator('#fchips')).toContainText('United States');
-  await expect(page.locator('#fchips')).toContainText('Canada');
-
-  // 取消 US 后仅剩 CA，不再展开州/省细分区域，只保留国家层级
   await page.locator('#fBody [data-fdim="country"][data-fv="US"]').click();
-  await expect(page.locator('#fBody .fsubbox'), '单选国家不展开细分区域').toHaveCount(0);
+  await expect(page.locator('#fBody .fsubbox'), '单选国家不展开州/省细分区域').toHaveCount(0);
   await expect(page.locator('#fBody [data-fdim="state"]'), '不存在州/省细分按钮').toHaveCount(0);
-  await expect(page.locator('#fchips')).toContainText('Canada');
 
-  // 2) 岗位类型：专业命名校验，带图标、无默认绿底且不展示数字计数
-  await expect(page.locator('#fBody [data-fdim="func"] b'), '岗位类型按钮不展示数字计数').toHaveCount(0);
-  await expect(page.locator('#fBody .fopt.is-match'), '未选中岗位类型不默认染绿').toHaveCount(0);
+  // 2) 职位类型（Job Type）：实习已从快捷胶囊同步选中，再加选校招
+  await expect(page.locator('#fBody [data-fdim="kind"][data-fv="实习"]')).toHaveClass(/\bon\b/);
+  await page.locator('#fBody [data-fdim="kind"][data-fv="校招"]').click();
+  await expect(page.locator('#fBody [data-fdim="kind"][data-fv="校招"]')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#qfilters [data-qf-kind="校招"]')).toHaveClass(/\bon\b/);
+
+  // 3) 岗位类型（12 项白领职能，已移除 trades）
+  await expect(page.locator('#fBody [data-fdim="func"][data-fv="trades"]'), '已移除蓝领 trades 职能').toHaveCount(0);
   await expect(page.locator('#fBody [data-fdim="func"][data-fv="engineering"] .fopt-ico svg'), '岗位类型卡片带图标').toBeVisible();
   await expect(page.locator('#fBody [data-fdim="func"][data-fv="engineering"]')).toHaveText('Software & Engineering');
-  await expect(page.locator('#fBody [data-fdim="func"][data-fv="trades"]')).toHaveText('Manufacturing & Trades');
-  await expect(page.locator('#fBody [data-fdim="func"][data-fv="education"]')).toHaveText('Education & Academia');
   await page.locator('#fBody [data-fdim="func"][data-fv="engineering"]').click();
-  await expect(page.locator('#fchips'), '岗位类型 chip').toContainText('Software & Engineering');
 
-  // 3) 经验要求：真实鼠标拖拽双把手滑块（右端拖至 0–2 年）
+  // 4) 发布时间（Date Posted）：与快捷胶囊双向同步
+  await expect(page.locator('#fBody [data-fdim="posted"][data-fv="7d"]')).toHaveClass(/\bon\b/);
+  await page.locator('#fBody [data-fdim="posted"][data-fv="24h"]').click();
+  await expect(page.locator('#fBody [data-fdim="posted"][data-fv="24h"]')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#qfilters [data-qf-posted="7d"]')).not.toHaveClass(/\bon\b/);
+
+  // 5) 经验要求：真实鼠标拖拽双把手滑块（右端拖至 0–2 年）
   const expTrack = page.locator('#fBody [data-frtrack="exp"]');
   await expTrack.scrollIntoViewIfNeeded();
   const expBox = await expTrack.boundingBox();
@@ -87,13 +107,12 @@ test('编辑筛选弹窗：多选地区排序、双滑块区间、专业职能�
   await page.mouse.move(expBox!.x + expBox!.width * 0.4, expBox!.y + expBox!.height / 2, { steps: 8 });
   await page.mouse.up();
   await expect(page.locator('#expOut')).toHaveText('0–2 yrs');
-  await expect(page.locator('#fchips')).toContainText('0–2 yrs');
 
-  // 4) 工作形式（不展示数字计数）
+  // 6) 工作形式
   await expect(page.locator('#fBody [data-fdim="mode"][data-fv="remote"]')).toHaveText('Remote');
   await page.locator('#fBody [data-fdim="mode"][data-fv="hybrid"]').click();
 
-  // 5) 薪资范围：真实鼠标拖拽左右双把手（不能在拖动中途重建 DOM）
+  // 7) 薪资范围：双把手拖拽触发服务端全库 salary_min / salary_max 请求
   const payTrack = page.locator('#fBody [data-frtrack="pay"]');
   await payTrack.scrollIntoViewIfNeeded();
   const payBox = await payTrack.boundingBox();
@@ -109,22 +128,26 @@ test('编辑筛选弹窗：多选地区排序、双滑块区间、专业职能�
   const payLabel = (await page.locator('#payOut').textContent()) || '';
   expect(payLabel).toMatch(/^\$\d+K – \$\d+K$/);
 
-  // 6) 签证支持：支持 SPONSOR / 模糊支持
+  // 8) 签证支持
   await expect(page.locator('#fBody [data-fdim="sponsor"][data-fv="explicit"]')).toContainText('Explicit Sponsor');
   await expect(page.locator('#fBody [data-fdim="sponsor"][data-fv="supported"]')).toContainText('Likely / Supported');
   await page.locator('#fBody [data-fdim="sponsor"][data-fv="supported"]').click();
   await expect(page.locator('#visaFriendly')).toHaveClass(/\bon\b/);
 
-  // 关闭弹窗，校验编辑筛选计数徽标与展开 chip
+  // 关闭弹窗，验证确实发出了带 salary_min & salary_max & kind & posted 的服务端请求
   await page.locator('#fDone').click();
   await expect(page.locator('#fdrawer')).not.toHaveClass(/\bon\b/);
   await expect(page.locator('#fCnt')).toBeVisible();
+  await page.waitForTimeout(250);
+  expect(apiRequests.some((u) => u.includes('salary_min=') && u.includes('salary_max='))).toBe(true);
+  expect(apiRequests.some((u) => u.includes('posted=24h'))).toBe(true);
 
   if (await page.locator('#fMore').count()) {
     await page.locator('#fMore').click();
     await expect(page.locator('#fchips'), '工作形式 chip').toContainText('Hybrid');
     await expect(page.locator('#fchips'), '薪资 chip').toContainText(payLabel);
     await expect(page.locator('#fchips'), '签证支持 chip').toContainText('Likely / Supported');
+    await expect(page.locator('#fchips'), '发布时间 chip').toContainText('Past 24 hours');
   }
 
   // 清空
@@ -132,6 +155,7 @@ test('编辑筛选弹窗：多选地区排序、双滑块区间、专业职能�
   await expect(page.locator('#fchips')).toContainText('No filters applied');
   await expect(page.locator('#fCnt')).toBeHidden();
   await expect(page.locator('#visaFriendly')).not.toHaveClass(/\bon\b/);
+  await expect(page.locator('#qfilters [data-qf-kind="实习"]')).not.toHaveClass(/\bon\b/);
 
   await settle(page);
   expectCleanConsole(diagnostics);

@@ -81,7 +81,9 @@
 | `function` | 可重复 | 职能：`engineering` / `data` / `product_design` / `marketing` / `sales` / `operations` / `finance` / `healthcare` / `education` / `legal` / `hr` / `trades` / `admin` |
 | `direction` | 可重复 | 方向：以 `/api/configs` 的 `direction` 词表为准（`SDE` / `ML/AI` / `Data` / `PM` / `Quant` / `Finance` …） |
 | `sponsorship` | `yes` / `no` / `unknown` | 赞助筛选（单选） |
-| `posted` | `24h` / `3d` / `7d` / `30d` | 发布时间（单选） |
+| `posted` | `24h` / `3d` / `7d` / `30d` | 发布时间（单选，基于 `effective_posted_at`） |
+| `salary_min` | 非负整数（年薪） | 最低公开年薪（如 `100000`）；`0` 或空表示不限；非法值 400 |
+| `salary_max` | 非负整数（年薪） | 最高公开年薪（如 `250000`）；`0` 或空表示不限；大于 `salary_min` |
 | `job_type` | 可重复 | **旧参数**，`kind` 的别名；两者 total 已逐值相等（T1 单源化后） |
 | `sort` | 可选 | `relevance`（默认）/ `new` / `latest` / `posted` / `salary`；非法值 400 |
 

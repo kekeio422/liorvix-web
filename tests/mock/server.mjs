@@ -493,6 +493,8 @@ function filterJobs(query) {
   const regions = query.getAll('region').filter(Boolean).map((value) => value.toUpperCase());
   const directions = query.getAll('direction').filter(Boolean);
   const sponsorship = String(query.get('sponsorship') || '').trim().toLowerCase();
+  const salaryMin = Number.parseInt(query.get('salary_min') || '', 10);
+  const salaryMax = Number.parseInt(query.get('salary_max') || '', 10);
 
   return jobs.filter((job) => {
     if (search) {
@@ -501,6 +503,20 @@ function filterJobs(query) {
     }
     if (regions.length && !regions.includes(regionCodeOf(job))) return false;
     if (directions.length && !directions.includes(job.direction)) return false;
+    if (Number.isFinite(salaryMin) && salaryMin > 0) {
+      const sal = job.card_v2?.salary;
+      const annualMin = sal && typeof sal.min === 'number'
+        ? (sal.interval === 'hour' ? sal.min * 2080 : sal.interval === 'month' ? sal.min * 12 : sal.min)
+        : null;
+      if (annualMin === null || annualMin < salaryMin) return false;
+    }
+    if (Number.isFinite(salaryMax) && salaryMax > 0) {
+      const sal = job.card_v2?.salary;
+      const annualMin = sal && typeof sal.min === 'number'
+        ? (sal.interval === 'hour' ? sal.min * 2080 : sal.interval === 'month' ? sal.min * 12 : sal.min)
+        : null;
+      if (annualMin === null || annualMin > salaryMax) return false;
+    }
     if (sponsorship) {
       const kind = String(job.card_v2?.sponsorship?.kind || 'unknown').toLowerCase();
       if (sponsorship === 'supported') {
@@ -743,13 +759,17 @@ async function handle(req, res) {
       total: jobs.length,
       continents: [{ value: 'north_america', jobs: jobs.length, countries: 2 }],
       countries: [
-        { code: 'DE', name: 'Germany', continent: 'europe', jobs: 900 },
-        { code: 'AU', name: 'Australia', continent: 'oceania', jobs: 400 },
-        { code: 'SG', name: 'Singapore', continent: 'asia', jobs: 600 },
-        { code: 'HK', name: 'Hong Kong', continent: 'asia', jobs: 150 },
-        { code: 'CN', name: 'China', continent: 'asia', jobs: 550 },
-        { code: 'GB', name: 'United Kingdom', continent: 'europe', jobs: 850 },
-        { code: 'CA', name: 'Canada', continent: 'north_america', jobs: jobs.length },
+        { code: 'KR', name: 'South Korea', continent: 'asia', jobs: 3600 },
+        { code: 'FR', name: 'France', continent: 'europe', jobs: 16900 },
+        { code: 'TW', name: 'Taiwan', continent: 'asia', jobs: 5400 },
+        { code: 'NL', name: 'Netherlands', continent: 'europe', jobs: 10000 },
+        { code: 'HK', name: 'Hong Kong', continent: 'asia', jobs: 2500 },
+        { code: 'JP', name: 'Japan', continent: 'asia', jobs: 7900 },
+        { code: 'AU', name: 'Australia', continent: 'oceania', jobs: 7700 },
+        { code: 'SG', name: 'Singapore', continent: 'asia', jobs: 11400 },
+        { code: 'DE', name: 'Germany', continent: 'europe', jobs: 22800 },
+        { code: 'CA', name: 'Canada', continent: 'north_america', jobs: 24200 },
+        { code: 'GB', name: 'United Kingdom', continent: 'europe', jobs: 36300 },
         { code: 'US', name: 'United States', continent: 'north_america', jobs: jobs.length },
       ],
       subdivisions: [

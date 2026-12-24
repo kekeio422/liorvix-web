@@ -107,6 +107,10 @@ function handleMainClick(e) {
   }
   if (e.target.closest('#fMore')) { S.chipsAll = !S.chipsAll; renderJobs(); return; }
   if (e.target.closest('#fEdit')) { openFilters(); return; }
+  const qfKind = e.target.closest('[data-qf-kind]');
+  if (qfKind) { toggleFilter('kind', qfKind.dataset.qfKind); return; }
+  const qfPosted = e.target.closest('[data-qf-posted]');
+  if (qfPosted) { toggleFilter('posted', qfPosted.dataset.qfPosted); return; }
   if (e.target.closest('#visaFriendly')) {
     const on = S.sponsor === 'supported' || S.sponsor === 'yes' || S.sponsor === 'explicit';
     setVisa(!on);

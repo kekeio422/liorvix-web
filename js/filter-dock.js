@@ -14,13 +14,23 @@ import { fnFromRoles } from './me.js';
 import { t, fmtNum } from './i18n-mod.js';
 import { countryFlagHTML } from './flags.js';
 
-const PRIORITY_COUNTRIES = ['US', 'CA', 'GB', 'CN', 'HK', 'SG', 'AU'];
+const PRIORITY_COUNTRIES = ['US', 'GB', 'CA', 'DE', 'SG', 'AU', 'JP', 'HK', 'NL', 'TW', 'FR', 'KR'];
 const DEFAULT_COUNTRY_LIMIT = 12;
+const KIND_ORDER = ['实习', '校招', '社招', '合同', '兼职'];
+const POSTED_ORDER = ['', '24h', '3d', '7d', '30d'];
 const FUNC_ORDER = [
   'engineering', 'data', 'product_design', 'finance', 'marketing', 'sales',
-  'operations', 'legal', 'hr', 'healthcare', 'education', 'admin', 'trades',
+  'operations', 'legal', 'hr', 'healthcare', 'education', 'admin',
 ];
 const MODE_ORDER = ['hybrid', 'remote', 'onsite'];
+
+const KIND_ICONS = {
+  '实习': '<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
+  '校招': '<path d="M12 2 15 8.5 22 9.3 17 14l1.3 7L12 17.6 5.7 21 7 14 2 9.3 9 8.5 12 2z"/>',
+  '社招': '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  '合同': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/>',
+  '兼职': '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>',
+};
 
 const CHECK_SVG = '<svg class="fopt-chk" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 5"/></svg>';
 const SEARCH_SVG = '<svg class="fsec-search-ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="5.8"/><path d="m16.5 16.5-3.4-3.4"/></svg>';
@@ -123,6 +133,7 @@ function syncDrawerSelectionInPlace() {
   const S = state.S;
   if (vocabList('country').length && !body.querySelector('[data-fdim="country"]')) return false;
   if (Boolean(body.querySelector('[data-fdclr="location"]')) !== Boolean(S.country.length)) return false;
+  if (Boolean(body.querySelector('[data-fdclr="kind"]')) !== Boolean(S.kind.length)) return false;
   if (Boolean(body.querySelector('[data-fdclr="func"]')) !== Boolean(S.func.length)) return false;
   const btns = body.querySelectorAll('[data-fdim]');
   if (!btns.length) return false;
@@ -133,6 +144,7 @@ function syncDrawerSelectionInPlace() {
     let on = false;
     if (dim === 'country') on = S.country.indexOf(val) > -1;
     else if (dim === 'sponsor') on = (S.sponsor || '') === val;
+    else if (dim === 'posted') on = (S.posted || '') === val;
     else if (DIM_BY_ST[dim]) {
       on = DIM_BY_ST[dim].multi ? S[dim].indexOf(val) > -1 : S[dim] === val;
     }
@@ -240,6 +252,28 @@ function locationSectionHTML() {
   return secHTML(esc(t('filter.sec.location')), 'LOCATION', inner, esc(t('filter.sec.locationHint')), true, headAction);
 }
 
+function kindSectionHTML() {
+  const S = state.S;
+  const headAction = S.kind.length
+    ? '<button type="button" class="fsec-clr" data-fdclr="kind">' + esc(t('ui.clear')) + '</button>'
+    : '';
+  const grid = '<div class="fgrid fgrid-kind">' + KIND_ORDER.map((val) => {
+    const lbl = LABEL.kind[val] || val;
+    const ico = iconSVG(KIND_ICONS[val] || KIND_ICONS['社招'], 'fopt-ico');
+    return optBtn('kind', val, lbl, S.kind.indexOf(val) > -1, 'fopt-func', lbl, ico, true);
+  }).join('') + '</div>';
+  return secHTML(esc(t('filter.sec.kind')), 'JOB TYPE', grid, esc(t('filter.sec.kindHint')), true, headAction);
+}
+
+function postedSectionHTML() {
+  const cur = state.S.posted || '';
+  const grid = '<div class="fgrid fgrid-posted">' + POSTED_ORDER.map((val) => {
+    const lbl = val ? (LABEL.posted[val] || val) : t('filter.sec.postedAny');
+    return optBtn('posted', val, lbl, cur === val, 'fopt-posted', lbl, '', false);
+  }).join('') + '</div>';
+  return secHTML(esc(t('filter.sec.posted')), 'DATE POSTED', grid, esc(t('filter.sec.postedHint')), true);
+}
+
 function functionSectionHTML() {
   const S = state.S, matched = resumeFunctions();
   const order = FUNC_ORDER.slice().sort((a, b) => {
@@ -321,7 +355,9 @@ function renderDrawerBody() {
   if (!body || !drawerOpen) return;
   const scrollTop = body.scrollTop;
   body.innerHTML = locationSectionHTML()
+    + kindSectionHTML()
     + functionSectionHTML()
+    + postedSectionHTML()
     + bandSectionHTML()
     + paySectionHTML()
     + modeSectionHTML()
@@ -417,9 +453,9 @@ function applyRangeValues(track, kind, part, rawLo, rawHi) {
     S.payMax = hi >= max ? 0 : hi;
     syncRangeVisual('pay', max, step, S.payMin, S.payMax);
     resetPageState();
-    hooks.renderJobs();
     renderFilterBar();
     syncCounts();
+    scheduleDrawerServerFilter();
   } else if (kind === 'exp') {
     S.band = bandsFromExpRange(lo, hi);
     syncRangeVisual('exp', max, step, lo, hi);
@@ -535,6 +571,12 @@ function onDrawerClick(e) {
     applyNow(false, true);
     return;
   }
+  if (clr && clr.dataset.fdclr === 'kind') {
+    state.S.kind = [];
+    resetPageState();
+    applyNow(false, true);
+    return;
+  }
   if (clr && clr.dataset.fdclr === 'func') {
     state.S.func = [];
     resetPageState();
@@ -559,6 +601,12 @@ function onDrawerClick(e) {
   if (dim === 'sponsor') {
     S.sponsor = (val && S.sponsor === val) ? '' : (val || '');
     syncVisaUI();
+    resetPageState();
+    applyNow(false);
+    return;
+  }
+  if (dim === 'posted') {
+    S.posted = (val && S.posted === val) ? '' : (val || '');
     resetPageState();
     applyNow(false);
     return;

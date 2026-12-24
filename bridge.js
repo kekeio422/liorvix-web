@@ -1761,10 +1761,14 @@
     opts = opts || {};
     var sort = typeof opts.sort === 'string' ? opts.sort.trim().toLowerCase() : '';
     if (sort === 'relevance') sort = '';
+    var salaryMin = Math.max(0, Number(opts.salaryMin) || 0);
+    var salaryMax = Math.max(0, Number(opts.salaryMax) || 0);
     var filters = {
       search: String(opts.search || '').trim(),
       sponsorship: opts.sponsorship || '',
       posted: opts.posted || '',
+      salaryMin: salaryMin,
+      salaryMax: salaryMax,
       sort: sort,
     };
     DIM_KEYS.forEach(function (key) {
@@ -1780,6 +1784,8 @@
       filters.search ||
         filters.sponsorship ||
         filters.posted ||
+        filters.salaryMin > 0 ||
+        filters.salaryMax > 0 ||
         filters.sort ||
         DIM_KEYS.some(function (key) { return filters[key].length; })
     );
@@ -1797,6 +1803,8 @@
     });
     if (filters.sponsorship) params.set('sponsorship', filters.sponsorship);
     if (filters.posted) params.set('posted', filters.posted);
+    if (filters.salaryMin > 0) params.set('salary_min', String(Math.round(filters.salaryMin * 1000)));
+    if (filters.salaryMax > 0) params.set('salary_max', String(Math.round(filters.salaryMax * 1000)));
     if (filters.sort) params.set('sort', filters.sort);
     return params;
   }
@@ -2723,6 +2731,8 @@
       directions: [],
       sponsorship: '',
       posted: '',
+      salaryMin: 0,
+      salaryMax: 0,
       sort: '',
     },
     serverActive: false,

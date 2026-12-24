@@ -607,6 +607,7 @@ export function relaxAutoFilters() {
 
 export function hasServerFilterSelection() {
   if (state.S.q.trim()) return true;
+  if (state.S.payMin > 0 || state.S.payMax > 0) return true;
   let hit = false;
   DIMS.forEach((d) => { if (d.server && selectedOf(d).length) hit = true; });
   return hit;
@@ -615,7 +616,7 @@ export function hasServerFilterSelection() {
 export function visibleTotal(fallback) {
   const lxr = window.LXR;
   const S = state.S;
-  if (lxr && lxr.total && S.tab === 'all' && !S.skills.length && !S.payMin && !S.payMax) return lxr.total;
+  if (lxr && lxr.total && S.tab === 'all' && !S.skills.length) return lxr.total;
   return fallback;
 }
 

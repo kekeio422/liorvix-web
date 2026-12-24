@@ -54,11 +54,11 @@ function looseOk(j, dim) {
   return false;
 }
 
-// Structural dimensions are filtered on the server; client-side keeps only skills & salary range.
+// Structural dimensions & salary range are filtered on the server; client-side keeps skills and saved-tab salary.
 export function matchJob(j) {
   const S = state.S;
   if (S.skills.length && !hasSkill(j, S.skills)) return false;
-  if ((S.payMin || S.payMax) && !payHit(j) && !looseOk(j, 'pay')) return false;
+  if (S.tab === 'saved' && (S.payMin || S.payMax) && !payHit(j) && !looseOk(j, 'pay')) return false;
   return true;
 }
 
@@ -178,6 +178,27 @@ export function renderFilterBar(total) {
   if (cnt) { cnt.textContent = String(list.length); cnt.hidden = !list.length; }
   const fCount = $('#fCount');
   if (fCount) fCount.textContent = fmtNum(Number(tot || 0));
+  syncQuickFiltersUI();
+}
+
+export function syncQuickFiltersUI() {
+  const S = state.S;
+  const box = $('#qfilters');
+  if (!box) return;
+  const kindBtns = box.querySelectorAll('[data-qf-kind]');
+  for (let i = 0; i < kindBtns.length; i++) {
+    const b = kindBtns[i];
+    const on = S.kind.indexOf(b.dataset.qfKind) > -1;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  const postedBtns = box.querySelectorAll('[data-qf-posted]');
+  for (let i = 0; i < postedBtns.length; i++) {
+    const b = postedBtns[i];
+    const on = S.posted === b.dataset.qfPosted;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
 }
 
 export function syncVisaUI() {
@@ -215,7 +236,9 @@ export function toggleFilter(field, raw) {
     applyServerFilters();
   } else if (field === 'payRange') {
     S.payMin = 0; S.payMax = 0;
-    hooks.renderJobs();
+    S.page = 1;
+    renderFilterBar();
+    applyServerFilters();
   } else if (field === 'visa') {
     setVisa(false);
     return;
@@ -261,7 +284,14 @@ export function clearFilters(keepQuery) {
 
 export function serverParams() {
   const S = state.S;
-  const out = { search: S.q.trim(), sponsorship: '', posted: '', sort: serverSortOf(S.sort) };
+  const out = {
+    search: S.q.trim(),
+    sponsorship: '',
+    posted: '',
+    salaryMin: S.payMin || 0,
+    salaryMax: S.payMax || 0,
+    sort: serverSortOf(S.sort),
+  };
   DIMS.forEach((d) => {
     if (!d.server || !d.param) return;
     if (d.st === 'continent' && S.country.length) return;
