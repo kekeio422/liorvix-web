@@ -1333,6 +1333,13 @@ async function handle(req, res) {
     return;
   }
 
+  if (pathname === '/api/site/visit' && method === 'POST') {
+    await readBody(req);
+    res.writeHead(204, baseHeaders({ ...corsHeaders(req), 'Cache-Control': 'no-store' }));
+    res.end();
+    return;
+  }
+
   sendJson(req, res, 404, { error: 'not_found', path: pathname });
 }
 
