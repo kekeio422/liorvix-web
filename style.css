@@ -7516,12 +7516,51 @@ html[data-theme="dark"] .jd-tele-pill.is-evergreen{color:#FCD34D;background:rgba
 
 /* Upgraded Decision Fact Tiles */
 .jdfacts.jdfacts-detail{gap:10px;margin:0 0 16px}
+@media (min-width:1024px){
+  .jdfacts.jdfacts-detail[data-cols="2"]:has(> .jdfact.pay:first-child),
+  .jdfacts.jdfacts-detail[data-cols="2"]:has(> .jdfact.bench:first-child){
+    grid-template-columns:minmax(200px,1.25fr) minmax(0,1fr);
+  }
+  .jdfacts.jdfacts-detail[data-cols="3"]:has(> .jdfact.pay:first-child),
+  .jdfacts.jdfacts-detail[data-cols="3"]:has(> .jdfact.bench:first-child){
+    grid-template-columns:minmax(185px,1.32fr) repeat(2,minmax(0,1fr));
+  }
+  .jdfacts.jdfacts-detail[data-cols="4"]:has(> .jdfact.pay:first-child),
+  .jdfacts.jdfacts-detail[data-cols="4"]:has(> .jdfact.bench:first-child),
+  .jdfacts.jdfacts-detail[data-cols="5"]:has(> .jdfact.pay:first-child),
+  .jdfacts.jdfacts-detail[data-cols="5"]:has(> .jdfact.bench:first-child){
+    grid-template-columns:minmax(172px,1.38fr) repeat(3,minmax(0,1fr));
+  }
+}
 .jdfact{
   padding:13px 15px;border-radius:14px;background:var(--paper-2);
-  border:1px solid var(--line-soft);
+  border:1px solid var(--line-soft);position:relative;overflow:hidden;
 }
 .jdfact .k{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--muted-2)}
-.jdfact b{font-size:14.5px;font-weight:700;letter-spacing:-.01em}
+.jdfact b{font-size:14.5px;font-weight:700;letter-spacing:-.015em;line-height:1.3}
+.jdfact.bench b{white-space:nowrap;font-variant-numeric:tabular-nums;font-size:14px}
+.jdfact.pay{
+  border-color:rgba(15,118,110,.26);
+  background:linear-gradient(150deg,rgba(15,118,110,.06) 0%,var(--paper-2) 72%);
+}
+.jdfact.pay::before{
+  content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;
+  background:#0F766E;
+}
+.jdfact.pay b{
+  background:transparent;padding:0;border-radius:0;align-self:auto;
+  color:#0B5C54;font-size:15px;font-weight:750;letter-spacing:-.02em;white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+.jdfact.pay .n{
+  font-family:var(--mono);font-size:10.5px;letter-spacing:.03em;color:var(--muted-2);
+}
+html[data-theme="dark"] .jdfact.pay{
+  border-color:rgba(110,231,216,.24);
+  background:linear-gradient(150deg,rgba(110,231,216,.08) 0%,var(--paper-2) 72%);
+}
+html[data-theme="dark"] .jdfact.pay::before{background:var(--lime)}
+html[data-theme="dark"] .jdfact.pay b{color:#A7F3D0}
 
 /* Crown Jewel: Visual Compensation Intelligence & Percentile Scale */
 .jd-comp-card{
@@ -7557,48 +7596,88 @@ html[data-theme="dark"] .jd-comp-card{
 .jd-comp-delta.is-ref{background:var(--sur-gh);color:var(--muted);border:1px solid var(--line-soft)}
 html[data-theme="dark"] .jd-comp-delta.is-high{color:#6EE7B7;background:rgba(16,185,129,.15)}
 html[data-theme="dark"] .jd-comp-delta.is-low{color:#FCD34D;background:rgba(245,158,11,.15)}
-.jd-comp-hero{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.jd-comp-hero{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
+.jd-comp-main{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}
 .jd-comp-hero strong{
-  font-size:21px;font-weight:750;letter-spacing:-.025em;color:var(--ink);
-  font-variant-numeric:tabular-nums;
+  font-size:22px;font-weight:750;letter-spacing:-.03em;color:var(--ink);
+  font-variant-numeric:tabular-nums;white-space:nowrap;
 }
-.jd-comp-hero span{font-size:12px;color:var(--muted-2)}
+.jd-comp-main em{
+  font-style:normal;font-family:var(--mono);font-size:11.5px;font-weight:600;
+  color:var(--muted-2);letter-spacing:.02em;white-space:nowrap;
+}
+.jd-comp-sub{font-size:11.5px;color:var(--muted-2)}
 
-.jd-scale{display:flex;flex-direction:column;gap:9px}
-.jd-scale-track{
-  position:relative;height:12px;border-radius:999px;
-  background:var(--sur-3);border:1px solid var(--line-soft);overflow:visible;
+/* True-Scale Dual-Track Bullet Chart (Shared 3-col grid guarantees pixel-identical tracks & exact P50 guide alignment) */
+.jd-bullet{
+  display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;
+  align-items:center;gap:12px 14px;
+  padding:13px 15px;border-radius:12px;
+  background:var(--sur);border:1px solid var(--line-soft);
+}
+html[data-theme="dark"] .jd-bullet{background:rgba(255,255,255,.025);border-color:rgba(255,255,255,.07)}
+.jd-bullet-row{display:contents}
+.jd-bullet-lbl{
+  font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap;
+}
+.jd-bullet-row.is-role .jd-bullet-lbl{color:var(--ink);font-weight:650}
+.jd-bullet-rail{
+  position:relative;height:10px;border-radius:999px;
+  background:var(--sur-3);overflow:visible;
+}
+.jd-bullet-guide{
+  position:absolute;top:-7px;bottom:-7px;width:0;
+  border-left:1.5px dashed color-mix(in oklab,var(--ink) 28%,transparent);
+  z-index:1;pointer-events:none;
+}
+html[data-theme="dark"] .jd-bullet-guide{
+  border-left-color:rgba(255,255,255,.26);
 }
 .jd-scale-iqr{
-  position:absolute;top:-1px;bottom:-1px;border-radius:999px;
-  background:linear-gradient(90deg,rgba(15,118,110,.20),rgba(15,118,110,.34));
-  border:1px solid rgba(15,118,110,.35);
+  position:absolute;top:0;bottom:0;border-radius:999px;z-index:2;
+  background:rgba(15,118,110,.26);border:1px solid rgba(15,118,110,.38);
 }
 html[data-theme="dark"] .jd-scale-iqr{
-  background:linear-gradient(90deg,rgba(110,231,216,.18),rgba(110,231,216,.34));
-  border-color:rgba(110,231,216,.38);
+  background:rgba(110,231,216,.22);border-color:rgba(110,231,216,.38);
 }
 .jd-scale-pub{
-  position:absolute;top:1px;bottom:1px;border-radius:999px;z-index:2;
+  position:absolute;top:0;bottom:0;border-radius:999px;z-index:2;
+  background:linear-gradient(90deg,#0F766E,#10B981);
+  box-shadow:0 1px 6px -1px rgba(16,185,129,.45);
+}
+html[data-theme="dark"] .jd-scale-pub{
   background:linear-gradient(90deg,var(--lime-deep),var(--lime));
-  box-shadow:0 0 0 2px rgba(221,240,34,.28);
+  box-shadow:0 1px 8px -2px rgba(221,240,34,.4);
 }
 .jd-scale-p50{
-  position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;z-index:3;
+  position:absolute;top:-3px;bottom:-3px;width:2.5px;margin-left:-1.25px;z-index:3;
   background:var(--ink);border-radius:2px;
 }
-.jd-scale-p50::after{
-  content:"";position:absolute;top:-3px;left:-3px;width:8px;height:8px;
-  border-radius:2px;transform:rotate(45deg);background:var(--ink);
+.jd-bullet-val{
+  font-family:var(--mono);font-size:11.5px;font-weight:650;color:var(--muted);
+  text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;
 }
-.jd-scale-legend{
+.jd-bullet-val.is-role{color:#0B5C54;font-weight:750}
+html[data-theme="dark"] .jd-bullet-val.is-role{color:var(--lime)}
+
+/* 3-Card Structured Benchmark Summary Strip */
+.jd-bench-grid{
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;
 }
-.jd-scale-legend > div{display:flex;flex-direction:column;gap:2px}
-.jd-scale-legend > div.is-mid{text-align:center}
-.jd-scale-legend > div.is-end{text-align:right}
-.jd-scale-legend span{font-size:10px;color:var(--muted-2);font-family:var(--mono);letter-spacing:.03em}
-.jd-scale-legend b{font-size:12.5px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.jd-bench-cell{
+  display:flex;flex-direction:column;gap:3px;
+  padding:8px 11px;border-radius:10px;
+  background:var(--sur);border:1px solid var(--line-soft);
+}
+.jd-bench-cell.is-mid{
+  border-color:rgba(15,118,110,.26);background:rgba(15,118,110,.05);
+}
+html[data-theme="dark"] .jd-bench-cell{background:rgba(255,255,255,.02)}
+html[data-theme="dark"] .jd-bench-cell.is-mid{
+  border-color:rgba(110,231,216,.24);background:rgba(110,231,216,.07);
+}
+.jd-bench-cell span{font-size:10px;color:var(--muted-2);font-family:var(--mono);letter-spacing:.02em}
+.jd-bench-cell b{font-size:13.5px;font-weight:750;color:var(--ink);font-variant-numeric:tabular-nums}
 
 /* 2026 Statutory Visa Salary Check Banner */
 .jd-vsal{
@@ -8224,6 +8303,15 @@ html[data-theme="dark"] .jdm-ring.is-high .jdm-ring-fg{stroke:var(--lime)}
   #jobDlg .jd-dossier-grid{grid-template-columns:minmax(0,1fr);gap:14px}
   #jobDlg .jd-comp-card{padding:14px 14px;border-radius:14px}
   #jobDlg .jd-comp-hero strong{font-size:18px}
+  #jobDlg .jd-bullet{display:flex;flex-direction:column;align-items:stretch;padding:11px 12px;gap:11px}
+  #jobDlg .jd-bullet-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 8px}
+  #jobDlg .jd-bullet-guide{top:-4px;bottom:-4px}
+  #jobDlg .jd-bullet-lbl{grid-column:1;grid-row:1}
+  #jobDlg .jd-bullet-val{grid-column:2;grid-row:1}
+  #jobDlg .jd-bullet-rail{grid-column:1 / -1;grid-row:2}
+  #jobDlg .jd-bench-cell{padding:7px 8px}
+  #jobDlg .jd-bench-cell b{font-size:12.5px}
+  #jobDlg .jdfact.pay b{font-size:13.5px}
   #jobDlg .jd-cap-card{padding:14px 14px;border-radius:14px}
   #jobDlg .jd-eyebrow{gap:5px 6px}
 

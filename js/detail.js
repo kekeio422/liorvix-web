@@ -4,11 +4,16 @@ import { $, key, esc, IC, ago, fmtN, toast, companyMonogram, companyTone, sameOr
 import { isSaved, atsStatusOfJob, mockStatusOfJob, markJobOffline } from './queue.js';
 import { formatJdBlocksHTML } from './jd-format.js';
 import { detailLocationSwitcherHTML } from './job-fold.js';
-import { formatBenchmarkAmount, jobPerksHTML, jobLanguagesHTML } from './job-richness.js';
+import {
+  formatBenchmarkAmount,
+  formatPublishedSalaryCompact,
+  dossierCompensationCardHTML,
+  jobPerksHTML,
+  jobLanguagesHTML,
+} from './job-richness.js';
 import {
   dossierEyebrowHTML,
   dossierTelemetryHTML,
-  dossierCompensationCardHTML,
   dossierCertificationsHTML,
   dossierVisaMeterHTML,
   dossierCompanyMomentumHTML,
@@ -479,9 +484,10 @@ function jobFactsHTML(detail, card) {
   const salary = detail.salary_range;
   const benchmark = salary ? null : jdBenchmarkData(detail.salary_benchmark);
   if (salary) {
-    facts.push(jdFactHTML(t('detail.fact.salary'), salary, '', 'pay'));
+    const cleanPay = formatPublishedSalaryCompact(detail, fmtN, t);
+    facts.push(jdFactHTML(t('detail.fact.salary'), cleanPay ? cleanPay.text : salary, cleanPay ? cleanPay.note : '', 'pay'));
   } else if (benchmark) {
-    facts.push(jdFactHTML(benchmark.label, benchmark.amount, benchmark.note, ''));
+    facts.push(jdFactHTML(benchmark.label, benchmark.amount, benchmark.note, 'bench'));
   }
   const exp = jdExperience(detail, card);
   if (exp) {
@@ -497,7 +503,7 @@ function jobFactsHTML(detail, card) {
   }
   const edu = jdEducationText(detail);
   if (edu) facts.push(jdFactHTML(t('detail.fact.edu'), edu.text, edu.note, ''));
-  return facts.length ? '<div class="jdfacts jdfacts-detail">' + facts.join('') + '</div>' : '';
+  return facts.length ? '<div class="jdfacts jdfacts-detail" data-cols="' + facts.length + '">' + facts.join('') + '</div>' : '';
 }
 
 function jobActionButtonsHTML(detail, k) {
