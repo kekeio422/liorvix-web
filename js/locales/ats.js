@@ -853,7 +853,7 @@
     'ats.empty.tagFailed': ['Failed', '解析失敗', '解析失败'],
     'ats.empty.reparseBtn': ['Reparse', '重新解析', '重新解析'],
     'ats.empty.tagPendingConfirm': ['Needs confirmation', '待確認畫像', '待确认画像'],
-    'ats.empty.confirmBtn': ['Confirm Profile', '確認畫像', '确认画像'],
+    'ats.empty.confirmBtn': ['Review Profile', '展開核對畫像', '展开核对画像'],
     'ats.empty.havePendingHint': [
       'Confirm to start diagnostics immediately — no need to re-upload',
       '確認後即可開始診斷，無須重新上傳',

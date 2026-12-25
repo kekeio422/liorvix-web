@@ -131,6 +131,27 @@ export function closeSegPanel() {
   }
 }
 
+// Auto-prepares the inline confirmation panel in ATS/Diag empty state when a pending resume exists,
+// unless the user explicitly collapsed it in this session.
+export function ensureAtsSegPanel() {
+  if (state.view !== 'ats' && state.view !== 'diag') return '';
+  const items = state.resData.items || [];
+  if (segDraft && !items.some((it) => it && String(it.realId) === String(segDraft.realId) && !it.confirmed)) {
+    segDraft = null;
+  }
+  if (segDraft) {
+    segView = 'ats';
+    return String(segDraft.realId);
+  }
+  const pending = items.filter((it) => it && it.realId && it.needsConfirmation);
+  if (!pending.length) return '';
+  const picked = pending.find((it) => it.id === state.resCur) || pending.find((it) => it.isPrimary) || pending[0];
+  if (!picked || String(picked.realId) === String(segDismissedId)) return '';
+  segView = 'ats';
+  initDraftFrom(String(picked.realId));
+  return String(picked.realId);
+}
+
 // Re-mounts the confirmation panel after ATS empty state re-renders #atsSegPanel.
 export function restoreSegPanel() {
   if (segDraft && segView === 'ats' && (state.view === 'ats' || state.view === 'diag')) renderSegPanel();

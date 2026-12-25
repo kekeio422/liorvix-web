@@ -210,25 +210,23 @@ test('目标岗位预选 → 上传（服务端阶段驱动进度）→ 就地�
   await expectCleanConsole(diagnostics);
 });
 
-test('ATS 空状态（已有简历但未确认）：列出待确认简历并可就地展开确认面板；优化历史显示真实历史', async ({ page, diagnostics }) => {
+test('ATS 空状态（已有简历但未确认）：默认展开画像核对面板且无重复按钮，收起后可重新展开；优化历史显示真实历史', async ({ page, diagnostics }) => {
   await seedSession(page);
   await openAts(page);
 
-  // 首屏：提示已有简历待确认，但不自动展开确认面板
-  await expect(page.locator('.atse-have')).toContainText('1 resume(s) awaiting profile confirmation');
-  await expect(page.locator('.atse-have .atse-row')).toContainText('示例简历.pdf');
-  await expect(page.locator('.atse-have .rtag.warn')).toHaveText('Needs confirmation');
-  await expect(page.locator('#atsSegPanel')).toBeHidden();
-  await expect(page.locator('[data-atse-import]')).toBeVisible();
-
-  // 「从简历管理一键导入」= 就地打开确认面板（同时隐藏上方重复的「确认画像」行）；收起后恢复列表按钮，可再打开
-  await page.locator('[data-atse-import]').click();
+  // 首屏：已有待确认简历时默认直接展开画像核对面板，不再展示误导性的单独「确认画像」按钮
   await expect(page.locator('.atse-up #atsSegPanel')).toBeVisible();
   await expect(page.locator('#atsSegPanel')).toContainText('示例简历.pdf');
   await expect(page.locator('[data-atse-confirm]')).toHaveCount(0);
+  await expect(page.locator('[data-atse-import]')).toBeVisible();
+
+  // 手动收起后，下方恢复待确认列表与「Review Profile」温和入口，点击可重新展开
   await page.locator('#atsSegPanel [data-seg-close]').click();
   await expect(page.locator('#atsSegPanel')).toBeHidden();
-  await expect(page.locator('[data-atse-confirm]')).toBeVisible();
+  await expect(page.locator('.atse-have')).toContainText('1 resume(s) awaiting profile confirmation');
+  await expect(page.locator('.atse-have .atse-row')).toContainText('示例简历.pdf');
+  await expect(page.locator('.atse-have .rtag.warn')).toHaveText('Needs confirmation');
+  await expect(page.locator('[data-atse-confirm]')).toHaveText('Review Profile');
   await page.locator('[data-atse-confirm]').click();
   await expect(page.locator('.atse-up #atsSegPanel')).toBeVisible();
   await expect(page.locator('[data-atse-confirm]')).toHaveCount(0);
@@ -318,10 +316,12 @@ test('解析中刷新或切回诊断工作台：全程保持统一上传/解析�
   await expect(page.locator('.atse-feat')).toHaveCount(3);
   await expect(page.locator('.atse-rows .atse-row')).toHaveCount(0);
 
-  // 放行最终轮询 → 自动切回待确认状态
+  // 放行最终轮询 → 解析完成后自动展开画像核对面板，不再出现上方重复按钮
   await expect.poll(() => Boolean(releaseFinal)).toBe(true);
   releaseFinal!();
-  await expect(page.locator('[data-atse-confirm="9200"]')).toBeVisible();
+  await expect(page.locator('.atse-up #atsSegPanel')).toBeVisible();
+  await expect(page.locator('#atsSegPanel')).toContainText('New_Resume.pdf');
+  await expect(page.locator('[data-atse-confirm="9200"]')).toHaveCount(0);
   await expect(page.locator('.atse-steps')).toHaveCount(0);
 
   expect(diagnostics.pageErrors, '页面抛出未捕获异常').toEqual([]);

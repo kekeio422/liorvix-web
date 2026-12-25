@@ -5,7 +5,7 @@
 import { state, hooks, K_RES, K_RES_CUR, lsSet, applyBridgeResumes, applyCredits } from './state.js';
 import { $, $$, esc, toast } from './ui.js';
 import { t, getLocale } from './i18n-mod.js';
-import { openSegPanel, restoreSegPanel, activeAtsSegId } from './resume-seg.js';
+import { openSegPanel, restoreSegPanel, activeAtsSegId, ensureAtsSegPanel } from './resume-seg.js';
 import { openAtsPanel } from './ats-workspace.js';
 import { getTarget, clearTarget } from './ats-diagnose-state.js';
 import { promoHTML } from './ats-empty-promo.js';
@@ -174,7 +174,7 @@ function haveHTML(parsingItem) {
       act = '<button type="button" class="btn-ghost atse-row-btn" data-rreparse="' + esc(it.realId) + '">' + esc(t('ats.empty.reparseBtn')) + '</button>';
     } else if (it.needsConfirmation) {
       tag = '<span class="rtag warn">' + esc(t('ats.empty.tagPendingConfirm')) + '</span>';
-      act = '<button type="button" class="btn-lime atse-row-btn" data-atse-confirm="' + esc(it.realId) + '">' + esc(t('ats.empty.confirmBtn')) + '</button>';
+      act = '<button type="button" class="btn-ghost atse-row-btn" data-atse-confirm="' + esc(it.realId) + '">' + esc(t('ats.empty.confirmBtn')) + '</button>';
     }
     return '<li class="atse-row"' + (it.processingError ? ' title="' + esc(it.processingError) + '"' : '') + '>'
       + '<i class="ic">' + I.doc + '</i><span class="nm">' + esc(it.name) + '</span>' + tag + act + '</li>';
@@ -208,8 +208,9 @@ function cardHTML() {
   return '<div class="atsd-card atse-up">'
     + '<h2 class="atse-up-h">' + esc(t('ats.empty.cardTitle')) + '</h2>'
     + '<p class="atse-up-sub">' + esc(t('ats.empty.cardSub')) + '</p>'
-    + zone + haveHTML(parsing)
     + '<div class="res-seg-panel" id="atsSegPanel" hidden></div>'
+    + haveHTML(parsing)
+    + zone
     + targetHTML()
     + '</div>';
 }
@@ -229,6 +230,7 @@ export function setAtsEmptyMode(on) {
 export function paintAtsEmpty(L) {
   const A = $('#atsDashA');
   if (window.LXR && window.LXR.resumesReady) applyBridgeResumes();
+  if (E.mode === 'idle' && !activeParsingResume()) ensureAtsSegPanel();
   const nextCard = cardHTML();
   if (L.dataset.atseSig !== nextCard) {
     L.innerHTML = nextCard;
