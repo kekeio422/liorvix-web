@@ -193,6 +193,7 @@
 
   function clearUserState() {
     if (typeof queryJobsCache !== 'undefined' && queryJobsCache) queryJobsCache.clear();
+    if (typeof pendingFavoriteOps !== 'undefined' && pendingFavoriteOps) pendingFavoriteOps.clear();
     try {
       for (var i = 0; i < USER_STATE_KEYS.length; i++) {
         localStorage.removeItem(USER_STATE_KEYS[i]);
@@ -1527,6 +1528,7 @@
   }
 
   function clearUserSlicesAsGuest() {
+    if (typeof pendingFavoriteOps !== 'undefined' && pendingFavoriteOps) pendingFavoriteOps.clear();
     if (!window.LXR) return;
     window.LXR.profile = null;
     window.LXR.meProfile = null;
@@ -1698,8 +1700,68 @@
       });
   }
 
+  // 收藏并发协调表：按 jobId 串行落库并合并快速连续点击，同时保护进行中的乐观态不被旧 GET /api/favorites 冲掉。
+  var pendingFavoriteOps = new Map();
+
+  function isLocalDevFavFallbackError(err) {
+    if (!err) return false;
+    var localDev = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    return err.status === 403 || err.status === 405 || err.status === 501 || (localDev && err.status === 500);
+  }
+
+  function resolveFavoriteCard(idStr, jobHint) {
+    if (jobHint && typeof jobHint === 'object' && (jobHint.c || jobHint.company) && jobHint.title) {
+      var co = String(jobHint.c || jobHint.company || '').trim();
+      var title = String(jobHint.title || '').trim();
+      if (co && title) {
+        return Object.assign({}, jobHint, { id: idStr, c: co, title: title });
+      }
+    }
+    var fromList = (window.LXR.jobs || []).find(function (j) { return j && String(j.id) === idStr; });
+    if (fromList) return fromList;
+    var cachedDetail = jobDetailCache.get(idStr);
+    if (cachedDetail && cachedDetail.data && cachedDetail.data.company && cachedDetail.data.title) {
+      var d = cachedDetail.data;
+      return {
+        id: idStr,
+        c: String(d.company).trim(),
+        i: String(d.company).trim().charAt(0).toUpperCase() || '?',
+        title: String(d.title).trim(),
+        city: String(d.region || '').trim(),
+        level: '',
+        ind: '',
+        payText: String(d.salary_range || '').trim(),
+        logo: String(d.logo_url || ''),
+        logoFallback: String(d.logo_fallback_url || ''),
+      };
+    }
+    return null;
+  }
+
+  function applyBridgeFavoriteState(idStr, on, jobHint, eventExtra) {
+    if (!(window.LXR.favoriteIds instanceof Set)) window.LXR.favoriteIds = new Set();
+    var list = Array.isArray(window.LXR.favoriteJobs) ? window.LXR.favoriteJobs.slice() : [];
+    if (on) {
+      window.LXR.favoriteIds.add(idStr);
+      if (!list.some(function (j) { return j && String(j.id) === idStr; })) {
+        var found = resolveFavoriteCard(idStr, jobHint);
+        if (found) list.unshift(found);
+      }
+      window.LXR.favoriteJobs = list;
+    } else {
+      window.LXR.favoriteIds.delete(idStr);
+      window.LXR.favoriteJobs = list.filter(function (j) { return j && String(j.id) !== idStr; });
+    }
+    refreshIndex();
+    emit(
+      'lxr:favorites',
+      Object.assign({ ids: Array.from(window.LXR.favoriteIds), toggledId: idStr, on: Boolean(on) }, eventExtra || {})
+    );
+  }
+
   function loadFavorites() {
     if (shouldSkipGuestLocalDev()) {
+      pendingFavoriteOps.clear();
       window.LXR.favoriteIds = new Set();
       window.LXR.favoriteJobs = [];
       window.LXR.favoritesReady = true;
@@ -1713,29 +1775,43 @@
       })
       .then(function (data) {
         if (shouldSkipGuestLocalDev()) return new Set();
+        var prevById = new Map();
+        (window.LXR.favoriteJobs || []).forEach(function (job) {
+          if (job && job.id) prevById.set(String(job.id), job);
+        });
         var ids = new Set(
           (data.favorites || []).map(function (favorite) {
             return String(favorite.job_id);
           })
         );
-        window.LXR.favoriteIds = ids;
+        var nextJobs;
         if (Array.isArray(data.jobs)) {
-          window.LXR.favoriteJobs = data.jobs.map(mapJob).filter(Boolean);
+          nextJobs = data.jobs.map(mapJob).filter(Boolean);
         } else {
-          var prevById = new Map();
-          (window.LXR.favoriteJobs || []).forEach(function (job) {
-            if (job && job.id) prevById.set(String(job.id), job);
-          });
           (window.LXR.jobs || []).forEach(function (job) {
             if (job && job.id && !prevById.has(String(job.id))) prevById.set(String(job.id), job);
           });
-          var fallbackJobs = [];
+          nextJobs = [];
           ids.forEach(function (id) {
             var hit = prevById.get(id);
-            if (hit) fallbackJobs.push(hit);
+            if (hit) nextJobs.push(hit);
           });
-          window.LXR.favoriteJobs = fallbackJobs;
         }
+        // 与进行中的乐观收藏操作合并，防止并发到达的旧 GET 快照把刚点的收藏闪回原状
+        pendingFavoriteOps.forEach(function (entry, idStr) {
+          if (entry.desired) {
+            ids.add(idStr);
+            if (!nextJobs.some(function (j) { return j && String(j.id) === idStr; })) {
+              var keep = prevById.get(idStr) || resolveFavoriteCard(idStr, entry.jobHint);
+              if (keep) nextJobs.unshift(keep);
+            }
+          } else {
+            ids.delete(idStr);
+            nextJobs = nextJobs.filter(function (j) { return j && String(j.id) !== idStr; });
+          }
+        });
+        window.LXR.favoriteIds = ids;
+        window.LXR.favoriteJobs = nextJobs;
         window.LXR.favoritesReady = true;
         refreshIndex();
         emit('lxr:favorites', { ids: Array.from(ids), count: window.LXR.favoriteJobs.length });
@@ -1751,35 +1827,94 @@
       });
   }
 
-  function toggleFavorite(jobId, on) {
-    return api('/api/favorites', {
-      method: on ? 'POST' : 'DELETE',
-      body: JSON.stringify({ job_id: Number(jobId) }),
-    })
-      .then(function (response) {
-        return response.json();
-      })
-      .then(function () {
-        var idStr = String(jobId);
-        var list = Array.isArray(window.LXR.favoriteJobs) ? window.LXR.favoriteJobs.slice() : [];
-        if (on) {
-          window.LXR.favoriteIds.add(idStr);
-          if (!list.some(function (j) { return j && String(j.id) === idStr; })) {
-            var found = (window.LXR.jobs || []).find(function (j) { return j && String(j.id) === idStr; });
-            if (found) list.unshift(found);
-          }
-          window.LXR.favoriteJobs = list;
-        } else {
-          window.LXR.favoriteIds.delete(idStr);
-          window.LXR.favoriteJobs = list.filter(function (j) { return j && String(j.id) !== idStr; });
+  function toggleFavorite(jobId, on, opts) {
+    var idStr = String(jobId);
+    var desired = Boolean(on);
+    var jobHint = opts && opts.job ? opts.job : null;
+    var skipBridgeRefresh = Boolean(opts && opts.skipBridgeRefresh);
+    var entry = pendingFavoriteOps.get(idStr);
+    if (!entry) {
+      var prevJob = (window.LXR.favoriteJobs || []).find(function (j) { return j && String(j.id) === idStr; }) || null;
+      entry = {
+        desired: desired,
+        confirmedOn: !desired,
+        jobHint: jobHint,
+        prevJob: prevJob,
+        running: false,
+        waiters: [],
+      };
+      pendingFavoriteOps.set(idStr, entry);
+    } else {
+      entry.desired = desired;
+      if (jobHint) entry.jobHint = jobHint;
+    }
+
+    // 0ms 乐观更新 bridge 收藏状态，详情抽屉与列表卡片立即同步
+    applyBridgeFavoriteState(idStr, desired, entry.jobHint, {
+      optimistic: true,
+      skipBridgeRefresh: skipBridgeRefresh,
+    });
+
+    return new Promise(function (resolve, reject) {
+      entry.waiters.push({ resolve: resolve, reject: reject });
+      if (entry.running) return;
+      entry.running = true;
+
+      function flushNext() {
+        if (entry.desired === entry.confirmedOn) {
+          var doneWaiters = entry.waiters.slice();
+          entry.waiters = [];
+          entry.running = false;
+          pendingFavoriteOps.delete(idStr);
+          doneWaiters.forEach(function (w) { w.resolve(true); });
+          return;
         }
-        refreshIndex();
-        emit('lxr:favorites', { ids: Array.from(window.LXR.favoriteIds), toggledId: idStr, on: Boolean(on) });
-        if (on && !window.LXR.favoriteJobs.some(function (j) { return j && String(j.id) === idStr; })) {
-          loadFavorites();
-        }
-        return true;
-      });
+
+        var sendOn = entry.desired;
+        var batchWaiters = entry.waiters.slice();
+        entry.waiters = [];
+
+        api('/api/favorites', {
+          method: sendOn ? 'POST' : 'DELETE',
+          body: JSON.stringify({ job_id: Number(jobId) }),
+          keepalive: true,
+        })
+          .then(function (response) {
+            return response.json().catch(function () { return {}; });
+          })
+          .then(function () {
+            entry.confirmedOn = sendOn;
+            if (entry.desired !== sendOn) {
+              batchWaiters.forEach(function (w) { w.resolve(true); });
+              flushNext();
+              return;
+            }
+            entry.running = false;
+            pendingFavoriteOps.delete(idStr);
+            if (sendOn && !(window.LXR.favoriteJobs || []).some(function (j) { return j && String(j.id) === idStr; })) {
+              loadFavorites();
+            }
+            batchWaiters.forEach(function (w) { w.resolve(true); });
+          })
+          .catch(function (err) {
+            if (entry.desired !== sendOn) {
+              batchWaiters.forEach(function (w) { w.resolve(false); });
+              flushNext();
+              return;
+            }
+            entry.running = false;
+            pendingFavoriteOps.delete(idStr);
+            if (!isLocalDevFavFallbackError(err)) {
+              applyBridgeFavoriteState(idStr, entry.confirmedOn, entry.prevJob, {
+                rollback: true,
+              });
+            }
+            batchWaiters.forEach(function (w) { w.reject(err); });
+          });
+      }
+
+      flushNext();
+    });
   }
 
   /* ---------- 筛选条件对象 → 接口参数 ----------

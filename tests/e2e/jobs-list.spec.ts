@@ -651,4 +651,99 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     await settle(page);
     expectCleanConsole(diagnostics);
   });
+
+  test('岗位详情收藏：弱网慢响应下 0ms 即时切换已收藏、连点合并去重且服务端失败自动回滚', async ({ page, diagnostics }) => {
+    const calls: Array<{ method: string; jobId: number }> = [];
+    let getFavCount = 0;
+    let releaseFirstPost: (() => void) | null = null;
+    let failNextPost = false;
+
+    await page.route('**/api/favorites', async (route) => {
+      const method = route.request().method();
+      if (method === 'GET') {
+        getFavCount += 1;
+        await route.fulfill({ json: { favorites: [], jobs: [] } });
+        return;
+      }
+      const body = route.request().postDataJSON() as { job_id?: number };
+      const jobId = Number(body?.job_id || 0);
+      calls.push({ method, jobId });
+
+      if (method === 'POST' && failNextPost) {
+        failNextPost = false;
+        await new Promise((r) => setTimeout(r, 120));
+        await route.fulfill({ status: 502, json: { error: 'Temporary upstream failure' } });
+        return;
+      }
+
+      if (method === 'POST' && calls.length === 1) {
+        await new Promise<void>((resolve) => { releaseFirstPost = resolve; });
+        await route.fulfill({ status: 201, json: { favorite: { id: 1, job_id: jobId, created_at: '2026-12-25T08:00:00Z' } } });
+        return;
+      }
+
+      if (method === 'DELETE') {
+        await route.fulfill({ json: { success: true, job_id: jobId } });
+        return;
+      }
+
+      await route.fulfill({ status: 201, json: { favorite: { id: 2, job_id: jobId, created_at: '2026-12-25T08:00:01Z' } } });
+    });
+
+    await openJobs(page);
+    await page.waitForFunction(() => Boolean((window as any).LXR?.favoritesReady));
+    const initialGetFavs = getFavCount;
+
+    // 打开第一个岗位详情抽屉
+    const firstCard = page.locator('#rows .job').first();
+    const firstId = await firstCard.getAttribute('data-open');
+    expect(firstId).toBeTruthy();
+    await firstCard.click();
+    await expect(page.locator('#jobMask')).toHaveClass(/\bon\b/);
+    await expect(page.locator('#jobDlg')).toHaveAttribute('aria-busy', 'false');
+
+    const saveBtn = page.locator('#jobDlg [data-jdsave]');
+    await expect(saveBtn).toHaveAttribute('aria-pressed', 'false');
+
+    // 1) POST /api/favorites 故意挂起未返回时，点击收藏必须 0ms 立即变为「已收藏」
+    await saveBtn.click();
+    await expect(saveBtn).toHaveClass(/\bon\b/, { timeout: 300 });
+    await expect(saveBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator(`#rows .job[data-open="${firstId}"] [data-save]`)).toHaveClass(/\bon\b/);
+    await expect.poll(() => calls.length).toBe(1);
+    expect(calls[0]).toEqual({ method: 'POST', jobId: Number(firstId) });
+
+    // 2) 在首个 POST 仍在途时快速连点「取消 → 再收藏」：UI 每次即时响应，但不会并发打出重复请求
+    await saveBtn.click();
+    await expect(saveBtn).toHaveAttribute('aria-pressed', 'false', { timeout: 300 });
+    await saveBtn.click();
+    await expect(saveBtn).toHaveAttribute('aria-pressed', 'true', { timeout: 300 });
+    expect(calls).toEqual([{ method: 'POST', jobId: Number(firstId) }]);
+
+    // 放行首个 POST：最终意图已与服务端一致，无需额外请求，也不触发多余 GET /api/favorites
+    expect(releaseFirstPost).not.toBeNull();
+    releaseFirstPost!();
+    await page.waitForTimeout(120);
+    expect(calls).toEqual([{ method: 'POST', jobId: Number(firstId) }]);
+    expect(getFavCount).toBe(initialGetFavs);
+    await expect(saveBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // 3) 正常取消收藏，确认发送 DELETE 且即时切换
+    await saveBtn.click();
+    await expect(saveBtn).toHaveAttribute('aria-pressed', 'false', { timeout: 300 });
+    await expect.poll(() => calls.length).toBe(2);
+    expect(calls[1]).toEqual({ method: 'DELETE', jobId: Number(firstId) });
+
+    // 4) 服务端返回 502（真实同步失败）时：先 0ms 响应，接口报错后自动无损回滚到未收藏
+    failNextPost = true;
+    await saveBtn.click();
+    await expect(saveBtn).toHaveAttribute('aria-pressed', 'true', { timeout: 300 });
+    await expect(saveBtn).toHaveAttribute('aria-pressed', 'false', { timeout: 1500 });
+    await expect(page.locator(`#rows .job[data-open="${firstId}"] [data-save]`)).not.toHaveClass(/\bon\b/);
+
+    await settle(page);
+    expect(diagnostics.pageErrors).toEqual([]);
+    expect(diagnostics.failedRequests).toEqual([]);
+    expect(diagnostics.consoleErrors.filter((m) => !/\b502\b/.test(m))).toEqual([]);
+  });
 });

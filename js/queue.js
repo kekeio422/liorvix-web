@@ -111,7 +111,8 @@ export function clearMockDismissed(k) {
   lsSet(K_MOCK_DISMISSED, Array.from(state.mockDismissed));
 }
 
-export function addQueue(type, k, status, src, metaOverride) {
+export function addQueue(type, k, status, src, metaOverride, opts) {
+  const silent = Boolean(opts && opts.silent);
   const meta = queueMetaOf(k, metaOverride);
   if (type === 'mock' && src !== 'ats-sync') clearMockDismissed(k);
   const ex = state.que[type].filter((x) => sameFavJob(x.k, k))[0];
@@ -128,7 +129,8 @@ export function addQueue(type, k, status, src, metaOverride) {
     if (meta && meta.id && !ex.jobId) ex.jobId = meta.id;
     if (status === 'run') ex.s = 'run';
     if (src === 'fav' || src === 'ats') ex.src = src;
-    persist(type);
+    if (silent) lsSet(type === 'ats' ? K_ATS : K_MOCK, state.que[type]);
+    else persist(type);
     return false;
   }
   const entry = { k, s: status, t: Date.now(), src: src || 'manual' };
@@ -137,7 +139,8 @@ export function addQueue(type, k, status, src, metaOverride) {
     if (meta.id) entry.jobId = meta.id;
   }
   state.que[type].push(entry);
-  persist(type);
+  if (silent) lsSet(type === 'ats' ? K_ATS : K_MOCK, state.que[type]);
+  else persist(type);
   return true;
 }
 
@@ -157,7 +160,11 @@ export function enqueueAtsOptimizedToMock(k, jobMeta, opts) {
   return !existed;
 }
 
-export function isSaved(k) {
+export function isSaved(k, idOverride) {
+  if (idOverride != null && window.LXR && window.LXR.favoriteIds && typeof window.LXR.favoriteIds.has === 'function') {
+    const idStr = String(idOverride);
+    if (window.LXR.favoriteIds.has(idStr) || window.LXR.favoriteIds.has(Number(idOverride))) return true;
+  }
   if (window.LXR && window.LXR.savedKeys && window.LXR.savedKeys.has(k)) return true;
   if (state.saved.has(k)) return true;
   let hit = false;
@@ -203,8 +210,61 @@ export function qState(type, k) {
   return q ? q.s : null;
 }
 
-/* 收藏状态落本地：列表卡片和详情抽屉共用同一套逻辑，爱心永远同步 */
-export function applySaveLocal(k, next, note) {
+const saveSeqByKey = new Map();
+const saveRollbackSnapByKey = new Map();
+
+function normSaveKey(k) {
+  return String(k == null ? '' : k).replace(/\s+/g, '').toLowerCase();
+}
+
+export function clearPendingSaveState() {
+  saveSeqByKey.clear();
+  saveRollbackSnapByKey.clear();
+}
+
+function cloneQueueItems(arr) {
+  return (arr || []).map((x) => (x && typeof x === 'object' ? { ...x, meta: x.meta ? { ...x.meta } : x.meta } : x));
+}
+
+function captureSaveSnapshot(k) {
+  const savedMatches = [];
+  state.saved.forEach((s) => { if (sameFavJob(s, k)) savedMatches.push(s); });
+  return {
+    savedMatches,
+    favJobs: state.favoriteJobs.filter((j) => j && sameFavJob(jobKey(j), k)),
+    atsQueue: cloneQueueItems(state.que.ats),
+    mockQueue: cloneQueueItems(state.que.mock),
+  };
+}
+
+function paintSaveViews() {
+  renderQueue('ats');
+  renderQueue('mock');
+  paintBadges();
+  if ($('#rows')) hooks.renderJobs();
+  if (typeof hooks.renderRecPanel === 'function') hooks.renderRecPanel();
+  if (typeof hooks.refreshJobDialog === 'function') hooks.refreshJobDialog();
+}
+
+function restoreSaveSnapshot(k, snap) {
+  if (!snap) return;
+  const curHeld = [];
+  state.saved.forEach((s) => { if (sameFavJob(s, k)) curHeld.push(s); });
+  curHeld.forEach((s) => state.saved.delete(s));
+  snap.savedMatches.forEach((s) => state.saved.add(s));
+  state.favoriteJobs = state.favoriteJobs.filter((j) => !(j && sameFavJob(jobKey(j), k)));
+  if (snap.favJobs.length) state.favoriteJobs = snap.favJobs.concat(state.favoriteJobs);
+  state.que.ats = snap.atsQueue;
+  state.que.mock = snap.mockQueue;
+  lsSet(K_SAVED, Array.from(state.saved));
+  lsSet(K_ATS, state.que.ats);
+  lsSet(K_MOCK, state.que.mock);
+  paintSaveViews();
+}
+
+/* 收藏状态落本地：列表卡片和详情抽屉共用同一套逻辑，单次批量渲染避免 4× 重复重绘 */
+export function applySaveLocal(k, next, note, opts) {
+  const silentToast = Boolean(opts && opts.silentToast);
   const held = [];
   state.saved.forEach((s) => { if (sameFavJob(s, k)) held.push(s); });
   if (next) {
@@ -213,42 +273,66 @@ export function applySaveLocal(k, next, note) {
     if (hit && !state.favoriteJobs.some((j) => j && (sameFavJob(jobKey(j), k) || (hit.id && String(j.id) === String(hit.id))))) {
       state.favoriteJobs.unshift(hit);
     }
-    addQueue('ats', k, 'wait', 'fav');
-    addQueue('mock', k, 'wait', 'fav');
-    toast(note || t('queue.savedToast'));
+    addQueue('ats', k, 'wait', 'fav', null, { silent: true });
+    addQueue('mock', k, 'wait', 'fav', null, { silent: true });
+    if (!silentToast) toast(note || t('queue.savedToast'));
   } else {
     held.forEach((s) => { state.saved.delete(s); });
     state.favoriteJobs = state.favoriteJobs.filter((j) => !(j && sameFavJob(jobKey(j), k)));
     const dr = dropFavQueue(k);
-    toast(note || (dr.hit
-      ? (dr.kept ? t('queue.unsavedBoth') : t('queue.unsavedDropped'))
-      : (dr.kept ? t('queue.unsavedKept') : t('queue.unsaved'))));
+    if (!silentToast) {
+      toast(note || (dr.hit
+        ? (dr.kept ? t('queue.unsavedBoth') : t('queue.unsavedDropped'))
+        : (dr.kept ? t('queue.unsavedKept') : t('queue.unsaved'))));
+    }
   }
   lsSet(K_SAVED, Array.from(state.saved));
-  renderQueue('ats');
-  renderQueue('mock');
-  paintBadges();
-  hooks.renderJobs();
-  if (typeof hooks.renderRecPanel === 'function') hooks.renderRecPanel();
+  paintSaveViews();
 }
 
 /* idOverride：选岗/详情里的岗位可能不在当前列表页，LXR.idByKey 查不到，
-   但它们自己带着真实 job id，直接用它同步服务端收藏。 */
+   但它们自己带着真实 job id，直接用它同步服务端收藏。
+   采用 0ms 乐观更新 + 后台串行落库，失败时无损回滚到点击前快照。 */
 export function toggleSaved(k, onDone, idOverride) {
-  const addFav = !isSaved(k);
+  const addFav = !isSaved(k, idOverride);
   const favId = idOverride || ((window.LXR && window.LXR.idByKey) ? window.LXR.idByKey.get(k) : null);
+  const nk = normSaveKey(k);
+  const seq = (saveSeqByKey.get(nk) || 0) + 1;
+  saveSeqByKey.set(nk, seq);
+
   if (favId && window.LXR && window.LXR.toggleFavorite) {
-    window.LXR.toggleFavorite(favId, addFav).then(() => {
-      applySaveLocal(k, addFav);
-      if (onDone) onDone(addFav);
+    if (!saveRollbackSnapByKey.has(nk)) {
+      saveRollbackSnapByKey.set(nk, captureSaveSnapshot(k));
+    }
+    const jobHint = findJob(k) || null;
+    const syncPromise = window.LXR.toggleFavorite(favId, addFav, {
+      job: jobHint,
+      skipBridgeRefresh: true,
+    });
+    applySaveLocal(k, addFav);
+    if (onDone) onDone(addFav);
+
+    syncPromise.then(() => {
+      if (saveSeqByKey.get(nk) === seq) {
+        saveRollbackSnapByKey.delete(nk);
+      }
     }).catch((err) => {
+      if (saveSeqByKey.get(nk) !== seq) return;
+      const snap = saveRollbackSnapByKey.get(nk);
+      saveRollbackSnapByKey.delete(nk);
       const localDev = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
       if (err && (err.status === 403 || err.status === 405 || err.status === 501 || (localDev && err.status === 500))) {
-        applySaveLocal(k, addFav, addFav ? t('queue.localSaved') : t('queue.localUnsaved'));
-        if (onDone) onDone(addFav);
-      } else {
+        toast(addFav ? t('queue.localSaved') : t('queue.localUnsaved'));
+        return;
+      }
+      restoreSaveSnapshot(k, snap);
+      if (err && err.status === 404) {
+        markJobOffline(k, Number(favId));
+        toast((err.serverMessage && String(err.serverMessage).trim()) || t('queue.saveSyncFail'));
+      } else if (!(err && err.unauthenticated)) {
         toast(t('queue.saveSyncFail'));
       }
+      if (onDone) onDone(!addFav);
     });
   } else {
     applySaveLocal(k, addFav);

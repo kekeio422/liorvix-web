@@ -24,7 +24,7 @@ import { toggleLocFold } from './job-fold.js';
 import { openCompanyPage, handleCompanyPageClick, handleCompanyPageInput } from './company-page.js';
 import { initSearchSuggest, closeSearchSuggest } from './search-suggest.js';
 import {
-  getJobCtx, jdFocusables, openJob, closeJob, reloadJobDetail, refreshJobDialogActions,
+  getJobCtx, jdFocusables, openJob, closeJob, reloadJobDetail,
   openSimilarJobs, closeSimilarJobs, getCachedSimilarJob,
 } from './detail.js';
 import { loadAts, loadMock, loadResume, peekAts, peekMock, peekResume, peekResumeSeg } from './lazy-modules.js';
@@ -291,9 +291,7 @@ function handleMainClick(e) {
     const ctxS = getJobCtx();
     if (!ctxS || !ctxS.k) return;
     requireAuth({ type: 'save', k: ctxS.k, id: ctxS.id }, t('auth.reason.save'), () => {
-      toggleSaved(ctxS.k, () => {
-        refreshJobDialogActions();
-      }, ctxS.id);
+      toggleSaved(ctxS.k, null, ctxS.id);
     });
     return;
   }

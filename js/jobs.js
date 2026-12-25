@@ -181,7 +181,7 @@ function listedBadgeHTML(j) {
 }
 
 export function jobHTML(j) {
-  const k = key(j), sv = isSaved(k), od = isOpt(k), off = state.offJobs.has(k);
+  const k = key(j), jid = jobIdOf(j), sv = isSaved(k, jid), od = isOpt(k), off = state.offJobs.has(k);
   const QUE = state.que;
   let qa = null;
   for (let qi = 0; qi < QUE.ats.length; qi++) { if (QUE.ats[qi].k === k) { qa = QUE.ats[qi]; break; } }
@@ -218,7 +218,6 @@ export function jobHTML(j) {
       + (skRest > 0 ? '<span class="more">+' + skRest + '</span>' : '') + '</div>'
     : '';
 
-  const jid = jobIdOf(j);
   const openAttr = jid ? ' data-open="' + esc(jid) + '" tabindex="0" role="group" aria-label="' + esc(t('jobs.card.viewAria', { title: j.title })) + '"' : '';
   const deadline = dayText(j.deadline);
 
@@ -240,7 +239,7 @@ export function jobHTML(j) {
     + (deadline ? '<span class="jdl">' + esc(t('jobs.card.deadline', { date: deadline })) + '</span>' : '')
     + '</div>'
     + '<div class="acts">'
-    + '<button class="ico ' + (sv ? 'on' : '') + '" type="button" data-save="' + esc(k) + '" aria-label="' + esc(t('jobs.card.save')) + '" title="' + esc(t('jobs.card.save')) + '">' + IC.heart + '</button>'
+    + '<button class="ico ' + (sv ? 'on' : '') + '" type="button" data-save="' + esc(k) + '"' + (jid ? ' data-save-id="' + esc(jid) + '"' : '') + ' aria-label="' + esc(t('jobs.card.save')) + '" title="' + esc(t('jobs.card.save')) + '">' + IC.heart + '</button>'
     + '<button class="act ats ' + st + '" data-ats="' + esc(k) + '"' + ((off && st !== 'done') ? ' disabled' : '') + '><i class="ichip">' + IC.spark + '</i>' + esc(atsLbl) + '</button>'
     + '<button class="act mock ' + mst + '" data-mock="' + esc(k) + '"' + ((off && mst !== 'done') ? ' disabled' : '') + '><i class="ichip">' + IC.chat + '</i>' + esc(mockLbl) + '</button>'
     + '</div>'

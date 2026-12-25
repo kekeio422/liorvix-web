@@ -557,10 +557,10 @@ function jobFactsHTML(detail, card) {
 
 function jobActionButtonsHTML(detail, k) {
   const detailCard = detail ? { id: String(detail.id || ''), c: detail.company || '', title: detail.title || '' } : null;
-  const favById = detail && detail.id && window.LXR && window.LXR.favoriteIds && typeof window.LXR.favoriteIds.has === 'function'
-    ? window.LXR.favoriteIds.has(Number(detail.id))
+  const favById = detail && detail.id != null && window.LXR && window.LXR.favoriteIds && typeof window.LXR.favoriteIds.has === 'function'
+    ? (window.LXR.favoriteIds.has(String(detail.id)) || window.LXR.favoriteIds.has(Number(detail.id)))
     : false;
-  const sv = (k ? isSaved(k) : false) || favById;
+  const sv = (k ? isSaved(k, detail && detail.id) : false) || favById;
   const atsSt = k ? atsStatusOfJob(k, detailCard) : { tone: 'none', label: t('jobs.card.ats'), title: '', action: 'start', historyId: '' };
   const atsLabel = atsSt.tone === 'none' ? t('jobs.card.ats') : atsSt.label;
   const atsIcon = atsSt.tone === 'done' ? IC.chk : IC.spark;
@@ -599,7 +599,19 @@ export function refreshJobDialogActions() {
   if (!jobCtx || jobCtx.loading || !jobCtx.detail) return;
   const bar = $('#jdActBar');
   if (!bar) return;
+  const active = document.activeElement;
+  let focusAttr = '';
+  if (active && bar.contains(active)) {
+    ['data-jdsave', 'data-jdapply', 'data-jdats', 'data-jdmock'].some((attr) => {
+      if (active.hasAttribute(attr)) { focusAttr = attr; return true; }
+      return false;
+    });
+  }
   bar.innerHTML = jobActionButtonsHTML(jobCtx.detail, jobCtx.k);
+  if (focusAttr) {
+    const nextBtn = bar.querySelector('[' + focusAttr + ']');
+    if (nextBtn) { try { nextBtn.focus({ preventScroll: true }); } catch (e) {} }
+  }
 }
 
 function jdSection(title, html) {

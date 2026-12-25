@@ -8,7 +8,7 @@ import {
 import { $, go, toast, hideToast, renderPoints, initTheme, initSidebar, applyMini, initSet, syncThemeControls, LAST_VIEW_KEY } from './ui.js';
 import { initMobileNav, isMobileDesktopOnlyView } from './mobile-nav.js';
 import { t, onLocaleChange, mountSwitchers, applyDom } from './i18n-mod.js';
-import { paintBadges, renderQueue, toggleSaved, isDone, enqueueAtsOptimizedToMock, healNumericQueueKeys } from './queue.js';
+import { paintBadges, renderQueue, toggleSaved, isDone, enqueueAtsOptimizedToMock, healNumericQueueKeys, clearPendingSaveState } from './queue.js';
 import { openAsk, startMockJob } from './queue-modals.js';
 import {
   initAuthModal, openAuthModal, savePendingAction, resumePendingAction,
@@ -403,6 +403,7 @@ function refreshBridgeState(mode) {
     });
     if (syncedFromAts && state.view === 'mock') renderQueue('mock');
   }
+  if (favChanged) refreshJobDialogActions();
   if (jobsArrived) healNumericQueueKeys();
   paintBadges();
   syncMeCard();
@@ -442,6 +443,7 @@ function scheduleBridgeRefresh(mode) {
       resumeAutoApplied = false;
       mockHistoryRequested = false;
       lastFavJobsRef = null;
+      clearPendingSaveState();
       resetPrefillRuntime();
       resetUserRuntimeState();
     }
@@ -454,6 +456,7 @@ function scheduleBridgeRefresh(mode) {
     if (name === 'lxr:favorites' && ev && ev.detail && ev.detail.toggledId != null) {
       const am = peekAts();
       if (am) am.atsWorkspace.syncAtsFavoriteOption(ev.detail.toggledId, Boolean(ev.detail.on));
+      if (ev.detail.skipBridgeRefresh) return;
     }
     scheduleBridgeRefresh(
       name === 'lxr:jobs' ? 'jobs'
