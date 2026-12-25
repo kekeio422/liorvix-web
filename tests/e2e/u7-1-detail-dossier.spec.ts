@@ -49,12 +49,14 @@ test.describe('U7-1 executive job detail dossier: telemetry, compensation scale,
     // Grouped Capabilities & Credentials
     await expect(dlg.locator('.jd-cap-card .jdcerts')).toContainText('AWS Certified');
 
-    // Right rail: Visa approval meter + Company Live Momentum + Hiring Intelligence Brief
+    // Right rail: Visa approval meter + Company Live Momentum + Hiring Intelligence Brief + Similar Roles
     await expect(dlg.locator('.jd-col-rail .jdvisa-meter')).toContainText('98.4%');
     await expect(dlg.locator('.jd-col-rail .jdco-mom')).toContainText('Surging');
     await expect(dlg.locator('.jd-col-rail .jdco-mom')).toContainText('428');
     await expect(dlg.locator('.jd-col-rail .jd-intel-card')).toBeVisible();
     await expect(dlg.locator('.jd-col-rail .jd-intel-card')).toContainText('Canada');
+    await expect(dlg.locator('.jd-col-rail #jdSimilar')).toBeVisible();
+    await expect(dlg.locator('.jd-col-main #jdSimilar')).toHaveCount(0);
 
     // Also open #1002 to verify Germany 2026 EU Blue Card statutory salary check / EUR benchmark
     await dlg.locator('[data-jdclose]').click();

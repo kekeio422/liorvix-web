@@ -150,7 +150,6 @@ export function dossierCompensationCardHTML(detail, esc, t, fmtN) {
     const formatted = formatPublishedSalaryFull(pub, detail.salary_range, fmtN, t);
     headlineVal = formatted.amount;
     headlineUnit = formatted.unit;
-    headlineSub = t('detail.dossier.compPublishedSub');
   } else if (hasBench) {
     headlineVal = formatBenchmarkAmount(bench, fmtN);
     headlineUnit = t('detail.dossier.perYr') + ' · ' + String(cur).toUpperCase();
@@ -225,7 +224,7 @@ export function dossierCompensationCardHTML(detail, esc, t, fmtN) {
       + '</div>'
       + '<div class="jd-bench-grid">'
       + '<div class="jd-bench-cell"><span>' + esc(t('detail.dossier.p25Lbl')) + '</span><b>' + esc(p25Str) + '</b></div>'
-      + '<div class="jd-bench-cell is-mid"><span>P50 · ' + esc(t('detail.dossier.median')) + '</span><b>' + esc(p50Str) + '</b></div>'
+      + '<div class="jd-bench-cell is-mid"><span>P50 ' + esc(t('detail.dossier.median')) + '</span><b>' + esc(p50Str) + '</b></div>'
       + '<div class="jd-bench-cell"><span>' + esc(t('detail.dossier.p75Lbl')) + '</span><b>' + esc(p75Str) + '</b></div>'
       + '</div>';
   }

@@ -199,7 +199,6 @@ export function dossierHiringIntelHTML(detail, esc, t) {
 
   return '<section class="jd-intel-card" aria-label="' + esc(t('detail.dossier.intelTitle')) + '">'
     + '<header class="jd-intel-head">'
-    + '<span class="jd-intel-badge">' + esc(t('detail.dossier.intelKicker')) + '</span>'
     + '<h3>' + esc(t('detail.dossier.intelTitle')) + '</h3>'
     + '</header>'
     + dnaBlock

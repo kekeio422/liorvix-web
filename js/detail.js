@@ -162,18 +162,19 @@ function jdSimilarCardHTML(job) {
   const location = job.location && job.location.label ? String(job.location.label).trim() : '';
   const salary = jdSalaryText(job.salary);
   const reason = jdSimilarReason(job.reason);
-  const skills = Array.isArray(job.skills) ? job.skills.filter((s) => s && s.name).slice(0, 2) : [];
   const hasSub = Boolean(company || location);
+  const hasChips = Boolean(reason || salary);
   return '<button class="jdsim" type="button" data-jdsim="' + esc(id) + '" aria-label="' + esc(t('detail.sim.switchAria', { title })) + '">'
     + '<span class="jdsimMain">'
     + '<span class="jdsimTitle">' + esc(title) + '</span>'
     + (hasSub ? '<span class="jdsimSub">' + (company ? esc(company) : '') + (company && location ? '<i>·</i>' : '') + (location ? esc(location) : '') + '</span>' : '')
     + '</span>'
-    + '<span class="jdsimChips">'
-    + (reason ? '<span class="jdsimWhy">' + esc(reason) + '</span>' : '')
-    + (salary ? '<span class="jdsimPay">' + esc(salary) + '</span>' : '')
-    + skills.map((s) => '<span class="jdsimSk">' + esc(s.name) + '</span>').join('')
-    + '</span>'
+    + (hasChips
+      ? '<span class="jdsimChips">'
+        + (salary ? '<span class="jdsimPay">' + esc(salary) + '</span>' : '')
+        + (reason ? '<span class="jdsimWhy">' + esc(reason) + '</span>' : '')
+        + '</span>'
+      : '')
     + '</button>';
 }
 
@@ -370,14 +371,17 @@ function jdVisaCardHTML(detail) {
         ? '<a href="' + esc(sourceUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(sourceName) + '</a>'
         : '<span>' + esc(sourceName) + '</span>')
       + esc(years)
-      + '<span class="jdvisa-disclaimer">' + esc(t('detail.visa.disclaimer')) + '</span></div>'
+      + '</div>'
     : '';
 
+  const showSub = Boolean(sub) && (isNo || !kpis.length);
   const meterHTML = dossierVisaMeterHTML(sig, esc, t);
 
   return '<section class="jdvisa-card ' + tone + '" aria-label="' + esc(t('detail.visa.aria')) + '">'
     + '<div class="jdvisa-top">'
-    + '<div class="jdvisa-main"><div class="jdvisa-badge"><i></i><b>' + esc(title) + '</b></div><p class="jdvisa-sub">' + esc(sub) + '</p></div>'
+    + '<div class="jdvisa-main"><div class="jdvisa-badge"><i></i><b>' + esc(title) + '</b></div>'
+    + (showSub ? '<p class="jdvisa-sub">' + esc(sub) + '</p>' : '')
+    + '</div>'
     + kpisHTML
     + '</div>'
     + meterHTML
@@ -906,7 +910,6 @@ function jobDetailHTML(detail, card) {
     + jobFactsHTML(detail, card)
     + compCard
     + jobSectionsHTML(detail)
-    + jobSimilarHTML()
     + jobMobileDesktopTipHTML()
     + '</div>'
     + '<aside class="jd-col-rail">'
@@ -914,6 +917,7 @@ function jobDetailHTML(detail, card) {
     + jobMatchBoxHTML()
     + companyCard
     + hiringIntelCard
+    + jobSimilarHTML()
     + '</aside>'
     + '</div>'
     + '</div>';
@@ -1154,8 +1158,7 @@ function jobErrorHTML(error, card) {
 
 function jdMatchGuideHTML() {
   return '<div class="jdmatch-line"><b>' + esc(t('detail.match.guideTitle')) + '</b>'
-    + '<span>' + esc(t('detail.match.guideDesc')) + '</span>'
-    + '<button class="jdlink" type="button" data-jdresume>' + esc(t('detail.match.goResume')) + '</button></div>';
+    + '<button class="jdlink" type="button" data-jdresume>' + esc(t('detail.match.goResume')) + ' →</button></div>';
 }
 
 function jdMatchEmptyHTML() {
