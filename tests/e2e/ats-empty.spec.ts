@@ -326,3 +326,53 @@ test('解析中刷新或切回诊断工作台：全程保持统一上传/解析�
 
   expect(diagnostics.pageErrors, '页面抛出未捕获异常').toEqual([]);
 });
+
+test('删除最后一份简历后切进诊断工作台：立即清空旧诊断结果、目标缓存与待确认条，不残留旧信息', async ({ page, diagnostics }) => {
+  let resumes = [{
+    ...newResume,
+    id: 9301,
+    file_name: 'Only_Confirmed_Resume.pdf',
+    processing_status: 'ready',
+    segmentation_confirmed: true,
+  }];
+  let deleteCalled = false;
+
+  await seedSession(page);
+  await page.route(/\/api\/resume(?:\/\d+)?$/, async (route: any) => {
+    const req = route.request();
+    if (req.method() === 'DELETE') {
+      deleteCalled = true;
+      resumes = [];
+      return route.fulfill({ json: { success: true } });
+    }
+    return route.fulfill({ json: { resumes } });
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openAts(page);
+
+  // 1) 删除前诊断工作台正常显示该简历的诊断结果（评分环 68）
+  await expect(page.locator('.atsd-ring-v b')).toHaveText('68');
+  await expect(page.locator('#atsDash')).not.toHaveClass(/\bis-empty\b/);
+
+  // 2) 去简历管理删掉这份唯一简历
+  await page.locator('.nv[data-go="resume"]').click();
+  await expect(page.locator('#v-resume')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#resList')).toContainText('Only_Confirmed_Resume.pdf');
+  await page.locator('#resList [data-rdel]').first().click();
+  await expect(page.locator('#fmMask')).toHaveClass(/\bon\b/);
+  await page.locator('#fmOk').click();
+  await expect.poll(() => deleteCalled).toBe(true);
+  await expect(page.locator('#resList')).not.toContainText('Only_Confirmed_Resume.pdf');
+
+  // 3) 立刻点回诊断工作台：不能再残留旧评分/旧简历名/待确认行或旧预选目标
+  await page.locator('.nv[data-go="diag"]').click();
+  await expect(page.locator('#v-diag')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#atsDash')).toHaveClass(/\bis-empty\b/);
+  await expect(page.locator('.atsd-ring')).toHaveCount(0);
+  await expect(page.locator('.atse-have')).toHaveCount(0);
+  await expect(page.locator('.atse-up .atse-up-h')).toHaveText('Upload or Import Resume · Start ATS Diagnostics');
+  await expect(page.locator('[data-atse-target]')).not.toContainText('Selected:');
+
+  await expectCleanConsole(diagnostics);
+});

@@ -36,7 +36,10 @@ export function confirmedResumes() {
 
 function selectedResumeId() {
   const list = confirmedResumes();
-  if (!list.length) return '';
+  if (!list.length) {
+    WS.resumeId = '';
+    return '';
+  }
   const cur = getTarget();
   if (cur && cur.resumeId && list.some((it) => String(it.realId) === String(cur.resumeId))) {
     WS.resumeId = String(cur.resumeId);

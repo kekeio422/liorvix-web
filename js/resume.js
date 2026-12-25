@@ -706,9 +706,23 @@ export function askResDel(id) {
     okText: t('res.delete'),
     onOk() {
       function finish() {
+        const deletedRealId = it.realId ? String(it.realId) : '';
+        if (deletedRealId && window.LXR) {
+          if (Array.isArray(window.LXR.resumeItems)) {
+            window.LXR.resumeItems = window.LXR.resumeItems.filter((x) => x && String(x.realId) !== deletedRealId);
+          }
+          if (window.LXR.resumesById && typeof window.LXR.resumesById.delete === 'function') {
+            window.LXR.resumesById.delete(deletedRealId);
+          }
+          if (!window.LXR.resumeItems || !window.LXR.resumeItems.length) {
+            window.LXR.meProfile = null;
+          }
+        }
         state.resData.items = state.resData.items.filter((x) => x.id !== id);
         if (cur) { state.resCur = state.resData.items.length ? state.resData.items[0].id : ''; lsSet(K_RES_CUR, state.resCur); }
         saveRes(); closeFm(); renderRes();
+        if (typeof hooks.onResumeDeleted === 'function') hooks.onResumeDeleted(deletedRealId);
+        if (typeof hooks.paintMe === 'function') hooks.paintMe();
         toast(t('res.toastResDeleted', { name: it.name }));
       }
       if (window.LXR && window.LXR.deleteResume && it.realId) {

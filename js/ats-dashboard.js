@@ -7,6 +7,7 @@ import { openSimilarJobs } from './detail.js';
 import {
   getDiagnose, getDiagnoseError, getTarget, getFocusKeywords, hasFocus,
   toggleFocus, refreshDiagnose, setTarget, isDiagnosing, isDiagnoseLocaleStale,
+  invalidateDeletedResume, syncTargetWithResumes,
 } from './ats-diagnose-state.js';
 import {
   confirmedResumes, getSelectedAtsResumeId, renderAtsWorkspace, openAtsPanel, closeAtsPanel,
@@ -33,6 +34,13 @@ export function bindDiagSelectEvents() {
 
 export function isAtsDetailOpen() { return state.view === 'diag'; }
 export function getAtsDetailJobKey() { return DASH.jobKey; }
+
+export function handleResumeDeleted(deletedId) {
+  const allRemaining = ((window.LXR && window.LXR.resumeItems) || []).filter((it) => it && it.realId);
+  if (!allRemaining.length) DASH.jobKey = '';
+  invalidateDeletedResume(deletedId, allRemaining.length);
+  renderAtsView();
+}
 
 export function closeAtsDetail() {
   DASH.jobKey = '';
@@ -251,6 +259,7 @@ export function renderAtsView() {
       return;
     }
     const empty = !confirmed.length;
+    syncTargetWithResumes(confirmed);
     setAtsEmptyMode(empty);
     if (empty) {
       if (dash) dash.classList.remove('is-single');

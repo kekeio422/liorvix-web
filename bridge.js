@@ -1198,9 +1198,32 @@
       });
   }
 
+  function pruneLocalResume(id) {
+    var idStr = String(id == null ? '' : id);
+    if (!idStr) return;
+    if (window.LXR.resumesById && typeof window.LXR.resumesById.delete === 'function') {
+      window.LXR.resumesById.delete(idStr);
+    }
+    var remaining = Array.isArray(window.LXR.resumeItems)
+      ? window.LXR.resumeItems.filter(function (it) { return it && String(it.realId) !== idStr; })
+      : [];
+    window.LXR.resumeItems = remaining;
+    var rawList = [];
+    if (window.LXR.resumesById && typeof window.LXR.resumesById.forEach === 'function') {
+      window.LXR.resumesById.forEach(function (r) { if (r) rawList.push(r); });
+    }
+    var primary = rawList.filter(function (r) { return r.is_primary; })[0] || rawList[0] || null;
+    window.LXR.meProfile = primary ? mapMeProfile(primary) : null;
+    window.LXR.resumesReady = true;
+    emit('lxr:resumes', { items: remaining, profile: window.LXR.meProfile, deletedId: idStr });
+  }
+
   function deleteResume(id) {
     return api('/api/resume/' + encodeURIComponent(id), { method: 'DELETE' }).then(function (response) {
-      return response.json();
+      return response.json().then(function (payload) {
+        pruneLocalResume(id);
+        return payload;
+      });
     });
   }
 

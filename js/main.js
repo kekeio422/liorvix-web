@@ -122,6 +122,26 @@ hooks.renderAtsWorkspace = () => {
   }).catch(() => {});
 };
 hooks.renderAtsDiag = hooks.renderAtsWorkspace;
+hooks.onResumeDeleted = (deletedId) => {
+  const idStr = String(deletedId || '');
+  const remaining = ((window.LXR && window.LXR.resumeItems) || []).filter((it) => it && it.realId);
+  try {
+    const rawTarget = lsGet('lrx_app_atstarget', null);
+    if (!remaining.length) {
+      lsSet('lrx_app_atstarget', null);
+    } else if (rawTarget && rawTarget.resumeId && String(rawTarget.resumeId) === idStr) {
+      lsSet('lrx_app_atstarget', Object.assign({}, rawTarget, { resumeId: '' }));
+    }
+  } catch (e) {}
+  const am = peekAts();
+  if (am && am.atsDashboard && typeof am.atsDashboard.handleResumeDeleted === 'function') {
+    am.atsDashboard.handleResumeDeleted(idStr);
+  }
+  const mm = peekMock();
+  if (mm && typeof mm.mockSetup.ensureMockSetupLoaded === 'function' && state.view === 'mock') {
+    mm.mockSetup.ensureMockSetupLoaded();
+  }
+};
 hooks.atsHistoryItems = () => {
   const m = peekAts();
   return m ? m.atsWorkspace.getAtsHistoryState().items : [];
@@ -424,6 +444,12 @@ function scheduleBridgeRefresh(mode) {
       lastFavJobsRef = null;
       resetPrefillRuntime();
       resetUserRuntimeState();
+    }
+    if (name === 'lxr:resumes') {
+      state.bridgeApplied.resumes = false;
+      if (ev && ev.detail && ev.detail.deletedId && typeof hooks.onResumeDeleted === 'function') {
+        hooks.onResumeDeleted(ev.detail.deletedId);
+      }
     }
     if (name === 'lxr:favorites' && ev && ev.detail && ev.detail.toggledId != null) {
       const am = peekAts();

@@ -111,6 +111,57 @@ export function clearTarget() {
   notify();
 }
 
+export function invalidateDeletedResume(deletedId, remainingCount) {
+  const idStr = String(deletedId || '');
+  const noResumesLeft = Number(remainingCount) <= 0;
+  const hitCurrent = Boolean(D.target && D.target.resumeId && (!idStr || String(D.target.resumeId) === idStr));
+  if (noResumesLeft) {
+    clearTarget();
+    return;
+  }
+  if (!hitCurrent && !D.data) return;
+  D.seq++;
+  D.data = null;
+  D.dataLocale = null;
+  D.error = null;
+  D.loading = false;
+  D.focus = [];
+  if (hitCurrent && D.target) {
+    D.target = normalizeTarget(Object.assign({}, D.target, { resumeId: '' }));
+    try { lsSet(K_TARGET, D.target); } catch (e) {}
+  }
+  notify();
+}
+
+export function syncTargetWithResumes(confirmedList) {
+  const list = Array.isArray(confirmedList) ? confirmedList : [];
+  if (!list.length) {
+    const hadStale = Boolean((D.target && D.target.resumeId) || D.data || D.error || D.loading);
+    if (!hadStale) return;
+    D.seq++;
+    D.data = null;
+    D.dataLocale = null;
+    D.error = null;
+    D.loading = false;
+    D.focus = [];
+    if (D.target && D.target.resumeId) {
+      D.target = normalizeTarget(Object.assign({}, D.target, { resumeId: '' }));
+      try { lsSet(K_TARGET, D.target); } catch (e) {}
+    }
+    return;
+  }
+  if (D.target && D.target.resumeId && !list.some((it) => it && String(it.realId) === String(D.target.resumeId))) {
+    D.seq++;
+    D.data = null;
+    D.dataLocale = null;
+    D.error = null;
+    D.loading = false;
+    D.focus = [];
+    D.target = normalizeTarget(Object.assign({}, D.target, { resumeId: String(list[0].realId) }));
+    try { lsSet(K_TARGET, D.target); } catch (e) {}
+  }
+}
+
 export function refreshDiagnose() {
   requestDiagnose();
 }

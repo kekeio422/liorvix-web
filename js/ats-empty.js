@@ -167,13 +167,13 @@ function haveHTML(parsingItem) {
     : t('ats.empty.haveParsing');
   const rows = items.slice(0, 4).map((it) => {
     const st = it.processingStatus;
-    let tag = '<em class="rtag warn">' + esc(t('ats.empty.tagParsing')) + '</em>';
+    let tag = '<span class="rtag warn">' + esc(t('ats.empty.tagParsing')) + '</span>';
     let act = '';
     if (st === 'failed') {
-      tag = '<em class="rtag err">' + esc(t('ats.empty.tagFailed')) + '</em>';
+      tag = '<span class="rtag err">' + esc(t('ats.empty.tagFailed')) + '</span>';
       act = '<button type="button" class="btn-ghost atse-row-btn" data-rreparse="' + esc(it.realId) + '">' + esc(t('ats.empty.reparseBtn')) + '</button>';
     } else if (it.needsConfirmation) {
-      tag = '<em class="rtag warn">' + esc(t('ats.empty.tagPendingConfirm')) + '</em>';
+      tag = '<span class="rtag warn">' + esc(t('ats.empty.tagPendingConfirm')) + '</span>';
       act = '<button type="button" class="btn-lime atse-row-btn" data-atse-confirm="' + esc(it.realId) + '">' + esc(t('ats.empty.confirmBtn')) + '</button>';
     }
     return '<li class="atse-row"' + (it.processingError ? ' title="' + esc(it.processingError) + '"' : '') + '>'
