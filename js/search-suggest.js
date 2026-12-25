@@ -1,6 +1,6 @@
 // Instant company / city / role autocomplete dropdown for #v-jobs search box.
 import { state } from './state.js';
-import { esc, companyMonogram, companyTone } from './ui.js';
+import { esc, companyMonogram, companyTone, sameOriginLogoUrl } from './ui.js';
 import { t } from './i18n-mod.js';
 
 const SUGGEST_CACHE = new Map();
@@ -105,8 +105,9 @@ export function initSearchSuggest({ input, host, onPick }) {
         const tone = companyTone(c.name);
         const cnt = formatCount(c.jobCount);
         const badge = cnt ? t('suggest.openBadge', { n: cnt }) : (c.ticker || t('suggest.companyFallback'));
-        const mark = c.logoUrl
-          ? '<span class="ss-av"><img src="' + esc(c.logoUrl) + '" alt="" loading="lazy" onerror="this.parentNode.textContent=\'' + esc(mono) + '\'"/></span>'
+        const logoSrc = c.logoUrl ? sameOriginLogoUrl(c.logoUrl) : '';
+        const mark = logoSrc
+          ? '<span class="ss-av"><img src="' + esc(logoSrc) + '" alt="" loading="lazy" onerror="this.parentNode.textContent=\'' + esc(mono) + '\'"/></span>'
           : '<span class="ss-av ss-av-m" style="background:' + tone.bg + ';color:' + tone.fg + '">' + esc(mono) + '</span>';
         return '<button type="button" class="ss-item" role="option" aria-selected="false" data-ss-idx="' + idx + '">'
           + mark

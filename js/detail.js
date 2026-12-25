@@ -1,6 +1,6 @@
 // Job detail drawer: metadata, structured sections, match score, similar jobs, and async verify.
 import { state, hooks, findJob, jobByKeyOrId, confirmedResumeId, JD_RECOMMEND_LABELS } from './state.js';
-import { $, key, esc, IC, ago, fmtN, toast, companyMonogram, companyTone } from './ui.js';
+import { $, key, esc, IC, ago, fmtN, toast, companyMonogram, companyTone, sameOriginLogoUrl } from './ui.js';
 import { isSaved, atsStatusOfJob, mockStatusOfJob, markJobOffline } from './queue.js';
 import { formatJdBlocksHTML } from './jd-format.js';
 import { detailLocationSwitcherHTML } from './job-fold.js';
@@ -391,7 +391,9 @@ function jdFactHTML(label, value, note, cls) {
 }
 
 function jdTileHTML(src, fallback, initial, extraCls, tone) {
-  const s = jdExternalUrl(src), f = jdExternalUrl(fallback);
+  const rawS = jdExternalUrl(src), rawF = jdExternalUrl(fallback);
+  const s = sameOriginLogoUrl(rawS);
+  const f = rawF || (s !== rawS ? rawS : '');
   const first = s || f;
   const cls = 'jdtile' + (extraCls ? ' ' + extraCls : '') + (first ? ' has-img' : '');
   const tCls = typeof tone === 'number' ? 'tmono t' + tone : '';

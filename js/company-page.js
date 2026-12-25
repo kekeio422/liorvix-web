@@ -1,6 +1,6 @@
 // Company Careers Hub view (#v-company / #company=<Name>, Stage U5-6).
 import { state, PER, countryLabel } from './state.js';
-import { $, esc, fmtN, go, companyMonogram, companyTone } from './ui.js';
+import { $, esc, fmtN, go, companyMonogram, companyTone, sameOriginLogoUrl } from './ui.js';
 import { jobHTML, wireRowLogos } from './jobs.js';
 import { foldSameTitleCrossLocation } from './job-fold.js';
 import { closeJob } from './detail.js';
@@ -111,8 +111,9 @@ function heroHTML() {
   const p = CO.profile || { name: CO.name };
   const name = String(p.name || CO.name || '').trim();
   const stats = CO.stats || { active_jobs: CO.total || 0, intern_jobs: 0, newgrad_jobs: 0, remote_jobs: 0, countries: [] };
-  const logo = String(p.logo_url || '');
-  const fb = String(p.logo_fallback_url || '');
+  const rawLogo = String(p.logo_url || '');
+  const logo = sameOriginLogoUrl(rawLogo);
+  const fb = String(p.logo_fallback_url || '') || (logo !== rawLogo ? rawLogo : '');
   const mono = companyMonogram(name);
   const tone = companyTone(name);
   const site = safeUrl(p.website);

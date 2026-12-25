@@ -1566,6 +1566,14 @@ function parseTs(iso){
 function minsAgoTs(ts){
   return ts!=null ? Math.max(0, Math.round((Date.now()-ts)/60000)) : null;
 }
+const SUPABASE_LOGO_PREFIX='https://supabase.liorvix.com/storage/v1/object/public/risingpath-assets/company-logos/';
+function sameOriginLogo(u){
+  const s=String(u||'').trim();
+  if(!s.startsWith(SUPABASE_LOGO_PREFIX)) return s;
+  const h=typeof location!=='undefined'?location.hostname:'';
+  if(h!=='liorvix.com'&&h!=='www.liorvix.com') return s;
+  return '/media/logos/'+s.slice(SUPABASE_LOGO_PREFIX.length);
+}
 function mapJob(j){
   const cv=j.card_v2||{}, comp=cv.company||{}, loc=cv.location||{};
   const rawName=(j.company||comp.name||'').trim();
@@ -1578,12 +1586,15 @@ function mapJob(j){
   if(comp.industry) indParts.push(comp.industry);
   else if(j.direction) indParts.push(j.direction);
   if(comp.fundingStage) indParts.push(comp.fundingStage);
+  const rawLogo=j.logo_url||comp.logoUrl||'';
+  const logo=sameOriginLogo(rawLogo);
+  const logo2=j.logo_fallback_url||comp.logoFallbackUrl||(logo!==rawLogo?rawLogo:'');
   return {
     id:String(j.id),
     rawName:rawName,
     i:(rawName.charAt(0).toUpperCase())||'L',
-    logo:j.logo_url||comp.logoUrl||'',
-    logo2:j.logo_fallback_url||comp.logoFallbackUrl||'',
+    logo:logo,
+    logo2:logo2,
     title:j.title||'',
     ind:indParts.join(' · '),
     kind:j.employment_kind||j.job_type||'',

@@ -494,6 +494,16 @@ export function companyTone(name) {
   return (h >>> 0) % 8;
 }
 
+const SUPABASE_LOGO_PREFIX = 'https://supabase.liorvix.com/storage/v1/object/public/risingpath-assets/company-logos/';
+
+export function sameOriginLogoUrl(url) {
+  const s = String(url || '').trim();
+  if (!s.startsWith(SUPABASE_LOGO_PREFIX)) return s;
+  const host = typeof location !== 'undefined' ? location.hostname : '';
+  if (host !== 'liorvix.com' && host !== 'www.liorvix.com') return s;
+  return '/media/logos/' + s.slice(SUPABASE_LOGO_PREFIX.length);
+}
+
 export function tileLogoHTML(j) {
   const co = String((j && (j.c || j.company)) || '').trim();
   let src = String((j && (j.logo || j.logo_url)) || '').trim();
@@ -507,6 +517,9 @@ export function tileLogoHTML(j) {
     src = fb;
     fb = '';
   }
+  const rawSrc = src;
+  src = sameOriginLogoUrl(src);
+  if (src !== rawSrc && !fb) fb = rawSrc;
   const mono = companyMonogram(co || (j && j.i) || '?');
   const tone = companyTone(co || (j && j.i) || '');
   return '<div class="tile' + (src ? ' has-img' : '') + '" aria-hidden="true">'
