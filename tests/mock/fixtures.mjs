@@ -1027,7 +1027,103 @@ function detailFor(job) {
       logo_url: null,
       logo_fallback_url: null,
       salary_benchmark: benchmark,
-      company_profile: { profile_status: 'missing' },
+      sponsorship_signal: job.id === 1001
+        ? {
+            kind: 'likely',
+            basis: 'company_history',
+            program: 'us_h1b',
+            filings3yr: 184,
+            initialApprovals3yr: 62,
+            approvalRate: 0.984,
+            fiscalYears: ['2024', '2025', '2026'],
+            sourceName: 'USCIS H-1B Employer Data Hub',
+            sourceUrl: 'https://www.uscis.gov/tools/reports-and-studies/h-1b-employer-data-hub',
+          }
+        : undefined,
+      company_profile: job.id === 1001
+        ? {
+            name: 'Northwind Labs',
+            industry: 'Developer Tools, Enterprise Software',
+            size_band: '501-1,000',
+            hq_country: 'Canada',
+            active_jobs: 428,
+            listed_status: 'public',
+            exchange: 'NASDAQ',
+            ticker: 'NWLD',
+            website: 'https://northwind.example.com',
+            description: 'Northwind Labs builds high-reliability hiring and engineering intelligence systems used by global teams. Founded in Vancouver with hubs across North America and Europe.',
+            enrichment_source: 'wikipedia',
+            profile_source_url: 'https://en.wikipedia.org/wiki/Northwind_Labs',
+            enriched_at: '2026-12-10T00:00:00Z',
+          }
+        : { profile_status: 'missing' },
+      intelligence: job.id === 1001
+        ? {
+            posting: {
+              freshness: 'fresh_req',
+              ageDays: 1,
+              ageBasis: 'posted_at',
+              isDirectEmployer: true,
+              verifiedLink: true,
+              lastCheckedAt: '2026-12-08T02:30:00+00:00',
+            },
+            ats: { vendor: 'greenhouse', label: 'Greenhouse', friction: 'fast' },
+            roleSignals: {
+              cohort: { year: 2027, season: 'summer', label: 'Summer 2027' },
+              certifications: ['AWS Certified'],
+              explicitLevel: { code: 'L3', band: 'entry', noteKey: 'tech_level' },
+            },
+            compensation: {
+              published: {
+                min: 95000,
+                max: 115000,
+                mid: 105000,
+                currency: 'CAD',
+                interval: 'year',
+                annualMin: 95000,
+                annualMax: 115000,
+                annualMid: 105000,
+              },
+              benchmark,
+              comparison: { deltaPctVsP50: 12, bandPosition: 'p50_p75' },
+              visaSalaryCheck: null,
+            },
+            companyMomentum: {
+              activeJobs: 428,
+              new14d: 64,
+              new30d: 118,
+              internNewgradJobs: 42,
+              countriesCount: 6,
+              pace: 'surging',
+            },
+            hiringIntel: {
+              companyTier: 'S',
+              dnaKey: 'stripe',
+              regionCode: 'CA',
+            },
+          }
+        : (job.id === 1002
+          ? {
+              posting: {
+                freshness: 'active',
+                ageDays: 2,
+                ageBasis: 'posted_at',
+                isDirectEmployer: true,
+                verifiedLink: true,
+                lastCheckedAt: '2026-12-08T02:30:00+00:00',
+              },
+              ats: { vendor: 'lever', label: 'Lever', friction: 'fast' },
+              roleSignals: { cohort: null, certifications: [], explicitLevel: null },
+              compensation: {
+                published: null,
+                benchmark,
+                comparison: null,
+                visaSalaryCheck: null,
+              },
+              companyMomentum: null,
+              hiringIntel: { companyTier: 'A', dnaKey: null, regionCode: 'DE' },
+            }
+          : null),
     },
     linkCheck: {
       status: 200,

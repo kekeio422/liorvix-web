@@ -328,7 +328,7 @@ function handleMainClick(e) {
     });
     return;
   }
-  const jdMockBtn = e.target.closest('[data-jdmock]');
+  const jdMockBtn = e.target.closest('[data-jdmock], [data-jdmock-intel]');
   if (jdMockBtn) {
     const ctxM = getJobCtx();
     if (!ctxM || !ctxM.k) return;

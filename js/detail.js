@@ -5,6 +5,16 @@ import { isSaved, atsStatusOfJob, mockStatusOfJob, markJobOffline } from './queu
 import { formatJdBlocksHTML } from './jd-format.js';
 import { detailLocationSwitcherHTML } from './job-fold.js';
 import { formatBenchmarkAmount, jobPerksHTML, jobLanguagesHTML } from './job-richness.js';
+import {
+  dossierEyebrowHTML,
+  dossierTelemetryHTML,
+  dossierCompensationCardHTML,
+  dossierCertificationsHTML,
+  dossierVisaMeterHTML,
+  dossierCompanyMomentumHTML,
+  dossierHiringIntelHTML,
+  dossierMatchRingHTML,
+} from './detail-dossier.js';
 import { t, fmtDate, isEn } from './i18n-mod.js';
 
 const JOB_SKELETON_DELAY = 600;
@@ -358,11 +368,14 @@ function jdVisaCardHTML(detail) {
       + '<span class="jdvisa-disclaimer">' + esc(t('detail.visa.disclaimer')) + '</span></div>'
     : '';
 
+  const meterHTML = dossierVisaMeterHTML(sig, esc, t);
+
   return '<section class="jdvisa-card ' + tone + '" aria-label="' + esc(t('detail.visa.aria')) + '">'
     + '<div class="jdvisa-top">'
     + '<div class="jdvisa-main"><div class="jdvisa-badge"><i></i><b>' + esc(title) + '</b></div><p class="jdvisa-sub">' + esc(sub) + '</p></div>'
     + kpisHTML
     + '</div>'
+    + meterHTML
     + quoteHTML
     + footHTML
     + '</section>';
@@ -405,8 +418,9 @@ function jobHeadHTML(detail, card) {
   const title = (detail && detail.title) || (card && card.title) || t('detail.titleFallback');
   const company = (detail && detail.company) || (card && card.c) || '';
   const region = (detail && detail.region) || (card && card.city) || '';
+  const eyebrow = dossierEyebrowHTML(detail, card, esc, t);
   const bits = [];
-  if (company) bits.push(esc(company));
+  if (!eyebrow && company) bits.push(esc(company));
   if (region) bits.push(esc(region));
   if (detail) {
     const workplace = jdWorkplaceText(detail.workplace_type);
@@ -426,8 +440,9 @@ function jobHeadHTML(detail, card) {
   return '<header class="jdhead">'
     + jdTileHTML(logo, logoFb, jdInitial(monoName), '', companyTone(monoName))
     + '<div class="jdheadmain">'
+    + eyebrow
     + '<h2 class="jdtitle" id="jobDlgTitle">' + esc(title) + '</h2>'
-    + '<div class="jdsub">' + bits.join('<i>·</i>') + '</div>'
+    + (bits.length ? '<div class="jdsub">' + bits.join('<i>·</i>') + '</div>' : '')
     + '</div>'
     + '<button class="x jdclose" type="button" data-jdclose aria-label="' + esc(t('detail.closeAria')) + '">'
     + '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
@@ -513,11 +528,16 @@ function jobActionButtonsHTML(detail, k) {
     + mockIcon + '<span>' + esc(mockSt.label) + '</span></button>';
 }
 
-function jobActionsHTML(detail, k) {
-  return '<div class="jdactbar" id="jdActBar">'
-    + jobActionButtonsHTML(detail, k)
-    + '</div>'
-    + '<div class="jdmatch" id="jdMatch" aria-live="polite"></div>';
+function jobCommandBarHTML(detail, k) {
+  const tele = dossierTelemetryHTML(detail, esc, t);
+  return '<div class="jd-command">'
+    + tele
+    + '<div class="jdactbar" id="jdActBar">' + jobActionButtonsHTML(detail, k) + '</div>'
+    + '</div>';
+}
+
+function jobMatchBoxHTML() {
+  return '<div class="jdmatch" id="jdMatch" aria-live="polite"></div>';
 }
 
 export function refreshJobDialogActions() {
@@ -556,20 +576,30 @@ function jobSectionsHTML(detail) {
     out.push('<section class="jdsec jdsummary"><h3>' + esc(t('detail.sec.summary')) + '</h3><p>' + esc(llm.summary.trim()) + '</p></section>');
   }
 
+  const capParts = [];
   const rawSkills = (structured && structured.facets && Array.isArray(structured.facets.skills) && structured.facets.skills.length)
     ? structured.facets.skills
     : (llm && Array.isArray(llm.skills) ? llm.skills : []);
-  const skills = rawSkills.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 8);
+  const skills = rawSkills.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 10);
   if (skills.length) {
-    out.push('<section class="jdsec jdskills"><h3>' + esc(t('detail.sec.coreSkills')) + '</h3><div class="jdchips">'
+    capParts.push('<section class="jdsec jdskills"><h3>' + esc(t('detail.sec.coreSkills')) + '</h3><div class="jdchips">'
       + skills.map((s) => '<span>' + esc(s) + '</span>').join('') + '</div></section>');
   }
 
+  const certsHTML = dossierCertificationsHTML(detail, esc, t);
+  if (certsHTML) capParts.push(certsHTML);
+
   const langsHTML = jobLanguagesHTML(detail, esc, t);
-  if (langsHTML) out.push(langsHTML);
+  if (langsHTML) capParts.push(langsHTML);
 
   const perksHTML = jobPerksHTML(detail, esc, t);
-  if (perksHTML) out.push(perksHTML);
+  if (perksHTML) capParts.push(perksHTML);
+
+  if (capParts.length) {
+    out.push('<div class="jd-cap-card" aria-label="' + esc(t('detail.dossier.capCardTitle')) + '">'
+      + capParts.join('')
+      + '</div>');
+  }
 
   let hasStructured = false;
   const renderedSections = new Set();
@@ -733,7 +763,7 @@ function jdFormatMonth(iso) {
 
 function jobCompanyHTML(detail, card) {
   const profile = detail.company_profile;
-  if (!profile || typeof profile !== 'object') return '';
+  if (!profile || typeof profile !== 'object' || profile.profile_status === 'missing') return '';
 
   const companyName = String(detail.company || profile.name || (card && card.c) || '').trim();
   const site = jdSafeUrl(profile.website);
@@ -762,7 +792,8 @@ function jobCompanyHTML(detail, card) {
     facts.push({ label: t('detail.co.openJobs'), text: t('detail.co.openJobsVal', { n: fmtN(Math.trunc(activeJobs)) }), title: '' });
   }
 
-  if (!overview.lead && !facts.length && !site && !listedBadge) return '';
+  const momentumHTML = dossierCompanyMomentumHTML(detail, esc, t, fmtN);
+  if (!overview.lead && !facts.length && !site && !listedBadge && !momentumHTML) return '';
 
   const logo = detail.logo_url || detail.logo_fallback_url || profile.logo_url || (card && (card.logo || card.logoFallback)) || '';
   const logoFb = detail.logo_fallback_url || (card && card.logoFallback) || '';
@@ -840,7 +871,7 @@ function jobCompanyHTML(detail, card) {
 
   return '<section class="jdsec jdcompany jdco" aria-label="' + esc(t('detail.co.title')) + '">'
     + '<h3>' + esc(t('detail.co.title')) + '</h3>'
-    + '<div class="jdco-card">' + headHTML + factsHTML + bodyHTML + footHTML + '</div>'
+    + '<div class="jdco-card">' + headHTML + momentumHTML + factsHTML + bodyHTML + footHTML + '</div>'
     + '</section>';
 }
 
@@ -856,16 +887,29 @@ function jobMobileDesktopTipHTML() {
 
 function jobDetailHTML(detail, card) {
   const k = jobCtx ? jobCtx.k : '';
+  const compCard = dossierCompensationCardHTML(detail, esc, t, fmtN);
+  const visaCard = jdVisaCardHTML(detail);
+  const companyCard = jobCompanyHTML(detail, card);
+  const hiringIntelCard = dossierHiringIntelHTML(detail, esc, t);
   return jobHeadHTML(detail, card)
+    + jobCommandBarHTML(detail, k)
     + '<div class="jdscroll">'
     + detailLocationSwitcherHTML(detail, card)
+    + '<div class="jd-dossier-grid">'
+    + '<div class="jd-col-main">'
     + jobFactsHTML(detail, card)
-    + jdVisaCardHTML(detail)
-    + jobActionsHTML(detail, k)
+    + compCard
     + jobSectionsHTML(detail)
-    + jobCompanyHTML(detail, card)
     + jobSimilarHTML()
     + jobMobileDesktopTipHTML()
+    + '</div>'
+    + '<aside class="jd-col-rail">'
+    + visaCard
+    + jobMatchBoxHTML()
+    + companyCard
+    + hiringIntelCard
+    + '</aside>'
+    + '</div>'
     + '</div>';
 }
 
@@ -1124,9 +1168,13 @@ function jdMatchScoreHTML(match, profileVersion) {
   if (!Number.isFinite(score)) return jdMatchEmptyHTML();
   const label = JD_RECOMMEND_LABELS[match.recommendation_type] || '';
   const disclaimer = (match && match.disclaimer) || t('rec.disclaimer');
-  return '<div class="jdmscore"><b>' + Math.round(score) + '</b><span>' + esc(t('detail.match.scoreLbl')) + '</span>'
+  return '<div class="jdmscore-row">'
+    + dossierMatchRingHTML(score)
+    + '<div class="jdmscore-meta">'
+    + '<div class="jdmscore"><b>' + Math.round(score) + '</b><span>' + esc(t('detail.match.scoreLbl')) + '</span>'
     + (label ? '<i>' + esc(label) + '</i>' : '') + '</div>'
     + (match.match_reason ? '<p class="jdmreason">' + esc(match.match_reason) + '</p>' : '')
+    + '</div></div>'
     + '<span class="jdmsrc">' + esc(t('detail.match.source', { ver: String(version || '?'), disclaimer })) + '</span>';
 }
 

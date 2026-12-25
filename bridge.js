@@ -750,6 +750,8 @@
       company_profile: profile,
       salary_benchmark:
         job.salary_benchmark && typeof job.salary_benchmark === 'object' ? job.salary_benchmark : null,
+      intelligence:
+        job.intelligence && typeof job.intelligence === 'object' ? job.intelligence : null,
       field_evidence: job.field_evidence && typeof job.field_evidence === 'object' ? job.field_evidence : null,
       linkCheck: (payload && payload.linkCheck) || null,
     };
