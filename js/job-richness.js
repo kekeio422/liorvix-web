@@ -1,5 +1,6 @@
-// Job detail richness helpers (U6-1): multi-currency benchmark formatting,
-// employer-stated compensation perks, and spoken-language requirement chips.
+// Job detail richness helpers (U6-1 + U7-3 DOL Wages): multi-currency benchmark formatting,
+// employer-stated compensation perks, spoken-language requirement chips, and US DOL Wage Levels.
+import { dossierDolWageBoxHTML } from './detail-dossier.js';
 
 const CURRENCY_PREFIX = {
   USD: '$',
@@ -133,8 +134,10 @@ export function dossierCompensationCardHTML(detail, esc, t, fmtN) {
   const pub = comp && comp.published ? comp.published : null;
   const cmp = comp && comp.comparison ? comp.comparison : null;
   const vsal = comp && comp.visaSalaryCheck ? comp.visaSalaryCheck : null;
+  const dolWage = intel && intel.dolWage ? intel.dolWage : null;
   const hasBench = Boolean(bench && typeof bench.p50 === 'number' && bench.p50 > 0);
-  if (!hasBench && !vsal) return '';
+  const dolHTML = dossierDolWageBoxHTML(dolWage, esc, t, fmtN);
+  if (!hasBench && !vsal && !dolHTML) return '';
 
   const cur = (bench && bench.currency) || (pub && pub.currency) || 'USD';
   const sampleBadge = hasBench && bench.sampleSize
@@ -247,6 +250,7 @@ export function dossierCompensationCardHTML(detail, esc, t, fmtN) {
       : '')
     + scaleHTML
     + visaSalaryCheckHTML(vsal, esc, t, fmtN)
+    + dolHTML
     + '</section>';
 }
 

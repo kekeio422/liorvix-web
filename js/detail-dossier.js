@@ -227,3 +227,168 @@ export function dossierMatchRingHTML(score) {
     + '<b>' + s + '</b>'
     + '</div>';
 }
+
+/* ------------------------------------------------ 8. US Visa 4-Piece & DOL Wage Levels (Stage U7-3) */
+
+function safeHttp(raw) {
+  const s = String(raw || '').trim();
+  return /^https?:\/\//i.test(s) ? s : '';
+}
+
+function fmtUsdK(n, fmtN) {
+  const v = Number(n);
+  if (!Number.isFinite(v) || v <= 0) return '';
+  if (v >= 10000) {
+    const k = Math.round(v / 1000);
+    return '$' + fmtN(k) + 'K';
+  }
+  return '$' + fmtN(Math.round(v));
+}
+
+const CAP_BASIS_KEYS = new Set(['higher_education', 'affiliated_nonprofit', 'research_org', 'ffrdc', 'acwia_exempt']);
+
+export function dossierUsVisaFourPieceHTML(detail, esc, t, fmtN) {
+  const vp = detail && detail.intelligence && detail.intelligence.usVisaProfile;
+  if (!vp || typeof vp !== 'object') return '';
+  if (!vp.capExempt && !vp.perm && !vp.eVerify) return '';
+
+  let capHTML = '';
+  if (vp.capExempt) {
+    const basisKey = CAP_BASIS_KEYS.has(vp.capExempt.basis) ? vp.capExempt.basis : 'acwia_exempt';
+    const url = safeHttp(vp.capExempt.sourceUrl);
+    capHTML = '<div class="jd-us4-cap">'
+      + '<div class="jd-us4-cap-top">'
+      + '<span class="jd-us4-cap-badge">' + esc(t('detail.us4.capExemptBadge')) + '</span>'
+      + '<span class="jd-us4-cap-basis">' + esc(t('detail.us4.basis.' + basisKey)) + '</span>'
+      + '</div>'
+      + (url
+        ? '<a class="jd-us4-src" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">'
+          + esc(t('detail.us4.capSource')) + ' ↗</a>'
+        : '')
+      + '</div>';
+  }
+
+  const tiles = [];
+  if (vp.perm && vp.perm.certified3yr > 0) {
+    const rate = typeof vp.perm.approvalRate === 'number'
+      ? ' · ' + (vp.perm.approvalRate * 100).toFixed(1) + '%'
+      : '';
+    const yrs = Array.isArray(vp.perm.fiscalYears) && vp.perm.fiscalYears.length
+      ? 'FY' + vp.perm.fiscalYears[0].slice(-2) + (vp.perm.fiscalYears.length > 1 ? '–' + vp.perm.fiscalYears[vp.perm.fiscalYears.length - 1].slice(-2) : '')
+      : '';
+    const url = safeHttp(vp.perm.sourceUrl);
+    tiles.push(
+      '<div class="jd-us4-tile is-perm">'
+      + '<span class="jd-us4-k">' + esc(t('detail.us4.permLabel')) + '</span>'
+      + '<b class="jd-us4-v">' + esc(t('detail.us4.permCount', { n: fmtN(vp.perm.certified3yr) })) + esc(rate) + '</b>'
+      + '<span class="jd-us4-m">'
+      + (url
+        ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">DOL PERM' + (yrs ? ' ' + esc(yrs) : '') + ' ↗</a>'
+        : 'DOL PERM' + (yrs ? ' ' + esc(yrs) : ''))
+      + '</span>'
+      + '</div>',
+    );
+  }
+  if (vp.eVerify) {
+    const tip = vp.eVerify.quote ? ' title="' + esc(vp.eVerify.quote) + '"' : '';
+    const url = safeHttp(vp.eVerify.sourceUrl);
+    tiles.push(
+      '<div class="jd-us4-tile is-everify"' + tip + '>'
+      + '<span class="jd-us4-k">' + esc(t('detail.us4.evLabel')) + '</span>'
+      + '<b class="jd-us4-v">' + esc(t('detail.us4.evVerified')) + '</b>'
+      + '<span class="jd-us4-m">'
+      + (url
+        ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(t('detail.us4.evSource')) + ' ↗</a>'
+        : esc(t('detail.us4.evSource')))
+      + '</span>'
+      + '</div>',
+    );
+  }
+
+  return '<div class="jd-us4" aria-label="' + esc(t('detail.us4.aria')) + '">'
+    + capHTML
+    + (tiles.length ? '<div class="jd-us4-grid" data-cols="' + tiles.length + '">' + tiles.join('') + '</div>' : '')
+    + '</div>';
+}
+
+const DOL_LVL_MAP = {
+  meets_l1: 1,
+  meets_l2: 2,
+  meets_l3: 3,
+  meets_l4: 4,
+};
+const DOL_DOM_MAP = {
+  'Level I': 1,
+  'Level II': 2,
+  'Level III': 3,
+  'Level IV': 4,
+};
+
+export function dossierDolWageBoxHTML(dol, esc, t, fmtN) {
+  if (!dol || typeof dol !== 'object') return '';
+  const hasLevels = Boolean(dol.pwLevel1 && dol.pwLevel2 && dol.pwLevel3 && dol.pwLevel4);
+  const hasLca = Boolean(dol.lcaSampleSize >= 3 && dol.lcaActualP50);
+  if (!hasLevels && !hasLca) return '';
+
+  const activeLvl = DOL_LVL_MAP[dol.publishedVsDolLevel] || DOL_DOM_MAP[dol.dominantWageLevel] || 0;
+  const geo = dol.stateCode && dol.stateCode !== 'US' ? dol.stateCode : 'US';
+  const socTag = [dol.socCode, geo].filter(Boolean).join(' · ');
+
+  let matchBadge = '';
+  if (dol.publishedVsDolLevel) {
+    const cls = dol.publishedVsDolLevel === 'below_l1' ? 'is-warn' : 'is-ok';
+    matchBadge = '<span class="jd-dol-badge ' + cls + '">'
+      + esc(t('detail.dol.vs.' + dol.publishedVsDolLevel))
+      + '</span>';
+  }
+
+  const levelsHTML = hasLevels
+    ? '<div class="jd-dol-levels" role="group" aria-label="' + esc(t('detail.dol.levelsAria')) + '">'
+      + [
+        [1, 'L1', dol.pwLevel1],
+        [2, 'L2', dol.pwLevel2],
+        [3, 'L3', dol.pwLevel3],
+        [4, 'L4', dol.pwLevel4],
+      ].map(([idx, lbl, amt]) => (
+        '<div class="jd-dol-lvl' + (activeLvl === idx ? ' is-active' : '') + '">'
+        + '<span>' + esc(lbl) + ' · ' + esc(t('detail.dol.lvlName.' + idx)) + '</span>'
+        + '<b>' + esc(fmtUsdK(amt, fmtN)) + '</b>'
+        + '</div>'
+      )).join('')
+      + '</div>'
+    : '';
+
+  let lcaHTML = '';
+  if (hasLca) {
+    const isEmp = dol.scope === 'employer_track_state' || dol.scope === 'employer_track_us';
+    const lblKey = isEmp ? 'detail.dol.lcaEmployer' : 'detail.dol.lcaMarket';
+    const rangeTxt = (dol.lcaActualP25 && dol.lcaActualP75)
+      ? fmtUsdK(dol.lcaActualP25, fmtN) + '–' + fmtUsdK(dol.lcaActualP75, fmtN)
+      : '';
+    lcaHTML = '<div class="jd-dol-lca">'
+      + '<span class="jd-dol-lca-k">' + esc(t(lblKey)) + '</span>'
+      + '<strong class="jd-dol-lca-v">' + esc(fmtUsdK(dol.lcaActualP50, fmtN)) + '</strong>'
+      + (rangeTxt ? '<span class="jd-dol-lca-meta">' + esc(rangeTxt) + ' · ' + esc(t('detail.dol.lcaSamples', { n: fmtN(dol.lcaSampleSize) })) + '</span>' : '')
+      + '</div>';
+  }
+
+  const srcUrl = safeHttp(dol.sourceUrl);
+  const footHTML = '<div class="jd-dol-foot">'
+    + '<span>' + esc(dol.socTitle || '') + '</span>'
+    + (srcUrl
+      ? '<a href="' + esc(srcUrl) + '" target="_blank" rel="noopener noreferrer">DOL OFLC ' + esc(dol.wageYear || '2026-27') + ' ↗</a>'
+      : '<span>DOL OFLC ' + esc(dol.wageYear || '2026-27') + '</span>')
+    + '</div>';
+
+  return '<div class="jd-dol-box" aria-label="' + esc(t('detail.dol.aria')) + '">'
+    + '<div class="jd-dol-top">'
+    + '<div class="jd-dol-title"><b>' + esc(t('detail.dol.title')) + '</b>'
+    + (socTag ? '<span class="jd-dol-soc">' + esc(socTag) + '</span>' : '')
+    + '</div>'
+    + matchBadge
+    + '</div>'
+    + levelsHTML
+    + lcaHTML
+    + footHTML
+    + '</div>';
+}

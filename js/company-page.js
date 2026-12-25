@@ -10,6 +10,7 @@ const CO = {
   name: '',
   profile: null,
   sponsorship: [],
+  usVisaProfile: null,
   stats: null,
   jobs: [],
   total: 0,
@@ -97,6 +98,45 @@ function sponsorCardHTML(rec) {
     + '</div>';
 }
 
+function usVisaExtraCardsHTML(vp) {
+  if (!vp || typeof vp !== 'object') return [];
+  const out = [];
+  if (vp.capExempt) {
+    const basis = vp.capExempt.basis || 'acwia_exempt';
+    const src = safeUrl(vp.capExempt.sourceUrl);
+    out.push(
+      '<div class="co-vcard is-cap">'
+      + '<div class="co-vcard-top"><span class="co-vcc">US</span><b>' + esc(t('company.visa.capTitle')) + '</b><span class="co-vtag">' + esc(t('detail.us4.capExemptBadge')) + '</span></div>'
+      + '<div class="co-vcard-val">' + esc(t('detail.us4.basis.' + (['higher_education', 'affiliated_nonprofit', 'research_org', 'ffrdc', 'acwia_exempt'].includes(basis) ? basis : 'acwia_exempt'))) + '</div>'
+      + '<div class="co-vcard-src">' + (src ? '<a href="' + esc(src) + '" target="_blank" rel="noopener noreferrer">' + esc(vp.capExempt.sourceName || 'US DOL ACWIA / IPEDS') + ' ↗</a>' : esc(vp.capExempt.sourceName || 'US DOL ACWIA / IPEDS')) + '</div>'
+      + '</div>',
+    );
+  }
+  if (vp.perm && vp.perm.certified3yr > 0) {
+    const rate = typeof vp.perm.approvalRate === 'number' ? ' · ' + (vp.perm.approvalRate * 100).toFixed(1) + '%' : '';
+    const yrs = Array.isArray(vp.perm.fiscalYears) && vp.perm.fiscalYears.length ? 'FY' + vp.perm.fiscalYears.join('–') : '';
+    const src = safeUrl(vp.perm.sourceUrl);
+    out.push(
+      '<div class="co-vcard">'
+      + '<div class="co-vcard-top"><span class="co-vcc">US</span><b>' + esc(t('company.visa.permTitle')) + '</b><span class="co-vtag">' + esc(t('company.visa.verified')) + '</span></div>'
+      + '<div class="co-vcard-val">' + esc(t('detail.us4.permCount', { n: fmtNum(vp.perm.certified3yr) })) + esc(rate) + '</div>'
+      + '<div class="co-vcard-src">' + (src ? '<a href="' + esc(src) + '" target="_blank" rel="noopener noreferrer">US DOL PERM' + (yrs ? ' · ' + esc(yrs) : '') + ' ↗</a>' : 'US DOL PERM') + '</div>'
+      + '</div>',
+    );
+  }
+  if (vp.eVerify) {
+    const src = safeUrl(vp.eVerify.sourceUrl);
+    out.push(
+      '<div class="co-vcard">'
+      + '<div class="co-vcard-top"><span class="co-vcc">US</span><b>' + esc(t('company.visa.evTitle')) + '</b><span class="co-vtag">' + esc(t('detail.us4.evVerified')) + '</span></div>'
+      + '<div class="co-vcard-val">' + esc(t('company.visa.evDetail')) + '</div>'
+      + '<div class="co-vcard-src">' + (src ? '<a href="' + esc(src) + '" target="_blank" rel="noopener noreferrer">' + esc(t('detail.us4.evSource')) + ' ↗</a>' : esc(t('detail.us4.evSource'))) + '</div>'
+      + '</div>',
+    );
+  }
+  return out;
+}
+
 function heroHTML() {
   if (CO.loadingProfile && !CO.profile) {
     return '<div class="co-hero co-skel">'
@@ -148,11 +188,12 @@ function heroHTML() {
       + '</div>'
     : '';
 
-  const visaHTML = CO.sponsorship.length
+  const extraVisaCards = usVisaExtraCardsHTML(CO.usVisaProfile);
+  const visaHTML = (CO.sponsorship.length || extraVisaCards.length)
     ? '<div class="co-visa">'
       + '<div class="co-visa-h"><span>' + esc(t('company.visa.title')) + '</span>'
       + '<span class="co-visa-sub">' + esc(t('company.visa.sub')) + '</span></div>'
-      + '<div class="co-vgrid">' + CO.sponsorship.map(sponsorCardHTML).join('') + '</div>'
+      + '<div class="co-vgrid">' + CO.sponsorship.map(sponsorCardHTML).join('') + extraVisaCards.join('') + '</div>'
       + '</div>'
     : '';
 
@@ -334,6 +375,7 @@ function loadCompanyProfile() {
     CO.loadingProfile = false;
     CO.profile = (data && data.company) || { name: CO.name };
     CO.sponsorship = Array.isArray(data && data.sponsorship) ? data.sponsorship : [];
+    CO.usVisaProfile = (data && data.us_visa_profile) || null;
     CO.stats = (data && data.stats) || null;
     if (CO.profile && CO.profile.name && CO.profile.name !== CO.name) {
       CO.name = CO.profile.name;
@@ -356,6 +398,7 @@ export function openCompanyPage(companyName, opts) {
     CO.name = clean;
     CO.profile = null;
     CO.sponsorship = [];
+    CO.usVisaProfile = null;
     CO.stats = null;
     CO.jobs = [];
     CO.total = 0;

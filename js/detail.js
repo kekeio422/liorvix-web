@@ -19,6 +19,7 @@ import {
   dossierCompanyMomentumHTML,
   dossierHiringIntelHTML,
   dossierMatchRingHTML,
+  dossierUsVisaFourPieceHTML,
 } from './detail-dossier.js';
 import { t, fmtDate, isEn } from './i18n-mod.js';
 
@@ -314,8 +315,12 @@ function jdVisaCardHTML(detail) {
   const sig = detail && detail.sponsorship_signal && typeof detail.sponsorship_signal === 'object'
     ? detail.sponsorship_signal
     : null;
+  const usVp = detail && detail.intelligence && detail.intelligence.usVisaProfile
+    ? detail.intelligence.usVisaProfile
+    : null;
+  const hasUsExtra = Boolean(usVp && (usVp.capExempt || usVp.perm || usVp.eVerify));
   const raw = (sig && sig.kind) || String(detail.sponsorship || '').toLowerCase();
-  if (!raw || raw === 'unknown' || (sig && sig.notApplicable)) return '';
+  if ((!raw || raw === 'unknown' || (sig && sig.notApplicable)) && !hasUsExtra) return '';
 
   const isNo = raw === 'no';
   const kpis = [];
@@ -359,6 +364,17 @@ function jdVisaCardHTML(detail) {
       title = t('detail.visa.inferredTitle');
       sub = t('detail.visa.genericSub');
     }
+  } else if (hasUsExtra) {
+    if (usVp.capExempt) {
+      title = t('detail.us4.capExemptTitle');
+      sub = t('detail.us4.capExemptSub');
+    } else if (usVp.perm) {
+      title = t('detail.us4.permOnlyTitle');
+      sub = t('detail.us4.permOnlySub');
+    } else {
+      title = t('detail.us4.evOnlyTitle');
+      sub = t('detail.us4.evOnlySub');
+    }
   } else {
     return '';
   }
@@ -391,6 +407,7 @@ function jdVisaCardHTML(detail) {
 
   const showSub = Boolean(sub) && (isNo || !kpis.length);
   const meterHTML = dossierVisaMeterHTML(sig, esc, t);
+  const us4HTML = !isNo ? dossierUsVisaFourPieceHTML(detail, esc, t, fmtN) : '';
 
   return '<section class="jdvisa-card ' + tone + '" aria-label="' + esc(t('detail.visa.aria')) + '">'
     + '<div class="jdvisa-top">'
@@ -400,6 +417,7 @@ function jdVisaCardHTML(detail) {
     + kpisHTML
     + '</div>'
     + meterHTML
+    + us4HTML
     + quoteHTML
     + footHTML
     + '</section>';

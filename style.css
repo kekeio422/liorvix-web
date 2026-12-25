@@ -8631,3 +8631,146 @@ html[data-theme="dark"] .jdm-ring.is-high .jdm-ring-fg{stroke:var(--lime)}
   #authMask .am-foot{margin-top:14px}
   #authMask .am-foot a{display:inline-flex;align-items:center;min-height:38px}
 }
+
+/* ==================================================== Stage U7-3: US Visa 4-Piece & Official DOL Wage Levels */
+.jd-us4{
+  display:flex;flex-direction:column;gap:8px;
+  margin-top:10px;padding-top:10px;
+  border-top:1px solid color-mix(in oklab,var(--line) 80%,transparent);
+}
+.jd-us4-cap{
+  display:flex;align-items:center;justify-content:space-between;gap:8px 10px;flex-wrap:wrap;
+  padding:8px 10px;border-radius:10px;
+  background:rgba(13,148,136,.10);border:1px solid rgba(13,148,136,.28);
+}
+html[data-theme="dark"] .jd-us4-cap{
+  background:rgba(20,184,166,.14);border-color:rgba(94,234,212,.28);
+}
+.jd-us4-cap-top{display:flex;flex-direction:column;gap:2px;min-width:0}
+.jd-us4-cap-badge{
+  font-size:12.5px;font-weight:700;letter-spacing:-.01em;color:#0F766E;
+}
+html[data-theme="dark"] .jd-us4-cap-badge{color:#5EEAD4}
+.jd-us4-cap-basis{font-size:12px;color:var(--muted);line-height:1.4}
+.jd-us4-src{
+  font-size:12px;font-weight:600;color:var(--ink);text-decoration:none;white-space:nowrap;
+}
+.jd-us4-src:hover{text-decoration:underline;text-underline-offset:2px}
+.jd-us4-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+}
+.jd-us4-grid[data-cols="1"]{grid-template-columns:minmax(0,1fr)}
+.jd-us4-tile{
+  display:flex;flex-direction:column;gap:3px;min-width:0;
+  padding:8px 10px;border-radius:10px;
+  background:var(--sur);border:1px solid var(--line-soft);
+}
+html[data-theme="dark"] .jd-us4-tile{
+  background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.10);
+}
+.jd-us4-k{font-size:12px;font-weight:500;color:var(--muted);line-height:1.3}
+.jd-us4-v{
+  font-size:13.5px;font-weight:700;color:var(--ink);line-height:1.3;
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+}
+.jd-us4-m{font-size:11.5px;color:var(--muted-2);line-height:1.3}
+.jd-us4-m a{color:var(--muted);text-decoration:none}
+.jd-us4-m a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+
+.co-vcard.is-cap{
+  border-color:rgba(13,148,136,.35);
+  background:color-mix(in oklab,#0D9488 6%,var(--sur));
+}
+html[data-theme="dark"] .co-vcard.is-cap{
+  border-color:rgba(94,234,212,.3);
+  background:rgba(20,184,166,.10);
+}
+.co-vcard-src a{color:var(--muted);text-decoration:none}
+.co-vcard-src a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+
+/* US DOL Prevailing Wage Level I-IV & Certified LCA Strip inside .jd-comp-card */
+.jd-dol-box{
+  display:flex;flex-direction:column;gap:9px;
+  margin-top:12px;padding-top:12px;
+  border-top:1px solid var(--line-soft);
+}
+.jd-dol-top{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+}
+.jd-dol-title{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
+.jd-dol-title b{font-size:13px;font-weight:700;color:var(--ink);letter-spacing:-.01em}
+.jd-dol-soc{
+  display:inline-flex;align-items:center;height:21px;padding:0 7px;border-radius:6px;
+  background:var(--sur-2);border:1px solid var(--line-soft);
+  font-family:var(--mono);font-size:11.5px;font-weight:600;color:var(--muted);
+}
+.jd-dol-badge{
+  display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;
+  font-size:12px;font-weight:600;white-space:nowrap;
+}
+.jd-dol-badge.is-ok{
+  background:rgba(16,185,129,.12);color:#0E6B4B;border:1px solid rgba(16,185,129,.28);
+}
+.jd-dol-badge.is-warn{
+  background:rgba(217,119,6,.10);color:#92400E;border:1px solid rgba(217,119,6,.26);
+}
+html[data-theme="dark"] .jd-dol-badge.is-ok{
+  background:rgba(16,185,129,.16);color:#6EE7B7;border-color:rgba(110,231,183,.28);
+}
+html[data-theme="dark"] .jd-dol-badge.is-warn{
+  background:rgba(245,158,11,.16);color:#FCD34D;border-color:rgba(252,211,77,.28);
+}
+.jd-dol-levels{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;
+}
+.jd-dol-lvl{
+  display:flex;flex-direction:column;gap:2px;min-width:0;
+  padding:7px 8px;border-radius:9px;
+  background:var(--sur-2);border:1px solid var(--line-soft);
+}
+.jd-dol-lvl span{
+  font-size:11.5px;font-weight:500;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.jd-dol-lvl b{
+  font-size:14px;font-weight:700;color:var(--ink);
+  font-variant-numeric:tabular-nums;
+}
+.jd-dol-lvl.is-active{
+  background:var(--tag-a-bg);border-color:rgba(21,86,82,.34);
+}
+.jd-dol-lvl.is-active span{color:#155652;font-weight:600}
+html[data-theme="dark"] .jd-dol-lvl{
+  background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.09);
+}
+html[data-theme="dark"] .jd-dol-lvl.is-active{
+  background:rgba(228,242,34,.12);border-color:rgba(228,242,34,.38);
+}
+html[data-theme="dark"] .jd-dol-lvl.is-active span{color:var(--lime)}
+.jd-dol-lca{
+  display:flex;align-items:baseline;gap:6px 10px;flex-wrap:wrap;
+  padding:7px 10px;border-radius:9px;
+  background:var(--sur-2);border:1px solid var(--line-soft);
+}
+html[data-theme="dark"] .jd-dol-lca{
+  background:rgba(255,255,255,.035);border-color:rgba(255,255,255,.09);
+}
+.jd-dol-lca-k{font-size:12px;font-weight:500;color:var(--muted)}
+.jd-dol-lca-v{
+  font-size:14.5px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;
+}
+.jd-dol-lca-meta{
+  font-size:12px;color:var(--muted-2);font-variant-numeric:tabular-nums;margin-left:auto;
+}
+.jd-dol-foot{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  font-size:12px;color:var(--muted-2);
+}
+.jd-dol-foot a{color:var(--muted);font-weight:600;text-decoration:none}
+.jd-dol-foot a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+
+@media (max-width:600px){
+  .jd-dol-levels{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .jd-us4-grid{grid-template-columns:minmax(0,1fr)}
+  .jd-dol-lca-meta{margin-left:0}
+}
