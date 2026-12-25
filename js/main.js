@@ -19,6 +19,7 @@ import {
   parseJobsHash, applyHashFilters, applyServerFilters, activeFilters,
 } from './filters.js';
 import { renderJobs, scheduleSkeleton, clearSkeleton, cancelPageFetch, syncJobsLoadingUI } from './jobs.js';
+import { openCompanyPage, parseCompanyHash, renderCompanyPage } from './company-page.js';
 import { initFilterDock, rebuildFilterDrawer } from './filter-dock.js';
 import { startOpt, openRunner } from './ats.js';
 import { startCustomOpt, openHistoryOpt, refreshAtsCompareView, getAtsVersion } from './ats.js';
@@ -363,7 +364,10 @@ initMe();
 initSet();
 
 const hv = location.hash.replace('#', '');
-if (hashLink) go('jobs');
+const initCompany = parseCompanyHash(location.hash);
+if (initCompany) {
+  openCompanyPage(initCompany);
+} else if (hashLink) go('jobs');
 else if (hv === 'match') go('jobs');
 else if (hv === 'set') go('me');
 else if (hv && $('#v-' + hv)) go(hv);
@@ -440,6 +444,11 @@ window.addEventListener('resize', () => {
 window.addEventListener('hashchange', () => {
   const h = location.hash.replace('#', '');
   syncStore();
+  const coHash = parseCompanyHash(location.hash);
+  if (coHash) {
+    openCompanyPage(coHash);
+    return;
+  }
   if (/^#jobs\?/.test(location.hash)) {
     const jobLink = parseJobsHash();
     if (jobLink) {
@@ -471,6 +480,7 @@ onLocaleChange(() => {
   paintMe();
   renderPoints();
   renderJobs();
+  if (state.view === 'company') renderCompanyPage();
   rebuildFilterDrawer();
   renderQueue('ats');
   renderQueue('mock');

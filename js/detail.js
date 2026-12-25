@@ -3,6 +3,7 @@ import { state, hooks, findJob, jobByKeyOrId, confirmedResumeId, JD_RECOMMEND_LA
 import { $, key, esc, IC, ago, fmtN, toast, companyMonogram, companyTone } from './ui.js';
 import { isSaved, atsStatusOfJob, mockStatusOfJob, markJobOffline } from './queue.js';
 import { formatJdBlocksHTML } from './jd-format.js';
+import { detailLocationSwitcherHTML } from './job-fold.js';
 import { t, fmtDate, isEn } from './i18n-mod.js';
 
 const JOB_SKELETON_DELAY = 600;
@@ -78,7 +79,7 @@ let jdHoverId = '';
 function prefetchTargetOf(target) {
   if (!target || typeof target.closest !== 'function') return null;
   // 悬停在收藏/ATS/Mock 等操作按钮上时不预取 JD
-  if (target.closest('.acts, button[data-save], button[data-ats], button[data-mock]')) return null;
+  if (target.closest('.acts, button[data-save], button[data-ats], button[data-mock], [data-locfold], [data-open-loc], [data-open-company]')) return null;
   const card = target.closest('#rows .job[data-open]');
   if (card) return card.dataset.open;
   const sim = target.closest('#jobDlg [data-jdsim]');
@@ -783,7 +784,7 @@ function jobCompanyHTML(detail, card) {
     + '<div class="jdco-brand">'
     + jdTileHTML(logo, logoFb, jdInitial(coMonoName), 'jdco-logo', companyTone(coMonoName))
     + '<div class="jdco-ident">'
-    + (companyName ? '<strong class="jdco-name">' + esc(companyName) + '</strong>' : '')
+    + (companyName ? '<button type="button" class="jdco-name jdco-name-link" data-open-company="' + esc(companyName) + '">' + esc(companyName) + '</button>' : '')
     + (listedBadge
       ? '<span class="jdco-status ' + esc(listedBadge.cls) + '">' + esc(listedBadge.text) + '</span>'
       : '')
@@ -846,6 +847,7 @@ function jobDetailHTML(detail, card) {
   const k = jobCtx ? jobCtx.k : '';
   return jobHeadHTML(detail, card)
     + '<div class="jdscroll">'
+    + detailLocationSwitcherHTML(detail, card)
     + jobFactsHTML(detail, card)
     + jdVisaCardHTML(detail)
     + jobActionsHTML(detail, k)

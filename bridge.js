@@ -653,6 +653,23 @@
       url: card.detailHref || (job.id ? '/jobs/' + job.id : ''),
       isOffline: job.is_active === false || job.is_closed === true || card.isActive === false,
       favoritedAt: job.favorited_at || null,
+      locGroup: (job.location_group && typeof job.location_group === 'object' && Array.isArray(job.location_group.locations) && job.location_group.locations.length >= 2)
+        ? {
+            count: Number(job.location_group.count) || job.location_group.locations.length,
+            distinctLocations: Number(job.location_group.distinct_locations) || job.location_group.locations.length,
+            locations: job.location_group.locations.map(function (loc) {
+              return {
+                id: String(loc.id || ''),
+                label: String(loc.label || ''),
+                cc: countryCode(loc.country_code),
+                city: String(loc.city || ''),
+                mode: mapMode(loc.workplace_type),
+                payText: String(loc.salary_range || ''),
+                postedAt: String(loc.posted_at || ''),
+              };
+            }),
+          }
+        : null,
     };
   }
 
@@ -1796,6 +1813,7 @@
     params.set('limit', String(PAGE_SIZE));
     params.set('summary', '1');
     params.set('lite', '1');
+    params.set('fold', '1');
     if (offset) params.set('offset', String(offset));
     if (filters.search) params.set('search', filters.search);
     DIM_KEYS.forEach(function (key) {
@@ -2319,6 +2337,68 @@
     return queryJobs(filters);
   }
 
+  var companyHubCache = new Map();
+  var COMPANY_HUB_TTL = 120000;
+
+  function companyHub(name, opts) {
+    var clean = String(name || '').trim();
+    if (!clean) return Promise.reject(new Error('Missing company name'));
+    var cacheKey = clean.toLowerCase();
+    var hit = companyHubCache.get(cacheKey);
+    if (hit && Date.now() - hit.at < COMPANY_HUB_TTL) {
+      return Promise.resolve(hit.data);
+    }
+    var reqOpts = (opts && opts.signal) ? { signal: opts.signal } : {};
+    return api('/api/jobs/company?name=' + encodeURIComponent(clean), reqOpts)
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (companyHubCache.size >= 100) {
+          var oldest = companyHubCache.keys().next().value;
+          if (oldest !== undefined) companyHubCache.delete(oldest);
+        }
+        companyHubCache.set(cacheKey, { at: Date.now(), data: data });
+        return data;
+      });
+  }
+
+  function companyJobs(name, opts) {
+    var clean = String(name || '').trim();
+    if (!clean) return Promise.resolve({ jobs: [], total: 0, hasMore: false });
+    var o = opts || {};
+    var limit = Math.max(1, Math.min(Number(o.limit) || PAGE_SIZE, 50));
+    var page = Math.max(1, Math.floor(Number(o.page) || 1));
+    var offset = (page - 1) * limit;
+    var params = new URLSearchParams();
+    params.set('company_exact', clean);
+    params.set('summary', '1');
+    params.set('lite', '1');
+    params.set('fold', '1');
+    params.set('limit', String(limit));
+    if (offset) params.set('offset', String(offset));
+    if (o.search) params.set('search', String(o.search).trim());
+    if (o.country) params.append('country', String(o.country).trim());
+    if (o.kind) params.append('kind', String(o.kind).trim());
+    if (o.mode) params.append('mode', String(o.mode).trim());
+    if (o.sort) params.set('sort', String(o.sort).trim());
+    var reqOpts = o.signal ? { signal: o.signal } : {};
+    return api('/api/jobs?' + params.toString(), reqOpts)
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        var mapped = (data.jobs || []).map(mapJob).filter(Boolean);
+        mapped.forEach(function (j) {
+          if (j && j.id && window.LXR && window.LXR.idByKey) {
+            window.LXR.idByKey.set(j.c + '|' + j.title, j.id);
+          }
+        });
+        var p = data.pagination || {};
+        return {
+          jobs: mapped,
+          total: typeof p.total === 'number' ? p.total : mapped.length,
+          hasMore: Boolean(p.has_more),
+        };
+      });
+  }
+
   function suggestJobs(query) {
     var q = String(query || '').trim();
     var path = '/api/jobs/suggest' + (q ? '?q=' + encodeURIComponent(q) : '');
@@ -2692,6 +2772,8 @@
     clearJobDetailCache: clearJobDetailCache,
     searchJobs: searchJobs,
     suggestJobs: suggestJobs,
+    companyHub: companyHub,
+    companyJobs: companyJobs,
     filterJobs: queryJobs,
     fetchPage: fetchPage,
     loadMore: loadMore,

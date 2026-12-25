@@ -383,7 +383,8 @@ export function go(v) {
   if (prevView === 'mock' && v !== 'mock' && typeof hooks.cleanupMock === 'function') hooks.cleanupMock();
   state.view = v;
   $$('.view').forEach((s) => { s.classList.toggle('on', s.id === 'v-' + v); });
-  $$('#snav .nv').forEach((a) => { a.classList.toggle('on', a.dataset.go === v); });
+  const navActive = v === 'company' ? 'jobs' : v;
+  $$('#snav .nv').forEach((a) => { a.classList.toggle('on', a.dataset.go === navActive); });
   const su = $('.suser');
   if (su) su.classList.toggle('on', v === 'me');
   if (v === 'diag') {
@@ -410,8 +411,10 @@ export function go(v) {
     if (typeof hooks.ensureAtsHistory === 'function') hooks.ensureAtsHistory();
     hooks.renderRes();
   }
-  try { localStorage.setItem(LAST_VIEW_KEY, v); } catch (e) {}
-  try { history.replaceState(null, '', v === 'jobs' ? hooks.jobsHash() : '#' + v); } catch (e) {}
+  if (v !== 'company') {
+    try { localStorage.setItem(LAST_VIEW_KEY, v); } catch (e) {}
+    try { history.replaceState(null, '', v === 'jobs' ? hooks.jobsHash() : '#' + v); } catch (e) {}
+  }
   if (prevView !== v) window.scrollTo(0, viewScroll[v] || 0);
   return true;
 }

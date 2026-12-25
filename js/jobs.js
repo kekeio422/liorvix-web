@@ -9,6 +9,9 @@ import {
   jobFiltered, sortJobsList, activeFilters, renderAutoBar, renderFilterBar, writeJobsHash,
 } from './filters.js';
 import { t, fmtNum, onLocaleChange } from './i18n-mod.js';
+import {
+  foldSameTitleCrossLocation, locGroupToggleHTML, locGroupPanelHTML,
+} from './job-fold.js';
 
 let skeletonTimer = 0;
 let skeletonDue = false;
@@ -116,7 +119,8 @@ function kindLevelText(j) {
 function factsHTML(j) {
   const facts = [];
   const loc = (j.city && j.city !== '—') ? j.city : countryLabel(j.cc);
-  if (loc) facts.push({ ic: IC.pin, t: loc, cls: 'jloc' });
+  const locToggle = locGroupToggleHTML(j);
+  if (loc) facts.push({ ic: IC.pin, t: loc, cls: 'jloc', extraHTML: locToggle });
   const kl = kindLevelText(j);
   if (kl) facts.push({ ic: IC.cap, t: kl });
   const modeTxt = modeLabel(j.mode);
@@ -138,7 +142,7 @@ function factsHTML(j) {
   if (!facts.length) return '';
   return '<div class="jmeta jfacts">' + facts.map((c) => (
     '<div class="jf' + (c.cls ? ' ' + c.cls : '') + '"' + (c.title ? ' title="' + esc(c.title) + '"' : '') + '>'
-    + c.ic + '<b>' + esc(c.t) + '</b></div>'
+    + c.ic + '<b>' + esc(c.t) + '</b>' + (c.extraHTML || '') + '</div>'
   )).join('') + '</div>';
 }
 
@@ -172,7 +176,8 @@ export function jobHTML(j) {
   if (plat) restParts.push(esc(plat));
   if (sizeHTML) restParts.push(sizeHTML);
   if (regTxt) restParts.push(esc(regTxt));
-  const companyLine = '<b class="jco">' + esc(j.c) + '</b>'
+  const companyLine = '<button type="button" class="jco jco-link" data-open-company="' + esc(j.c) + '"'
+    + ' aria-label="' + esc(t('jobs.card.openCompanyAria', { company: j.c })) + '">' + esc(j.c) + '</button>'
     + listedBadgeHTML(j)
     + (restParts.length
       ? '<span class="jsub-rest"><span class="jsl">/</span>' + restParts.join('<span class="jdot">·</span>') + '</span>'
@@ -202,6 +207,7 @@ export function jobHTML(j) {
     + '<div class="jsub jc">' + companyLine + '</div>'
     + oneLineHTML
     + factsHTML(j)
+    + locGroupPanelHTML(j)
     + skillsHTML
     + '<div class="jfoot">'
     + '<div class="jtagline">'
@@ -221,15 +227,7 @@ export function jobHTML(j) {
 }
 
 function dedupe(list) {
-  const seen = new Set(), out = [];
-  for (let i = 0; i < list.length; i++) {
-    const j = list[i];
-    const sig = (j.c + '|' + j.title + '|' + j.city).toLowerCase();
-    if (seen.has(sig)) continue;
-    seen.add(sig);
-    out.push(j);
-  }
-  return out;
+  return foldSameTitleCrossLocation(list);
 }
 
 /* 推荐排序：按公司轮转，避免整页被同一家公司占满；仍保留原始时间顺序。 */
@@ -661,7 +659,7 @@ export function renderJobs() {
   syncJobsLoadingUI();
 }
 
-function wireRowLogos(root) {
+export function wireRowLogos(root) {
   const scope = root || $('#rows') || document;
   Array.prototype.forEach.call(scope.querySelectorAll('.tile img'), (img) => {
     const tile = img.parentNode;

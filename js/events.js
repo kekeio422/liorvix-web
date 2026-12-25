@@ -20,6 +20,8 @@ import {
 } from './filters.js';
 import { openFilters } from './filter-dock.js';
 import { renderJobs, loadMoreJobs, toggleFold } from './jobs.js';
+import { toggleLocFold } from './job-fold.js';
+import { openCompanyPage, handleCompanyPageClick, handleCompanyPageInput } from './company-page.js';
 import { initSearchSuggest, closeSearchSuggest } from './search-suggest.js';
 import {
   getJobCtx, jdFocusables, openJob, closeJob, reloadJobDetail, refreshJobDialogActions,
@@ -137,6 +139,31 @@ function handleMainClick(e) {
   if (handleAtsDashClick(e)) return;
   if (handleMockSetupClick(e)) return;
   if (handleRecClick(e)) return;
+  if (handleCompanyPageClick(e)) return;
+  const locFoldBtn = e.target.closest('[data-locfold]');
+  if (locFoldBtn) {
+    e.stopPropagation();
+    toggleLocFold(locFoldBtn.getAttribute('data-locfold'), locFoldBtn);
+    return;
+  }
+  const openLocBtn = e.target.closest('[data-open-loc]');
+  if (openLocBtn) {
+    e.stopPropagation();
+    const lid = String(openLocBtn.getAttribute('data-open-loc') || '').trim();
+    if (lid) openJob(lid, openLocBtn);
+    return;
+  }
+  const openCoBtn = e.target.closest('[data-open-company]');
+  if (openCoBtn) {
+    e.stopPropagation();
+    const coName = String(openCoBtn.getAttribute('data-open-company') || '').trim();
+    if (coName) {
+      closeJob(true);
+      closeMockPickModal();
+      openCompanyPage(coName);
+    }
+    return;
+  }
   if (e.target.closest('[data-ats-cancel]')) { cancelRealOpt(); return; }
   if (e.target.closest('[data-ats-score]')) { runAtsScore(); return; }
   const atsToMock = e.target.closest('[data-ats-to-mock]');
@@ -342,21 +369,7 @@ function handleMainClick(e) {
     if (!company) return;
     closeJob(true);
     closeMockPickModal();
-    if (state.view !== 'jobs') go('jobs');
-    state.S.tab = 'all';
-    state.S.q = company;
-    state.S.page = 1;
-    const qi = $('#q');
-    if (qi) {
-      qi.value = company;
-      try { qi.focus({ preventScroll: true }); } catch (err) {}
-    }
-    syncSearchUI();
-    if (window.LXR && window.LXR.filterJobs) applyServerFilters();
-    else renderJobs();
-    const vj = $('#v-jobs');
-    if (vj) window.scrollTo({ top: Math.max(0, vj.offsetTop - 24), behavior: 'smooth' });
-    toast(t('jobs.filteredByCompany', { company }));
+    openCompanyPage(company);
     return;
   }
   const jdSim = e.target.closest('[data-jdsim]');
@@ -1023,6 +1036,9 @@ export function initEvents() {
     try { localStorage.removeItem('liorvix.auth.session.v1'); } catch (e) {}
     location.href = '/login';
   });
+
+  document.addEventListener('input', (e) => { handleCompanyPageInput(e); });
+  document.addEventListener('change', (e) => { handleCompanyPageInput(e); });
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && getPvCtx()) { closePv(); return; }

@@ -729,6 +729,9 @@
       </div>
     </section>
 
+    <!-- ==================================================== Company Careers Hub (U5-6) -->
+    <section class="view" id="v-company" aria-label="Company Careers"></section>
+
   </div>
 </main>
 <script>
@@ -736,6 +739,7 @@
     try {
       var h = (location.hash || '').replace(/^#/, '');
       if (h.indexOf('jobs?') === 0 || h === 'match') h = 'jobs';
+      if (h.indexOf('company=') === 0) h = 'company';
       if (h === 'set') h = 'me';
       var saved = localStorage.getItem('lrx_last_view_v1') || 'jobs';
       if (saved === 'set') saved = 'me';

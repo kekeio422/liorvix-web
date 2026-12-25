@@ -70,15 +70,16 @@ test('公司展示卡：权威指标、长介绍展开/收起、溯源与一键�
   await expect(co.locator('.jdco-foot')).toContainText('Wikipedia');
   await expect(co.locator('.jdco-foot')).toContainText('2026-12');
 
-  // 点击「全部 N 个在招岗 →」应关闭抽屉并填入公司名筛选
+  // 点击「全部 N 个在招岗 →」应关闭抽屉并进入该公司在招主页（U5-6）
   await co.locator('[data-jdcompany-jobs]').click();
   await expect(page.locator('#jobMask')).not.toHaveClass(/\bon\b/);
-  await expect(page.locator('#q')).toHaveValue('Vertex Robotics');
-  await expect(page.locator('#rows .job').first()).toContainText('Vertex Robotics');
+  await expect(page.locator('#v-company')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#v-company .co-hero h1')).toHaveText('Vertex Robotics');
+  await expect(page.locator('#coRows .job').first()).toContainText('Vertex Robotics');
 
-  // 390px 窄屏检查：打开抽屉无横向溢出
+  // 390px 窄屏检查：从公司主页打开抽屉无横向溢出
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('#rows .job').first().click();
+  await page.locator('#coRows .job').first().click();
   await expect(dlg).toHaveAttribute('aria-busy', 'false');
   const overflow = await page.evaluate(() => {
     const dlgEl = document.getElementById('jobDlg');
@@ -86,6 +87,8 @@ test('公司展示卡：权威指标、长介绍展开/收起、溯源与一键�
   });
   expect(overflow, '窄屏抽屉无横向溢出').toBeLessThanOrEqual(1);
   await dlg.locator('[data-jdclose]').click();
+  await page.locator('[data-co-back]').click();
+  await expect(page.locator('#v-jobs')).toHaveClass(/\bon\b/);
 
   await settle(page);
   expectCleanConsole(diagnostics);

@@ -490,6 +490,10 @@ function atsOptimizeFrames(out, { error = '' } = {}) {
 
 function filterJobs(query) {
   const search = String(query.get('search') || '').trim().toLowerCase();
+  const companyExact = query.getAll('company_exact').filter(Boolean).map((v) => v.trim().toLowerCase());
+  const countries = query.getAll('country').filter(Boolean).map((v) => v.trim().toUpperCase());
+  const kinds = query.getAll('kind').filter(Boolean).map((v) => v.trim());
+  const modes = query.getAll('mode').filter(Boolean).map((v) => v.trim().toLowerCase());
   const regions = query.getAll('region').filter(Boolean).map((value) => value.toUpperCase());
   const directions = query.getAll('direction').filter(Boolean);
   const sponsorship = String(query.get('sponsorship') || '').trim().toLowerCase();
@@ -497,6 +501,18 @@ function filterJobs(query) {
   const salaryMax = Number.parseInt(query.get('salary_max') || '', 10);
 
   return jobs.filter((job) => {
+    if (companyExact.length) {
+      if (!companyExact.includes(String(job.company || '').trim().toLowerCase())) return false;
+      if (countries.length && !countries.includes(regionCodeOf(job))) return false;
+      if (kinds.length) {
+        const jk = String(job.employment_kind || job.job_type || job.card_v2?.employment || '').trim();
+        if (!kinds.includes(jk)) return false;
+      }
+      if (modes.length) {
+        const jm = String(job.workplace_type || job.card_v2?.location?.workModel || '').trim().toLowerCase();
+        if (!modes.includes(jm)) return false;
+      }
+    }
     if (search) {
       const haystack = `${job.title} ${job.company} ${job.region}`.toLowerCase();
       if (!haystack.includes(search)) return false;
@@ -631,6 +647,116 @@ async function handle(req, res) {
       { label: 'Quant', query: 'Quant' },
     ].filter((r) => !norm || r.label.toLowerCase().includes(norm));
     sendJson(req, res, 200, { query: q, companies, cities, roles });
+    return;
+  }
+
+  if (pathname === '/api/jobs/company' && method === 'GET') {
+    const rawName = String(url.searchParams.get('name') || '').trim();
+    if (!rawName) {
+      sendJson(req, res, 400, { error: 'Missing company name' });
+      return;
+    }
+    const matching = jobs.filter((j) => j && String(j.company || '').trim().toLowerCase() === rawName.toLowerCase());
+    const canonicalName = matching[0]?.company || rawName;
+    const seed = profileSeedOf(canonicalName);
+    if (!seed && matching.length === 0) {
+      sendJson(req, res, 404, { error: 'Company not found' });
+      return;
+    }
+    const cMap = new Map();
+    const kMap = new Map();
+    const dMap = new Map();
+    let internJobs = 0;
+    let newgradJobs = 0;
+    let remoteJobs = 0;
+    for (const j of matching) {
+      const cc = regionCodeOf(j);
+      if (cc) cMap.set(cc, (cMap.get(cc) || 0) + 1);
+      const k = String(j.employment_kind || j.job_type || '').trim();
+      if (k) {
+        kMap.set(k, (kMap.get(k) || 0) + 1);
+        if (k === '实习') internJobs += 1;
+        if (k === '校招') newgradJobs += 1;
+      }
+      const m = String(j.workplace_type || j.card_v2?.location?.workModel || '').toLowerCase();
+      if (m === 'remote') remoteJobs += 1;
+      if (j.direction) dMap.set(j.direction, (dMap.get(j.direction) || 0) + 1);
+    }
+    const toSorted = (mp) => [...mp.entries()].sort((a, b) => b[1] - a[1]).map(([code, count]) => ({ code, count }));
+    const sources = seed && !seed.profileMissing
+      ? [
+          ...(seed.listedStatus === 'public'
+            ? [{ kind: 'sec_edgar', label: 'SEC EDGAR', url: 'https://www.sec.gov/edgar/searchedgar/companysearch' }]
+            : []),
+          { kind: 'wikipedia', label: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(canonicalName.replace(/\s+/g, '_')) },
+        ]
+      : [];
+    const sponsorship = [];
+    if (canonicalName === 'Northwind Labs' || canonicalName === 'Vertex Robotics') {
+      sponsorship.push(
+        {
+          country_code: 'US',
+          program: 'us_h1b',
+          status: 'verified',
+          qualifies_likely: true,
+          sponsorship_tier: 'strong',
+          filings_3yr: 184,
+          initial_approvals_3yr: 62,
+          continuing_approvals_3yr: 122,
+          approval_rate: 0.985,
+          license_rating: null,
+          fiscal_years: ['2022', '2023', '2024'],
+          source_name: 'USCIS H-1B Employer Data Hub',
+          source_url: 'https://www.uscis.gov/tools/reports-and-studies/h-1b-employer-data-hub',
+        },
+        {
+          country_code: 'GB',
+          program: 'uk_skilled_worker',
+          status: 'verified',
+          qualifies_likely: true,
+          sponsorship_tier: 'strong',
+          filings_3yr: 0,
+          initial_approvals_3yr: 0,
+          continuing_approvals_3yr: 0,
+          approval_rate: null,
+          license_rating: 'A-rating',
+          fiscal_years: ['2026'],
+          source_name: 'UK Home Office Register of Licensed Sponsors',
+          source_url: 'https://www.gov.uk/government/publications/register-of-licensed-sponsors-workers',
+        },
+      );
+    }
+    sendJson(req, res, 200, {
+      company: {
+        id: 1,
+        name: canonicalName,
+        logo_url: null,
+        logo_fallback_url: null,
+        quality_tier: seed && seed.listedStatus === 'public' ? 'S' : 'A',
+        description: seed && !seed.profileMissing ? (seed.description ?? null) : null,
+        industry: seed && !seed.profileMissing ? (seed.industryDetail ?? null) : null,
+        size_band: seed && !seed.profileMissing ? (seed.employeeRange ?? null) : null,
+        hq_country: seed && !seed.profileMissing ? (seed.hqCountry ?? null) : null,
+        website: seed && !seed.profileMissing ? (seed.website ?? null) : null,
+        domain: seed && !seed.profileMissing ? (seed.domain ?? null) : null,
+        listed_status: seed && !seed.profileMissing ? (seed.listedStatus || 'unknown') : 'unknown',
+        ticker: seed && !seed.profileMissing ? (seed.ticker ?? null) : null,
+        exchange: seed && !seed.profileMissing ? (seed.exchange ?? null) : null,
+        employees: seed && !seed.profileMissing ? (seed.employees ?? null) : null,
+        sources,
+      },
+      sponsorship,
+      stats: {
+        active_jobs: matching.length,
+        sampled_jobs: matching.length,
+        intern_jobs: internJobs,
+        newgrad_jobs: newgradJobs,
+        remote_jobs: remoteJobs,
+        countries: toSorted(cMap),
+        kinds: toSorted(kMap),
+        directions: toSorted(dMap),
+      },
+    });
     return;
   }
 
