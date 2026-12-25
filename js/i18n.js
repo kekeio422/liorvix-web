@@ -291,6 +291,11 @@
     return fallbackName || upper;
   }
 
+  function hasKey(key) {
+    var bucket = MESSAGES[currentLocale] || MESSAGES['en'];
+    return (bucket && bucket[key] !== undefined) || MESSAGES['en'][key] !== undefined;
+  }
+
   function applyDom(container) {
     var scope = container || document;
     if (!scope || !scope.querySelectorAll) return;
@@ -300,12 +305,12 @@
       var titleEl = document.querySelector('title[data-i18n]');
       if (titleEl) {
         var tk = titleEl.getAttribute('data-i18n');
-        if (tk) document.title = t(tk);
+        if (tk && hasKey(tk)) document.title = t(tk);
       }
       var metas = document.querySelectorAll('meta[data-i18n-content]');
       for (var m = 0; m < metas.length; m++) {
         var mk = metas[m].getAttribute('data-i18n-content');
-        if (mk) metas[m].setAttribute('content', t(mk));
+        if (mk && hasKey(mk)) metas[m].setAttribute('content', t(mk));
       }
     }
 
@@ -316,35 +321,35 @@
       el = nodes[i];
       if (el.tagName === 'TITLE') continue;
       key = el.getAttribute('data-i18n');
-      if (key) el.textContent = t(key);
+      if (key && hasKey(key)) el.textContent = t(key);
     }
 
     nodes = scope.querySelectorAll('[data-i18n-html]');
     for (i = 0; i < nodes.length; i++) {
       el = nodes[i];
       key = el.getAttribute('data-i18n-html');
-      if (key) el.innerHTML = t(key);
+      if (key && hasKey(key)) el.innerHTML = t(key);
     }
 
     nodes = scope.querySelectorAll('[data-i18n-placeholder]');
     for (i = 0; i < nodes.length; i++) {
       el = nodes[i];
       key = el.getAttribute('data-i18n-placeholder');
-      if (key) el.setAttribute('placeholder', t(key));
+      if (key && hasKey(key)) el.setAttribute('placeholder', t(key));
     }
 
     nodes = scope.querySelectorAll('[data-i18n-aria]');
     for (i = 0; i < nodes.length; i++) {
       el = nodes[i];
       key = el.getAttribute('data-i18n-aria');
-      if (key) el.setAttribute('aria-label', t(key));
+      if (key && hasKey(key)) el.setAttribute('aria-label', t(key));
     }
 
     nodes = scope.querySelectorAll('[data-i18n-title]');
     for (i = 0; i < nodes.length; i++) {
       el = nodes[i];
       key = el.getAttribute('data-i18n-title');
-      if (key) el.setAttribute('title', t(key));
+      if (key && hasKey(key)) el.setAttribute('title', t(key));
     }
 
     // Sync ALTCHA widget language

@@ -2,7 +2,7 @@
 import { state, hooks, jobIdOf, jobKey } from './state.js';
 import { $, esc, go, companyMonogram, companyTone } from './ui.js';
 import { inQueue, isSaved, isOpt } from './queue.js';
-import { openSegPanel } from './resume-seg.js';
+import { loadResume } from './lazy-modules.js';
 import { requireAuth } from './auth-modal.js';
 import {
   activeRealResumeId, applyResumeContextPrefill, maybeAutoPrefillFromResume,
@@ -316,7 +316,7 @@ export function handleRecClick(e) {
     const rid = confirmBtn.dataset.recConfirm;
     closeRecommendations(true);
     go('resume');
-    if (rid) openSegPanel(rid);
+    if (rid) loadResume().then(({ resumeSeg }) => resumeSeg.openSegPanel(rid));
     return true;
   }
   const rjobs = e.target.closest('[data-rjobs]');

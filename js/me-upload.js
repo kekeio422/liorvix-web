@@ -2,9 +2,7 @@
 import { state, hooks, K_RES, K_RES_CUR, lsSet, applyCredits, applyBridgeResumes } from './state.js';
 import { $, $$, esc, toast } from './ui.js';
 import { t, onLocaleChange } from './i18n-mod.js';
-import { readResume, nameFromFile } from './resume-parser.js';
-import { renderRes, setResFilter } from './resume.js';
-import { openSegPanel } from './resume-seg.js';
+import { loadResume } from './lazy-modules.js';
 
 let meBusy = false;
 let lastDone = null;
@@ -74,9 +72,11 @@ function reloadResumeList(openConfirmId) {
   window.LXR.resumes().then(() => {
     applyBridgeResumes();
     lsSet(K_RES, state.resData); lsSet(K_RES_CUR, state.resCur);
-    setResFilter('');
-    renderRes();
-    if (openConfirmId && state.view === 'resume') openSegPanel(openConfirmId);
+    loadResume().then(({ resume, resumeSeg }) => {
+      resume.setResFilter('');
+      resume.renderRes();
+      if (openConfirmId && state.view === 'resume') resumeSeg.openSegPanel(openConfirmId);
+    }).catch(() => {});
   }).catch(() => {});
 }
 
@@ -112,8 +112,10 @@ function upRunLocal(name, file) {
   }
   tick();
 
-  readResume(file).then((r) => { parsed = r; if (animDone) apply(); })
-    .catch(() => { parsed = { name: nameFromFile(name), count: 0, weak: true, roles: [], stack: [] }; if (animDone) apply(); });
+  loadResume()
+    .then(({ resumeParser }) => resumeParser.readResume(file).catch(() => ({ name: resumeParser.nameFromFile(name), count: 0, weak: true, roles: [], stack: [] })))
+    .then((r) => { parsed = r; if (animDone) apply(); })
+    .catch(() => { parsed = { name: String(name || ''), count: 0, weak: true, roles: [], stack: [] }; if (animDone) apply(); });
 }
 
 function upRunServer(name, file) {

@@ -27,29 +27,14 @@ import {
   getJobCtx, jdFocusables, openJob, closeJob, reloadJobDetail, refreshJobDialogActions,
   openSimilarJobs, closeSimilarJobs, getCachedSimilarJob,
 } from './detail.js';
-import {
-  getAtsOpt, startOpt, saveRealOpt, toggleChange, setChangeAcceptance, setModuleAcceptance, setAllAcceptance,
-  setCompareTab, setCompareScope, setCompareSection, openRunner, closeRunner, openHistoryOpt, cancelRealOpt, runAtsScore, exportCurrentAts,
-} from './ats.js';
-import { closeDirty, keepOrigOpt, requestExit, discardOpt } from './ats-exit.js';
-import { handleAtsWorkspaceClick, getAtsHistoryState, loadMoreAtsHistory } from './ats-workspace.js';
-import { handleAtsDashClick, closeAtsDetail, openAtsDetailForJob, openAtsDetailFromRunner } from './ats-dashboard.js';
-import {
-  getRealInterview, openRealInterview, startConfiguredMock, closeRealInterview, sendRealAnswer, endRealInterview,
-  clickAskButton, pressAskButton, releaseAskButton,
-  interruptInterviewer, toggleMockMute, toggleRoomMicMenu, pickRoomMicDevice, closeRoomMicMenu, nextGauntletRound,
-  toggleInterviewCam, toggleInterviewPause, skipCurrentQuestion, toggleInterviewChat, toggleSubtitle,
-} from './mock.js';
-import { handleMockSetupClick, closeMockPickModal } from './mock-setup.js';
-import {
-  setResFilter, renderRes, canUploadInCurrentFolder, openPv, closePv, getPvCtx, closeFm, pickFmFolder, confirmFmOk,
-  askFolderNew, askFolderRename, askFolderDel, askResMove, askResRename, askResDel, initFolderDrag,
-  openAtsOptCompare, exportAtsOptItem,
-} from './resume.js';
-import { openSegPanel, handleSegPanelClick } from './resume-seg.js';
+import { loadAts, loadMock, loadResume, peekAts, peekMock, peekResume, peekResumeSeg } from './lazy-modules.js';
 import { upRun } from './me.js';
 import { handleRecClick, closeRecommendations } from './jobs-recommend.js';
 import { t } from './i18n-mod.js';
+
+const runAts = (fn) => { const m = peekAts(); return m ? fn(m) : loadAts().then(fn); };
+const runMock = (fn) => { const m = peekMock(); return m ? fn(m) : loadMock().then(fn); };
+const runResume = (fn) => { const m = peekResume(); return m ? fn(m) : loadResume().then(fn); };
 
 function closeFloating() {
   const sp = $('#sortPop');
@@ -92,7 +77,7 @@ function handleMainClick(e) {
       state.matchCards[card.k] = card;
       closeSimilarJobs();
       closeJob(true);
-      startOpt(card.k);
+      runAts(({ ats }) => ats.startOpt(card.k));
     } else if (sid) {
       closeSimilarJobs();
       openJob(sid, simAtsBtn);
@@ -135,9 +120,11 @@ function handleMainClick(e) {
     if (sc2) sc2.scrollTop = 0;
     return;
   }
-  if (handleAtsWorkspaceClick(e)) return;
-  if (handleAtsDashClick(e)) return;
-  if (handleMockSetupClick(e)) return;
+  const amNow = peekAts();
+  if (amNow && amNow.atsWorkspace.handleAtsWorkspaceClick(e)) return;
+  if (amNow && amNow.atsDashboard.handleAtsDashClick(e)) return;
+  const mmNow = peekMock();
+  if (mmNow && mmNow.mockSetup.handleMockSetupClick(e)) return;
   if (handleRecClick(e)) return;
   if (handleCompanyPageClick(e)) return;
   const locFoldBtn = e.target.closest('[data-locfold]');
@@ -159,60 +146,60 @@ function handleMainClick(e) {
     const coName = String(openCoBtn.getAttribute('data-open-company') || '').trim();
     if (coName) {
       closeJob(true);
-      closeMockPickModal();
+      if (mmNow) mmNow.mockSetup.closeMockPickModal();
       openCompanyPage(coName);
     }
     return;
   }
-  if (e.target.closest('[data-ats-cancel]')) { cancelRealOpt(); return; }
-  if (e.target.closest('[data-ats-score]')) { runAtsScore(); return; }
+  if (e.target.closest('[data-ats-cancel]')) { if (amNow) amNow.ats.cancelRealOpt(); return; }
+  if (e.target.closest('[data-ats-score]')) { if (amNow) amNow.ats.runAtsScore(); return; }
   const atsToMock = e.target.closest('[data-ats-to-mock]');
   if (atsToMock) {
     const mk = String(atsToMock.dataset.atsToMock || '').trim();
-    const curOpt = getAtsOpt();
+    const curOpt = amNow ? amNow.ats.getAtsOpt() : null;
     if (mk && curOpt && curOpt.j && Number(curOpt.j.id) > 0) {
       if (!state.matchCards[mk]) state.matchCards[mk] = Object.assign({}, curOpt.j, { id: String(curOpt.j.id) });
       if (window.LXR && window.LXR.idByKey && !window.LXR.idByKey.get(mk)) {
         window.LXR.idByKey.set(mk, String(curOpt.j.id));
       }
     }
-    if (curOpt) closeRunner('ats');
+    if (curOpt && amNow) amNow.ats.closeRunner('ats');
     if (mk) startMockJob(mk, { skipGuard: true });
     else go('mock');
     return;
   }
   const atsExp = e.target.closest('[data-ats-export]');
-  if (atsExp) { exportCurrentAts(atsExp.dataset.atsExport); return; }
+  if (atsExp) { if (amNow) amNow.ats.exportCurrentAts(atsExp.dataset.atsExport); return; }
   const cvtTab = e.target.closest('[data-atsx-tab]');
-  if (cvtTab) { setCompareTab(cvtTab.dataset.atsxTab); return; }
+  if (cvtTab) { if (amNow) amNow.ats.setCompareTab(cvtTab.dataset.atsxTab); return; }
   const cvtScope = e.target.closest('[data-atsx-scope]');
-  if (cvtScope) { setCompareScope(cvtScope.dataset.atsxScope); return; }
+  if (cvtScope) { if (amNow) amNow.ats.setCompareScope(cvtScope.dataset.atsxScope); return; }
   const cvtSec = e.target.closest('[data-atsx-sec]');
-  if (cvtSec) { setCompareSection(cvtSec.dataset.atsxSec); return; }
+  if (cvtSec) { if (amNow) amNow.ats.setCompareSection(cvtSec.dataset.atsxSec); return; }
   const cvtBulk = e.target.closest('[data-atsx-bulk]');
   if (cvtBulk) {
-    setAllAcceptance(cvtBulk.dataset.atsxBulk);
+    if (amNow) amNow.ats.setAllAcceptance(cvtBulk.dataset.atsxBulk);
     return;
   }
   const cvmod = e.target.closest('[data-cvmod]');
   if (cvmod) {
     if (cvmod.disabled) return;
-    setModuleAcceptance(parseInt(cvmod.dataset.cvmod, 10), cvmod.dataset.cvmodmode);
+    if (amNow) amNow.ats.setModuleAcceptance(parseInt(cvmod.dataset.cvmod, 10), cvmod.dataset.cvmodmode);
     return;
   }
   const cvSet = e.target.closest('[data-cvh-set]');
   if (cvSet) {
     const rawId = cvSet.dataset.cvhId != null ? cvSet.dataset.cvhId : cvSet.dataset.cvh;
-    setChangeAcceptance(parseInt(rawId, 10), cvSet.dataset.cvhSet === 'accept');
+    if (amNow) amNow.ats.setChangeAcceptance(parseInt(rawId, 10), cvSet.dataset.cvhSet === 'accept');
     return;
   }
   const cvt = e.target.closest('[data-cvh]');
-  if (cvt) { toggleChange(parseInt(cvt.dataset.cvh, 10)); return; }
-  if (e.target.closest('[data-dvclose]')) { closeDirty(); return; }
-  if (e.target.closest('[data-dvkeep]')) { keepOrigOpt(); return; }
-  if (e.target.closest('[data-dvsave]')) { closeDirty(); if (getAtsOpt() && getAtsOpt().real) saveRealOpt(); return; }
-  if (e.target.closest('[data-cvdiscard]')) { discardOpt(); return; }
-  if (e.target.closest('[data-cvsave]')) { if (getAtsOpt() && getAtsOpt().real) saveRealOpt(); return; }
+  if (cvt) { if (amNow) amNow.ats.toggleChange(parseInt(cvt.dataset.cvh, 10)); return; }
+  if (e.target.closest('[data-dvclose]')) { if (amNow) amNow.atsExit.closeDirty(); return; }
+  if (e.target.closest('[data-dvkeep]')) { if (amNow) amNow.atsExit.keepOrigOpt(); return; }
+  if (e.target.closest('[data-dvsave]')) { if (amNow) { amNow.atsExit.closeDirty(); if (amNow.ats.getAtsOpt() && amNow.ats.getAtsOpt().real) amNow.ats.saveRealOpt(); } return; }
+  if (e.target.closest('[data-cvdiscard]')) { if (amNow) amNow.atsExit.discardOpt(); return; }
+  if (e.target.closest('[data-cvsave]')) { if (amNow && amNow.ats.getAtsOpt() && amNow.ats.getAtsOpt().real) amNow.ats.saveRealOpt(); return; }
   const goEl = e.target.closest('[data-go]');
   if (goEl) {
     e.preventDefault();
@@ -275,7 +262,7 @@ function handleMainClick(e) {
     const ak = ats.dataset.ats;
     if (offJobs.has(ak) && !ats.classList.contains('done')) { toast(t('jobs.card.offlineNoAts')); return; }
     requireAuth({ type: 'ats', k: ak }, t('auth.reason.atsJob'), () => {
-      if (ats.classList.contains('done')) { go('ats'); openRunner('ats', ak); }
+      if (ats.classList.contains('done')) { go('ats'); runAts(({ ats: a }) => a.openRunner('ats', ak)); }
       else openAsk('ats', ak);
     });
     return;
@@ -321,18 +308,22 @@ function handleMainClick(e) {
     const act = jdAtsBtn.dataset.jdatsAct || 'start';
     const histId = jdAtsBtn.dataset.jdatsHist || '';
     closeJob();
-    closeMockPickModal();
+    if (mmNow) mmNow.mockSetup.closeMockPickModal();
     requireAuth({ type: 'ats', k: jdAtsK }, t('auth.reason.atsJob'), () => {
       if (act === 'view' || isDone('ats', jdAtsK)) {
-        if (state.realAts[jdAtsK] && state.realAts[jdAtsK].data) { go('ats'); openRunner('ats', jdAtsK); return; }
+        if (state.realAts[jdAtsK] && state.realAts[jdAtsK].data) { go('ats'); runAts(({ ats: a }) => a.openRunner('ats', jdAtsK)); return; }
         if (histId) {
-          const hit = (getAtsHistoryState().items || []).find((x) => String(x && x.id) === String(histId));
-          if (hit) { go('ats'); openHistoryOpt(hit); return; }
+          runAts(({ ats: a, atsWorkspace }) => {
+            const hit = (atsWorkspace.getAtsHistoryState().items || []).find((x) => String(x && x.id) === String(histId));
+            if (hit) { go('ats'); a.openHistoryOpt(hit); }
+            else a.startOpt(jdAtsK);
+          });
+          return;
         }
-        startOpt(jdAtsK);
+        runAts(({ ats: a }) => a.startOpt(jdAtsK));
         return;
       }
-      if (tone === 'wait' || tone === 'run') { startOpt(jdAtsK); return; }
+      if (tone === 'wait' || tone === 'run') { runAts(({ ats: a }) => a.startOpt(jdAtsK)); return; }
       openAsk('ats', jdAtsK);
     });
     return;
@@ -344,14 +335,14 @@ function handleMainClick(e) {
     const jdMockK = ctxM.k;
     const mTone = jdMockBtn.dataset.jdmockTone || 'none';
     closeJob();
-    closeMockPickModal();
+    if (mmNow) mmNow.mockSetup.closeMockPickModal();
     requireAuth({ type: 'mock', k: jdMockK }, t('auth.reason.mockJob'), () => {
       if (mTone === 'done' || mTone === 'wait' || mTone === 'run' || isDone('mock', jdMockK)) { startMockJob(jdMockK); }
       else openAsk('mock', jdMockK);
     });
     return;
   }
-  if (e.target.closest('[data-jdresume]')) { closeJob(); closeMockPickModal(); go('resume'); return; }
+  if (e.target.closest('[data-jdresume]')) { closeJob(); if (mmNow) mmNow.mockSetup.closeMockPickModal(); go('resume'); return; }
   const jdCoToggle = e.target.closest('[data-jdco-toggle]');
   if (jdCoToggle) {
     const prose = jdCoToggle.closest('.jdco-prose');
@@ -368,7 +359,7 @@ function handleMainClick(e) {
     const company = String(jdCompanyJobs.getAttribute('data-jdcompany-jobs') || '').trim();
     if (!company) return;
     closeJob(true);
-    closeMockPickModal();
+    if (mmNow) mmNow.mockSetup.closeMockPickModal();
     openCompanyPage(company);
     return;
   }
@@ -482,19 +473,19 @@ function handleMainClick(e) {
     if (act === 'view') {
       if (state.realAts[mk] && state.realAts[mk].data) {
         go('ats');
-        openRunner('ats', mk);
+        runAts(({ ats: a }) => a.openRunner('ats', mk));
         return;
       }
       if (histId) {
-        const hit = (getAtsHistoryState().items || []).find((x) => String(x && x.id) === String(histId));
-        if (hit) {
-          go('ats');
-          openHistoryOpt(hit);
-          return;
-        }
+        runAts(({ ats: a, atsWorkspace }) => {
+          const hit = (atsWorkspace.getAtsHistoryState().items || []).find((x) => String(x && x.id) === String(histId));
+          if (hit) { go('ats'); a.openHistoryOpt(hit); }
+          else a.startOpt(mk);
+        });
+        return;
       }
     }
-    startOpt(mk);
+    runAts(({ ats: a }) => a.startOpt(mk));
     return;
   }
 
@@ -503,8 +494,8 @@ function handleMainClick(e) {
     const rt = run.dataset.run, rk = run.dataset.k;
     if (offJobs.has(rk) && !isDone(rt, rk)) { toast(t('jobs.card.offlineNoRun')); return; }
     if (rt === 'ats') {
-      if (isDone('ats', rk) && state.realAts[rk] && state.realAts[rk].data) { go('ats'); openRunner('ats', rk); }
-      else startOpt(rk);
+      if (isDone('ats', rk) && state.realAts[rk] && state.realAts[rk].data) { go('ats'); runAts(({ ats: a }) => a.openRunner('ats', rk)); }
+      else runAts(({ ats: a }) => a.startOpt(rk));
     } else {
       startMockJob(rk);
     }
@@ -536,7 +527,7 @@ function handleMainClick(e) {
       if (state.realAts[rrK]) { delete state.realAts[rrK]; lsSet(K_REAL_ATS, state.realAts); }
       const qa = qItemOf('ats', rrK); if (qa) qa.s = 'wait';
       persist('ats');
-      startOpt(rrK);
+      runAts(({ ats: a }) => a.startOpt(rrK));
     }
     return;
   }
@@ -544,31 +535,32 @@ function handleMainClick(e) {
   const diagBtn = e.target.closest('[data-ats-diag-k]');
   if (diagBtn) {
     const dk = diagBtn.dataset.atsDiagK || '';
-    if (dk) openAtsDetailForJob(dk);
+    if (dk) runAts(({ atsDashboard }) => atsDashboard.openAtsDetailForJob(dk));
     return;
   }
 
   if (e.target.closest('[data-ats-back-queue]')) {
-    const optNow = getAtsOpt();
+    if (!amNow) return;
+    const optNow = amNow.ats.getAtsOpt();
     if (optNow && optNow.dirty) {
-      requestExit('ats');
+      amNow.atsExit.requestExit('ats');
       return;
     }
-    requestExit('ats');
-    closeAtsDetail();
+    amNow.atsExit.requestExit('ats');
+    amNow.atsDashboard.closeAtsDetail();
     return;
   }
 
   const back = e.target.closest('[data-back]');
   if (back) {
     const btype = back.dataset.back;
-    if (btype === 'ats') {
-      const optNow = getAtsOpt();
+    if (btype === 'ats' && amNow) {
+      const optNow = amNow.ats.getAtsOpt();
       if (optNow && !(optNow.saved && optNow.dirty)) {
-        openAtsDetailFromRunner(optNow);
+        amNow.atsDashboard.openAtsDetailFromRunner(optNow);
       }
     }
-    requestExit(btype);
+    runAts(({ atsExit }) => atsExit.requestExit(btype));
     return;
   }
 
@@ -596,32 +588,33 @@ function handleMainClick(e) {
   if (e.target.closest('[data-gdats]')) { guardGoAts(); return; }
 
   const riStart = e.target.closest('[data-ristart]');
-  if (riStart) { openRealInterview(riStart.dataset.ristart || riStart.dataset.k || state.runCtx.mock); return; }
-  if (e.target.closest('[data-riclose]') || e.target.closest('[data-ri-back]')) { closeRealInterview(); return; }
+  if (riStart) { runMock(({ mock }) => mock.openRealInterview(riStart.dataset.ristart || riStart.dataset.k || state.runCtx.mock)); return; }
+  if (e.target.closest('[data-riclose]') || e.target.closest('[data-ri-back]')) { if (mmNow) mmNow.mock.closeRealInterview(); return; }
   if (e.target.closest('[data-riagain]')) {
-    const curRi = getRealInterview();
+    if (!mmNow) return;
+    const curRi = mmNow.mock.getRealInterview();
     const riCfg = curRi && curRi.launchCfg ? curRi.launchCfg : null;
     const riK = curRi && curRi.k ? curRi.k : null;
-    closeRealInterview();
-    if (riCfg) startConfiguredMock(riCfg);
-    else if (riK) openRealInterview(riK);
+    mmNow.mock.closeRealInterview();
+    if (riCfg) mmNow.mock.startConfiguredMock(riCfg);
+    else if (riK) mmNow.mock.openRealInterview(riK);
     return;
   }
-  if (e.target.closest('#riSend')) { sendRealAnswer(); return; }
-  if (e.target.closest('[data-ri-commit]')) { clickAskButton(); return; }
-  if (e.target.closest('[data-ri-interrupt]')) { interruptInterviewer(); return; }
-  if (e.target.closest('[data-ri-mute]')) { toggleMockMute(); return; }
-  if (e.target.closest('[data-ri-mic-menu]')) { toggleRoomMicMenu(); return; }
+  if (e.target.closest('#riSend')) { if (mmNow) mmNow.mock.sendRealAnswer(); return; }
+  if (e.target.closest('[data-ri-commit]')) { if (mmNow) mmNow.mock.clickAskButton(); return; }
+  if (e.target.closest('[data-ri-interrupt]')) { if (mmNow) mmNow.mock.interruptInterviewer(); return; }
+  if (e.target.closest('[data-ri-mute]')) { if (mmNow) mmNow.mock.toggleMockMute(); return; }
+  if (e.target.closest('[data-ri-mic-menu]')) { if (mmNow) mmNow.mock.toggleRoomMicMenu(); return; }
   const micPick = e.target.closest('[data-ri-mic-pick]');
-  if (micPick) { pickRoomMicDevice(micPick.dataset.riMicPick || ''); return; }
-  if (!e.target.closest('.rir-micwrap')) closeRoomMicMenu();
-  if (e.target.closest('[data-ri-cam]')) { toggleInterviewCam(); return; }
-  if (e.target.closest('[data-ri-pause]')) { toggleInterviewPause(); return; }
-  if (e.target.closest('[data-ri-skip]')) { skipCurrentQuestion(); return; }
-  if (e.target.closest('[data-ri-subtoggle]')) { toggleSubtitle(); return; }
-  if (e.target.closest('[data-ri-chat]') || e.target.closest('[data-ri-chat-close]')) { toggleInterviewChat(); return; }
-  if (e.target.closest('[data-ri-nextround]')) { nextGauntletRound(); return; }
-  if (e.target.closest('[data-riend]')) { endRealInterview(); return; }
+  if (micPick) { if (mmNow) mmNow.mock.pickRoomMicDevice(micPick.dataset.riMicPick || ''); return; }
+  if (!e.target.closest('.rir-micwrap') && mmNow) mmNow.mock.closeRoomMicMenu();
+  if (e.target.closest('[data-ri-cam]')) { if (mmNow) mmNow.mock.toggleInterviewCam(); return; }
+  if (e.target.closest('[data-ri-pause]')) { if (mmNow) mmNow.mock.toggleInterviewPause(); return; }
+  if (e.target.closest('[data-ri-skip]')) { if (mmNow) mmNow.mock.skipCurrentQuestion(); return; }
+  if (e.target.closest('[data-ri-subtoggle]')) { if (mmNow) mmNow.mock.toggleSubtitle(); return; }
+  if (e.target.closest('[data-ri-chat]') || e.target.closest('[data-ri-chat-close]')) { if (mmNow) mmNow.mock.toggleInterviewChat(); return; }
+  if (e.target.closest('[data-ri-nextround]')) { if (mmNow) mmNow.mock.nextGauntletRound(); return; }
+  if (e.target.closest('[data-riend]')) { if (mmNow) mmNow.mock.endRealInterview(); return; }
 
   const themeToggle = e.target.closest('[data-theme-toggle]');
   if (themeToggle) {
@@ -682,11 +675,11 @@ function activateResumeItem(it) {
   if (!it) return;
   state.resCur = it.id;
   lsSet(K_RES_CUR, state.resCur);
-  renderRes();
+  runResume(({ resume }) => resume.renderRes());
   toast(t('view.resume.activeToast', { name: it.name }));
   if (it.realId && window.LXR && typeof window.LXR.setActiveResume === 'function') {
     window.LXR.setActiveResume(it.realId).then(() => {
-      renderRes();
+      runResume(({ resume }) => resume.renderRes());
     }).catch((error) => {
       toast((error && (error.serverMessage || error.message)) || t('view.resume.activeFail'));
     });
@@ -694,27 +687,31 @@ function activateResumeItem(it) {
 }
 
 function handleResumeClick(e) {
-  if (handleSegPanelClick(e)) return;
+  const segNow = peekResumeSeg();
+  if (segNow && segNow.handleSegPanelClick(e)) return;
+  const rmNow = peekResume();
   if (e.target.closest('[data-res-upload-blocked]')) {
     toast(t('view.resume.uploadBlocked'));
     return;
   }
   if (e.target.closest('[data-res-upload]')) {
-    if (!canUploadInCurrentFolder()) {
-      toast(t('view.resume.uploadBlocked'));
-      return;
-    }
-    const inp = $('#upFile');
-    if (inp) inp.click();
+    runResume(({ resume }) => {
+      if (!resume.canUploadInCurrentFolder()) {
+        toast(t('view.resume.uploadBlocked'));
+        return;
+      }
+      const inp = $('#upFile');
+      if (inp) inp.click();
+    });
     return;
   }
   const openOpt = e.target.closest('[data-res-open-opt]');
-  if (openOpt) { openAtsOptCompare(openOpt.dataset.resOpenOpt); return; }
+  if (openOpt) { runResume(({ resume }) => resume.openAtsOptCompare(openOpt.dataset.resOpenOpt)); return; }
   const expOpt = e.target.closest('[data-res-export-opt]');
-  if (expOpt) { exportAtsOptItem(expOpt.dataset.resExportOpt, expOpt); return; }
-  if (e.target.closest('[data-res-opt-more]')) { loadMoreAtsHistory(); return; }
+  if (expOpt) { runResume(({ resume }) => resume.exportAtsOptItem(expOpt.dataset.resExportOpt, expOpt)); return; }
+  if (e.target.closest('[data-res-opt-more]')) { runAts(({ atsWorkspace }) => atsWorkspace.loadMoreAtsHistory()); return; }
   const rconfirm = e.target.closest('[data-rconfirm]');
-  if (rconfirm) { openSegPanel(rconfirm.dataset.rconfirm); return; }
+  if (rconfirm) { runResume(({ resumeSeg }) => resumeSeg.openSegPanel(rconfirm.dataset.rconfirm)); return; }
   const rreparse = e.target.closest('[data-rreparse]');
   if (rreparse) {
     const rid = rreparse.dataset.rreparse;
@@ -725,15 +722,17 @@ function handleResumeClick(e) {
     if (isIco) rreparse.classList.add('is-spin');
     else rreparse.textContent = t('view.resume.reparsing');
     window.LXR.reparseResume(rid).then(() => {
-      renderRes();
+      runResume(({ resume }) => resume.renderRes());
       toast(t('view.resume.reparseStarted'));
       if (window.LXR.waitForResume) {
         return window.LXR.waitForResume(rid).then((res) => {
           return window.LXR.resumes().then(() => {
-            renderRes();
-            if (res && (res.processing_status === 'needs_confirmation' || res.segmentation_confirmed !== true)) {
-              openSegPanel(rid);
-            }
+            runResume(({ resume, resumeSeg }) => {
+              resume.renderRes();
+              if (res && (res.processing_status === 'needs_confirmation' || res.segmentation_confirmed !== true)) {
+                resumeSeg.openSegPanel(rid);
+              }
+            });
           });
         });
       }
@@ -747,21 +746,21 @@ function handleResumeClick(e) {
     return;
   }
   const rf = e.target.closest('#foldBar [data-rf]');
-  if (rf) { setResFilter(rf.dataset.rf); renderRes(); return; }
-  if (e.target.closest('[data-fnew]')) { askFolderNew(); return; }
-  if (e.target.closest('[data-fren]')) { askFolderRename(); return; }
-  if (e.target.closest('[data-fdel]')) { askFolderDel(); return; }
+  if (rf) { runResume(({ resume }) => { resume.setResFilter(rf.dataset.rf); resume.renderRes(); }); return; }
+  if (e.target.closest('[data-fnew]')) { runResume(({ resume }) => resume.askFolderNew()); return; }
+  if (e.target.closest('[data-fren]')) { runResume(({ resume }) => resume.askFolderRename()); return; }
+  if (e.target.closest('[data-fdel]')) { runResume(({ resume }) => resume.askFolderDel()); return; }
   const pv = e.target.closest('[data-pv]');
-  if (pv) { openPv(pv.dataset.pv); return; }
-  if (e.target.closest('[data-pvclose]')) { closePv(); return; }
-  if (e.target.closest('[data-pvseg]') && getPvCtx()) {
-    const it0 = resById(getPvCtx().id);
-    closePv();
-    if (it0 && it0.realId) openSegPanel(it0.realId);
+  if (pv) { runResume(({ resume }) => resume.openPv(pv.dataset.pv)); return; }
+  if (e.target.closest('[data-pvclose]')) { if (rmNow) rmNow.resume.closePv(); return; }
+  if (e.target.closest('[data-pvseg]') && rmNow && rmNow.resume.getPvCtx()) {
+    const it0 = resById(rmNow.resume.getPvCtx().id);
+    rmNow.resume.closePv();
+    if (it0 && it0.realId) rmNow.resumeSeg.openSegPanel(it0.realId);
     return;
   }
-  if (e.target.closest('[data-pvuse]') && getPvCtx()) {
-    const it0 = resById(getPvCtx().id); if (!it0) return;
+  if (e.target.closest('[data-pvuse]') && rmNow && rmNow.resume.getPvCtx()) {
+    const it0 = resById(rmNow.resume.getPvCtx().id); if (!it0) return;
     activateResumeItem(it0);
     const pvUse = $('#pvUse');
     if (pvUse) pvUse.hidden = true;
@@ -775,20 +774,18 @@ function handleResumeClick(e) {
     return;
   }
   const rmv = e.target.closest('[data-rmove]');
-  if (rmv) { askResMove(rmv.dataset.rmove); return; }
+  if (rmv) { runResume(({ resume }) => resume.askResMove(rmv.dataset.rmove)); return; }
   const rrn = e.target.closest('[data-rren]');
-  if (rrn) { askResRename(rrn.dataset.rren); return; }
+  if (rrn) { runResume(({ resume }) => resume.askResRename(rrn.dataset.rren)); return; }
   const rdl = e.target.closest('[data-rdel]');
-  if (rdl) { askResDel(rdl.dataset.rdel); return; }
+  if (rdl) { runResume(({ resume }) => resume.askResDel(rdl.dataset.rdel)); return; }
   const fpk = e.target.closest('[data-fpick]');
-  if (fpk) { pickFmFolder(fpk.dataset.fpick); return; }
-  if (e.target.closest('[data-fmclose]')) { closeFm(); return; }
-  if (e.target.closest('#fmOk')) { confirmFmOk(); }
+  if (fpk) { if (rmNow) rmNow.resume.pickFmFolder(fpk.dataset.fpick); return; }
+  if (e.target.closest('[data-fmclose]')) { if (rmNow) rmNow.resume.closeFm(); return; }
+  if (e.target.closest('#fmOk')) { if (rmNow) rmNow.resume.confirmFmOk(); }
 }
 
 export function initEvents() {
-  initFolderDrag();
-
   document.addEventListener('click', handleMainClick);
   document.addEventListener('click', handleResumeClick);
 
@@ -798,8 +795,8 @@ export function initEvents() {
   $('#askMask').addEventListener('click', (e) => { if (e.target === $('#askMask')) closeAsk(); });
   $('#delMask').addEventListener('click', (e) => { if (e.target === $('#delMask')) closeDel(); });
   $('#jobMask').addEventListener('click', (e) => { if (e.target === $('#jobMask')) closeJob(); });
-  $('#fmMask').addEventListener('click', (e) => { if (e.target === $('#fmMask')) closeFm(); });
-  $('#dvMask').addEventListener('click', (e) => { if (e.target === $('#dvMask')) closeDirty(); });
+  $('#fmMask').addEventListener('click', (e) => { const rm = peekResume(); if (e.target === $('#fmMask') && rm) rm.resume.closeFm(); });
+  $('#dvMask').addEventListener('click', (e) => { const am = peekAts(); if (e.target === $('#dvMask') && am) am.atsExit.closeDirty(); });
   // 全真面试间是整页二级界面（#riMask 是页面底色而非弹窗遮罩），禁止点击空白背景误关面试。
 
   const riBox = $('#riText');
@@ -807,7 +804,8 @@ export function initEvents() {
     riBox.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
-        sendRealAnswer();
+        const mm = peekMock();
+        if (mm) mm.mock.sendRealAnswer();
       }
     });
   }
@@ -818,14 +816,19 @@ export function initEvents() {
     askBtn.addEventListener('pointerdown', (e) => {
       if (e.button === 0 || e.pointerType !== 'mouse') {
         try { askBtn.setPointerCapture(e.pointerId); } catch (err) {}
-        pressAskButton();
+        const mm = peekMock();
+        if (mm) mm.mock.pressAskButton();
       }
     });
     askBtn.addEventListener('pointerup', (e) => {
       try { if (askBtn.hasPointerCapture(e.pointerId)) askBtn.releasePointerCapture(e.pointerId); } catch (err) {}
-      releaseAskButton();
+      const mm = peekMock();
+      if (mm) mm.mock.releaseAskButton();
     });
-    askBtn.addEventListener('pointercancel', () => releaseAskButton());
+    askBtn.addEventListener('pointercancel', () => {
+      const mm = peekMock();
+      if (mm) mm.mock.releaseAskButton();
+    });
   }
 
   // #sortPop 采用 position:absolute 锚定在 .sortwrap 内随页面自然跟随，不在页面滚动时误关，
@@ -837,16 +840,17 @@ export function initEvents() {
       if ($('#authMask')?.classList.contains('on')) { closeAuthModal(false); return; }
       if ($('#avMask')?.classList.contains('on')) { closeAvatarModal(); return; }
       if (getJobCtx()) { closeJob(); return; }
+      const mm = peekMock();
       const micMenu = $('#riMicMenu');
-      if (micMenu && !micMenu.hidden) { closeRoomMicMenu(); return; }
+      if (micMenu && !micMenu.hidden && mm) { mm.mock.closeRoomMicMenu(); return; }
       const chatDrawer = $('#rirChatDrawer');
-      if (chatDrawer && !chatDrawer.hidden) { toggleInterviewChat(); return; }
+      if (chatDrawer && !chatDrawer.hidden && mm) { mm.mock.toggleInterviewChat(); return; }
       // 进行中的实时面试不允许 Esc 误关；仅在已生成/历史报告视图允许 Esc 关闭报告。
-      if (getRealInterview() && $('#riDlg')?.classList.contains('reported')) { closeRealInterview(); return; }
+      if (mm && mm.mock.getRealInterview() && $('#riDlg')?.classList.contains('reported')) { mm.mock.closeRealInterview(); return; }
       closeAsk();
       closeGuard();
       closeSimilarJobs();
-      closeMockPickModal();
+      if (mm) mm.mockSetup.closeMockPickModal();
       closeFloating();
       if ($('#clrMask').classList.contains('on')) closeClear();
     }
@@ -982,7 +986,10 @@ export function initEvents() {
   }
   const mockPickMask = $('#mockPickMask');
   if (mockPickMask) {
-    mockPickMask.addEventListener('click', function (e) { if (e.target === this) closeMockPickModal(); });
+    mockPickMask.addEventListener('click', function (e) {
+      const mm = peekMock();
+      if (e.target === this && mm) mm.mockSetup.closeMockPickModal();
+    });
   }
 
   $('#btnRefresh').addEventListener('click', function () {
@@ -997,11 +1004,13 @@ export function initEvents() {
   const dz = $('#dropZone');
   if (dz) {
     const triggerDropUpload = () => {
-      if (!canUploadInCurrentFolder()) {
-        toast(t('view.resume.uploadBlocked'));
-        return;
-      }
-      $('#upFile').click();
+      runResume(({ resume }) => {
+        if (!resume.canUploadInCurrentFolder()) {
+          toast(t('view.resume.uploadBlocked'));
+          return;
+        }
+        $('#upFile').click();
+      });
     };
     dz.addEventListener('click', triggerDropUpload);
     dz.addEventListener('keydown', (e) => {
@@ -1015,15 +1024,20 @@ export function initEvents() {
     });
     dz.addEventListener('drop', (e) => {
       e.preventDefault(); dz.classList.remove('drop');
-      if (!canUploadInCurrentFolder()) {
-        toast(t('view.resume.uploadBlocked'));
-        return;
-      }
       const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (f) upRun(f.name, f);
+      runResume(({ resume }) => {
+        if (!resume.canUploadInCurrentFolder()) {
+          toast(t('view.resume.uploadBlocked'));
+          return;
+        }
+        if (f) upRun(f.name, f);
+      });
     });
   }
-  $('#pvMask').addEventListener('click', function (e) { if (e.target === this) closePv(); });
+  $('#pvMask').addEventListener('click', function (e) {
+    const rm = peekResume();
+    if (e.target === this && rm) rm.resume.closePv();
+  });
   $('#btnLogout').addEventListener('click', () => {
     if (isGuestSession()) {
       openAuthModal(t('auth.reason.syncAccount'));
@@ -1041,6 +1055,7 @@ export function initEvents() {
   document.addEventListener('change', (e) => { handleCompanyPageInput(e); });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && getPvCtx()) { closePv(); return; }
+    const rm = peekResume();
+    if (e.key === 'Escape' && rm && rm.resume.getPvCtx()) { rm.resume.closePv(); return; }
   });
 }

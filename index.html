@@ -21,17 +21,16 @@
     document.documentElement.classList.add('no-side-anim');
   })();
 </script>
-<script src="/js/i18n.js?v=20261223-i18n1"></script>
+<script src="/js/i18n.js?v=20261225-p2"></script>
 <script src="/js/locales/common.js?v=20261225-m2-1"></script>
 <script src="/js/locales/jobs.js?v=20261224-u5-2"></script>
-<script src="/js/locales/ats.js?v=20261223-i18n1"></script>
-<script src="/js/locales/mock.js?v=20261223-i18n1"></script>
 <script src="/js/locales/resume.js?v=20261223-me1"></script>
 <link rel="stylesheet" href="/style.css?v=20261225-m2-1">
 <script type="importmap">
 {
   "imports": {
     "/js/i18n-mod.js": "/js/i18n-mod.js?v=20261223-i18n1",
+    "/js/lazy-modules.js": "/js/lazy-modules.js?v=20261225-p2",
     "/js/ats-apply.js": "/js/ats-apply.js?v=20261225-p1",
     "/js/ats-compare-tabs.js": "/js/ats-compare-tabs.js?v=20261223-i18n1",
     "/js/ats-dashboard.js": "/js/ats-dashboard.js?v=20261223-i18n1",
@@ -53,21 +52,21 @@
     "/js/ats-workspace.js": "/js/ats-workspace.js?v=20261223-i18n1",
     "/js/ats.js": "/js/ats.js?v=20261223-i18n1",
     "/js/auth-modal.js": "/js/auth-modal.js?v=20261225-p1",
-    "/js/company-page.js": "/js/company-page.js?v=20261225-p1",
-    "/js/detail.js": "/js/detail.js?v=20261225-m2-1",
-    "/js/events.js": "/js/events.js?v=20261225-m2-1",
+    "/js/company-page.js": "/js/company-page.js?v=20261225-p2",
+    "/js/detail.js": "/js/detail.js?v=20261225-p2",
+    "/js/events.js": "/js/events.js?v=20261225-p2",
     "/js/filter-dock.js": "/js/filter-dock.js?v=20261224-u5-2",
     "/js/filters.js": "/js/filters.js?v=20261224-jobs-prog1",
     "/js/flags.js": "/js/flags.js?v=20261223-filter2",
     "/js/jd-format.js": "/js/jd-format.js?v=20261223-i18n1",
     "/js/job-fold.js": "/js/job-fold.js?v=20261225-p1",
     "/js/jobs-prefill.js": "/js/jobs-prefill.js?v=20261223-i18n1",
-    "/js/jobs-recommend.js": "/js/jobs-recommend.js?v=20261224-jobs-prog1",
+    "/js/jobs-recommend.js": "/js/jobs-recommend.js?v=20261225-p2",
     "/js/jobs.js": "/js/jobs.js?v=20261225-m2-1",
-    "/js/main.js": "/js/main.js?v=20261225-m2-1",
+    "/js/main.js": "/js/main.js?v=20261225-p2",
     "/js/me-avatar.js": "/js/me-avatar.js?v=20261223-me1",
-    "/js/me-upload.js": "/js/me-upload.js?v=20261223-me1",
-    "/js/me.js": "/js/me.js?v=20261223-me1",
+    "/js/me-upload.js": "/js/me-upload.js?v=20261225-p2",
+    "/js/me.js": "/js/me.js?v=20261225-p2",
     "/js/mobile-nav.js": "/js/mobile-nav.js?v=20261225-m2-1",
     "/js/mock-audio.js": "/js/mock-audio.js?v=20261223-i18n1",
     "/js/mock-pcm.js": "/js/mock-pcm.js?v=20261223-i18n1",
@@ -80,33 +79,36 @@
     "/js/resume-parser.js": "/js/resume-parser.js?v=20261223-i18n1",
     "/js/resume-seg.js": "/js/resume-seg.js?v=20261223-i18n1",
     "/js/resume.js": "/js/resume.js?v=20261223-i18n1",
-    "/js/search-suggest.js": "/js/search-suggest.js?v=20261223-i18n1",
+    "/js/search-suggest.js": "/js/search-suggest.js?v=20261225-p2",
     "/js/select.js": "/js/select.js?v=20261223-i18n1",
     "/js/state.js": "/js/state.js?v=20261224-jobs-prog1",
-    "/js/ui.js": "/js/ui.js?v=20261225-m2-1"
+    "/js/ui.js": "/js/ui.js?v=20261225-p2"
   }
 }
 </script>
 <link rel="modulepreload" href="/js/i18n-mod.js?v=20261223-i18n1">
-<link rel="modulepreload" href="/js/main.js?v=20261225-m2-1">
+<link rel="modulepreload" href="/js/lazy-modules.js?v=20261225-p2">
+<link rel="modulepreload" href="/js/main.js?v=20261225-p2">
 <link rel="modulepreload" href="/js/mobile-nav.js?v=20261225-m2-1">
 <link rel="modulepreload" href="/js/state.js?v=20261224-jobs-prog1">
-<link rel="modulepreload" href="/js/ui.js?v=20261225-m2-1">
+<link rel="modulepreload" href="/js/ui.js?v=20261225-p2">
 <link rel="modulepreload" href="/js/filters.js?v=20261224-jobs-prog1">
 <link rel="modulepreload" href="/js/jobs.js?v=20261225-m2-1">
 <link rel="modulepreload" href="/js/job-fold.js?v=20261225-p1">
-<link rel="modulepreload" href="/js/company-page.js?v=20261225-p1">
+<link rel="modulepreload" href="/js/company-page.js?v=20261225-p2">
 <link rel="modulepreload" href="/js/filter-dock.js?v=20261224-u5-2">
 <link rel="modulepreload" href="/js/flags.js?v=20261223-filter2">
-<link rel="modulepreload" href="/js/events.js?v=20261225-m2-1">
-<link rel="modulepreload" href="/js/me.js?v=20261223-me1">
+<link rel="modulepreload" href="/js/events.js?v=20261225-p2">
+<link rel="modulepreload" href="/js/me.js?v=20261225-p2">
 <link rel="modulepreload" href="/js/me-avatar.js?v=20261223-me1">
+<link rel="modulepreload" href="/js/me-upload.js?v=20261225-p2">
 <link rel="modulepreload" href="/js/queue.js?v=20261225-m2-1">
-<link rel="modulepreload" href="/js/detail.js?v=20261225-m2-1">
-<link rel="modulepreload" href="/js/jobs-recommend.js?v=20261224-jobs-prog1">
+<link rel="modulepreload" href="/js/detail.js?v=20261225-p2">
+<link rel="modulepreload" href="/js/jobs-recommend.js?v=20261225-p2">
 <link rel="modulepreload" href="/js/jobs-prefill.js?v=20261223-i18n1">
 <link rel="modulepreload" href="/js/auth-modal.js?v=20261225-p1">
 <link rel="modulepreload" href="/js/select.js?v=20261223-i18n1">
+<link rel="modulepreload" href="/js/search-suggest.js?v=20261225-p2">
 </head>
 <body>
 
@@ -1474,7 +1476,7 @@
 
 <script src="/config.js"></script>
 <script src="/bridge.js?v=20261224-u5-2"></script>
-<script type="module" src="/js/main.js?v=20261225-m2-1"></script>
+<script type="module" src="/js/main.js?v=20261225-p2"></script>
 <script src="/js/visit.js?v=20261224-traffic1" defer></script>
 
 

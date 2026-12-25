@@ -6,8 +6,7 @@ import { $, $$, esc, go, toast, syncSearchUI, syncThemeSeg } from './ui.js';
 import { t, fmtNum, onLocaleChange } from './i18n-mod.js';
 import { syncVisaUI, clearFilters, applyServerFilters } from './filters.js';
 import { renderJobs } from './jobs.js';
-import { openFm, closeFm } from './resume.js';
-import { openSegPanel } from './resume-seg.js';
+import { loadResume } from './lazy-modules.js';
 import { upRun, upShowDone, syncMeCard } from './me-upload.js';
 import { renderAvatarInto, avatarMonogram, initAvatarControls } from './me-avatar.js';
 
@@ -488,7 +487,7 @@ export function applyResumeFilters(d, silent) {
 function askAddTag(kind) {
   const d = meData();
   const isStack = kind === 'stack';
-  openFm({
+  loadResume().then(({ resume }) => resume.openFm({
     badge: isStack ? t('me.tagStack') : t('me.tagRole'),
     title: isStack ? t('me.addStackTitle') : t('me.addRoleTitle'),
     note: t('me.addTagNote'),
@@ -502,11 +501,11 @@ function askAddTag(kind) {
       arr.push(v);
       state.meState[isStack ? 'stack' : 'roles'] = arr;
       lsSet(K_ME, state.meState);
-      closeFm(); paintMe();
+      resume.closeFm(); paintMe();
       if (state.S.auto && !isStack) { state.S.func = fnFromRoles(arr); applyServerFilters(); }
       toast(t('me.toastTagAdded', { name: v }));
     },
-  });
+  }));
 }
 
 function meChipsClick(e) {
@@ -565,7 +564,7 @@ export function initMe() {
     if (!btn) return;
     const rid = btn.getAttribute('data-me-confirm');
     go('resume');
-    if (rid) openSegPanel(rid);
+    if (rid) loadResume().then(({ resumeSeg }) => resumeSeg.openSegPanel(rid));
   });
   ['dragenter', 'dragover'].forEach((ev) => {
     card.addEventListener(ev, (e) => { e.preventDefault(); card.classList.add('drop'); });
@@ -589,7 +588,7 @@ export function initMe() {
     e.preventDefault();
     const k = gap.getAttribute('data-gap');
     if (k === 'metrics') {
-      openFm({
+      loadResume().then(({ resume }) => resume.openFm({
         badge: t('me.metricsBadge'),
         title: t('me.metricsTitle'),
         note: t('me.metricsNote'),
@@ -602,10 +601,10 @@ export function initMe() {
           state.meState.fields.metrics = true;
           state.meState.fields.metricText = v;
           lsSet(K_ME, state.meState);
-          closeFm(); paintMe();
+          resume.closeFm(); paintMe();
           toast(t('me.metricsSaved'));
         },
-      });
+      }));
       return;
     }
     const el = document.querySelector('#v-me [data-edit="' + k + '"]');

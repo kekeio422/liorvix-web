@@ -22,24 +22,8 @@ import {
 import { renderJobs, scheduleSkeleton, clearSkeleton, cancelPageFetch, syncJobsLoadingUI } from './jobs.js';
 import { openCompanyPage, parseCompanyHash, renderCompanyPage } from './company-page.js';
 import { initFilterDock, rebuildFilterDrawer } from './filter-dock.js';
-import { startOpt, openRunner } from './ats.js';
-import { startCustomOpt, openHistoryOpt, refreshAtsCompareView, getAtsVersion } from './ats.js';
-import { bindAtsWorkspaceInputs, getAtsHistoryState, refreshAtsHistory, syncAtsFavoriteOption } from './ats-workspace.js';
-import { renderAtsView, bindDiagSelectEvents, openAtsForJobTarget } from './ats-dashboard.js';
-import { bindAtsEmpty } from './ats-empty.js';
-import {
-  renderMockRunner,
-  startConfiguredMock,
-  openHistoryInterview,
-  closeRealInterview,
-  getResumableInterview,
-  resumeSavedInterview,
-  finishSavedInterview,
-  discardSavedInterview,
-} from './mock.js';
-import { ensureMockSetupLoaded, bindMockSetupInputs, stopPreflightMedia, selectMockJob, getMockHistoryItems, onAtsHistoryUpdatedForMock, refreshMockHistory } from './mock-setup.js';
+import { loadAts, loadMock, loadResume, peekAts, peekMock, peekResume, bindNavPrefetch } from './lazy-modules.js';
 import { refreshJobDialogActions, getJobCtx, reloadJobDetail } from './detail.js';
-import { renderRes } from './resume.js';
 import {
   meData, applyBridgeProfile, paintMe, syncMeCard, saveParsedProfile, applyResumeFilters, initMe,
 } from './me.js';
@@ -96,7 +80,11 @@ hooks.setJobsTab = (targetTab) => {
 };
 hooks.renderPoints = renderPoints;
 hooks.renderQueue = renderQueue;
-hooks.renderRes = renderRes;
+hooks.renderRes = () => {
+  const m = peekResume();
+  if (m) { m.resume.renderRes(); return; }
+  loadResume().then(({ resume }) => { if (state.view === 'resume') resume.renderRes(); }).catch(() => {});
+};
 hooks.jobsHash = jobsHash;
 hooks.renderJobs = renderJobs;
 hooks.syncJobsLoadingUI = syncJobsLoadingUI;
@@ -107,42 +95,117 @@ hooks.markPrefillTouched = markPrefillTouched;
 hooks.syncRecVisibility = syncRecVisibility;
 hooks.isRecOpen = isRecommendationsOpen;
 hooks.renderRecPanel = renderRecommendationsPanel;
-hooks.startOpt = startOpt;
-hooks.openRunner = openRunner;
-hooks.renderAtsWorkspace = renderAtsView;
-hooks.renderAtsDiag = renderAtsView;
-hooks.atsHistoryItems = () => getAtsHistoryState().items;
-hooks.mockHistoryItems = () => getMockHistoryItems();
+hooks.startOpt = (...a) => {
+  const m = peekAts();
+  return m ? m.ats.startOpt(...a) : loadAts().then(({ ats }) => ats.startOpt(...a));
+};
+hooks.openRunner = (...a) => {
+  const m = peekAts();
+  return m ? m.ats.openRunner(...a) : loadAts().then(({ ats }) => ats.openRunner(...a));
+};
+hooks.renderAtsWorkspace = () => {
+  const m = peekAts();
+  if (m) { m.atsDashboard.renderAtsView(); return; }
+  loadAts().then(({ atsDashboard }) => {
+    if (state.view === 'ats' || state.view === 'diag') atsDashboard.renderAtsView();
+  }).catch(() => {});
+};
+hooks.renderAtsDiag = hooks.renderAtsWorkspace;
+hooks.atsHistoryItems = () => {
+  const m = peekAts();
+  return m ? m.atsWorkspace.getAtsHistoryState().items : [];
+};
+hooks.mockHistoryItems = () => {
+  const m = peekMock();
+  return m ? m.mockSetup.getMockHistoryItems() : [];
+};
 hooks.refreshJobDialog = refreshJobDialogActions;
 hooks.ensureAtsHistory = () => {
-  if (isGuestSession()) return;
-  const hist = getAtsHistoryState();
-  if (!hist.loaded && !hist.loading) {
-    refreshAtsHistory().then(() => { if (state.view === 'me') paintMe(); }).catch(() => {});
-  }
+  if (isGuestSession() || isMobileDesktopOnlyView('ats')) return;
+  loadAts().then(({ atsWorkspace }) => {
+    const hist = atsWorkspace.getAtsHistoryState();
+    if (!hist.loaded && !hist.loading) {
+      atsWorkspace.refreshAtsHistory().then(() => { if (state.view === 'me') paintMe(); }).catch(() => {});
+    }
+  }).catch(() => {});
 };
 let mockHistoryRequested = false;
 hooks.ensureMockHistory = () => {
-  if (isGuestSession() || mockHistoryRequested) return;
+  if (isGuestSession() || mockHistoryRequested || isMobileDesktopOnlyView('mock')) return;
   mockHistoryRequested = true;
-  refreshMockHistory().then(() => { if (state.view === 'me') paintMe(); }).catch(() => { mockHistoryRequested = false; });
+  loadMock().then(({ mockSetup }) => mockSetup.refreshMockHistory())
+    .then(() => { if (state.view === 'me') paintMe(); })
+    .catch(() => { mockHistoryRequested = false; });
 };
-hooks.startCustomOpt = startCustomOpt;
-hooks.openHistoryOpt = openHistoryOpt;
-hooks.getCurrentAtsVersion = getAtsVersion;
-hooks.openAtsForMockTarget = openAtsForJobTarget;
-hooks.onAtsHistoryUpdated = onAtsHistoryUpdatedForMock;
-hooks.renderAtsRunner = refreshAtsCompareView;
-hooks.renderMockEntry = renderMockRunner;
-hooks.renderMockSetup = ensureMockSetupLoaded;
-hooks.selectMockJob = selectMockJob;
-hooks.startConfiguredMock = startConfiguredMock;
-hooks.openHistoryInterview = openHistoryInterview;
-hooks.getResumableInterview = getResumableInterview;
-hooks.resumeSavedInterview = resumeSavedInterview;
-hooks.finishSavedInterview = finishSavedInterview;
-hooks.discardSavedInterview = discardSavedInterview;
-hooks.cleanupMock = () => { stopPreflightMedia(); closeRealInterview(); };
+hooks.startCustomOpt = (...a) => {
+  const m = peekAts();
+  return m ? m.ats.startCustomOpt(...a) : loadAts().then(({ ats }) => ats.startCustomOpt(...a));
+};
+hooks.openHistoryOpt = (...a) => {
+  const m = peekAts();
+  return m ? m.ats.openHistoryOpt(...a) : loadAts().then(({ ats }) => ats.openHistoryOpt(...a));
+};
+hooks.getCurrentAtsVersion = () => {
+  const m = peekAts();
+  return m ? m.ats.getAtsVersion() : '';
+};
+hooks.openAtsForMockTarget = (...a) => {
+  const m = peekAts();
+  return m ? m.atsDashboard.openAtsForJobTarget(...a) : loadAts().then(({ atsDashboard }) => atsDashboard.openAtsForJobTarget(...a));
+};
+hooks.onAtsHistoryUpdated = (...a) => {
+  const m = peekMock();
+  if (m) m.mockSetup.onAtsHistoryUpdatedForMock(...a);
+};
+hooks.renderAtsRunner = () => {
+  const m = peekAts();
+  if (m) m.ats.refreshAtsCompareView();
+};
+hooks.renderMockEntry = (...a) => {
+  const m = peekMock();
+  return m ? m.mock.renderMockRunner(...a) : loadMock().then(({ mock }) => mock.renderMockRunner(...a));
+};
+hooks.renderMockSetup = () => {
+  const m = peekMock();
+  if (m) { m.mockSetup.ensureMockSetupLoaded(); return; }
+  loadMock().then(({ mockSetup }) => {
+    if (state.view === 'mock') mockSetup.ensureMockSetupLoaded();
+  }).catch(() => {});
+};
+hooks.selectMockJob = (...a) => {
+  const m = peekMock();
+  return m ? m.mockSetup.selectMockJob(...a) : loadMock().then(({ mockSetup }) => mockSetup.selectMockJob(...a));
+};
+hooks.startConfiguredMock = (...a) => {
+  const m = peekMock();
+  return m ? m.mock.startConfiguredMock(...a) : loadMock().then(({ mock }) => mock.startConfiguredMock(...a));
+};
+hooks.openHistoryInterview = (...a) => {
+  const m = peekMock();
+  return m ? m.mock.openHistoryInterview(...a) : loadMock().then(({ mock }) => mock.openHistoryInterview(...a));
+};
+hooks.getResumableInterview = (...a) => {
+  const m = peekMock();
+  return m ? m.mock.getResumableInterview(...a) : null;
+};
+hooks.resumeSavedInterview = (...a) => {
+  const m = peekMock();
+  return m ? m.mock.resumeSavedInterview(...a) : loadMock().then(({ mock }) => mock.resumeSavedInterview(...a));
+};
+hooks.finishSavedInterview = (...a) => {
+  const m = peekMock();
+  return m ? m.mock.finishSavedInterview(...a) : loadMock().then(({ mock }) => mock.finishSavedInterview(...a));
+};
+hooks.discardSavedInterview = (...a) => {
+  const m = peekMock();
+  return m ? m.mock.discardSavedInterview(...a) : loadMock().then(({ mock }) => mock.discardSavedInterview(...a));
+};
+hooks.cleanupMock = () => {
+  const m = peekMock();
+  if (!m) return;
+  m.mockSetup.stopPreflightMedia();
+  m.mock.closeRealInterview();
+};
 hooks.meData = meData;
 hooks.paintMe = paintMe;
 hooks.syncMeCard = syncMeCard;
@@ -152,20 +215,17 @@ hooks.applyResumeFilters = applyResumeFilters;
 initTheme();
 initSidebar();
 initMobileNav();
+bindNavPrefetch();
 initEvents();
 initSelects();
 initFilterDock();
-bindAtsWorkspaceInputs();
-bindDiagSelectEvents();
-bindAtsEmpty();
-bindMockSetupInputs();
-window.addEventListener('beforeunload', () => { stopPreflightMedia(); closeRealInterview(); });
+window.addEventListener('beforeunload', () => hooks.cleanupMock());
 
 function resumeHandlers() {
   return {
     toggleSaved: (k, id) => toggleSaved(k, null, id),
     openAts: (k) => {
-      if (isDone('ats', k)) { go('ats'); openRunner('ats', k); }
+      if (isDone('ats', k)) { go('ats'); hooks.openRunner('ats', k); }
       else openAsk('ats', k);
     },
     openMock: (k) => {
@@ -317,10 +377,10 @@ function refreshBridgeState(mode) {
   syncMeCard();
   paintMe();
   if (state.view === 'pts') renderPoints();
-  else if (state.view === 'diag') { hooks.ensureAtsHistory(); renderAtsView(); }
-  else if (state.view === 'ats') { renderQueue('ats'); renderAtsView(); }
-  else if (state.view === 'mock') { hooks.ensureAtsHistory(); renderQueue('mock'); ensureMockSetupLoaded(); }
-  else if (state.view === 'resume') { hooks.ensureAtsHistory(); renderRes(); }
+  else if (state.view === 'diag') { hooks.ensureAtsHistory(); hooks.renderAtsWorkspace(); }
+  else if (state.view === 'ats') { renderQueue('ats'); hooks.renderAtsWorkspace(); }
+  else if (state.view === 'mock') { hooks.ensureAtsHistory(); renderQueue('mock'); hooks.renderMockSetup(); }
+  else if (state.view === 'resume') { hooks.ensureAtsHistory(); hooks.renderRes(); }
   if (lxr.authMe && lxr.authMe.authenticated === false && PROTECTED_VIEWS.has(state.view)) {
     const blockedView = state.view;
     go('jobs');
@@ -355,7 +415,8 @@ function scheduleBridgeRefresh(mode) {
       resetUserRuntimeState();
     }
     if (name === 'lxr:favorites' && ev && ev.detail && ev.detail.toggledId != null) {
-      syncAtsFavoriteOption(ev.detail.toggledId, Boolean(ev.detail.on));
+      const am = peekAts();
+      if (am) am.atsWorkspace.syncAtsFavoriteOption(ev.detail.toggledId, Boolean(ev.detail.on));
     }
     scheduleBridgeRefresh(
       name === 'lxr:jobs' ? 'jobs'
@@ -443,10 +504,10 @@ function syncAndPaint(force) {
   syncStore();
   paintBadges();
   if (state.view === 'jobs') renderJobs();
-  else if (state.view === 'diag') renderAtsView();
+  else if (state.view === 'diag') hooks.renderAtsWorkspace();
   else if (state.view === 'ats') renderQueue('ats');
   else if (state.view === 'mock') renderQueue('mock');
-  else if (state.view === 'resume') { hooks.ensureAtsHistory(); renderRes(); }
+  else if (state.view === 'resume') { hooks.ensureAtsHistory(); hooks.renderRes(); }
   else if (state.view === 'pts') renderPoints();
 }
 
@@ -518,12 +579,12 @@ onLocaleChange(() => {
   renderQueue('ats');
   renderQueue('mock');
   if (state.view === 'diag' || state.view === 'ats') {
-    renderAtsView();
-    refreshAtsCompareView();
+    hooks.renderAtsWorkspace();
+    hooks.renderAtsRunner();
   } else if (state.view === 'mock') {
-    ensureMockSetupLoaded();
+    hooks.renderMockSetup();
   } else if (state.view === 'resume') {
-    renderRes();
+    hooks.renderRes();
   }
   if (getJobCtx()) reloadJobDetail();
 });
