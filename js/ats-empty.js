@@ -5,7 +5,7 @@
 import { state, hooks, K_RES, K_RES_CUR, lsSet, applyBridgeResumes, applyCredits } from './state.js';
 import { $, $$, esc, toast } from './ui.js';
 import { t, getLocale } from './i18n-mod.js';
-import { openSegPanel, restoreSegPanel } from './resume-seg.js';
+import { openSegPanel, restoreSegPanel, activeAtsSegId } from './resume-seg.js';
 import { openAtsPanel } from './ats-workspace.js';
 import { getTarget, clearTarget } from './ats-diagnose-state.js';
 import { promoHTML } from './ats-empty-promo.js';
@@ -155,9 +155,11 @@ function paintStage(stage) {
 
 /* 已有但还不能用的简历：待确认画像 / 解析中 / 解析失败，逐份给出下一步。 */
 function haveHTML(parsingItem) {
+  const openSegId = activeAtsSegId();
   const uploading = (it) => (E.mode === 'uploading' && (String(it.realId) === E.uploadId || it.name === E.fileName))
     || (parsingItem && String(it.realId) === String(parsingItem.realId));
-  const items = resumeItems().filter((it) => it && it.realId && !it.confirmed && !uploading(it));
+  const items = resumeItems().filter((it) => it && it.realId && !it.confirmed && !uploading(it)
+    && (!openSegId || String(it.realId) !== openSegId));
   if (!items.length) return '';
   const pending = items.filter((it) => it.needsConfirmation).length;
   const head = pending

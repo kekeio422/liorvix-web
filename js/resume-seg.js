@@ -103,21 +103,32 @@ function segHost() {
   return segView === 'ats' ? $('#atsSegPanel') : $('#resSegPanel');
 }
 
+export function activeAtsSegId() {
+  return segDraft && segView === 'ats' && (state.view === 'ats' || state.view === 'diag')
+    ? String(segDraft.realId)
+    : '';
+}
+
 export function openSegPanel(realId) {
   if (!realId) return;
   segDismissedId = null;
   segView = (state.view === 'ats' || state.view === 'diag') && $('#atsSegPanel') ? 'ats' : 'resume';
   initDraftFrom(realId);
-  renderSegPanel();
+  if (segView === 'ats' && typeof hooks.renderAtsWorkspace === 'function') hooks.renderAtsWorkspace();
+  else renderSegPanel();
   const box = segHost();
   if (box) try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
 }
 
 export function closeSegPanel() {
+  const wasAts = segView === 'ats';
   if (segDraft) segDismissedId = segDraft.realId;
   segDraft = null;
   const box = segHost();
   if (box) { box.hidden = true; box.innerHTML = ''; }
+  if (wasAts && (state.view === 'ats' || state.view === 'diag') && typeof hooks.renderAtsWorkspace === 'function') {
+    hooks.renderAtsWorkspace();
+  }
 }
 
 // Re-mounts the confirmation panel after ATS empty state re-renders #atsSegPanel.

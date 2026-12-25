@@ -190,11 +190,11 @@ test('目标岗位预选 → 上传（服务端阶段驱动进度）→ 就地�
   await expect.poll(() => pollsSeen).toBe(3);
   gates[2]();
 
-  // 4) 解析完成 → 画像确认面板就地画在上传卡里，人还在 ATS 页
+  // 4) 解析完成 → 画像确认面板就地画在上传卡里，人还在 ATS 页，且上方不再重复出现「确认画像」按钮
   await expect(page.locator('.atse-up #atsSegPanel')).toBeVisible();
   await expect(page.locator('#atsSegPanel')).toContainText('New_Resume.pdf');
   await expect(page.locator('#v-diag')).toHaveClass(/\bon\b/);
-  await expect(page.locator('[data-atse-confirm="9200"]')).toBeVisible();
+  await expect(page.locator('[data-atse-confirm="9200"]')).toHaveCount(0);
   await expect(page.locator('.atse-steps')).toHaveCount(0);
 
   // 5) 确认画像 → PATCH confirm → 诊断台带着预选的岗位直接出现
@@ -221,14 +221,17 @@ test('ATS 空状态（已有简历但未确认）：列出待确认简历并可�
   await expect(page.locator('#atsSegPanel')).toBeHidden();
   await expect(page.locator('[data-atse-import]')).toBeVisible();
 
-  // 「从简历管理一键导入」= 就地打开确认面板；可收起，也可从列表按钮再打开
+  // 「从简历管理一键导入」= 就地打开确认面板（同时隐藏上方重复的「确认画像」行）；收起后恢复列表按钮，可再打开
   await page.locator('[data-atse-import]').click();
   await expect(page.locator('.atse-up #atsSegPanel')).toBeVisible();
   await expect(page.locator('#atsSegPanel')).toContainText('示例简历.pdf');
+  await expect(page.locator('[data-atse-confirm]')).toHaveCount(0);
   await page.locator('#atsSegPanel [data-seg-close]').click();
   await expect(page.locator('#atsSegPanel')).toBeHidden();
+  await expect(page.locator('[data-atse-confirm]')).toBeVisible();
   await page.locator('[data-atse-confirm]').click();
   await expect(page.locator('.atse-up #atsSegPanel')).toBeVisible();
+  await expect(page.locator('[data-atse-confirm]')).toHaveCount(0);
 
   // 在 ATS 里用过的确认面板回到简历页照常工作（同一个草稿跟着人走）
   await page.locator('.nv[data-go="resume"]').click();
