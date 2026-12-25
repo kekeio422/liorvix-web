@@ -934,6 +934,49 @@ function detailFor(job) {
         scope: 'any-country',
         band: 'any',
       }
+    : (job.id === 1002
+      ? {
+          sampleSize: 185,
+          currency: 'EUR',
+          p25: 54000,
+          p50: 61000,
+          p75: 68000,
+          scope: 'country',
+          band: 'entry',
+          countryCode: 'DE',
+        }
+      : null);
+  const structured = job.id === 1002
+    ? {
+        engine: 'native-v2',
+        quality: { gate: 'v2', dropped: [], reason: '' },
+        item_count: 6,
+        section_count: 3,
+        sections: {
+          responsibilities: [
+            'Build automated energy telemetry pipelines in Python and SQL',
+            'Partner with grid operations teams to track KPI anomalies',
+          ],
+          requirements: [
+            'Bachelor degree in Data Science, Statistics, or Computer Science',
+            'Hands-on SQL and Python experience with Airflow workflows',
+          ],
+          benefits: [
+            'Equity grant, relocation support, and annual learning budget',
+            '30 days paid annual leave and flexible hybrid schedule',
+          ],
+        },
+        facets: {
+          education_level: 'bachelor',
+          education_field: 'Data Science or Computer Science',
+          skills: ['Python', 'SQL', 'Airflow'],
+          perks: ['equity', 'relocation', 'learning_stipend', 'pto'],
+          languages: [
+            { code: 'en', level: 'english_only' },
+            { code: 'de', level: 'preferred' },
+          ],
+        },
+      }
     : null;
   return {
     job: {
@@ -941,7 +984,7 @@ function detailFor(job) {
       title: job.title,
       company: job.company,
       region: job.region,
-      country_code: null,
+      country_code: job.id === 1002 ? 'DE' : null,
       direction: job.direction,
       audience: job.audience,
       job_type: job.job_type,
@@ -959,7 +1002,7 @@ function detailFor(job) {
       responsibilities: '与团队一起交付产品功能\n参与代码评审与设计讨论\n维护文档与自动化测试',
       requirements: '计算机相关专业\n熟悉至少一门主流编程语言\n能阅读英文技术文档',
       nice_to_have: '有实习经历或开源贡献',
-      requirements_structured: null,
+      requirements_structured: structured,
       salary_range: job.salary_range,
       salary_source: salary ? 'fixture' : null,
       sponsorship: job.sponsorship,

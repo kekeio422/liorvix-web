@@ -4,6 +4,7 @@ import { $, key, esc, IC, ago, fmtN, toast, companyMonogram, companyTone, sameOr
 import { isSaved, atsStatusOfJob, mockStatusOfJob, markJobOffline } from './queue.js';
 import { formatJdBlocksHTML } from './jd-format.js';
 import { detailLocationSwitcherHTML } from './job-fold.js';
+import { formatBenchmarkAmount, jobPerksHTML, jobLanguagesHTML } from './job-richness.js';
 import { t, fmtDate, isEn } from './i18n-mod.js';
 
 const JOB_SKELETON_DELAY = 600;
@@ -228,14 +229,8 @@ function scheduleJobVerify(id, ctx) {
 
 function jdBenchmarkData(b) {
   if (!b || typeof b.p50 !== 'number') return null;
-  const currency = String(b.currency || '').toUpperCase();
-  const prefix = currency === 'USD' ? '$' : currency ? currency + ' ' : '$';
-  const hasRange = typeof b.p25 === 'number' && typeof b.p75 === 'number' && b.p25 > 0 && b.p75 >= b.p25;
-  const lo = hasRange ? Math.round(b.p25) : Math.round(b.p50);
-  const hi = hasRange ? Math.round(b.p75) : Math.round(b.p50);
-  const amount = lo === hi
-    ? prefix + fmtN(lo)
-    : prefix + fmtN(lo) + ' – ' + prefix + fmtN(hi);
+  const amount = formatBenchmarkAmount(b, fmtN);
+  if (!amount) return null;
   if (b.scope === 'company-direction') {
     return {
       label: t('detail.bench.companyLabel'),
@@ -485,10 +480,8 @@ function jobFactsHTML(detail, card) {
   if (mode) {
     facts.push(jdFactHTML(t('detail.fact.mode'), mode, '', ''));
   }
-  if (facts.length < 4) {
-    const edu = jdEducationText(detail);
-    if (edu) facts.push(jdFactHTML(t('detail.fact.edu'), edu.text, edu.note, ''));
-  }
+  const edu = jdEducationText(detail);
+  if (edu) facts.push(jdFactHTML(t('detail.fact.edu'), edu.text, edu.note, ''));
   return facts.length ? '<div class="jdfacts jdfacts-detail">' + facts.join('') + '</div>' : '';
 }
 
@@ -571,6 +564,12 @@ function jobSectionsHTML(detail) {
     out.push('<section class="jdsec jdskills"><h3>' + esc(t('detail.sec.coreSkills')) + '</h3><div class="jdchips">'
       + skills.map((s) => '<span>' + esc(s) + '</span>').join('') + '</div></section>');
   }
+
+  const langsHTML = jobLanguagesHTML(detail, esc, t);
+  if (langsHTML) out.push(langsHTML);
+
+  const perksHTML = jobPerksHTML(detail, esc, t);
+  if (perksHTML) out.push(perksHTML);
 
   let hasStructured = false;
   const renderedSections = new Set();
