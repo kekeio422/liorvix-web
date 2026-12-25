@@ -1149,21 +1149,38 @@ export function similarJobs(id, limit = 3) {
   const current = findJob(id);
   if (!current) return [];
   const currentRegion = regionCodeOf(current);
+  const currentSkills = new Set(
+    (current.card_v2?.skills || []).map((s) => String(s?.name || '').trim().toLowerCase()).filter(Boolean),
+  );
   const ranked = jobs
     .filter((item) => item.id !== current.id)
     .map((item) => {
       const sameCompany = item.company === current.company;
       const sameDirection = item.direction === current.direction;
       const sameRegion = regionCodeOf(item) === currentRegion;
-      const reason = sameCompany ? 'same_company' : sameDirection ? 'like_direction' : sameRegion ? 'like_region' : 'like_direction';
-      const score = sameCompany ? 3 : sameDirection ? 2 : sameRegion ? 1 : 0;
-      return { item, reason, score };
+      const sharedSkills = (item.card_v2?.skills || [])
+        .map((s) => String(s?.name || '').trim())
+        .filter((name) => name && currentSkills.has(name.toLowerCase()))
+        .slice(0, 3);
+      const reason = sharedSkills.length >= 1
+        ? 'skill_match'
+        : sameCompany
+          ? 'same_company'
+          : sameDirection
+            ? 'level_match'
+            : sameRegion
+              ? 'like_region'
+              : 'like_direction';
+      const score = sharedSkills.length * 4 + (sameDirection ? 3 : 0) + (sameRegion ? 2 : 0) + (sameCompany ? 1 : 0);
+      return { item, reason, score, sharedSkills, levelMatch: sameDirection };
     })
     .sort((a, b) => b.score - a.score);
 
-  return ranked.slice(0, Math.max(0, Math.min(Number(limit) || 3, ranked.length))).map(({ item, reason }) => ({
+  return ranked.slice(0, Math.max(0, Math.min(Number(limit) || 3, ranked.length))).map(({ item, reason, sharedSkills, levelMatch }) => ({
     ...item.card_v2,
     reason,
+    shared_skills: sharedSkills,
+    level_match: levelMatch,
   }));
 }
 

@@ -1773,6 +1773,10 @@
     bands: 'band',
     functions: 'function',
     directions: 'direction',
+    skills: 'skill',
+    perks: 'perk',
+    languages: 'lang',
+    cohorts: 'cohort',
   };
   var DIM_KEYS = Object.keys(DIM_PARAM);
 

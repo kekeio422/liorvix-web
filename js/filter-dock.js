@@ -13,6 +13,16 @@ import {
 import { fnFromRoles } from './me.js';
 import { t, fmtNum } from './i18n-mod.js';
 import { countryFlagHTML } from './flags.js';
+import {
+  trackSectionHTML,
+  cohortSectionHTML,
+  skillsSectionHTML,
+  perksSectionHTML,
+  languagesSectionHTML,
+  normalizeSkillToken,
+  skillListHas,
+  toggleSkillInList,
+} from './filter-sections-u7.js';
 
 const PRIORITY_COUNTRIES = ['US', 'GB', 'CA', 'DE', 'SG', 'AU', 'JP', 'HK', 'NL', 'TW', 'FR', 'KR'];
 const DEFAULT_COUNTRY_LIMIT = 12;
@@ -78,7 +88,7 @@ function sponsorOptions() {
 }
 
 let drawerOpen = false;
-let query = { country: '' };
+let query = { country: '', skill: '' };
 let bound = false;
 let drawerFetchTimer = 0;
 let drawerFetchPending = false;
@@ -134,7 +144,12 @@ function syncDrawerSelectionInPlace() {
   if (vocabList('country').length && !body.querySelector('[data-fdim="country"]')) return false;
   if (Boolean(body.querySelector('[data-fdclr="location"]')) !== Boolean(S.country.length)) return false;
   if (Boolean(body.querySelector('[data-fdclr="kind"]')) !== Boolean(S.kind.length)) return false;
+  if (Boolean(body.querySelector('[data-fdclr="dir"]')) !== Boolean(S.dir.length)) return false;
   if (Boolean(body.querySelector('[data-fdclr="func"]')) !== Boolean(S.func.length)) return false;
+  if (Boolean(body.querySelector('[data-fdclr="cohort"]')) !== Boolean(S.cohort.length)) return false;
+  if (Boolean(body.querySelector('[data-fdclr="skills"]')) !== Boolean(S.skills.length)) return false;
+  if (Boolean(body.querySelector('[data-fdclr="perks"]')) !== Boolean(S.perks.length)) return false;
+  if (Boolean(body.querySelector('[data-fdclr="langs"]')) !== Boolean(S.langs.length)) return false;
   const btns = body.querySelectorAll('[data-fdim]');
   if (!btns.length) return false;
   for (let i = 0; i < btns.length; i++) {
@@ -143,6 +158,7 @@ function syncDrawerSelectionInPlace() {
     const val = btn.dataset.fv;
     let on = false;
     if (dim === 'country') on = S.country.indexOf(val) > -1;
+    else if (dim === 'skills') on = skillListHas(S.skills, val);
     else if (dim === 'sponsor') on = (S.sponsor || '') === val;
     else if (dim === 'posted') on = (S.posted || '') === val;
     else if (DIM_BY_ST[dim]) {
@@ -368,14 +384,20 @@ function renderDrawerBody() {
   const body = $('#fBody');
   if (!body || !drawerOpen) return;
   const scrollTop = body.scrollTop;
+  const S = state.S;
   body.innerHTML = locationSectionHTML()
     + kindSectionHTML()
+    + trackSectionHTML(S, optBtn, secHTML, iconSVG)
     + functionSectionHTML()
     + postedSectionHTML()
+    + cohortSectionHTML(S, optBtn, secHTML)
     + bandSectionHTML()
     + paySectionHTML()
     + modeSectionHTML()
-    + sponsorSectionHTML();
+    + sponsorSectionHTML()
+    + skillsSectionHTML(S, query.skill, optBtn, secHTML, SEARCH_SVG)
+    + perksSectionHTML(S, optBtn, secHTML)
+    + languagesSectionHTML(S, optBtn, secHTML);
   body.scrollTop = scrollTop;
 }
 
@@ -563,8 +585,19 @@ function onDrawerClick(e) {
     if (drawerFetchTimer) { clearTimeout(drawerFetchTimer); drawerFetchTimer = 0; }
     drawerFetchPending = false;
     clearFilters(true);
-    query = { country: '' };
+    query = { country: '', skill: '' };
     renderFDock();
+    return;
+  }
+  const addSk = e.target.closest('[data-add-skill]');
+  if (addSk) {
+    const token = normalizeSkillToken(addSk.dataset.addSkill);
+    if (token && !skillListHas(state.S.skills, token)) {
+      toggleSkillInList(state.S.skills, token);
+      query.skill = '';
+      resetPageState();
+      applyNow(false, true);
+    }
     return;
   }
   const qclr = e.target.closest('[data-fdqclr]');
@@ -577,25 +610,23 @@ function onDrawerClick(e) {
     return;
   }
   const clr = e.target.closest('[data-fdclr]');
-  if (clr && clr.dataset.fdclr === 'location') {
-    state.S.country = [];
-    state.S.state = [];
-    query = { country: '' };
-    resetPageState();
-    applyNow(false, true);
-    return;
-  }
-  if (clr && clr.dataset.fdclr === 'kind') {
-    state.S.kind = [];
-    resetPageState();
-    applyNow(false, true);
-    return;
-  }
-  if (clr && clr.dataset.fdclr === 'func') {
-    state.S.func = [];
-    resetPageState();
-    applyNow(false, true);
-    return;
+  if (clr) {
+    const key = clr.dataset.fdclr;
+    if (key === 'location') {
+      state.S.country = [];
+      state.S.state = [];
+      query.country = '';
+      resetPageState();
+      applyNow(false, true);
+      return;
+    }
+    if (key === 'kind' || key === 'dir' || key === 'func' || key === 'cohort' || key === 'skills' || key === 'perks' || key === 'langs') {
+      state.S[key] = [];
+      if (key === 'skills') query.skill = '';
+      resetPageState();
+      applyNow(false, true);
+      return;
+    }
   }
   const opt = e.target.closest('[data-fdim]');
   if (!opt) return;
@@ -625,6 +656,12 @@ function onDrawerClick(e) {
     applyNow(false);
     return;
   }
+  if (dim === 'skills') {
+    toggleSkillInList(S.skills, val);
+    resetPageState();
+    applyNow(false, true);
+    return;
+  }
   const meta = DIM_BY_ST[dim];
   if (!meta) return;
   if (meta.multi) {
@@ -636,6 +673,23 @@ function onDrawerClick(e) {
   }
   resetPageState();
   applyNow(!meta.server);
+}
+
+function onDrawerKeydown(e) {
+  if (e.key !== 'Enter') return;
+  const input = e.target.closest('[data-fdq="skill"]');
+  if (!input) return;
+  e.preventDefault();
+  const token = normalizeSkillToken(input.value);
+  if (!token) return;
+  if (!skillListHas(state.S.skills, token)) {
+    toggleSkillInList(state.S.skills, token);
+  }
+  query.skill = '';
+  resetPageState();
+  applyNow(false, true);
+  const next = $('#fBody') && $('#fBody').querySelector('[data-fdq="skill"]');
+  if (next) next.focus({ preventScroll: true });
 }
 
 function onDrawerInput(e) {
@@ -664,6 +718,7 @@ export function initFilterDock() {
   if (drawer) {
     drawer.addEventListener('click', onDrawerClick);
     drawer.addEventListener('input', onDrawerInput);
+    drawer.addEventListener('keydown', onDrawerKeydown);
     drawer.addEventListener('pointerdown', onDrawerPointerDown);
     drawer.addEventListener('pointermove', onDrawerPointerMove);
     drawer.addEventListener('pointerup', endRangeDrag);

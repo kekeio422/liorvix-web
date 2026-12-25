@@ -44,7 +44,14 @@ const JD_SECTION_ORDER = [
 ];
 function jdSimilarReason(code) {
   if (!code) return '';
-  if (code === 'like_direction' || code === 'like_region' || code === 'same_company' || code === 'keyword_match') {
+  if (
+    code === 'skill_match'
+    || code === 'level_match'
+    || code === 'like_direction'
+    || code === 'like_region'
+    || code === 'same_company'
+    || code === 'keyword_match'
+  ) {
     return t('detail.sim.' + code);
   }
   return '';
@@ -161,7 +168,15 @@ function jdSimilarCardHTML(job) {
   const company = job.company && job.company.name ? String(job.company.name).trim() : '';
   const location = job.location && job.location.label ? String(job.location.label).trim() : '';
   const salary = jdSalaryText(job.salary);
-  const reason = jdSimilarReason(job.reason);
+  const shared = Array.isArray(job.shared_skills)
+    ? job.shared_skills.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 2)
+    : [];
+  const reason = shared.length
+    ? shared.join(' · ')
+    : jdSimilarReason(job.reason);
+  const reasonTitle = shared.length
+    ? t('detail.sim.sharedSkillsTitle', { skills: shared.join(', ') })
+    : '';
   const hasSub = Boolean(company || location);
   const hasChips = Boolean(reason || salary);
   return '<button class="jdsim" type="button" data-jdsim="' + esc(id) + '" aria-label="' + esc(t('detail.sim.switchAria', { title })) + '">'
@@ -172,7 +187,7 @@ function jdSimilarCardHTML(job) {
     + (hasChips
       ? '<span class="jdsimChips">'
         + (salary ? '<span class="jdsimPay">' + esc(salary) + '</span>' : '')
-        + (reason ? '<span class="jdsimWhy">' + esc(reason) + '</span>' : '')
+        + (reason ? '<span class="jdsimWhy' + (shared.length ? ' is-skill' : '') + '"' + (reasonTitle ? ' title="' + esc(reasonTitle) + '"' : '') + '>' + esc(reason) + '</span>' : '')
         + '</span>'
       : '')
     + '</button>';

@@ -264,7 +264,7 @@ function orderedJobs(list) {
 
 function totalInfo(deduped) {
   const lxr = window.LXR, S = state.S;
-  const localOnly = S.skills.length || S.payMin || S.payMax;
+  const localOnly = S.tab === 'saved';
   const hasMore = !!(lxr && lxr.pagination && lxr.pagination.has_more);
   const windowOffset = !localOnly && S.tab === 'all' && lxr && Number.isFinite(lxr.jobsOffset)
     ? Math.max(0, lxr.jobsOffset)

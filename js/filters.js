@@ -33,8 +33,10 @@ export function baseList() {
 
 export function hasSkill(j, list) {
   const sk = j.skills || [];
+  if (!sk.length || !list.length) return false;
+  const want = new Set(list.map((v) => String(v || '').trim().toLowerCase()));
   for (let i = 0; i < sk.length; i++) {
-    if (list.indexOf(sk[i]) > -1) return true;
+    if (want.has(String(sk[i] || '').trim().toLowerCase())) return true;
   }
   return false;
 }
@@ -54,11 +56,14 @@ function looseOk(j, dim) {
   return false;
 }
 
-// Structural dimensions & salary range are filtered on the server; client-side keeps skills and saved-tab salary.
+// All structural dimensions, track, salary, skills, perks, languages & cohort are filtered on the server;
+// client-side matching only narrows the local Bookmarks tab.
 export function matchJob(j) {
   const S = state.S;
-  if (S.skills.length && !hasSkill(j, S.skills)) return false;
-  if (S.tab === 'saved' && (S.payMin || S.payMax) && !payHit(j) && !looseOk(j, 'pay')) return false;
+  if (S.tab === 'saved') {
+    if (S.skills.length && !hasSkill(j, S.skills)) return false;
+    if ((S.payMin || S.payMax) && !payHit(j) && !looseOk(j, 'pay')) return false;
+  }
   return true;
 }
 

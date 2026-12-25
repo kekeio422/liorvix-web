@@ -495,7 +495,11 @@ function filterJobs(query) {
   const kinds = query.getAll('kind').filter(Boolean).map((v) => v.trim());
   const modes = query.getAll('mode').filter(Boolean).map((v) => v.trim().toLowerCase());
   const regions = query.getAll('region').filter(Boolean).map((value) => value.toUpperCase());
-  const directions = query.getAll('direction').filter(Boolean);
+  const directions = query.getAll('direction').concat(query.getAll('direction_code')).filter(Boolean).map((v) => v.trim().toLowerCase());
+  const skills = query.getAll('skill').flatMap((v) => v.split(',')).map((v) => v.trim().toLowerCase()).filter(Boolean);
+  const perks = query.getAll('perk').flatMap((v) => v.split(',')).map((v) => v.trim().toLowerCase()).filter(Boolean);
+  const langs = query.getAll('lang').flatMap((v) => v.split(',')).map((v) => v.trim().toLowerCase()).filter(Boolean);
+  const cohorts = query.getAll('cohort').flatMap((v) => v.split(',')).map((v) => v.trim().toLowerCase()).filter(Boolean);
   const sponsorship = String(query.get('sponsorship') || '').trim().toLowerCase();
   const salaryMin = Number.parseInt(query.get('salary_min') || '', 10);
   const salaryMax = Number.parseInt(query.get('salary_max') || '', 10);
@@ -518,7 +522,27 @@ function filterJobs(query) {
       if (!haystack.includes(search)) return false;
     }
     if (regions.length && !regions.includes(regionCodeOf(job))) return false;
-    if (directions.length && !directions.includes(job.direction)) return false;
+    if (directions.length) {
+      const jd = String(job.direction || '').trim().toLowerCase();
+      if (!directions.includes(jd)) return false;
+    }
+    if (skills.length) {
+      const jobSkills = (job.card_v2?.skills || []).map((s) => String(typeof s === 'string' ? s : s?.name || '').trim().toLowerCase());
+      if (!skills.some((sk) => jobSkills.includes(sk))) return false;
+    }
+    if (perks.length) {
+      const jobPerks = Array.isArray(job.perks) ? job.perks.map((p) => String(p).toLowerCase()) : ['equity', 'relocation'];
+      if (!perks.every((pk) => jobPerks.includes(pk))) return false;
+    }
+    if (langs.length) {
+      const jobLangs = Array.isArray(job.langTags) ? job.langTags.map((l) => String(l).toLowerCase()) : ['en', 'english_only'];
+      if (!langs.some((lg) => jobLangs.includes(lg))) return false;
+    }
+    if (cohorts.length) {
+      const titleLow = String(job.title || '').toLowerCase();
+      const jobCohorts = Array.isArray(job.cohortTags) ? job.cohortTags.map((c) => String(c).toLowerCase()) : (titleLow.includes('2027') ? ['2027', 'summer_2027', 'summer'] : ['2026', 'summer_2026']);
+      if (!cohorts.some((c) => jobCohorts.includes(c))) return false;
+    }
     if (Number.isFinite(salaryMin) && salaryMin > 0) {
       const sal = job.card_v2?.salary;
       const annualMin = sal && typeof sal.min === 'number'
