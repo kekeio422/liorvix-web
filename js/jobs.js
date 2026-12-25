@@ -104,6 +104,28 @@ function sponsorText(j) {
         title: t('sponsor.caLmiaTitle'),
       };
     }
+    if (sig && sig.program === 'ie_dete_permit') {
+      const permits = sig.filings3yr ? t('sponsor.iePermits', { n: fmtNum(sig.filings3yr) }) : '';
+      return {
+        t: t('sponsor.ieDete'),
+        cls: 'is-likely',
+        title: t('sponsor.ieDeteTitle', { permits }),
+      };
+    }
+    if (sig && sig.program === 'au_accredited_sponsor') {
+      return {
+        t: t('sponsor.auAccredited'),
+        cls: 'is-likely',
+        title: t('sponsor.auAccreditedTitle'),
+      };
+    }
+    if (sig && sig.program === 'nz_aewv_accredited') {
+      return {
+        t: t('sponsor.nzAewv'),
+        cls: 'is-likely',
+        title: t('sponsor.nzAewvTitle'),
+      };
+    }
     return { t: t('sponsor.likelyGeneric'), cls: 'is-likely', title: t('sponsor.likelyGenericTitle') };
   }
   return null;

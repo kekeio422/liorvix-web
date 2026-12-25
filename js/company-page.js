@@ -87,6 +87,15 @@ function sponsorCardHTML(rec) {
   } else if (prog === 'ca_lmia') {
     title = t('company.visa.caTitle');
     detail = t('company.visa.caFilings', { n: fmtNum(rec.filings_3yr || 0) });
+  } else if (prog === 'ie_dete_permit') {
+    title = t('company.visa.ieTitle');
+    detail = t('company.visa.ieFilings', { n: fmtNum(rec.filings_3yr || 0) });
+  } else if (prog === 'au_accredited_sponsor') {
+    title = t('company.visa.auTitle');
+    detail = t('company.visa.auLicensed');
+  } else if (prog === 'nz_aewv_accredited') {
+    title = t('company.visa.nzTitle');
+    detail = rec.license_rating ? t('company.visa.nzRating', { rating: rec.license_rating }) : t('company.visa.nzLicensed');
   }
   const srcName = String(rec.source_name || '').trim();
   const yrs = Array.isArray(rec.fiscal_years) && rec.fiscal_years.length ? rec.fiscal_years.join(', ') : '';

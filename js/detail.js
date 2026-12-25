@@ -360,6 +360,18 @@ function jdVisaCardHTML(detail) {
       title = t('sponsor.caLmia');
       sub = t('detail.visa.caSub');
       if (sig.filings3yr) kpis.push({ label: t('detail.visa.kpiCaRoles'), val: t('detail.co.openJobsVal', { n: fmtN(sig.filings3yr) }) });
+    } else if (sig && sig.program === 'ie_dete_permit') {
+      title = t('sponsor.ieDete');
+      sub = t('detail.visa.ieSub');
+      if (sig.filings3yr) kpis.push({ label: t('detail.visa.kpiIePermits'), val: t('sponsor.iePermits', { n: fmtN(sig.filings3yr) }) });
+    } else if (sig && sig.program === 'au_accredited_sponsor') {
+      title = t('sponsor.auAccredited');
+      sub = t('detail.visa.auSub');
+      kpis.push({ label: t('detail.visa.kpiAuStatus'), val: t('detail.visa.kpiAuVal') });
+    } else if (sig && sig.program === 'nz_aewv_accredited') {
+      title = t('sponsor.nzAewv');
+      sub = t('detail.visa.nzSub');
+      kpis.push({ label: t('detail.visa.kpiNzStatus'), val: sig.licenseRating ? String(sig.licenseRating) : t('detail.visa.kpiNzVal') });
     } else {
       title = t('detail.visa.inferredTitle');
       sub = t('detail.visa.genericSub');
