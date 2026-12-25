@@ -56,7 +56,7 @@ test('编辑筛选弹窗：多选地区排序、职位类型、发布时间、�
 
   await page.locator('#fEdit').click();
   await expect(page.locator('#fdrawer')).toHaveClass(/\bon\b/);
-  await expect(page.locator('#fBody .fsec'), '十三个筛选分区（含 U7-2 细分赛道/届次/技能/福利/语言，不含州省二级筛选）').toHaveCount(13);
+  await expect(page.locator('#fBody .fsec'), '八个筛选分区（不含州省二级筛选）').toHaveCount(8);
 
   // 1) 地区顺序：US/GB/CA/DE/SG/AU/JP/HK/NL/TW/FR/KR（无 CN 置顶、无州省二级筛选）
   await expect(page.locator('#fBody [data-fdim="country"]').first()).toBeVisible();

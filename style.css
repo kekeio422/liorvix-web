@@ -5425,42 +5425,9 @@ html[data-theme="dark"] .atse-rewrite .atse-spark.tr{color:#59C98D}
 /* 国家 / 岗位类型 / 工作类型 / 发布时间 / 工作形式与签证卡片网格 */
 .fgrid-country{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .fgrid-kind{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
-.fgrid-track{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .fgrid-func{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .fgrid-posted{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .fgrid-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.fgrid-pills{display:flex;flex-wrap:wrap;gap:7px}
-
-.fopt-pill{
-  width:auto;height:34px;padding:0 12px;border-radius:9999px;gap:6px;
-  background:var(--sur);border:1px solid var(--field-line);color:var(--ink);
-  font-size:12.5px;font-weight:500;
-  transition:background .13s var(--ease),border-color .13s var(--ease),color .13s var(--ease),box-shadow .13s var(--ease);
-}
-.fopt-pill .fopt-lbl{flex:0 1 auto;font-size:12.5px}
-.fopt-pill .fopt-chk{width:12px;height:12px;display:none}
-.fopt-pill.on .fopt-chk{display:block}
-.fopt-pill:hover{border-color:var(--line-strong);background:var(--sur-h);color:var(--ink)}
-.fopt-pill.on{background:var(--solid);border-color:var(--solid);color:var(--off)}
-.fopt-pill.fopt-lang-hi:not(.on){
-  border-color:rgba(13,122,95,.36);background:rgba(13,122,95,.07);color:var(--ink);font-weight:600;
-}
-html[data-theme="dark"] .fopt-pill.on{
-  background:rgba(228,242,34,.15);border-color:rgba(228,242,34,.60);color:var(--off);
-}
-html[data-theme="dark"] .fopt-pill.fopt-lang-hi:not(.on){
-  border-color:rgba(126,226,184,.36);background:rgba(126,226,184,.10);color:var(--ink);
-}
-.fskill-add{
-  flex:0 0 auto;height:36px;padding:0 13px;border-radius:9px;
-  border:1px solid var(--solid);background:var(--solid);color:var(--off);
-  font-family:var(--font);font-size:12.5px;font-weight:600;white-space:nowrap;cursor:pointer;
-  transition:opacity .12s var(--ease);
-}
-.fskill-add:hover{opacity:.9}
-html[data-theme="dark"] .fskill-add{
-  background:var(--lime);border-color:var(--lime);color:#001D21;
-}
 .jdsimWhy.is-skill{
   background:rgba(13,122,95,.10);border:1px solid rgba(13,122,95,.24);color:#0B5D49;font-weight:600;
 }
@@ -5558,17 +5525,14 @@ html[data-theme="dark"] .fopt-seg.on .fopt-seg-ico{color:var(--lime)}
 @media (max-width:720px){
   .fgrid-country{grid-template-columns:repeat(3,minmax(0,1fr))}
   .fgrid-kind{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .fgrid-track{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fgrid-posted{grid-template-columns:repeat(3,minmax(0,1fr))}
   .fgrid-func{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:520px){
   .fgrid-country{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fgrid-kind{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .fgrid-track{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fgrid-posted{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fgrid-func{grid-template-columns:1fr}
-  .fopt-pill{min-height:36px;height:auto;padding:7px 11px;font-size:12px}
 }
 
 /* L1 弹窗：粘贴外部 JD & 从公司库选岗（左公司目录 · 右岗位列表双栏） */

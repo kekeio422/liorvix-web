@@ -50,7 +50,7 @@ export const DIMS = [
     get hint() { return t('dim.state.hint'); } },
   { st: 'kind', hash: 'kind', param: 'kinds', voc: 'kind', get chip() { return t('dim.kind.chip'); }, get title() { return t('dim.kind.title'); }, en: 'JOB TYPE', multi: true, server: true, dock: true },
   { st: 'func', hash: 'function', param: 'functions', voc: 'func', get chip() { return t('dim.func.chip'); }, get title() { return t('dim.func.title'); }, en: 'JOB FUNCTION', multi: true, server: true, dock: true },
-  { st: 'dir', hash: 'direction', param: 'directions', voc: 'dir', get chip() { return t('dim.dir.chip'); }, get title() { return t('dim.dir.title'); }, en: 'TRACK', multi: true, server: true, dock: true,
+  { st: 'dir', hash: 'direction', param: 'directions', voc: 'dir', get chip() { return t('dim.dir.chip'); }, get title() { return t('dim.dir.title'); }, en: 'TRACK', multi: true, server: true, hidden: true,
     get hint() { return t('dim.dir.hint'); } },
   { st: 'sponsor', hash: 'sponsor', param: 'sponsorship', voc: 'sponsor', get chip() { return t('dim.sponsor.chip'); }, get title() { return t('dim.sponsor.title'); }, en: 'SPONSORSHIP', multi: false, server: true,
     get hint() { return t('dim.sponsor.hint'); } },
@@ -60,14 +60,8 @@ export const DIMS = [
     get hint() { return t('dim.band.hint'); } },
   { st: 'posted', hash: 'posted', param: 'posted', voc: 'posted', get chip() { return t('dim.posted.chip'); }, get title() { return t('dim.posted.title'); }, en: 'POSTED', multi: false, server: true, dock: true,
     get hint() { return t('dim.posted.hint'); } },
-  { st: 'cohort', hash: 'cohort', param: 'cohorts', voc: 'cohort', get chip() { return t('dim.cohort.chip'); }, get title() { return t('dim.cohort.title'); }, en: 'COHORT', multi: true, server: true, dock: true,
-    get hint() { return t('dim.cohort.hint'); } },
-  { st: 'skills', hash: 'skill', param: 'skills', voc: '', get chip() { return t('dim.skills.chip'); }, get title() { return t('dim.skills.title'); }, en: 'SKILLS', multi: true, server: true, dock: true,
+  { st: 'skills', hash: 'skill', param: '', voc: '', get chip() { return t('dim.skills.chip'); }, get title() { return t('dim.skills.title'); }, en: 'SKILLS', multi: true, server: false, hidden: true,
     get hint() { return t('dim.skills.hint'); } },
-  { st: 'perks', hash: 'perk', param: 'perks', voc: 'perk', get chip() { return t('dim.perks.chip'); }, get title() { return t('dim.perks.title'); }, en: 'PERKS', multi: true, server: true, dock: true,
-    get hint() { return t('dim.perks.hint'); } },
-  { st: 'langs', hash: 'lang', param: 'languages', voc: 'lang', get chip() { return t('dim.langs.chip'); }, get title() { return t('dim.langs.title'); }, en: 'LANGUAGE', multi: true, server: true, dock: true,
-    get hint() { return t('dim.langs.hint'); } },
 ];
 
 export const DIM_BY_ST = {};
@@ -78,12 +72,8 @@ export const ALLOWED = {
   mode: ['remote', 'hybrid', 'onsite'],
   band: ['0-1', '2', '3-4', '5-7', '8+'],
   func: ['engineering', 'data', 'product_design', 'marketing', 'sales', 'operations', 'finance', 'healthcare', 'education', 'legal', 'hr', 'trades', 'admin'],
-  dir: ['SDE', 'ML/AI', 'Data', 'PM', 'Quant', 'Finance', 'IBD/S&T', 'Consulting', 'Risk', 'MKT', 'Legal'],
   sponsor: ['supported', 'explicit', 'exclude_no', 'yes', 'no', 'unknown'],
   posted: ['24h', '3d', '7d', '30d'],
-  cohort: ['summer_2027', 'summer_2026', 'fall_2026', 'fall_2027', 'spring_2027', 'winter_2027', '2027', '2026', '2028', 'summer', 'fall', 'spring', 'winter', 'coop', 'off_cycle'],
-  perks: ['equity', 'sign_on_bonus', 'performance_bonus', 'relocation', 'retirement', 'health_insurance', 'parental_leave', 'learning_stipend', 'pto', 'wellness', 'free_meals'],
-  langs: ['english_only', 'en', 'de', 'fr', 'ja', 'ko', 'zh', 'nl', 'es', 'it', 'sv', 'pl', 'pt', 'da', 'no'],
 };
 
 const KIND_KEY_MAP = { '实习': 'intern', '校招': 'newgrad', '社招': 'exp', '兼职': 'parttime', '合同': 'contract', unknown: 'unknown' };
@@ -110,9 +100,6 @@ export const LABEL = {
   posted: dynMap('label.posted'),
   continent: dynMap('label.continent'),
   dir: dynMap('label.dir'),
-  cohort: dynMap('label.cohort'),
-  perks: dynMap('detail.perk'),
-  langs: dynMap('label.langFilter'),
 };
 
 export const COUNTRY_ZH = new Proxy({}, {
@@ -242,7 +229,7 @@ export const state = {
   pLogPage: 1,
   S: {
     q: '', tab: 'all', sort: 'rec', continent: [], country: [], state: [], kind: [], func: [], dir: [], sponsor: '',
-    mode: [], band: [], posted: '', cohort: [], skills: [], perks: [], langs: [], payMin: 0, payMax: 0, auto: false, loose: true,
+    mode: [], band: [], posted: '', skills: [], payMin: 0, payMax: 0, auto: false, loose: true,
     moreCountry: false, countryLoose: false, page: 1, shown: PER, foldOpen: {}, chipsAll: false,
   },
   searchSeq: 0,
