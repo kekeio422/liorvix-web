@@ -5,10 +5,14 @@ import {
 import { $, $$, esc, IC, toast } from './ui.js';
 import { t, fmtNum, fmtDate, onLocaleChange } from './i18n-mod.js';
 import { renderSegPanel, buildStructuredResumeHTML, buildOptimizedResumeHTML } from './resume-seg.js';
-import { getAtsHistoryState, removeAtsHistoryItem } from './ats-workspace.js';
+import { getAtsHistoryState, removeAtsHistoryItem, isOptRecordSaved } from './ats-workspace.js';
+import { downloadBlob, exportAtsResume } from './ats-export.js';
 import { jobInfoBtnHTML } from './queue.js';
 
 let resFilter = '';
+let atsSubFilter = 'all'; // 'all' | 'saved' | 'draft'
+let highlightedOptId = 0;
+let highlightTimer = null;
 let fmCfg = null;
 let fmPick = null;
 let pvCtx = null;
@@ -112,7 +116,7 @@ function mapOptRecordToItem(rec) {
     job: position,
     jobId: Number(rec.job_id || 0),
     sourceResumeName: srcResume ? srcResume.name : '',
-    saved: Boolean(rec.reviewed_content),
+    saved: isOptRecordSaved(rec),
     origScore,
     optScore,
     accept: changes.length ? (accepted + '/' + changes.length) : '',
@@ -153,6 +157,32 @@ export function getPvCtx() { return pvCtx; }
 export function getResFilter() { return resFilter; }
 
 export function setResFilter(next) { resFilter = next; }
+
+export function setResAtsSub(sub) {
+  atsSubFilter = sub === 'saved' || sub === 'draft' ? sub : 'all';
+  renderRes();
+}
+
+export function focusAtsOpt(optId) {
+  resFilter = ':ats';
+  atsSubFilter = 'all';
+  highlightedOptId = Number(optId) || 0;
+  clearTimeout(highlightTimer);
+  renderRes();
+  if (highlightedOptId > 0) {
+    requestAnimationFrame(() => {
+      const row = document.querySelector('#resList .rit[data-opt-id="' + highlightedOptId + '"]');
+      if (row && typeof row.scrollIntoView === 'function') {
+        try { row.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+      }
+    });
+    highlightTimer = setTimeout(() => {
+      highlightedOptId = 0;
+      const row = document.querySelector('#resList .rit.is-just-saved');
+      if (row) row.classList.remove('is-just-saved');
+    }, 6500);
+  }
+}
 
 export function canUploadInCurrentFolder() { return !resFilter; }
 
@@ -259,23 +289,30 @@ function atsOptRowHTML(it) {
   ];
   if (it.sourceResumeName) metaParts.push('<span>' + esc(t('res.basedOn', { name: it.sourceResumeName })) + '</span>');
   if (it.origScore != null && it.optScore != null) {
-    metaParts.push('<span class="rscore">' + esc(t('res.scoreDelta', { from: it.origScore, to: it.optScore })) + '</span>');
+    const diff = it.optScore - it.origScore;
+    const diffSuffix = diff > 0 ? ' (+' + diff + ')' : diff < 0 ? ' (' + diff + ')' : '';
+    metaParts.push('<span class="rscore' + (diff > 0 ? ' is-up' : '') + '">' + esc(t('res.scoreDelta', { from: it.origScore, to: it.optScore }) + diffSuffix) + '</span>');
   } else if (it.optScore != null) {
     metaParts.push('<span class="rscore">' + esc(t('res.scoreSingle', { score: it.optScore })) + '</span>');
   }
   if (it.accept) metaParts.push('<span>' + esc(t('res.acceptedEdits', { ratio: it.accept })) + '</span>');
   if (it.upd) metaParts.push('<span>' + esc(t('res.updatedAt', { date: it.upd })) + '</span>');
 
+  const isHighlighted = highlightedOptId > 0 && it.optId === highlightedOptId;
   const statusTag = it.saved
     ? '<span class="rtag ok">' + esc(t('res.optSaved')) + '</span>'
     : '<span class="rtag warn">' + esc(t('res.optUnsaved')) + '</span>';
+  const freshTag = isHighlighted
+    ? '<span class="rtag just-saved">' + esc(t('res.justSaved')) + '</span>'
+    : '';
 
-  return '<div class="rit is-ats-opt" draggable="false" data-rid="' + esc(it.id) + '" data-opt-id="' + it.optId + '">'
+  return '<div class="rit is-ats-opt' + (isHighlighted ? ' is-just-saved' : '') + '" draggable="false" data-rid="' + esc(it.id) + '" data-opt-id="' + it.optId + '">'
     + '<div class="rfile is-ats-opt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="m9 15 2 2 4-4"/></svg></div>'
     + '<div class="rmain"><div class="rname">'
     + '<span class="pvlink" data-pv="' + esc(it.id) + '" title="' + esc(t('res.previewOptTip')) + '">' + esc(it.name) + '</span>'
     + '<span class="rtag opt"><i></i>' + esc(t('res.folderAts')) + '</span>'
     + statusTag
+    + freshTag
     + '</div>'
     + '<div class="rsub">' + metaParts.join('<span>·</span>') + '</div></div>'
     + '<div class="racts">'
@@ -332,15 +369,32 @@ export function renderRes() {
 
   if (resFilter === ':ats') {
     const hist = getAtsHistoryState();
-    const items = atsOptItems();
-    if (!items.length) {
+    const allItems = atsOptItems();
+    if (!allItems.length) {
       const msg = hist && hist.loading
         ? t('res.atsSyncing')
         : (hist && hist.error ? hist.error : t('res.atsEmpty'));
       list.innerHTML = '<div class="rempty">' + esc(msg) + '</div>';
       return;
     }
-    let html = items.map(atsOptRowHTML).join('');
+    const savedCnt = allItems.filter((x) => x.saved).length;
+    const draftCnt = allItems.length - savedCnt;
+    if ((atsSubFilter === 'saved' && !savedCnt) || (atsSubFilter === 'draft' && !draftCnt)) atsSubFilter = 'all';
+    const items = atsSubFilter === 'saved'
+      ? allItems.filter((x) => x.saved)
+      : (atsSubFilter === 'draft' ? allItems.filter((x) => !x.saved) : allItems);
+    const subTabs = savedCnt > 0 && draftCnt > 0
+      ? '<div class="res-ats-tabs" role="group">'
+        + '<button type="button" class="res-ats-tab' + (atsSubFilter === 'all' ? ' on' : '') + '" data-res-ats-sub="all">' + esc(t('res.atsSubAll', { count: allItems.length })) + '</button>'
+        + '<button type="button" class="res-ats-tab' + (atsSubFilter === 'saved' ? ' on' : '') + '" data-res-ats-sub="saved">' + esc(t('res.atsSubSaved', { count: savedCnt })) + '</button>'
+        + '<button type="button" class="res-ats-tab' + (atsSubFilter === 'draft' ? ' on' : '') + '" data-res-ats-sub="draft">' + esc(t('res.atsSubDraft', { count: draftCnt })) + '</button>'
+        + '</div>'
+      : '';
+    let html = '<div class="res-ats-bar"><div class="res-ats-meta">'
+      + '<span>' + esc(t('res.atsBarSummary', { total: allItems.length, saved: savedCnt })) + '</span>'
+      + subTabs + '</div>'
+      + '<button type="button" class="btn-ghost rsa" data-res-go-ats>' + esc(t('res.atsGoNew')) + '</button></div>';
+    html += items.map(atsOptRowHTML).join('');
     if (hist && hist.hasMore) {
       html += '<div class="res-opt-more"><button class="btn-ghost" type="button" data-res-opt-more'
         + (hist.loading ? ' disabled' : '') + '>'
@@ -379,6 +433,10 @@ export function openPv(id) {
     const hb = $('#pvHi'); if (hb) hb.style.display = 'none';
     const pvUse = $('#pvUse'); if (pvUse) pvUse.hidden = true;
     const pvSeg = $('#pvSeg'); if (pvSeg) pvSeg.hidden = true;
+    ['#pvOptCompare', '#pvOptCopy', '#pvOptPdf', '#pvOptDocx'].forEach((sel) => {
+      const el = $(sel);
+      if (el) el.hidden = false;
+    });
     $('#pvMask').classList.add('on');
     return;
   }
@@ -395,6 +453,10 @@ export function openPv(id) {
   $('#pvBody').scrollTop = 0;
   $('#pvNote').textContent = t('res.pvNoteOrig');
   const hb = $('#pvHi'); if (hb) hb.style.display = 'none';
+  ['#pvOptCompare', '#pvOptCopy', '#pvOptPdf', '#pvOptDocx'].forEach((sel) => {
+    const el = $(sel);
+    if (el) el.hidden = true;
+  });
   const pvUse = $('#pvUse');
   if (pvUse) {
     pvUse.hidden = state.resCur === it.id;
@@ -422,26 +484,42 @@ export function openAtsOptCompare(optId) {
 
 export function exportAtsOptItem(optId, btn) {
   const optIt = findOptItem(optId);
-  if (!optIt || !optIt.rawRecord) { toast(t('res.toastExportNotFound')); return; }
+  if (!optIt || !optIt.rawRecord) { toast(t('res.toastExportNotFound'), { tone: 'err' }); return; }
   if (!window.LXR || typeof window.LXR.exportOptimization !== 'function') {
-    toast(t('res.toastExportNotReady'));
+    toast(t('res.toastExportNotReady'), { tone: 'err' });
     return;
   }
   const rec = optIt.rawRecord;
   const resumeData = rec.reviewed_content || rec.optimized_content || rec.original_data || {};
+  const prevLabel = btn ? btn.textContent : '';
   if (btn) { btn.disabled = true; btn.textContent = t('res.exporting'); }
   window.LXR.exportOptimization({
     optimizationId: optIt.optId,
     format: 'docx',
     resumeData,
     fileName: optIt.name,
-  }).then(() => {
-    if (btn) { btn.disabled = false; btn.textContent = t('res.exportDocx'); }
-    toast(t('res.toastExported', { name: optIt.name }));
+  }).then((res) => {
+    if (btn) { btn.disabled = false; btn.textContent = prevLabel || t('res.exportDocx'); }
+    if (!res || !res.blob) {
+      toast(t('res.toastExportFailed'), { tone: 'err' });
+      return;
+    }
+    downloadBlob(res.blob, res.fileName || (optIt.name + '.docx'));
+    toast(t('res.toastExported', { name: optIt.name }), { tone: 'ok' });
   }).catch((error) => {
-    if (btn) { btn.disabled = false; btn.textContent = t('res.exportDocx'); }
-    toast((error && (error.serverMessage || error.message)) || t('res.toastExportFailed'));
+    if (btn) { btn.disabled = false; btn.textContent = prevLabel || t('res.exportDocx'); }
+    toast((error && (error.serverMessage || error.message)) || t('res.toastExportFailed'), { tone: 'err' });
   });
+}
+
+export function exportPvOpt(kind, btn) {
+  if (!pvCtx || !pvCtx.ats || !pvCtx.optId) return;
+  if (kind === 'docx') { exportAtsOptItem(pvCtx.optId, btn); return; }
+  const optIt = findOptItem(pvCtx.optId);
+  if (!optIt || !optIt.rawRecord) { toast(t('res.toastExportNotFound'), { tone: 'err' }); return; }
+  const rec = optIt.rawRecord;
+  const resumeData = rec.reviewed_content || rec.optimized_content || rec.original_data || {};
+  exportAtsResume(kind, resumeData, optIt.name);
 }
 
 export function openFm(cfg) {

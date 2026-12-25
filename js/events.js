@@ -1,6 +1,6 @@
 // Global click, input, keyboard, scroll, and modal event bindings for the workspace.
 import {
-  state, K_SET, K_REAL_ATS, K_RES_CUR, PER, PPL, SORTS, lsGet, lsSet, resById, isGuestSession,
+  state, hooks, K_SET, K_REAL_ATS, K_RES_CUR, PER, PPL, SORTS, lsGet, lsSet, resById, isGuestSession,
   saveFilters, serverSortOf,
 } from './state.js';
 import { $, $$, go, toast, renderPoints, syncSearchUI, setTheme } from './ui.js';
@@ -200,6 +200,12 @@ function handleMainClick(e) {
   if (e.target.closest('[data-dvsave]')) { if (amNow) { amNow.atsExit.closeDirty(); if (amNow.ats.getAtsOpt() && amNow.ats.getAtsOpt().real) amNow.ats.saveRealOpt(); } return; }
   if (e.target.closest('[data-cvdiscard]')) { if (amNow) amNow.atsExit.discardOpt(); return; }
   if (e.target.closest('[data-cvsave]')) { if (amNow && amNow.ats.getAtsOpt() && amNow.ats.getAtsOpt().real) amNow.ats.saveRealOpt(); return; }
+  const atsOpenRes = e.target.closest('[data-ats-open-resume-opt]');
+  if (atsOpenRes) {
+    if (typeof hooks.openResumeAtsOpt === 'function') hooks.openResumeAtsOpt(atsOpenRes.dataset.atsOpenResumeOpt);
+    else go('resume');
+    return;
+  }
   const goEl = e.target.closest('[data-go]');
   if (goEl) {
     e.preventDefault();
@@ -709,6 +715,9 @@ function handleResumeClick(e) {
   if (openOpt) { runResume(({ resume }) => resume.openAtsOptCompare(openOpt.dataset.resOpenOpt)); return; }
   const expOpt = e.target.closest('[data-res-export-opt]');
   if (expOpt) { runResume(({ resume }) => resume.exportAtsOptItem(expOpt.dataset.resExportOpt, expOpt)); return; }
+  const atsSub = e.target.closest('[data-res-ats-sub]');
+  if (atsSub) { runResume(({ resume }) => resume.setResAtsSub(atsSub.dataset.resAtsSub)); return; }
+  if (e.target.closest('[data-res-go-ats]')) { go('ats'); return; }
   if (e.target.closest('[data-res-opt-more]')) { runAts(({ atsWorkspace }) => atsWorkspace.loadMoreAtsHistory()); return; }
   const rconfirm = e.target.closest('[data-rconfirm]');
   if (rconfirm) { runResume(({ resumeSeg }) => resumeSeg.openSegPanel(rconfirm.dataset.rconfirm)); return; }
@@ -753,6 +762,16 @@ function handleResumeClick(e) {
   const pv = e.target.closest('[data-pv]');
   if (pv) { runResume(({ resume }) => resume.openPv(pv.dataset.pv)); return; }
   if (e.target.closest('[data-pvclose]')) { if (rmNow) rmNow.resume.closePv(); return; }
+  if (e.target.closest('[data-pv-opt-compare]') && rmNow && rmNow.resume.getPvCtx()) {
+    const optId = rmNow.resume.getPvCtx().optId;
+    rmNow.resume.closePv();
+    if (optId) rmNow.resume.openAtsOptCompare(optId);
+    return;
+  }
+  const pvOptDocx = e.target.closest('[data-pv-opt-docx]');
+  if (pvOptDocx && rmNow) { rmNow.resume.exportPvOpt('docx', pvOptDocx); return; }
+  if (e.target.closest('[data-pv-opt-pdf]') && rmNow) { rmNow.resume.exportPvOpt('pdf'); return; }
+  if (e.target.closest('[data-pv-opt-copy]') && rmNow) { rmNow.resume.exportPvOpt('copy'); return; }
   if (e.target.closest('[data-pvseg]') && rmNow && rmNow.resume.getPvCtx()) {
     const it0 = resById(rmNow.resume.getPvCtx().id);
     rmNow.resume.closePv();
@@ -1057,5 +1076,13 @@ export function initEvents() {
   document.addEventListener('keydown', (e) => {
     const rm = peekResume();
     if (e.key === 'Escape' && rm && rm.resume.getPvCtx()) { rm.resume.closePv(); return; }
+    if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 's' && state.view === 'ats') {
+      const am = peekAts();
+      const opt = am ? am.ats.getAtsOpt() : null;
+      if (opt && opt.real && opt.optimizationId && !opt.saving && (!opt.saved || opt.dirty)) {
+        e.preventDefault();
+        am.ats.saveRealOpt();
+      }
+    }
   });
 }

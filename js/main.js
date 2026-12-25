@@ -5,7 +5,7 @@ import {
   applyCredits, applyBridgeResumes, resetList, loadFilters, hasServerFilterSelection, serverSortOf,
   isGuestSession, guestShuffle, resetUserRuntimeState,
 } from './state.js';
-import { $, go, toast, renderPoints, initTheme, initSidebar, applyMini, initSet, syncThemeControls, LAST_VIEW_KEY } from './ui.js';
+import { $, go, toast, hideToast, renderPoints, initTheme, initSidebar, applyMini, initSet, syncThemeControls, LAST_VIEW_KEY } from './ui.js';
 import { initMobileNav, isMobileDesktopOnlyView } from './mobile-nav.js';
 import { t, onLocaleChange, mountSwitchers, applyDom } from './i18n-mod.js';
 import { paintBadges, renderQueue, toggleSaved, isDone, enqueueAtsOptimizedToMock, healNumericQueueKeys } from './queue.js';
@@ -84,6 +84,17 @@ hooks.renderRes = () => {
   const m = peekResume();
   if (m) { m.resume.renderRes(); return; }
   loadResume().then(({ resume }) => { if (state.view === 'resume') resume.renderRes(); }).catch(() => {});
+};
+hooks.openResumeAtsOpt = (optId) => {
+  hideToast();
+  if (!go('resume')) return;
+  const openFocus = ({ resume }) => {
+    resume.focusAtsOpt(optId);
+  };
+  const m = peekResume();
+  if (m) openFocus(m);
+  else loadResume().then(openFocus).catch(() => {});
+  if (typeof hooks.ensureAtsHistory === 'function') hooks.ensureAtsHistory();
 };
 hooks.jobsHash = jobsHash;
 hooks.renderJobs = renderJobs;

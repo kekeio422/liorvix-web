@@ -28,6 +28,18 @@
     'res.viewCompare': ['View diff', '查看對比', '查看对比'],
     'res.exportDocx': ['Export .docx', '匯出 .docx', '导出 .docx'],
     'res.exporting': ['Exporting…', '匯出中…', '导出中…'],
+    'res.pvCopyText': ['Copy text', '複製純文字', '复制纯文本'],
+    'res.pvExportPdf': ['Export PDF', '匯出 PDF', '导出 PDF'],
+    'res.justSaved': ['Just saved', '剛剛儲存', '刚刚保存'],
+    'res.atsBarSummary': [
+      '{total} ATS version(s) · {saved} finalized',
+      '共 {total} 份 ATS 優化版本 · {saved} 份已定稿',
+      '共 {total} 份 ATS 优化版本 · {saved} 份已定稿',
+    ],
+    'res.atsSubAll': ['All ({count})', '全部 ({count})', '全部 ({count})'],
+    'res.atsSubSaved': ['Saved ({count})', '已定稿 ({count})', '已定稿 ({count})'],
+    'res.atsSubDraft': ['Draft ({count})', '待確認 ({count})', '待确认 ({count})'],
+    'res.atsGoNew': ['New ATS optimize →', '新建 ATS 優化 →', '新建 ATS 优化 →'],
 
     /* ---- Resume Metadata & Badges ---- */
     'res.verPrimary': ['Primary', '主履歷', '主简历'],
@@ -67,7 +79,7 @@
     'res.scoreSingle': ['Score {score}', '評分 {score} 分', '评分 {score} 分'],
     'res.acceptedEdits': ['{ratio} edits accepted', '採納 {ratio} 處改動', '采纳 {ratio} 处改动'],
     'res.updatedAt': ['Updated {date}', '更新於 {date}', '更新于 {date}'],
-    'res.optSaved': ['Saved', '已儲存', '已保存'],
+    'res.optSaved': ['Saved', '已定稿', '已定稿'],
     'res.optUnsaved': ['Unsaved', '待確認儲存', '待确认保存'],
     'res.previewOptTip': ['Preview this ATS-optimized resume', '預覽這份 ATS 優化版履歷', '预览这份 ATS 优化版简历'],
     'res.previewTip': ['Preview this resume', '預覽這份履歷', '预览这份简历'],
