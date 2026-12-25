@@ -8,9 +8,13 @@ import { targetFromHistoryRecord } from './ats-history-target.js';
 import {
   setWorkspaceRepaint, refreshAtsHistory, loadMoreAtsHistory, removeAtsHistoryItem,
   getAtsHistoryState, isAtsHistoryLoaded, findAtsHistoryById, historyPanelHTML,
+  upsertAtsHistoryItem, patchAtsHistoryScore, isOptRecordSaved,
 } from './ats-history-store.js';
 
-export { refreshAtsHistory, loadMoreAtsHistory, removeAtsHistoryItem, getAtsHistoryState };
+export {
+  refreshAtsHistory, loadMoreAtsHistory, removeAtsHistoryItem, getAtsHistoryState,
+  upsertAtsHistoryItem, patchAtsHistoryScore, isOptRecordSaved,
+};
 
 const WS = {
   mode: 'target', // 'target' | 'history'

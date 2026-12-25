@@ -69,14 +69,51 @@ export function fmtTs(ts) {
 }
 
 let toastT = null;
-export function toast(msg) {
+let toastActionFn = null;
+let toastWired = false;
+export function hideToast() {
+  clearTimeout(toastT);
+  toastActionFn = null;
+  const boxEl = $('#toast');
+  const actEl = $('#toastAct');
+  if (boxEl) boxEl.classList.remove('on', 'has-act', 'is-err', 'is-ok');
+  if (actEl) actEl.hidden = true;
+}
+export function toast(msg, opts) {
   const msgEl = $('#toastMsg');
   const boxEl = $('#toast');
   if (!msgEl || !boxEl) return;
+  const o = opts && typeof opts === 'object' ? opts : null;
+  const actEl = $('#toastAct');
+  if (actEl && !toastWired) {
+    toastWired = true;
+    actEl.addEventListener('click', () => {
+      const fn = toastActionFn;
+      toastActionFn = null;
+      clearTimeout(toastT);
+      boxEl.classList.remove('on', 'has-act', 'is-err', 'is-ok');
+      actEl.hidden = true;
+      if (typeof fn === 'function') fn();
+    });
+  }
   msgEl.textContent = msg;
+  const hasAct = Boolean(actEl && o && o.actionLabel && typeof o.onAction === 'function');
+  toastActionFn = hasAct ? o.onAction : null;
+  if (actEl) {
+    actEl.hidden = !hasAct;
+    actEl.textContent = hasAct ? String(o.actionLabel) : '';
+  }
+  boxEl.classList.toggle('has-act', hasAct);
+  boxEl.classList.toggle('is-err', Boolean(o && o.tone === 'err'));
+  boxEl.classList.toggle('is-ok', Boolean(o && o.tone === 'ok'));
   boxEl.classList.add('on');
   clearTimeout(toastT);
-  toastT = setTimeout(() => { boxEl.classList.remove('on'); }, 2300);
+  const ms = (o && Number(o.duration) > 0) ? Number(o.duration) : (hasAct ? 4800 : 2300);
+  toastT = setTimeout(() => {
+    toastActionFn = null;
+    boxEl.classList.remove('on', 'has-act', 'is-err', 'is-ok');
+    if (actEl) actEl.hidden = true;
+  }, ms);
 }
 
 export function renderPlgPager(total, page) {

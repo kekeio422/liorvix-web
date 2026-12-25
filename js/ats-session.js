@@ -3,8 +3,10 @@ import { state, hooks, K_OPT, K_REAL_ATS, lsSet, jobKey, lookupCompanyLogo } fro
 import { toast } from './ui.js';
 import { t } from './i18n-mod.js';
 import { markJobDone, renderQueue, enqueueAtsOptimizedToMock } from './queue.js';
-import { getAtsHistoryState, refreshAtsHistory } from './ats-workspace.js';
+import { getAtsHistoryState, refreshAtsHistory, isOptRecordSaved } from './ats-workspace.js';
 import { optimizePayload, getTarget } from './ats-diagnose-state.js';
+import { coerceResumeData, mapRealOptimization, verificationFlags } from './ats-export.js';
+import { buildRunnerHead } from './ats-runner-view.js';
 
 const COMPARE_TABS = ['compare', 'report', 'keywords', 'history'];
 
@@ -269,8 +271,97 @@ export function switchCompareTab(atsOpt, tab, repaint) {
 export function markAcceptanceDirty(atsOpt, repaint) {
   if (!atsOpt) return;
   atsOpt.justSaved = false;
+  atsOpt.saveError = '';
   if (atsOpt.saved) atsOpt.dirty = true;
   if (atsOpt.comparison) atsOpt.comparison = null;
   repaint();
   hooks.renderJobs();
+}
+
+export function buildPatchChangeItems(changes, acc) {
+  const accepted = acc || {};
+  return (Array.isArray(changes) ? changes : []).slice(0, 24).map((c, idx) => ({
+    id: String((c && c.serverId) || ('change-' + (idx + 1))).trim().slice(0, 100),
+    section: String((c && c.section) || 'summary').trim().slice(0, 100) || 'summary',
+    title: String((c && (c.title || c.label)) || '').trim().slice(0, 200),
+    before: String((c && c.before) || '').slice(0, 2000),
+    after: String((c && c.after) || '').trim().slice(0, 2000) || String((c && c.before) || '-').slice(0, 2000) || '-',
+    rationale: String((c && c.rationale) || '').trim().slice(0, 1000),
+    evidence: String((c && c.evidence) || '').slice(0, 2000),
+    jd_keywords: Array.isArray(c && c.jdKeywords)
+      ? c.jdKeywords.map((x) => String(x || '').trim().slice(0, 80)).filter(Boolean).slice(0, 12)
+      : [],
+    status: accepted[c.id] ? 'accepted' : 'skipped',
+  }));
+}
+
+export function buildSavedHistoryRecord(st, reviewData, items, serverRow) {
+  const srv = serverRow && typeof serverRow === 'object' ? serverRow : {};
+  const raw = st && st.realData && typeof st.realData === 'object' ? st.realData : {};
+  const j = (st && st.j) || {};
+  const nowIso = new Date().toISOString();
+  const id = Number(srv.id || (st && st.optimizationId) || 0);
+  if (!id) return null;
+  const company = srv.target_company ?? raw.target_company
+    ?? (j.c && j.c !== t('ats.common.customTarget') ? j.c : '');
+  const position = srv.target_position ?? raw.target_position ?? j.title ?? '';
+  const region = srv.target_region ?? raw.target_region ?? (j.city && j.city !== '—' ? j.city : '');
+  return Object.assign({}, raw, srv, {
+    id,
+    resume_id: srv.resume_id ?? raw.resume_id ?? (st && st.resumeId ? Number(st.resumeId) : null),
+    job_id: srv.job_id ?? raw.job_id ?? (Number(j.id) > 0 ? Number(j.id) : null),
+    target_company: company || '',
+    target_position: position || '',
+    target_region: region || null,
+    original_data: srv.original_data || (st && st.originalData) || raw.original_data || {},
+    optimized_content: (srv.optimized_content && typeof srv.optimized_content === 'object')
+      ? srv.optimized_content
+      : ((st && st.baseResumeData) || reviewData),
+    reviewed_content: reviewData,
+    change_items: items,
+    score_comparison: (st && st.comparison) || srv.score_comparison || raw.score_comparison || null,
+    original_score: (st && st.originalScore != null) ? st.originalScore : (srv.original_score ?? raw.original_score ?? null),
+    optimized_score: (st && st.optimizedScore != null) ? st.optimizedScore : (srv.optimized_score ?? raw.optimized_score ?? null),
+    diagnosis: (st && st.diagnosis) || raw.diagnosis || null,
+    verification: (st && st.verification) || raw.verification || null,
+    engine: (st && st.engine) || raw.engine || null,
+    created_at: srv.created_at || raw.created_at || nowIso,
+    updated_at: srv.updated_at || nowIso,
+  });
+}
+
+export function buildHistoryOptState(record) {
+  const j = makeTargetJob(record.job_id, record.target_company, record.target_position, record.target_region, t('ats.hist.versionNum', { id: record.id }));
+  const baseResumeData = coerceResumeData(record.optimized_content, record.reviewed_content);
+  const resumeData = coerceResumeData(record.reviewed_content, record.optimized_content);
+  const originalData = coerceResumeData(record.original_data, null);
+  const mapped = mapRealOptimization({
+    original_data: originalData, resume_data: baseResumeData,
+    change_items: Array.isArray(record.change_items) ? record.change_items : [],
+  });
+  const flags = verificationFlags(record);
+  const acc = {};
+  mapped.changes.forEach((c) => {
+    const hit = flags[String(c.serverId)];
+    if (hit) c.flagDetail = hit;
+    acc[c.id] = c.status === 'skipped' ? 0 : (c.status === 'pending' && hit ? 0 : 1);
+  });
+  const alreadySaved = isOptRecordSaved(record);
+  return {
+    j, k: resolveOptJobKey(record.job_id, record.target_company, record.target_position, record.target_region),
+    head: buildRunnerHead(j, t('ats.runner.statusHistory'), alreadySaved), real: true, isHistory: true,
+    realData: record, baseResumeData, originalData, resumeData, optimizationId: record.id,
+    sections: mapped.sections, changes: mapped.changes, acc,
+    saved: alreadySaved ? { real: true, name: t('ats.hist.optVersionNum', { id: record.id }) } : null,
+    comparison: alreadySaved ? (record.score_comparison || null) : null, scoring: false, saving: false, diagnosis: record.diagnosis || null,
+    originalScore: record.original_score, optimizedScore: record.optimized_score,
+    resumeId: record.resume_id, resumeName: resumeNameOf(record.resume_id),
+    verification: record.verification || null, engine: record.engine || null,
+  };
+}
+
+export function saveToastOpts(optId) {
+  return optId && typeof hooks.openResumeAtsOpt === 'function'
+    ? { tone: 'ok', duration: 4800, actionLabel: t('ats.toast.viewInResume'), onAction: () => hooks.openResumeAtsOpt(optId) }
+    : { tone: 'ok' };
 }

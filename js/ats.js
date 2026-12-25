@@ -6,7 +6,7 @@ import { $, esc, toast, wireTileLogos } from './ui.js';
 import { t } from './i18n-mod.js';
 import { isDone, qItemOf, persist, renderQueue, addQueue } from './queue.js';
 import {
-  applyAcceptedResume, exportAtsResume, downloadBlob, mapRealOptimization,
+  applyAcceptedResume, coerceResumeData, exportAtsResume, downloadBlob, mapRealOptimization,
   verificationFlags, atsGuideHTML,
 } from './ats-export.js';
 import {
@@ -15,12 +15,14 @@ import {
 import { cmpHTML, buildRunnerHead } from './ats-runner-view.js';
 import {
   getSelectedAtsResumeId, refreshAtsHistory, closeAtsPanel,
+  upsertAtsHistoryItem, patchAtsHistoryScore,
 } from './ats-workspace.js';
 import { getAtsDetailJobKey, openAtsDetailForJob } from './ats-dashboard.js';
 import {
-  resumeNameOf, jobKeyForId, makeTargetJob, resolveOptJobKey, syncSavedQueueAndCache,
+  resumeNameOf, jobKeyForId, makeTargetJob, syncSavedQueueAndCache,
   formatScoreSummary, lookupSavedOpt, resolveOptimizePayload,
   applyModuleAcceptance, applyAllAcceptance, switchCompareTab, markAcceptanceDirty,
+  buildPatchChangeItems, buildSavedHistoryRecord, buildHistoryOptState, saveToastOpts,
 } from './ats-session.js';
 
 export { jobKeyForId };
@@ -91,11 +93,11 @@ function animateOptReal(payload) {
     finishOptProgress();
     const mapped = mapRealOptimization(data);
     const flags = verificationFlags(data);
-    const baseData = data.optimized_content || data.resume_data || {};
+    const baseData = coerceResumeData(data.resume_data, data.optimized_content);
     atsOpt.abort = null;
     atsOpt.realData = data;
     atsOpt.baseResumeData = baseData;
-    atsOpt.originalData = data.original_data || {};
+    atsOpt.originalData = coerceResumeData(data.original_data, null);
     atsOpt.resumeData = baseData;
     atsOpt.optimizationId = data.optimization_id;
     atsOpt.sections = mapped.sections;
@@ -103,6 +105,8 @@ function animateOptReal(payload) {
     atsOpt.verification = data.verification || null;
     atsOpt.engine = data.engine || null;
     atsOpt.diagnosis = data.diagnosis || null;
+    if (data.original_score != null) atsOpt.originalScore = data.original_score;
+    if (data.optimized_score != null) atsOpt.optimizedScore = data.optimized_score;
     atsOpt.acc = {};
     mapped.changes.forEach((c) => {
       const hit = flags[String(c.serverId)];
@@ -153,18 +157,20 @@ export function runAtsScore(fromSave) {
     if (orig != null) atsOpt.originalScore = orig;
     if (opt != null) atsOpt.optimizedScore = opt;
     rememberVersion();
+    patchAtsHistoryScore(atsOpt.optimizationId, atsOpt.comparison, orig, opt);
     syncSavedQueueAndCache(atsOpt, formatScoreSummary(orig, opt), false);
     repaintRunner();
     refreshAtsHistory(); hooks.renderAtsWorkspace();
+    const openOpts = fromSave ? saveToastOpts(atsOpt.optimizationId) : { tone: 'ok' };
     if (orig != null && opt != null) {
       const diff = opt - orig;
       const dTxt = diff > 0 ? t('ats.score.ptsDelta', { delta: '+' + diff })
         : diff < 0 ? t('ats.score.ptsDelta', { delta: String(diff) }) : t('ats.score.flat');
       toast(fromSave
         ? t('ats.toast.savedAndScoredDetail', { orig, opt, delta: dTxt })
-        : t('ats.toast.scoreUpdatedDetail', { orig, opt, delta: dTxt }));
+        : t('ats.toast.scoreUpdatedDetail', { orig, opt, delta: dTxt }), openOpts);
     } else {
-      toast(fromSave ? t('ats.toast.savedAndScored') : t('ats.toast.scoreUpdated'));
+      toast(fromSave ? t('ats.toast.savedAndScored') : t('ats.toast.scoreUpdated'), openOpts);
     }
   }).catch((error) => {
     if (!atsOpt) return;
@@ -220,32 +226,7 @@ export function startCustomOpt(payload) {
 
 export function openHistoryOpt(record) {
   if (!record || !record.id) return;
-  const j = makeTargetJob(record.job_id, record.target_company, record.target_position, record.target_region, t('ats.hist.versionNum', { id: record.id }));
-  const baseResumeData = record.optimized_content || record.reviewed_content || {};
-  const resumeData = record.reviewed_content || record.optimized_content || {};
-  const originalData = record.original_data || {};
-  const mapped = mapRealOptimization({
-    original_data: originalData, resume_data: baseResumeData,
-    change_items: Array.isArray(record.change_items) ? record.change_items : [],
-  });
-  const flags = verificationFlags(record);
-  const acc = {};
-  mapped.changes.forEach((c) => {
-    const hit = flags[String(c.serverId)];
-    if (hit) c.flagDetail = hit;
-    acc[c.id] = c.status === 'skipped' ? 0 : 1;
-  });
-  atsOpt = {
-    j, k: resolveOptJobKey(record.job_id, record.target_company, record.target_position, record.target_region),
-    head: buildRunnerHead(j, t('ats.runner.statusHistory'), true), real: true, isHistory: true,
-    realData: record, baseResumeData, originalData, resumeData, optimizationId: record.id,
-    sections: mapped.sections, changes: mapped.changes, acc,
-    saved: { real: true, name: t('ats.hist.optVersionNum', { id: record.id }) },
-    comparison: record.score_comparison || null, scoring: false, saving: false, diagnosis: record.diagnosis || null,
-    originalScore: record.original_score, optimizedScore: record.optimized_score,
-    resumeId: record.resume_id, resumeName: resumeNameOf(record.resume_id),
-    verification: record.verification || null, engine: record.engine || null,
-  };
+  atsOpt = buildHistoryOptState(record);
   rememberVersion();
   if (state.view !== 'ats' && typeof hooks.go === 'function') hooks.go('ats');
   showRunner(cmpHTML(atsOpt));
@@ -255,10 +236,10 @@ export function openHistoryOpt(record) {
 function renderAts(j, k, head) {
   const stored = state.realAts[k];
   if (stored && stored.data) {
-    const baseData = stored.data.optimized_content || stored.data.resume_data || {};
+    const baseData = coerceResumeData(stored.data.resume_data, stored.data.optimized_content);
     atsOpt = {
       j, k, head, real: true,
-      realData: stored.data, baseResumeData: baseData, originalData: stored.data.original_data || {},
+      realData: stored.data, baseResumeData: baseData, originalData: coerceResumeData(stored.data.original_data, null),
       resumeData: baseData, optimizationId: stored.data.optimization_id,
       sections: stored.sections || [], changes: stored.changes || [], acc: stored.acc || {}, saved: stored.saved || null,
       comparison: stored.comparison || null, scoring: false, diagnosis: stored.data.diagnosis || null,
@@ -297,39 +278,51 @@ export function startOpt(k) {
 }
 
 export function saveRealOpt() {
-  if (!atsOpt || !atsOpt.real || !atsOpt.optimizationId) { toast(t('ats.toast.nothingToSave')); return; }
+  if (!atsOpt || !atsOpt.real || !atsOpt.optimizationId) { toast(t('ats.toast.nothingToSave'), { tone: 'err' }); return; }
   if (atsOpt.saving) return;
-  const items = atsOpt.changes.map((c) => ({
-    id: c.serverId, section: c.section, title: c.title || c.label,
-    before: c.before, after: c.after, rationale: c.rationale || '',
-    evidence: c.evidence || '', jd_keywords: c.jdKeywords || [],
-    status: atsOpt.acc[c.id] ? 'accepted' : 'skipped',
-  }));
-  const reviewData = applyAcceptedResume(atsOpt.baseResumeData || atsOpt.resumeData, atsOpt.changes, atsOpt.acc, atsOpt.originalData);
+  let items;
+  let reviewData;
+  try {
+    items = buildPatchChangeItems(atsOpt.changes, atsOpt.acc);
+    reviewData = applyAcceptedResume(atsOpt.baseResumeData || atsOpt.resumeData, atsOpt.changes, atsOpt.acc, atsOpt.originalData);
+  } catch (err) {
+    const msg = (err && err.message) || t('ats.toast.saveFailed');
+    atsOpt.saveError = msg;
+    repaintRunner();
+    toast(msg, { tone: 'err' });
+    return;
+  }
+  const targetId = atsOpt.optimizationId;
   atsOpt.saving = true;
+  atsOpt.saveError = '';
   repaintRunner();
-  window.LXR.saveOptimization(atsOpt.optimizationId, reviewData, items).then(() => {
+  window.LXR.saveOptimization(targetId, reviewData, items).then((res) => {
     if (!atsOpt) return;
     atsOpt.saving = false;
+    atsOpt.saveError = '';
     atsOpt.resumeData = reviewData;
-    atsOpt.saved = { auto: true, real: true, name: t('ats.hist.optVersionNum', { id: atsOpt.optimizationId }), folder: '', id: null };
+    atsOpt.saved = { auto: true, real: true, name: t('ats.hist.optVersionNum', { id: targetId }), folder: '', id: targetId };
     atsOpt.dirty = false;
     atsOpt.justSaved = true;
     rememberVersion();
+    const localRec = buildSavedHistoryRecord(atsOpt, reviewData, items, res && res.optimization);
+    if (localRec) upsertAtsHistoryItem(localRec);
     const orig = atsOpt.comparison && atsOpt.comparison.original ? atsOpt.comparison.original.match_score : atsOpt.originalScore;
     const opt = atsOpt.comparison && atsOpt.comparison.optimized ? atsOpt.comparison.optimized.match_score : atsOpt.optimizedScore;
     const addedToMock = syncSavedQueueAndCache(atsOpt, formatScoreSummary(orig, opt), true);
     showRunner(cmpHTML(atsOpt), true);
     refreshAtsHistory(); hooks.renderAtsWorkspace();
+    const toastOpts = saveToastOpts(targetId);
     if (!atsOpt.comparison) {
-      toast(addedToMock ? t('ats.toast.savedRescoringWithMock') : t('ats.toast.savedRescoring'));
+      toast(addedToMock ? t('ats.toast.savedRescoringWithMock') : t('ats.toast.savedRescoring'), toastOpts);
       runAtsScore(true);
     } else {
-      toast(addedToMock ? t('ats.toast.savedWithMock') : t('ats.toast.saved'));
+      toast(addedToMock ? t('ats.toast.savedWithMock') : t('ats.toast.saved'), toastOpts);
     }
   }).catch((error) => {
-    if (atsOpt) { atsOpt.saving = false; repaintRunner(); }
-    toast((error && (error.serverMessage || error.message)) || t('ats.toast.saveFailed'));
+    const msg = (error && (error.serverMessage || error.message)) || t('ats.toast.saveFailed');
+    if (atsOpt) { atsOpt.saving = false; atsOpt.saveError = msg; repaintRunner(); }
+    toast(msg, { tone: 'err' });
   });
 }
 

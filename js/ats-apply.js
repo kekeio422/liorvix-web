@@ -1,11 +1,120 @@
 // Bidirectional section-isolated resume diff application (supports full-rewrite revert & history re-acceptance).
 
+function parseResumeCandidate(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'object' && !Array.isArray(raw)) {
+    return Object.keys(raw).length ? raw : null;
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+    if (!trimmed) return null;
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+    } catch (e) {
+      const s = trimmed.indexOf('{');
+      const end = trimmed.lastIndexOf('}');
+      if (s >= 0 && end > s) {
+        try {
+          const parsed = JSON.parse(trimmed.slice(s, end + 1));
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+        } catch (err) {}
+      }
+    }
+  }
+  return null;
+}
+
+function cleanStr(v) {
+  return v == null ? '' : String(v);
+}
+
+function cleanStrArr(arr) {
+  return Array.isArray(arr) ? arr.map((x) => (x == null ? '' : String(x))).filter(Boolean) : [];
+}
+
+export function coerceResumeData(primary, fallback) {
+  const picked = parseResumeCandidate(primary) || parseResumeCandidate(fallback);
+  if (!picked) {
+    return {
+      name: '',
+      contact: { email: '', phone: '', location: '', linkedin: '' },
+      summary: '',
+      skills: [],
+      experience: [],
+      education: [],
+      projects: [],
+      certifications: [],
+    };
+  }
+  const cloned = JSON.parse(JSON.stringify(picked));
+  delete cloned.change_items;
+  const c = cloned.contact && typeof cloned.contact === 'object' && !Array.isArray(cloned.contact) ? cloned.contact : {};
+  return {
+    name: cleanStr(cloned.name),
+    contact: {
+      email: cleanStr(c.email),
+      phone: cleanStr(c.phone),
+      location: cleanStr(c.location),
+      linkedin: cleanStr(c.linkedin),
+    },
+    summary: cleanStr(cloned.summary),
+    skills: cleanStrArr(cloned.skills),
+    experience: Array.isArray(cloned.experience)
+      ? cloned.experience.filter((e) => e && typeof e === 'object').map((e) => ({
+        title: cleanStr(e.title),
+        company: cleanStr(e.company),
+        location: cleanStr(e.location),
+        period: cleanStr(e.period),
+        highlights: cleanStrArr(e.highlights),
+      }))
+      : [],
+    education: Array.isArray(cloned.education)
+      ? cloned.education.filter((e) => e && typeof e === 'object').map((e) => ({
+        degree: cleanStr(e.degree),
+        school: cleanStr(e.school),
+        major: cleanStr(e.major),
+        period: cleanStr(e.period),
+        gpa: cleanStr(e.gpa),
+      }))
+      : [],
+    projects: Array.isArray(cloned.projects)
+      ? cloned.projects.filter((p) => p && typeof p === 'object').map((p) => ({
+        name: cleanStr(p.name),
+        role: cleanStr(p.role),
+        period: cleanStr(p.period),
+        description: cleanStr(p.description),
+        highlights: cleanStrArr(p.highlights),
+      }))
+      : [],
+    certifications: cleanStrArr(cloned.certifications),
+  };
+}
+
 function stripBullet(s) {
   return String(s || '').trim().replace(/^[-•*]\s*/, '').trim();
 }
 
 function splitSkillList(text) {
-  return String(text || '').split(/[,;，；、·|]/).map((x) => x.trim()).filter(Boolean);
+  const s = String(text || '');
+  const out = [];
+  let buf = '';
+  let depth = 0;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '(' || ch === '（' || ch === '[' || ch === '【') { depth++; buf += ch; continue; }
+    if ((ch === ')' || ch === '）' || ch === ']' || ch === '】') && depth > 0) { depth--; buf += ch; continue; }
+    if (depth === 0 && /[,;，；、·|]/.test(ch)) {
+      const part = buf.trim();
+      if (part) out.push(part);
+      buf = '';
+      continue;
+    }
+    buf += ch;
+  }
+  const tail = buf.trim();
+  if (tail) out.push(tail);
+  return out;
 }
 
 function splitLines(text) {
@@ -213,8 +322,8 @@ function applyEntrySection(entries, fields, hasHighlights, c, isAccepted) {
 }
 
 export function applyAcceptedResume(data, changes, acc, originalData) {
-  const out = JSON.parse(JSON.stringify(data || {}));
-  const orig = originalData || {};
+  const out = coerceResumeData(data, originalData);
+  const orig = coerceResumeData(originalData, null);
   const list = Array.isArray(changes) ? changes : [];
   const accepted = acc || {};
   list.forEach((c) => {

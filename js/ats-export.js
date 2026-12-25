@@ -120,12 +120,18 @@ function scoreDims() {
   ];
 }
 
-export { applyAcceptedResume } from './ats-apply.js';
+export { applyAcceptedResume, coerceResumeData } from './ats-apply.js';
 
 export function scoreComparisonHTML(comparison, loading, optimizationId, engine, canScore, opts) {
   if (!optimizationId) return '';
   const o = opts || {};
   const isSaved = Boolean(canScore);
+  const flashCls = o.justSaved ? ' is-flash' : '';
+  const acceptedLine = o.totalChanges > 0
+    ? t('ats.score.savedToResumeMeta', { accepted: o.acceptedCount || 0, total: o.totalChanges })
+    : t('ats.score.savedToResumePlain');
+  const openResumeBtn = '<button class="btn-ghost atsx-loop-resume" type="button" data-ats-open-resume-opt="' + esc(String(optimizationId)) + '">'
+    + esc(t('ats.score.goResumeHub')) + '</button>';
   const mockBtn = o.mockJobKey
     ? '<button class="btn-ghost atsx-loop-mock" type="button" data-ats-to-mock="' + esc(o.mockJobKey) + '">' + esc(t('ats.score.goMockJob')) + '</button>'
     : '';
@@ -133,6 +139,7 @@ export function scoreComparisonHTML(comparison, loading, optimizationId, engine,
     ? '<div class="ass-next">'
       + '<button class="btn-lime" type="button" data-ats-export="docx">' + esc(t('ats.export.docxFull')) + '</button>'
       + '<button class="btn-ghost" type="button" data-ats-export="pdf">' + esc(t('ats.export.pdfFull')) + '</button>'
+      + openResumeBtn
       + mockBtn
       + '<button class="btn-ghost" type="button" data-back="ats">' + esc(t('ats.nav.backDiag')) + '</button>'
       + '</div>'
@@ -149,10 +156,10 @@ export function scoreComparisonHTML(comparison, loading, optimizationId, engine,
         + '<div class="ass-head"><div><strong>' + esc(t('ats.score.title')) + '</strong>'
         + '<span>' + esc(t('ats.score.saveFirstHint')) + '</span></div></div></div>';
     }
-    return '<div class="ats-score-card atsx-loop-card" id="atsScoreCard">'
+    return '<div class="ats-score-card atsx-loop-card' + flashCls + '" id="atsScoreCard">'
       + '<div class="ass-head"><div class="ass-status-col">'
       + '<div class="savedbar ass-saved-pill"><b>' + esc(t('ats.score.savedBadge')) + '</b>'
-      + '<span>' + esc(loading ? t('ats.score.rescoringHint') : t('ats.score.archivedHint')) + '</span></div>'
+      + '<span>' + esc(loading ? t('ats.score.rescoringHint') : acceptedLine) + '</span></div>'
       + '<span class="ass-sub">' + esc(t('ats.score.rubricHint')) + '</span></div>'
       + '<div class="ass-tot">'
       + '<button class="btn-ghost" type="button" data-ats-score' + (loading ? ' disabled' : '') + '>'
@@ -184,10 +191,10 @@ export function scoreComparisonHTML(comparison, loading, optimizationId, engine,
   const headLeft = isSaved
     ? '<div class="ass-status-col">'
       + '<div class="savedbar ass-saved-pill"><b>' + esc(t('ats.score.savedBadge')) + '</b>'
-      + '<span>' + esc(t('ats.score.rescoredHint')) + '</span></div>'
+      + '<span>' + esc(acceptedLine) + '</span></div>'
       + '<span class="ass-sub">' + esc(t('ats.score.sameRubricSub')) + '</span></div>'
     : '<div><strong>' + esc(t('ats.score.title')) + '</strong><span>' + esc(t('ats.score.sameRubricSub')) + '</span></div>';
-  return '<div class="ats-score-card' + (isSaved ? ' atsx-loop-card' : '') + '" id="atsScoreCard">'
+  return '<div class="ats-score-card' + (isSaved ? ' atsx-loop-card' + flashCls : '') + '" id="atsScoreCard">'
     + '<div class="ass-head">' + headLeft
     + '<div class="ass-tot"><span>' + esc(t('ats.score.beforeLabel')) + ' <b>' + orig + '</b></span>'
     + '<span>' + esc(t('ats.score.afterLabel')) + ' <b>' + opt + '</b></span>'

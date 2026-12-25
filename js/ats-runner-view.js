@@ -171,11 +171,13 @@ function actionDockHTML(st, acc, n) {
     + (fmtScore != null ? t('ats.dock.fmtPct', { score: '<b>' + fmtScore + '%</b>' }) : '')
     + '</div>';
   const savedClean = Boolean(st.saved && !st.dirty);
-  let statusHint = '<span class="atsx-dock-note">' + esc(t('ats.dock.hintDefault')) + '</span>';
+  let statusHint = '<span class="atsx-dock-note">' + esc(acc === 0 ? t('ats.dock.hintZeroAccepted') : t('ats.dock.hintDefault')) + '</span>';
   if (st.saving) {
-    statusHint = '<span class="atsx-dock-note is-busy">' + esc(t('ats.dock.hintSaving')) + '</span>';
+    statusHint = '<span class="atsx-dock-note is-busy"><span class="atsx-spin" aria-hidden="true"></span>' + esc(t('ats.dock.hintSaving')) + '</span>';
+  } else if (st.saveError) {
+    statusHint = '<span class="atsx-dock-note is-err">' + esc(t('ats.dock.hintError', { msg: st.saveError })) + '</span>';
   } else if (st.scoring) {
-    statusHint = '<span class="atsx-dock-note is-busy">' + esc(t('ats.dock.hintScoring')) + '</span>';
+    statusHint = '<span class="atsx-dock-note is-busy"><span class="atsx-spin" aria-hidden="true"></span>' + esc(t('ats.dock.hintScoring')) + '</span>';
   } else if (st.saved && st.dirty) {
     statusHint = '<span class="atsx-dock-note is-dirty">' + esc(t('ats.dock.hintDirty')) + '</span>';
   } else if (savedClean) {
@@ -184,11 +186,16 @@ function actionDockHTML(st, acc, n) {
       : (sc.after != null ? t('ats.dock.currentScore', { score: sc.after }) : t('ats.dock.archived'));
     statusHint = '<span class="atsx-dock-note is-ok">' + esc(t('ats.dock.hintSaved', { detail: scoreTxt })) + '</span>';
   }
+  const openResumeBtn = st.optimizationId
+    ? '<button class="btn-ghost atsx-dock-resume" type="button" data-ats-open-resume-opt="' + esc(String(st.optimizationId)) + '">'
+      + esc(t('ats.dock.goResumeBtn')) + '</button>'
+    : '';
   let primaryBtns = '';
   if (st.saving) {
-    primaryBtns = '<button class="btn-lime" type="button" data-cvsave disabled>' + esc(t('ats.runner.statusSaving')) + '</button>';
+    primaryBtns = '<button class="btn-lime is-busy" type="button" data-cvsave disabled>'
+      + '<span class="atsx-spin" aria-hidden="true"></span>' + esc(t('ats.runner.statusSaving')) + '</button>';
   } else if (savedClean) {
-    primaryBtns = '<button class="btn-ghost" type="button" data-back="ats">' + esc(t('ats.nav.backDiag')) + '</button>'
+    primaryBtns = openResumeBtn
       + '<button class="btn-ghost atsx-saved-btn" type="button" data-cvsave disabled>' + esc(t('ats.dock.savedBtn')) + '</button>';
   } else if (st.saved && st.dirty) {
     primaryBtns = '<button class="btn-ghost" type="button" data-back="ats">' + esc(t('ats.nav.backDiag')) + '</button>'
@@ -197,7 +204,7 @@ function actionDockHTML(st, acc, n) {
     primaryBtns = '<button class="btn-ghost" type="button" data-cvdiscard>' + esc(t('ats.dock.discardBtn')) + '</button>'
       + '<button class="btn-lime" type="button" data-cvsave>' + esc(t('ats.dock.saveAcceptBtn')) + '</button>';
   }
-  return '<div class="atsx-dock' + (savedClean ? ' is-saved' : '') + '"><div class="atsx-dock-l">' + statLine + statusHint + '</div>'
+  return '<div class="atsx-dock' + (savedClean ? ' is-saved' : '') + (st.saving ? ' is-saving' : '') + '"><div class="atsx-dock-l">' + statLine + statusHint + '</div>'
     + '<div class="atsx-dock-r">'
     + '<button class="btn-ghost atsx-dock-exp" type="button" data-ats-export="md">MD</button>'
     + '<button class="btn-ghost atsx-dock-exp" type="button" data-ats-export="copy">' + esc(t('ats.export.copyShort')) + '</button>'
@@ -239,7 +246,7 @@ export function cmpHTML(st) {
   const savedClean = Boolean(st.saved && !st.dirty);
   const scoreCard = scoreComparisonHTML(
     st.comparison, st.scoring, st.optimizationId, st.engine, savedClean,
-    { mockJobKey: st.k || '' });
+    { mockJobKey: st.k || '', justSaved: Boolean(st.justSaved), acceptedCount: acc, totalChanges: n });
   const compareBody = (savedClean ? scoreCard : '')
     + verifyBanner(st)
     + '<div class="cmp atsx-cmp">'

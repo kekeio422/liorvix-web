@@ -10,6 +10,7 @@ const HIST = {
   items: [],
   loaded: false,
   loading: false,
+  pendingRefresh: false,
   hasMore: false,
   error: false,
 };
@@ -40,9 +41,62 @@ export function findAtsHistoryById(id) {
   return HIST.items.find((item) => item && String(item.id) === s) || null;
 }
 
+function notifyHistoryViews() {
+  if (state.view === 'ats' || state.view === 'diag') {
+    paintWorkspace();
+    hooks.renderAtsRunner();
+    if (typeof hooks.renderAtsWorkspace === 'function') hooks.renderAtsWorkspace();
+    if (state.view === 'ats' && typeof hooks.renderQueue === 'function') hooks.renderQueue('ats');
+  }
+  if (state.view === 'resume' && typeof hooks.renderRes === 'function') hooks.renderRes();
+  if (typeof hooks.renderQueue === 'function') hooks.renderQueue('mock');
+  if (typeof hooks.onAtsHistoryUpdated === 'function') hooks.onAtsHistoryUpdated();
+  if (typeof hooks.refreshJobDialog === 'function') hooks.refreshJobDialog();
+}
+
+export function isOptRecordSaved(rec) {
+  if (!rec || typeof rec !== 'object') return false;
+  const items = Array.isArray(rec.change_items) ? rec.change_items : [];
+  if (items.length > 0) {
+    return items.some((c) => c && c.status && c.status !== 'pending');
+  }
+  return Boolean(rec.reviewed_content);
+}
+
+export function upsertAtsHistoryItem(record) {
+  const idStr = String((record && record.id) || '');
+  if (!idStr) return null;
+  const idx = HIST.items.findIndex((item) => item && String(item.id) === idStr);
+  const prev = idx >= 0 ? HIST.items[idx] : null;
+  const merged = prev ? Object.assign({}, prev, record) : Object.assign({}, record);
+  if (idx >= 0) HIST.items.splice(idx, 1);
+  HIST.items.unshift(merged);
+  HIST.loaded = true;
+  HIST.error = false;
+  notifyHistoryViews();
+  return merged;
+}
+
+export function patchAtsHistoryScore(optimizationId, comparison, originalScore, optimizedScore) {
+  const idStr = String(optimizationId || '');
+  if (!idStr) return;
+  const hit = HIST.items.find((item) => item && String(item.id) === idStr);
+  if (!hit) return;
+  if (comparison) hit.score_comparison = comparison;
+  if (originalScore != null) hit.original_score = originalScore;
+  if (optimizedScore != null) hit.optimized_score = optimizedScore;
+  hit.updated_at = new Date().toISOString();
+  notifyHistoryViews();
+}
+
 export function refreshAtsHistory() {
-  if (HIST.loading || !window.LXR || typeof window.LXR.optimizeHistory !== 'function') return null;
+  if (!window.LXR || typeof window.LXR.optimizeHistory !== 'function') return null;
+  if (HIST.loading) {
+    HIST.pendingRefresh = true;
+    return null;
+  }
   HIST.loading = true;
+  HIST.pendingRefresh = false;
   HIST.error = false;
   return window.LXR.optimizeHistory(null, null, { limit: HISTORY_PAGE, offset: 0 }).then((data) => {
     const page = historyPage(data);
@@ -69,16 +123,11 @@ export function refreshAtsHistory() {
       lsSet(K_OFF, Array.from(state.offJobs));
       lsSet(K_OFF_IDS, Array.from(state.offJobIds));
     }
-    if (state.view === 'ats' || state.view === 'diag') {
-      paintWorkspace();
-      hooks.renderAtsRunner();
-      if (typeof hooks.renderAtsWorkspace === 'function') hooks.renderAtsWorkspace();
-      if (state.view === 'ats' && typeof hooks.renderQueue === 'function') hooks.renderQueue('ats');
+    notifyHistoryViews();
+    if (HIST.pendingRefresh) {
+      HIST.pendingRefresh = false;
+      refreshAtsHistory();
     }
-    if (state.view === 'resume' && typeof hooks.renderRes === 'function') hooks.renderRes();
-    if (typeof hooks.renderQueue === 'function') hooks.renderQueue('mock');
-    if (typeof hooks.onAtsHistoryUpdated === 'function') hooks.onAtsHistoryUpdated();
-    if (typeof hooks.refreshJobDialog === 'function') hooks.refreshJobDialog();
   }).catch(() => {
     HIST.loading = false;
     HIST.loaded = true;
@@ -88,6 +137,10 @@ export function refreshAtsHistory() {
       hooks.renderAtsRunner();
     }
     if (state.view === 'resume' && typeof hooks.renderRes === 'function') hooks.renderRes();
+    if (HIST.pendingRefresh) {
+      HIST.pendingRefresh = false;
+      refreshAtsHistory();
+    }
   });
 }
 
