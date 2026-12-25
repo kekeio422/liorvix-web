@@ -18,19 +18,36 @@ export const VIEW_AUTH_REASONS = new Proxy({}, {
 let pendingEmail = '';
 let resendTimer = 0;
 let afterLoginHook = null;
-let amCaptchaToken = null;
-let amCaptchaState = 'idle';
-let amCaptchaWaiters = [];
+let amCaptchaToken = null, amCaptchaState = 'idle', amCaptchaWaiters = [], altchaLoadPromise = null;
+
+function ensureAltchaAssets() {
+  if (typeof customElements !== 'undefined' && customElements.get('altcha-widget')) return Promise.resolve(true);
+  if (altchaLoadPromise) return altchaLoadPromise;
+  altchaLoadPromise = new Promise((resolve) => {
+    if (!document.querySelector('link[data-altcha-css]')) {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet'; link.href = '/assets/vendor/altcha.css?v=20261225-p1';
+      link.setAttribute('data-altcha-css', '1'); document.head.appendChild(link);
+    }
+    const done = () => (typeof customElements !== 'undefined' && customElements.whenDefined
+      ? customElements.whenDefined('altcha-widget').then(() => resolve(true), () => resolve(false)) : resolve(true));
+    const cur = document.querySelector('script[data-altcha-js]');
+    if (cur) { cur.addEventListener('load', done, { once: true }); return; }
+    const s = document.createElement('script');
+    s.src = '/assets/vendor/altcha.min.js?v=20261225-p1'; s.async = true; s.setAttribute('data-altcha-js', '1');
+    s.onload = done; s.onerror = () => { altchaLoadPromise = null; resolve(false); };
+    document.head.appendChild(s);
+  });
+  return altchaLoadPromise;
+}
 
 function notifyCaptchaWaiters(token) {
-  const list = amCaptchaWaiters;
-  amCaptchaWaiters = [];
+  const list = amCaptchaWaiters; amCaptchaWaiters = [];
   list.forEach((fn) => { try { fn(token); } catch (e) {} });
 }
 
 function resetModalCaptcha(autoVerify) {
-  amCaptchaToken = null;
-  amCaptchaState = autoVerify ? 'verifying' : 'idle';
+  amCaptchaToken = null; amCaptchaState = autoVerify ? 'verifying' : 'idle';
   const widget = $('#amCaptcha');
   if (!widget) return;
   try {
@@ -45,33 +62,27 @@ function syncModalOAuth(providers) {
   $$('#authMask [data-am-oauth]').forEach((btn) => {
     const p = btn.getAttribute('data-am-oauth');
     const disabled = Boolean(p && providers[p] === false);
-    btn.hidden = disabled;
-    if (!disabled) visibleCount += 1;
+    btn.hidden = disabled; if (!disabled) visibleCount += 1;
   });
   const wrap = $('#authMask .am-oauth');
-  if (wrap) {
-    wrap.hidden = visibleCount === 0;
-    wrap.style.gridTemplateColumns = visibleCount === 1 ? '1fr' : '';
-  }
-  const sep = $('#authMask .am-or');
-  if (sep) sep.hidden = visibleCount === 0;
+  if (wrap) { wrap.hidden = visibleCount === 0; wrap.style.gridTemplateColumns = visibleCount === 1 ? '1fr' : ''; }
+  const sep = $('#authMask .am-or'); if (sep) sep.hidden = visibleCount === 0;
 }
 
 function prepareModalCaptcha() {
   const wrap = $('#amCaptchaWrap');
   const loadCfg = window.LXR && typeof window.LXR.loadAuthConfig === 'function'
-    ? window.LXR.loadAuthConfig()
-    : Promise.resolve(null);
+    ? window.LXR.loadAuthConfig() : Promise.resolve(null);
   return loadCfg.then((cfg) => {
     if (cfg && cfg.providers) syncModalOAuth(cfg.providers);
     const enabled = Boolean(cfg && cfg.captchaEnabled);
     if (wrap) wrap.hidden = !enabled;
-    if (enabled && !amCaptchaToken && amCaptchaState !== 'verifying') resetModalCaptcha(false);
-    return enabled;
-  }).catch(() => {
-    if (wrap) wrap.hidden = true;
-    return false;
-  });
+    if (!enabled) return false;
+    return ensureAltchaAssets().then(() => {
+      if (!amCaptchaToken && amCaptchaState !== 'verifying') resetModalCaptcha(false);
+      return true;
+    });
+  }).catch(() => { if (wrap) wrap.hidden = true; return false; });
 }
 
 function waitForModalCaptcha(timeoutMs) {
