@@ -3,7 +3,7 @@ import {
   state, hooks, PER, SORTS,
   countryLabel, dimText, DIM_BY_ST, filterSig, saveFilters, jobIdOf, setJobs, isGuestSession,
 } from './state.js';
-import { $, $$, key, esc, IC, ago, toast, syncSearchUI, companyMonogram, companyTone } from './ui.js';
+import { $, $$, key, esc, IC, ago, toast, syncSearchUI, companyMonogram, companyTone, sameOriginLogoUrl } from './ui.js';
 import { inQueue, isSaved, isOpt, paintBadges } from './queue.js';
 import { syncMobileSavedTab } from './mobile-nav.js';
 import {
@@ -44,8 +44,9 @@ function dayText(iso) {
 }
 
 function logoHTML(j) {
-  const src = String(j.logo || '');
-  const fb = String(j.logoFallback || '');
+  const rawSrc = String(j.logo || '');
+  const src = sameOriginLogoUrl(rawSrc);
+  const fb = String(j.logoFallback || '') || (src !== rawSrc ? rawSrc : '');
   const mono = companyMonogram(j.c || j.i || '?');
   const tone = companyTone(j.c || j.i || '');
   return '<div class="tile' + (src ? ' has-img' : '') + '" aria-hidden="true">'

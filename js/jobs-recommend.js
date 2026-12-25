@@ -1,6 +1,6 @@
 // R-3b: "为你推荐" Top-30 panel inside #v-jobs (all states, skeleton, score & disclaimer).
 import { state, hooks, jobIdOf, jobKey } from './state.js';
-import { $, esc, go, companyMonogram, companyTone } from './ui.js';
+import { $, esc, go, companyMonogram, companyTone, sameOriginLogoUrl } from './ui.js';
 import { inQueue, isSaved, isOpt } from './queue.js';
 import { loadResume } from './lazy-modules.js';
 import { requireAuth } from './auth-modal.js';
@@ -84,12 +84,15 @@ export function closeRecommendations(skipRender) {
 }
 
 function recLogoHTML(j) {
-  const src = String(j.logo || '');
+  const rawSrc = String(j.logo || '');
+  const src = sameOriginLogoUrl(rawSrc);
+  const fb = String(j.logoFallback || '') || (src !== rawSrc ? rawSrc : '');
   const mono = companyMonogram(j.c || j.i || '?');
   const tone = companyTone(j.c || j.i || '');
   return '<div class="tile' + (src ? ' has-img ok' : '') + '" aria-hidden="true">'
     + '<span class="tmono t' + tone + '">' + esc(mono) + '</span>'
-    + (src ? '<img class="timg ok" src="' + esc(src) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '')
+    + (src ? '<img class="timg ok" src="' + esc(src) + '" alt="" loading="lazy" referrerpolicy="no-referrer"'
+      + (fb && fb !== src ? ' data-fb="' + esc(fb) + '"' : '') + '>' : '')
     + '</div>';
 }
 
