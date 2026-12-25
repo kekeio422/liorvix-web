@@ -86,6 +86,11 @@
     ],
     'home.hero.cta_jobs': ['Browse all jobs', '瀏覽全部職缺', '浏览全部岗位'],
     'home.hero.cta_ats': ['ATS resume check', 'ATS 履歷診斷', 'ATS 简历诊断'],
+    'home.mob.desktop_note': [
+      'ATS Resume Optimization & AI Mock Interviews are available on Desktop.',
+      'ATS 履歷優化與 AI 模擬面試請造訪電腦版體驗。',
+      'ATS 简历优化与 AI 模拟面试请访问电脑版体验。',
+    ],
 
     'home.stats.aria': ['View open roles', '檢視在招職缺', '查看在招岗位'],
     'home.stats.live_label': ['Open roles · live', '在招職缺 · 即時', '在招岗位 · 实时'],

@@ -6,6 +6,7 @@ import {
   isGuestSession, guestShuffle, resetUserRuntimeState,
 } from './state.js';
 import { $, go, toast, renderPoints, initTheme, initSidebar, applyMini, initSet, syncThemeControls, LAST_VIEW_KEY } from './ui.js';
+import { initMobileNav, isMobileDesktopOnlyView } from './mobile-nav.js';
 import { t, onLocaleChange, mountSwitchers, applyDom } from './i18n-mod.js';
 import { paintBadges, renderQueue, toggleSaved, isDone, enqueueAtsOptimizedToMock, healNumericQueueKeys } from './queue.js';
 import { openAsk, startMockJob } from './queue-modals.js';
@@ -43,7 +44,7 @@ import {
   meData, applyBridgeProfile, paintMe, syncMeCard, saveParsedProfile, applyResumeFilters, initMe,
 } from './me.js';
 import {
-  maybeAutoPrefillFromResume, openRecommendations, markPrefillTouched,
+  maybeAutoPrefillFromResume, openRecommendations, closeRecommendations, markPrefillTouched,
   resetPrefillRuntime, syncRecVisibility, renderRecommendationsPanel, isRecommendationsOpen,
 } from './jobs-recommend.js';
 import { initEvents } from './events.js';
@@ -54,6 +55,7 @@ if (window.LXR) window.LXR._moduleEntry = true;
 hooks.toast = toast;
 hooks.go = go;
 hooks.guardView = (v) => {
+  if (isMobileDesktopOnlyView(v)) return true;
   if (!PROTECTED_VIEWS.has(v)) return true;
   const authMe = window.LXR && window.LXR.authMe;
   if (authMe && authMe.authenticated === false) {
@@ -62,6 +64,35 @@ hooks.guardView = (v) => {
     return false;
   }
   return true;
+};
+hooks.setJobsTab = (targetTab) => {
+  const nextTab = targetTab === 'saved' ? 'saved' : 'all';
+  if (nextTab === 'saved' && isGuestSession()) {
+    savePendingAction({ type: 'saved_tab' });
+    openAuthModal(t('auth.reason.savedTab'));
+    return;
+  }
+  const S = state.S;
+  const alreadyJobs = state.view === 'jobs';
+  const wasSameTab = alreadyJobs && S.tab === nextTab;
+  closeRecommendations(true);
+  if (!alreadyJobs) go('jobs');
+  const prevTab = S.tab;
+  if (prevTab !== nextTab) { S.tab = nextTab; S.page = 1; }
+  if (nextTab === 'saved' && window.LXR && typeof window.LXR.favorites === 'function') {
+    const idsN = window.LXR.favoriteIds ? window.LXR.favoriteIds.size : 0;
+    const jobsN = Array.isArray(window.LXR.favoriteJobs) ? window.LXR.favoriteJobs.length : 0;
+    if (!window.LXR.favoritesReady || (idsN > 0 && jobsN === 0)) window.LXR.favorites();
+  }
+  const curServerSort = String((window.LXR && window.LXR.filters && window.LXR.filters.sort) || '');
+  const needSync = S.q.trim() !== String((window.LXR && window.LXR.query) || '').trim()
+    || serverSortOf(S.sort) !== curServerSort;
+  if (nextTab === 'all' && prevTab === 'saved' && window.LXR && window.LXR.filterJobs && needSync) {
+    applyServerFilters();
+  } else {
+    renderJobs();
+  }
+  if (wasSameTab) window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 hooks.renderPoints = renderPoints;
 hooks.renderQueue = renderQueue;
@@ -120,6 +151,7 @@ hooks.applyResumeFilters = applyResumeFilters;
 
 initTheme();
 initSidebar();
+initMobileNav();
 initEvents();
 initSelects();
 initFilterDock();
@@ -141,6 +173,7 @@ function resumeHandlers() {
       else openAsk('mock', k);
     },
     openRecommendations: () => openRecommendations(),
+    openSavedTab: () => { if (typeof hooks.setJobsTab === 'function') hooks.setJobsTab('saved'); },
     unlockJobs: () => {
       if (window.LXR && window.LXR.refreshJobs) {
         window.LXR.refreshJobs().then(() => renderJobs()).catch(() => {});

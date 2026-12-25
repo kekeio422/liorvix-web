@@ -843,6 +843,16 @@ function jobCompanyHTML(detail, card) {
     + '</section>';
 }
 
+function jobMobileDesktopTipHTML() {
+  return '<div class="jd-mob-desk" aria-label="' + esc(t('mob.desk.eyebrow')) + '">'
+    + '<span class="jmd-ic" aria-hidden="true">'
+    + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>'
+    + '</span>'
+    + '<p>' + esc(t('mob.desk.detailTip')) + '</p>'
+    + '<button type="button" class="jmd-btn" data-mob-copy-desktop>' + esc(t('mob.desk.copyShort')) + '</button>'
+    + '</div>';
+}
+
 function jobDetailHTML(detail, card) {
   const k = jobCtx ? jobCtx.k : '';
   return jobHeadHTML(detail, card)
@@ -854,6 +864,7 @@ function jobDetailHTML(detail, card) {
     + jobSectionsHTML(detail)
     + jobCompanyHTML(detail, card)
     + jobSimilarHTML()
+    + jobMobileDesktopTipHTML()
     + '</div>';
 }
 

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="robots" content="noindex" />
 <title data-i18n="login.meta.title">Sign in — Liorvix</title>
 <meta name="description" data-i18n-content="login.meta.desc" content="Sign in or create your Liorvix workspace account for global job search, ATS resume optimization, and AI mock interviews." />
@@ -292,27 +292,36 @@
   /* ================= 响应式 ================= */
   @media (max-width:1080px){
     .shell{grid-template-columns:minmax(0,1fr)}
-    .pane-form{padding:24px 22px 30px;min-height:100dvh}
+    .pane-form{
+      padding:calc(18px + env(safe-area-inset-top)) 22px calc(28px + env(safe-area-inset-bottom));
+      min-height:100dvh;
+    }
     .form-wrap{padding:24px 0}
     h1{font-size:27px}
+    .inp input{font-size:16px}
+    .brand{min-height:44px}
+    .back{min-height:40px;padding:6px 8px}
+    .auth-tab{height:40px;min-height:40px;font-size:13.5px}
+    .row-mid .link{min-height:38px;display:inline-flex;align-items:center}
+    .foot a{display:inline-flex;align-items:center;min-height:38px}
     .pane-vis{padding:40px 22px 28px;min-height:560px;overflow:hidden}
     .crs{max-width:min(420px,100%)}
     .viz{max-width:min(340px,100%);height:260px;margin-bottom:20px}
     .copy h2{font-size:18px}
   }
-  @media (max-width:420px){
-    .pane-form{padding:20px 18px 26px}
+  @media (max-width:640px){
+    .pane-form{
+      padding:calc(14px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom));
+      min-height:100dvh;
+    }
+    .form-wrap{margin:18px auto auto;padding:8px 0 16px;max-width:100%}
     .topbar{gap:8px}
     .topbar-r{gap:8px!important}
-    .back{font-size:12px}
+    .topbar-r .lrx-lang-btn{width:40px;height:40px}
+    .back{font-size:13px}
+    .btn,.btn-oauth,.inp{height:46px}
     .pane-foot{display:none}
-    .pane-vis{padding:28px 14px 22px;min-height:480px}
-    .vis-foot{display:none}
-    .viz{max-width:100%;height:240px}
-    .float{right:6px;bottom:-10px;padding:8px 10px}
-    .float b{font-size:14px}
-    .ringwrap{right:4px;bottom:-10px;padding:8px 9px}
-    .wfoot,.slide[data-i="0"] .wfoot{padding-left:12px;padding-right:96px;font-size:8px}
+    .pane-vis{display:none}
   }
   @media (prefers-reduced-motion:reduce){
     .slide{transition:none}

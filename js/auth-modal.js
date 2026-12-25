@@ -124,6 +124,7 @@ export function resumePendingAction(handlers) {
   if (action.type === 'ats' && action.k && handlers.openAts) { handlers.openAts(action.k); return true; }
   if (action.type === 'mock' && action.k && handlers.openMock) { handlers.openMock(action.k); return true; }
   if (action.type === 'recommendations') { go('jobs'); if (handlers.openRecommendations) handlers.openRecommendations(); return true; }
+  if (action.type === 'saved_tab') { if (handlers.openSavedTab) handlers.openSavedTab(); else go('jobs'); return true; }
   if (action.type === 'resume') { go('resume'); return true; }
   if (action.type === 'view' && action.view) { go(action.view); return true; }
   if (action.type === 'jobs_more') { if (handlers.unlockJobs) handlers.unlockJobs(); toast(t('auth.toastUnlocked')); return true; }

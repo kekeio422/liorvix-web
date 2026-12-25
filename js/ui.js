@@ -1,5 +1,6 @@
 import { K_MINI, K_SET, PPL, hooks, lookupCompanyLogo, lsGet, lsSet, state } from './state.js';
 import { t, fmtNum } from './i18n-mod.js';
+import { closeMobileNav, syncMobileNav } from './mobile-nav.js';
 
 export const LAST_VIEW_KEY = 'lrx_last_view_v1';
 const viewScroll = {};
@@ -385,6 +386,8 @@ export function go(v) {
   $$('.view').forEach((s) => { s.classList.toggle('on', s.id === 'v-' + v); });
   const navActive = v === 'company' ? 'jobs' : v;
   $$('#snav .nv').forEach((a) => { a.classList.toggle('on', a.dataset.go === navActive); });
+  syncMobileNav(v, state.S && state.S.tab);
+  closeMobileNav(false);
   const su = $('.suser');
   if (su) su.classList.toggle('on', v === 'me');
   if (v === 'diag') {

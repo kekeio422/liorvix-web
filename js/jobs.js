@@ -5,6 +5,7 @@ import {
 } from './state.js';
 import { $, $$, key, esc, IC, ago, toast, syncSearchUI, companyMonogram, companyTone } from './ui.js';
 import { inQueue, isSaved, isOpt, paintBadges } from './queue.js';
+import { syncMobileSavedTab } from './mobile-nav.js';
 import {
   jobFiltered, sortJobsList, activeFilters, renderAutoBar, renderFilterBar, writeJobsHash,
 } from './filters.js';
@@ -126,7 +127,7 @@ function factsHTML(j) {
   const modeTxt = modeLabel(j.mode);
   if (modeTxt) facts.push({ ic: IC.brief, t: modeTxt });
   const dirTxt = dimText(DIM_BY_ST.dir, j.dir || '');
-  if (dirTxt && dirTxt.length <= 24) facts.push({ ic: IC.grid, t: dirTxt });
+  if (dirTxt && dirTxt.length <= 24) facts.push({ ic: IC.grid, t: dirTxt, cls: 'jdir' });
   const sp = sponsorText(j);
   if (sp) {
     facts.push({
@@ -643,6 +644,7 @@ export function renderJobs() {
   }
   const tabAll = $('#tabAll');
   if (tabAll) tabAll.classList.toggle('on', S.tab === 'all');
+  syncMobileSavedTab(S.tab, state.saved ? state.saved.size : 0);
   renderFilterBar(total);
   renderAutoBar();
   saveFilters();

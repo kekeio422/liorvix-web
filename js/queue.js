@@ -4,6 +4,7 @@ import {
 } from './state.js';
 import { $, esc, IC, jobMetaLine, tileLogoHTML, toast, wireTileLogos } from './ui.js';
 import { t, fmtDate } from './i18n-mod.js';
+import { syncMobileNavBadges } from './mobile-nav.js';
 
 export const dOpen = { ats: true, mock: true };
 export const dAll = { ats: false, mock: false };
@@ -26,6 +27,7 @@ export function paintBadges() {
   const set = (id, n) => { const el = $('#' + id); if (!el) return; el.textContent = n; el.classList.toggle('on', n > 0); };
   set('nbAts', a);
   set('nbMock', m);
+  syncMobileNavBadges(a, m, state.saved ? state.saved.size : 0);
   const ac = $('#atsCnt'); if (ac) ac.textContent = aTot;
   const mc = $('#mockCnt'); if (mc) mc.textContent = mTot;
   const acClr = $('#atsClear'); if (acClr) acClr.hidden = aTot === 0;
