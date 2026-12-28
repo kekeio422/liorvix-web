@@ -1,6 +1,7 @@
 // ATS optimization pure helpers: apply change acceptance, same-scale score comparison UI, and resume export.
 import { esc, toast } from './ui.js';
 import { t, htmlLang } from './i18n-mod.js';
+import { matchChangeToSectionLines } from './ats-diff-render.js';
 
 const KNOWN_SECTIONS = new Set(['summary', 'skills', 'experience', 'education', 'projects', 'certifications', 'contact']);
 
@@ -69,21 +70,18 @@ export function mapRealOptimization(data) {
     return sections.length - 1;
   }
   const changes = [];
+  const claimedBySec = {};
   (data.change_items || []).forEach((item, idx) => {
     let secKey = String(item.section || '').toLowerCase();
     if (!KNOWN_SECTIONS.has(secKey)) secKey = 'summary';
     const sec = sectionIndex(secKey);
     const before = String(item.before || '').trim();
-    let line = -1;
-    if (before) {
-      sections[sec].lines.some((text, li) => {
-        if (text.trim() === before || text.indexOf(before) > -1) { line = li; return true; }
-        return false;
-      });
-    }
-    const add = !before || line < 0;
+    const claimed = claimedBySec[sec] || (claimedBySec[sec] = new Set());
+    const hit = matchChangeToSectionLines(sections[sec], item, claimed);
+    const line = hit.matchedLines.length ? hit.matchedLines[0] : sections[sec].lines.length;
     changes.push({
-      id: idx, sec, line: add ? sections[sec].lines.length : line, add,
+      id: idx, sec, line, matchedLines: hit.matchedLines,
+      entryHead: hit.entryHead, origText: hit.origText, add: hit.add,
       before, after: String(item.after || ''), kind: sectionLabel(secKey, 'change'),
       label: String(item.title || '').slice(0, 40), w: 4,
       serverId: item.id, section: secKey, title: item.title, rationale: item.rationale,

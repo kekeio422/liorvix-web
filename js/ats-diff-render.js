@@ -57,6 +57,159 @@ function renderStructuredObjectHTML(obj) {
   return pairs ? '<div class="cvstruct-item">' + pairs + '</div>' : '';
 }
 
+const MATCH_STOP = new Set([
+  'with', 'from', 'into', 'that', 'this', 'have', 'been', 'using', 'through', 'across',
+  'their', 'about', 'while', 'where', 'which', 'under', 'over', 'more', 'most', 'also',
+  'including', 'ensure', 'ensuring', 'based', 'between', 'within', 'such', 'high', 'work',
+  'worked', 'team', 'data', 'system', 'systems', 'code', 'project', 'projects',
+]);
+
+function normMatchText(raw) {
+  return String(raw || '')
+    .toLowerCase()
+    .replace(/^[-•*·\s]+/, '')
+    .replace(/[→⇒➔➜]|->/g, ' ')
+    .replace(/[—–]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function splitJoinedBullets(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return [];
+  const prepared = s
+    .replace(/([.!?]),\s+(?=[A-Z0-9\u4e00-\u9fff])/g, '$1\n')
+    .replace(/([。！？])[,，]\s*/g, '$1\n');
+  return prepared
+    .split(/\r?\n+/)
+    .map((line) => line.replace(/^[-•*]\s*/, '').trim())
+    .filter(Boolean);
+}
+
+function extractMatchTokens(raw) {
+  const s = normMatchText(raw);
+  const out = new Set();
+  const latin = s.match(/[a-z0-9][a-z0-9._+-]{1,}/g) || [];
+  latin.forEach((tok) => {
+    const clean = tok.replace(/[.,;:!?]+$/g, '');
+    if (!clean) return;
+    if (/\d/.test(clean) && clean.length >= 2) { out.add(clean.replace(/,/g, '')); return; }
+    if (clean.length >= 4 && !MATCH_STOP.has(clean)) out.add(clean);
+  });
+  const cjk = s.match(/[\u4e00-\u9fff]{2,}/g) || [];
+  cjk.forEach((chunk) => {
+    if (chunk.length <= 4) { out.add(chunk); return; }
+    for (let i = 0; i <= chunk.length - 2; i += 2) out.add(chunk.slice(i, i + 2));
+  });
+  return out;
+}
+
+function tokenOverlapCount(aSet, bSet) {
+  let n = 0;
+  aSet.forEach((tok) => { if (bSet.has(tok)) n++; });
+  return n;
+}
+
+function entryHeadForLine(sec, li) {
+  const roles = sec && sec.roles;
+  if (!roles || li < 0) return '';
+  for (let i = li; i >= 0; i--) {
+    if (roles[i] === 'head') return String(sec.lines[i] || '').trim();
+  }
+  return '';
+}
+
+function buildEntryGroups(sec) {
+  const lines = (sec && sec.lines) || [];
+  const roles = (sec && sec.roles) || [];
+  const groups = [];
+  let cur = null;
+  lines.forEach((_, li) => {
+    if (roles[li] === 'head') {
+      cur = { headIdx: li, head: String(lines[li] || '').trim(), bullets: [] };
+      groups.push(cur);
+    } else {
+      if (!cur) { cur = { headIdx: -1, head: '', bullets: [] }; groups.push(cur); }
+      cur.bullets.push(li);
+    }
+  });
+  return groups;
+}
+
+/* 将 change_item 归位到原简历 section 的对应行（支持单行、多要点合并及项目/经历词元重合匹配），
+   防止整段改写误判为「新增」而在右侧重复堆叠原简历旧要点。 */
+export function matchChangeToSectionLines(sec, item, claimed) {
+  const lines = (sec && sec.lines) || [];
+  const roles = (sec && sec.roles) || [];
+  const used = claimed || new Set();
+  const before = String((item && item.before) || '').trim();
+  const after = String((item && item.after) || '').trim();
+  const evidence = String((item && item.evidence) || '').trim();
+  const matched = [];
+
+  if (before) {
+    const normBefore = normMatchText(before);
+    const segs = splitJoinedBullets(before).map(normMatchText).filter((x) => x.length >= 4);
+    lines.forEach((text, li) => {
+      if (used.has(li)) return;
+      const nt = normMatchText(text);
+      if (!nt) return;
+      const isHead = roles[li] === 'head';
+      if (nt === normBefore) { matched.push(li); return; }
+      if (isHead) return;
+      if (nt.indexOf(normBefore) > -1 || (nt.length >= 12 && normBefore.indexOf(nt) > -1)) {
+        matched.push(li);
+        return;
+      }
+      if (segs.length > 1 && segs.some((seg) => nt === seg || nt.indexOf(seg) > -1 || (nt.length >= 12 && seg.indexOf(nt) > -1))) {
+        matched.push(li);
+      }
+    });
+  }
+
+  if (!matched.length && lines.length) {
+    const secKey = String((sec && sec.key) || '');
+    if (secKey === 'summary' && lines.length === 1 && !used.has(0)) {
+      matched.push(0);
+    } else if (secKey === 'projects' || secKey === 'experience') {
+      const candToks = extractMatchTokens([before, after, evidence].filter(Boolean).join(' '));
+      const afterBullets = splitJoinedBullets(after);
+      const groups = buildEntryGroups(sec);
+      let best = null;
+      groups.forEach((g) => {
+        const free = g.bullets.filter((li) => !used.has(li));
+        if (!free.length) return;
+        const hitLines = [];
+        const groupToks = new Set();
+        free.forEach((li) => {
+          const lt = extractMatchTokens(lines[li]);
+          lt.forEach((tk) => groupToks.add(tk));
+          if (tokenOverlapCount(lt, candToks) >= 2) hitLines.push(li);
+        });
+        const shared = tokenOverlapCount(groupToks, candToks);
+        const ratio = groupToks.size ? shared / groupToks.size : 0;
+        const singleGroup = groups.length === 1;
+        const strong = hitLines.length >= 2
+          || shared >= 4
+          || (shared >= 3 && ratio >= 0.3)
+          || (singleGroup && shared >= 2 && afterBullets.length >= 2);
+        if (!strong) return;
+        if (!best || shared > best.shared) {
+          const takeAll = afterBullets.length >= 2 || hitLines.length >= 2 || (singleGroup && free.length <= 4);
+          best = { shared, lines: takeAll ? free : (hitLines.length ? hitLines : free) };
+        }
+      });
+      if (best) best.lines.forEach((li) => matched.push(li));
+    }
+  }
+
+  matched.sort((a, b) => a - b);
+  matched.forEach((li) => used.add(li));
+  const origText = matched.length ? matched.map((li) => lines[li]).join('\n') : before;
+  const entryHead = matched.length ? entryHeadForLine(sec, matched[0]) : '';
+  return { matchedLines: matched, origText, entryHead, add: matched.length === 0 };
+}
+
 export function formatDiffTextHTML(raw) {
   const s = String(raw || '').trim();
   if (!s) return '';
@@ -78,10 +231,10 @@ export function formatDiffTextHTML(raw) {
       if (one) return '<div class="cvstruct">' + one + '</div>';
     }
   }
-  if (s.indexOf('\n') > -1) {
+  const parts = splitJoinedBullets(s);
+  if (parts.length > 1) {
     return '<div class="cvstruct">'
-      + s.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
-        .map((line) => '<div class="cvstruct-line">' + esc(line) + '</div>').join('')
+      + parts.map((line) => '<div class="cvstruct-line"><i aria-hidden="true">•</i><span>' + esc(line) + '</span></div>').join('')
       + '</div>';
   }
   return esc(s);

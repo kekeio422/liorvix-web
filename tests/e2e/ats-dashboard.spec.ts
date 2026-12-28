@@ -818,3 +818,143 @@ test('ATS 诊断工作台视觉基线：1440/390 × 亮/暗（atsd-*.png）', as
      干净控制台由上面的交互闭环用例负责。 */
   expect(diagnostics.pageErrors, '页面抛出未捕获异常').toEqual([]);
 });
+
+test('A2-5: 项目多要点改写智能归位且右侧直出修改卡、不重复堆叠原文，多句要点自动拆行', async ({ page, diagnostics }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    localStorage.setItem('lrx_lang', 'zh-CN');
+    localStorage.setItem('lrx_theme', 'light');
+  });
+  await seedSession(page);
+
+  const origResume = {
+    name: 'Hongyu Hu',
+    contact: { email: 'hongyu@berkeley.edu', phone: '', location: 'Berkeley, CA', linkedin: '' },
+    summary: 'CS student focusing on distributed systems and data engineering.',
+    skills: ['Python', 'GitHub Actions', 'TypeScript'],
+    education: [{ degree: 'Bachelor', school: 'University of California, Berkeley', major: 'Computer Science', period: '2022 - 2026', gpa: '' }],
+    projects: [{
+      name: 'job-radar',
+      role: 'Developer',
+      period: '',
+      description: '',
+      highlights: [
+        'Python, GitHub Actions, AI coding agent',
+        'Normalizing → 75,000 records per pass from 5 heterogeneous APIs',
+        'Diagnosed runs starting up to 7h53m late due to scheduling queues',
+      ],
+    }],
+    experience: [{
+      title: 'Software Intern',
+      company: 'Acme Cloud',
+      location: 'Remote',
+      period: '2025-06 - 2025-09',
+      highlights: [
+        'Maintained internal build dashboards for 12 engineers',
+        'Worked on Prometheus latency histogram and failure counter',
+      ],
+    }],
+    certifications: [],
+  };
+
+  const historyRec = {
+    id: 5502,
+    resume_id: 701,
+    job_id: 1001,
+    target_company: 'University of Chicago',
+    target_position: 'Post Award Administrator',
+    target_region: 'United States',
+    original_score: 34,
+    optimized_score: 36,
+    original_data: origResume,
+    optimized_content: {
+      ...origResume,
+      projects: [{
+        name: 'job-radar',
+        role: 'Developer',
+        period: '',
+        description: '',
+        highlights: [
+          'Engineered an unattended pipeline normalizing 75,000 records per pass from 5 heterogeneous APIs into a unified schema, ensuring stable-key deduplication and failure isolation.',
+          'Diagnosed and resolved scheduling delays of up to 7 hours by analyzing GitHub Actions execution patterns, optimizing run times through strategic scheduling adjustments.',
+          'Built a verification layer with offline self-tests and dry-run modes to ensure reliability of agent-generated code, minimizing risk in automated workflows.',
+        ],
+      }],
+    },
+    reviewed_content: null,
+    change_items: [
+      {
+        id: 'chg-proj-1',
+        section: 'projects',
+        title: '优化项目描述，突出从零构建和解决复杂问题的能力',
+        before: '',
+        after: 'Engineered an unattended pipeline normalizing 75,000 records per pass from 5 heterogeneous APIs into a unified schema, ensuring stable-key deduplication and failure isolation., Diagnosed and resolved scheduling delays of up to 7 hours by analyzing GitHub Actions execution patterns, optimizing run times through strategic scheduling adjustments., Built a verification layer with offline self-tests and dry-run modes to ensure reliability of agent-generated code, minimizing risk in automated workflows.',
+        rationale: '将零散要点合并润色为结构化工程成果',
+        evidence: 'Normalizing → 75,000 records per pass from 5 heterogeneous APIs',
+        jd_keywords: ['build from the ground up', 'ambiguity'],
+        status: 'pending',
+      },
+      {
+        id: 'chg-exp-1',
+        section: 'experience',
+        title: '补充可观测性量化指标',
+        before: 'Worked on Prometheus latency histogram and failure counter',
+        after: 'Instrumented render stage with Prometheus latency histogram and failure counter, cutting incident triage time by 40%',
+        rationale: '强化监控排查的业务影响',
+        evidence: 'Prometheus latency histogram and failure counter',
+        jd_keywords: ['observability'],
+        status: 'pending',
+      },
+    ],
+    created_at: '2026-12-28T07:00:00Z',
+    updated_at: '2026-12-28T07:00:00Z',
+  };
+
+  await page.route('**/api/resume', (route) => route.fulfill({ json: { resumes: [confirmedResume] } }));
+  await page.route('**/api/ai/optimize**', async (route) => {
+    const req = route.request();
+    if (req.method() === 'GET') {
+      await route.fulfill({ json: { optimizations: [historyRec], hasMore: false } });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.goto('/app#diag');
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady), undefined, { timeout: 20000 });
+  await page.locator('[data-atsd-hist]').first().click();
+  await page.locator('[data-ats-hist="5502"]').click();
+  await expect(page.locator('#atsRunner .cmp')).toBeVisible();
+
+  const projMod = page.locator('#atsRunner .atsx-mod').filter({ hasText: '项目经历' });
+  // 1) 「仅看改动」默认态：job-radar 必须归位为改写（不是「新增」），且右侧只有改动卡片，绝不再重复渲染原始旧要点
+  await expect(projMod.locator('.atsx-pane.before .cvctx')).toContainText('job-radar · Developer');
+  await expect(projMod.locator('.atsx-pane.before .cvline.old')).toContainText('Normalizing → 75,000 records');
+  await expect(projMod.locator('.atsx-pane.after .cvline.cvsub')).toHaveCount(0);
+  await expect(projMod.locator('.atsx-pane.after .cvline.cvbul')).toHaveCount(0);
+  await expect(projMod.locator('.atsx-pane.after .cvtype')).not.toContainText('新增');
+  await expect(projMod.locator('.atsx-pane.after .cvnew .cvstruct-line')).toHaveCount(3);
+  await expect(projMod.locator('.atsx-pane.after .cvnew')).not.toContainText('isolation., Diagnosed');
+
+  // 2) 工作经历只有 1/2 条改动：仅看改动模式下不重复输出未改动要点，而给出单行「本板块另有 1 条原文保持不变」提示
+  const expMod = page.locator('#atsRunner .atsx-mod').filter({ hasText: '工作经历' });
+  await expect(expMod.locator('.atsx-pane.after .cvline.cvbul')).toHaveCount(0);
+  await expect(expMod.locator('.atsx-modmore')).toContainText('1');
+
+  if (process.env.ATS_DIFF_SHOT_DIR) {
+    await settle(page, 200);
+    await page.screenshot({ path: path.join(process.env.ATS_DIFF_SHOT_DIR, 'ats-diff-clean-1440-light.png'), fullPage: true });
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+    await settle(page, 150);
+    await page.screenshot({ path: path.join(process.env.ATS_DIFF_SHOT_DIR, 'ats-diff-clean-1440-dark.png'), fullPage: true });
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
+  }
+
+  // 3) 切至「完整简历」模式：被改写的 3 条项目旧要点在右侧就地替换为单张改动卡，仍不重复展示旧要点
+  await page.locator('#atsRunner .atsx-scopeseg [data-atsx-scope="full"]').click();
+  await expect(projMod.locator('.atsx-pane.after .cvline.cvbul')).toHaveCount(0);
+  await expect(projMod.locator('.atsx-pane.after .cvline.mod')).toHaveCount(1);
+  await expect(expMod.locator('.atsx-pane.after .cvline.cvbul.is-same')).toHaveCount(1);
+
+  await expectCleanConsole(diagnostics);
+});

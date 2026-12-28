@@ -4630,7 +4630,18 @@ html[data-theme="dark"] .atse-rewrite .atse-spark.tr{color:#59C98D}
 .atsx-scopebtn:hover{color:var(--ink)}
 .atsx-scopebtn.on{background:var(--sur);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,29,33,.08)}
 
-.atsx-modgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.atsx-modgrid,.atsx-diffpair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.atsx-diffpair{border-top:1px solid var(--line-soft)}
+.atsx-diffpair:first-child{border-top:0}
+.atsx-diffpair .atsx-pane{padding:12px 16px}
+.atsx-diffpair .cvline.old,.atsx-diffpair .cvline.mod{margin:0}
+.atsx-diffpair .atsx-skillrow{margin-bottom:6px}
+.atsx-diffpair .atsx-skillmiss{margin:0 0 8px}
+.atsx-diffpair .atsx-skillchips{margin:0 0 8px}
+.atsx .cvctx{margin:0 0 8px;font-size:12.5px;font-weight:650;color:var(--ink);line-height:1.45}
+.atsx .cvline.is-same{opacity:.68}
+.atsx-modmore{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 16px;border-top:1px dashed var(--line-soft);background:var(--sur-2);font-size:11.5px;color:var(--muted-2)}
+.atsx-modmore b{color:var(--ink);font-weight:600}
 .atsx-cmp{display:block;margin-top:12px;border:1px solid var(--line-soft);border-radius:16px;background:var(--sur);box-shadow:var(--shadow-card);overflow:hidden}
 .atsx-phrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-bottom:1px solid var(--line-soft);background:var(--sur-2)}
 .atsx-phrow .ph{padding:11px 16px;border:0;border-radius:0;background:transparent;justify-content:space-between;flex-wrap:wrap}
@@ -4817,7 +4828,9 @@ html[data-theme="dark"] .atsx-expic.is-pdf{background:rgba(248,113,113,.16);colo
 .cvstruct-d{margin-top:2px;font-size:12px;color:var(--ink-2);line-height:1.55}
 .cvstruct-ul{margin:4px 0 0;padding-left:16px;font-size:12px;line-height:1.6;color:var(--ink-2)}
 .cvstruct-ul li{margin:2px 0}
-.cvstruct-line{font-size:12.5px;line-height:1.65}
+.cvstruct-line{display:flex;align-items:flex-start;gap:7px;font-size:12.5px;line-height:1.68;padding:2px 0}
+.cvstruct-line > i{font-style:normal;color:var(--muted-2);flex:none}
+.cvstruct-line > span{flex:1;min-width:0}
 .cvissue{display:inline-flex;align-items:flex-start;gap:4px;margin-top:6px;padding:3px 7px;border-radius:6px;background:var(--wait-bg);border:1px solid var(--wait-bd);font-size:10.5px;line-height:1.5;color:var(--wait-fg);overflow-wrap:anywhere}
 .cvissue b{flex:none;font-weight:650}
 .cvtype{display:inline-flex;align-items:center;padding:2px 6px;border-radius:5px;font-size:10px;line-height:1.5;font-weight:650;letter-spacing:.01em;white-space:nowrap}
@@ -4916,7 +4929,7 @@ html[data-theme="dark"] .atsx-expic.is-pdf{background:rgba(248,113,113,.16);colo
   .atsx-toolbar{flex-direction:column;align-items:stretch;padding:8px}
   .atsx-scopeseg{width:100%;display:grid;grid-template-columns:1fr 1fr}
   .atsx-scopebtn{text-align:center}
-  .atsx-phrow,.atsx-modgrid{grid-template-columns:minmax(0,1fr)}
+  .atsx-phrow,.atsx-modgrid,.atsx-diffpair{grid-template-columns:minmax(0,1fr)}
   .atsx-phrow .ph + .ph,.atsx-pane + .atsx-pane{border-left:0;border-top:1px solid var(--line-soft)}
   .atsx-pane::before{display:block;padding:6px 0 4px;font-size:10px;font-weight:600;letter-spacing:.05em;color:var(--muted-2)}
   .atsx-pane.before::before{content:"优化前"}

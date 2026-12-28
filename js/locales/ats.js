@@ -632,6 +632,11 @@
       '已折疊 {count} 個無改動板塊（{names}）',
       '已折叠 {count} 个无改动板块（{names}）',
     ],
+    'ats.runner.modUnchangedHint': [
+      '{count} other line(s) in this section remain unchanged',
+      '本板塊另有 {count} 條原文保持不變',
+      '本板块另有 {count} 条原文保持不变',
+    ],
     'ats.runner.expandFull': ['Show full resume diff', '展開完整履歷對照', '展开完整简历对照'],
     'ats.runner.verifyBanner': [
       '{count} change(s) failed source verification (engine v{version}) and were skipped by default. Please review source evidence before accepting.',

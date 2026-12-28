@@ -119,6 +119,8 @@ function splitSkillList(text) {
 
 function splitLines(text) {
   return String(text || '')
+    .replace(/([.!?]),\s+(?=[A-Z0-9\u4e00-\u9fff])/g, '$1\n')
+    .replace(/([。！？])[,，]\s*/g, '$1\n')
     .split(/\r?\n+/)
     .map(stripBullet)
     .filter(Boolean);
