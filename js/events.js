@@ -88,8 +88,10 @@ function handleMainClick(e) {
   if (qseg) {
     const qt = qseg.dataset.qseg, sg = qseg.dataset.sg;
     if (qTab[qt] !== sg) { qTab[qt] = sg; renderQueue(qt); }
-    const sc = document.getElementById(qt === 'ats' ? 'atsScroll' : 'mockScroll');
-    if (sc) sc.scrollTop = 0;
+    const box = document.getElementById(qt === 'ats' ? 'atsBox' : 'mockBox');
+    if (box && box.getBoundingClientRect().top < 24) {
+      window.scrollTo({ top: Math.max(0, box.offsetTop - 24), behavior: 'smooth' });
+    }
     return;
   }
   if (e.target.closest('#fMore')) { S.chipsAll = !S.chipsAll; renderJobs(); return; }
@@ -116,8 +118,10 @@ function handleMainClick(e) {
     const sg2 = qTab[pt] || 'wait';
     qPage[pt][sg2] = (qPage[pt][sg2] || 1) + pd;
     renderQueue(pt);
-    const sc2 = document.getElementById(pt === 'ats' ? 'atsScroll' : 'mockScroll');
-    if (sc2) sc2.scrollTop = 0;
+    const box2 = document.getElementById(pt === 'ats' ? 'atsBox' : 'mockBox');
+    if (box2 && box2.getBoundingClientRect().top < 24) {
+      window.scrollTo({ top: Math.max(0, box2.offsetTop - 24), behavior: 'smooth' });
+    }
     return;
   }
   const amNow = peekAts();

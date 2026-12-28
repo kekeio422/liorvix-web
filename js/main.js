@@ -394,7 +394,7 @@ function refreshBridgeState(mode) {
   }
   if (jobsArrived && !isGuestSession() && (state.que.ats || []).length) {
     let syncedFromAts = false;
-    (state.que.ats || []).forEach((it) => {
+    (state.que.ats || []).slice().reverse().forEach((it) => {
       if (it && it.s === 'done' && it.k) {
         if (enqueueAtsOptimizedToMock(it.k, it.meta || (it.jobId ? { id: it.jobId } : null), { respectDismissed: true })) {
           syncedFromAts = true;
@@ -467,7 +467,7 @@ function scheduleBridgeRefresh(mode) {
   });
 });
 
-// Clean legacy synthetic scores from queue items on startup.
+// Clean legacy synthetic scores from queue items on startup and normalize newest-first order.
 ['ats', 'mock'].forEach((ty) => {
   state.que[ty] = (state.que[ty] || []).filter((it) => it && it.k && typeof it.k === 'string');
   state.que[ty].forEach((it) => {
@@ -475,11 +475,12 @@ function scheduleBridgeRefresh(mode) {
     if (it.s === 'run') it.s = 'wait';
     if (it.s === 'done' && !it.summary) it.summary = (ty === 'ats' ? t('queue.summaryAts') : t('queue.summaryMock'));
   });
+  state.que[ty].sort((a, b) => (Number(b && b.t) || 0) - (Number(a && a.t) || 0));
   lsSet(ty === 'ats' ? K_ATS : K_MOCK, state.que[ty]);
 });
 
 // 将本地已做过 ATS 优化的站内岗位自动同步到 AI Mock 待模拟列表（尊重用户手动移除记录）。
-(state.que.ats || []).forEach((it) => {
+(state.que.ats || []).slice().reverse().forEach((it) => {
   if (it && it.s === 'done' && it.k) {
     enqueueAtsOptimizedToMock(it.k, it.meta || (it.jobId ? { id: it.jobId } : null), { respectDismissed: true });
   }

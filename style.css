@@ -1232,7 +1232,7 @@
   /* 简历列表：固定 8 行视口，条与底部上传区不滚动 */
   #v-resume .card{overflow:hidden}
   #v-resume{margin-bottom:-44px}
-  #v-diag,#v-ats,#v-mock{margin-bottom:-44px}
+  #v-diag{margin-bottom:-44px}
   #v-resume .rlist2{max-height:min(624px,calc(100vh - 250px));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line-mid) transparent}
   #v-resume .rlist2 .rit{padding:12px 20px}
   #v-resume .rdrop{margin:12px 20px 16px;padding:16px}
@@ -5396,7 +5396,6 @@ html[data-theme="dark"] .atse-rewrite .atse-spark.tr{color:#59C98D}
 #mockBox .ms-rep-row{padding:9px 11px;border-radius:10px}
 #mockBox .ms-rep-main b{font-size:12px}
 #mockBox .ms-rep-main span{font-size:11px}
-#mockBox .qpg{padding:10px 0 2px;font-size:11px;background:transparent}
 #mockBox .ms-empty{padding:32px 16px 28px}
 #mockBox .ms-empty h3{font-size:13.5px}
 @media (max-width:1080px){
@@ -5874,6 +5873,36 @@ html[data-theme="dark"] .fopt-seg.on .fopt-seg-ico{color:var(--lime)}
 #atsBox .qside .ico svg,#mockBox .qside .ico svg,
 #atsBox .dside .ico svg,#mockBox .dside .ico svg{width:14px;height:14px}
 #atsBox .dhead,#mockBox .dhead{padding:10px 18px}
+#atsBox .dmore,#mockBox .dmore{
+  display:block;width:100%;padding:12px 18px;border-top:1px solid var(--line-soft);
+  font-size:12px;color:var(--muted);text-align:center;background:var(--sur-2);cursor:pointer;
+  transition:color var(--t-hover),background-color var(--t-hover);
+}
+#atsBox .dmore:hover,#mockBox .dmore:hover{color:var(--ink);background:var(--sur-h)}
+#atsBox .qpg,#mockBox .qpg{
+  display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;
+  padding:13px 18px;border-top:1px solid var(--line-soft);
+  background:var(--sur-2);font-size:12px;color:var(--muted-2);
+}
+#atsBox .qpg[hidden],#mockBox .qpg[hidden]{display:none}
+#atsBox .qpg b,#mockBox .qpg b{font-weight:600;color:var(--ink)}
+#atsBox .qpg .qbtns,#mockBox .qpg .qbtns{
+  display:inline-flex;align-items:center;gap:6px;margin-left:auto;flex-wrap:wrap;
+}
+#atsBox .qpg button,#mockBox .qpg button{
+  display:inline-flex;align-items:center;justify-content:center;
+  height:28px;padding:0 11px;border-radius:7px;
+  border:1px solid var(--line);background:var(--sur);
+  font-family:inherit;font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap;
+  transition:border-color var(--t-hover),color var(--t-hover),background-color var(--t-hover);
+}
+#atsBox .qpg button:hover:not([disabled]),#mockBox .qpg button:hover:not([disabled]){
+  border-color:var(--ink);color:var(--ink);
+}
+#atsBox .qpg .cur,#mockBox .qpg .cur{
+  min-width:44px;padding:0 6px;text-align:center;
+  font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--ink);
+}
 #atsBox .ms-reports,#mockBox .ms-reports{padding:12px 18px 16px;border-top:1px solid var(--line-soft)}
 #atsBox .empty,#mockBox .empty{padding:48px 24px 52px}
 .empty-acts{display:inline-flex;align-items:center;justify-content:center;gap:10px;margin-top:20px;flex-wrap:wrap}
@@ -5997,7 +6026,10 @@ html[data-theme="dark"] .fopt-seg.on .fopt-seg-ico{color:var(--lime)}
   #atsBox .qit,#mockBox .qit,
   #atsBox .ditem,#mockBox .ditem,
   #atsBox .dhead,#mockBox .dhead,
+  #atsBox .dmore,#mockBox .dmore,
+  #atsBox .qpg,#mockBox .qpg,
   #atsBox .ms-reports,#mockBox .ms-reports{padding-left:14px;padding-right:14px}
+  #atsBox .qpg .qbtns,#mockBox .qpg .qbtns{margin-left:0}
   #atsBox .qit .tile,#mockBox .qit .tile,
   #atsBox .ditem .tile,#mockBox .ditem .tile{width:36px;height:36px}
 }

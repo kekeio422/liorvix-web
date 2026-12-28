@@ -12,12 +12,9 @@ export const oOpen = { ats: true, mock: true };
 export const qTab = { ats: 'wait', mock: 'wait' };
 export const qPage = { ats: { wait: 1, done: 1, off: 1, all: 1 }, mock: { wait: 1, done: 1, off: 1, all: 1 } };
 
-let fitT = null;
-
-window.addEventListener('resize', () => {
-  clearTimeout(fitT);
-  fitT = setTimeout(() => { fitQueueHeight('ats'); fitQueueHeight('mock'); }, 120);
-});
+function sortQueueByNewest(items) {
+  return (items || []).slice().sort((a, b) => (Number(b && b.t) || 0) - (Number(a && a.t) || 0));
+}
 
 export function paintBadges() {
   const QUE = state.que, offJobs = state.offJobs;
@@ -138,7 +135,11 @@ export function addQueue(type, k, status, src, metaOverride, opts) {
     entry.meta = meta;
     if (meta.id) entry.jobId = meta.id;
   }
-  state.que[type].push(entry);
+  state.que[type].unshift(entry);
+  if (src !== 'ats-sync' && qPage[type]) {
+    qPage[type].wait = 1;
+    qPage[type].all = 1;
+  }
   if (silent) lsSet(type === 'ats' ? K_ATS : K_MOCK, state.que[type]);
   else persist(type);
   return true;
@@ -606,7 +607,7 @@ export function markJobDone(type, k, summary, extra) {
     const entry = { k, s: 'done', t: Date.now(), summary: summary || '' };
     if (Number.isFinite(sid) && sid > 0) entry.lastSessionId = sid;
     if (Number.isFinite(jid) && jid > 0) entry.jobId = String(jid);
-    state.que[type].push(entry);
+    state.que[type].unshift(entry);
   }
   persist(type);
 }
@@ -715,19 +716,10 @@ export function dItemHTML(type, it, plain) {
 }
 
 export function fitQueueHeight(type) {
-  // Mock 历史卡按文档流完整展开，不设内嵌滚动；只有 ATS 队列需要限高。
-  if (type !== 'ats') return;
+  // ATS 与 AI Mock 队列均按文档流完整展开（配合每页 10 条分页），
+  // 禁止再对 .qscroll 写内联 maxHeight（否则与 #atsBox overflow:hidden 冲突截断列表）。
   const sc = document.getElementById(type === 'ats' ? 'atsScroll' : 'mockScroll');
-  if (!sc || !sc.offsetParent) return;
-  sc.style.maxHeight = '';
-  const pager = document.getElementById(type === 'ats' ? 'atsPager' : 'mockPager');
-  const pgh = (pager && !pager.hidden) ? pager.getBoundingClientRect().height : 0;
-  const vh = document.documentElement.clientHeight;
-  const avail = vh - sc.getBoundingClientRect().top - 40 - pgh;
-  if (avail < 80) return;
-  const rows = Array.prototype.slice.call(sc.querySelectorAll('.qit,.ditem,.dhead,.pend-empty')).filter((el) => el.offsetParent !== null && !el.closest('[hidden]'));
-  if (!rows.length || sc.scrollHeight <= avail) return;
-  sc.style.maxHeight = avail + 'px';
+  if (sc && sc.style.maxHeight) sc.style.maxHeight = '';
 }
 
 function qSegHTML(type, c, tab) {
@@ -755,8 +747,8 @@ export function renderQueue(type) {
   const shown = all.filter(match);
   const offShown = shown.filter((it) => offJobs.has(it.k));
   const live = shown.filter((it) => !offJobs.has(it.k));
-  const pending = live.filter((it) => it.s !== 'done');
-  const done = live.filter((it) => it.s === 'done').sort((a, b) => (b.t || 0) - (a.t || 0));
+  const pending = sortQueueByNewest(live.filter((it) => it.s !== 'done'));
+  const done = sortQueueByNewest(live.filter((it) => it.s === 'done'));
 
   const repBox = document.getElementById(type === 'ats' ? 'atsServerHist' : 'msReports');
   const repCount = repBox ? repBox.querySelectorAll('.ms-rep-row').length : 0;
@@ -802,7 +794,7 @@ export function renderQueue(type) {
         + '<span class="seic wait"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/></svg></span>'
         + '<span class="secl">' + esc(waitLbl) + ' <b>' + pending.length + '</b>' + esc(t('view.ats.queueSuffix')) + '</span><span class="dline"></span></div>'
         + '<div class="dbody">' + pending.slice(0, QPER).map((it) => qItemHTML(type, it)).join('') + '</div>'
-        + (pending.length > QPER ? '<div class="dmore">' + esc(t('queue.note.morePending', { n: pending.length - QPER, tab: waitLbl })) + '</div>' : '')
+        + (pending.length > QPER ? '<button type="button" class="dmore" data-qseg="' + type + '" data-sg="wait">' + esc(t('queue.note.morePending', { n: pending.length - QPER, tab: waitLbl })) + '</button>' : '')
         + '</div>'
       : (type === 'mock' || live.length || offShown.length ? '' : '<div class="pend-empty">' + esc(t('queue.note.allWaitCleared')) + '</div>');
   }
@@ -822,13 +814,13 @@ export function renderQueue(type) {
     const ot = $(type === 'ats' ? '#atsOffT' : '#mockOffT');
     if (ot) ot.textContent = (tab === 'off') ? '' : (oOpen[type] ? t('ui.collapse') : t('ui.expand'));
     if (on) on.textContent = offShown.length;
-    offShown.sort((a, b) => (a.s === 'done' ? 1 : 0) - (b.s === 'done' ? 1 : 0));
+    offShown.sort((a, b) => (a.s === 'done' ? 1 : 0) - (b.s === 'done' ? 1 : 0) || ((Number(b && b.t) || 0) - (Number(a && a.t) || 0)));
     if (obody) {
       if (tab === 'off') {
         obody.innerHTML = offShown.slice(from, from + QPER).map((it) => (it.s === 'done' ? dItemHTML(type, it, true) : qItemHTML(type, it, true))).join('');
       } else {
         obody.innerHTML = offShown.slice(0, QPER).map((it) => (it.s === 'done' ? dItemHTML(type, it) : qItemHTML(type, it))).join('')
-          + (offShown.length > QPER ? '<div class="dmore">' + esc(t('queue.note.moreOff', { n: offShown.length - QPER })) + '</div>' : '');
+          + (offShown.length > QPER ? '<button type="button" class="dmore" data-qseg="' + type + '" data-sg="off">' + esc(t('queue.note.moreOff', { n: offShown.length - QPER })) + '</button>' : '');
       }
     }
   }

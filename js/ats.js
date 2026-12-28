@@ -271,7 +271,7 @@ export function startOpt(k) {
   if (atsOpt && atsOpt.abort && atsOpt.k !== k) { toast(t('ats.toast.optInProgress')); hooks.go('ats'); return false; }
   if (atsOpt && !atsOpt.abort && atsOpt.k !== k) closeRunner('ats');
   let q = qItemOf('ats', k);
-  if (!q) { q = { k, s: 'wait', t: Date.now() }; state.que.ats.push(q); }
+  if (!q) { q = { k, s: 'wait', t: Date.now() }; state.que.ats.unshift(q); }
   persist('ats'); hooks.renderJobs();
   openAtsDetailForJob(k);
   return true;
