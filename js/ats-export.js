@@ -124,6 +124,7 @@ const EXP_DL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 const EXP_LOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 const EXP_CARET_ICON = '<svg class="atsx-expcaret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 const EXP_COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const ASS_REFRESH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>';
 
 export function exportMenuHTML(opts) {
   const o = opts || {};
@@ -208,43 +209,78 @@ export function scoreComparisonHTML(comparison, loading, optimizationId, engine,
       + engineLine + '</div></div>'
       + loopActions + '</div>';
   }
-  const orig = (comparison.original && comparison.original.match_score) || 0;
-  const opt = (comparison.optimized && comparison.optimized.match_score) || 0;
+  const orig = Math.max(0, Math.min(100, Number((comparison.original && comparison.original.match_score) || 0)));
+  const opt = Math.max(0, Math.min(100, Number((comparison.optimized && comparison.optimized.match_score) || 0)));
   const diff = opt - orig;
   const diffText = diff > 0 ? '+' + diff : String(diff);
   const diffCls = diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat';
+  const diffArrow = diff > 0 ? '▲ ' : diff < 0 ? '▼ ' : '';
   const bOrig = (comparison.original && comparison.original.score_breakdown) || {};
   const bOpt = (comparison.optimized && comparison.optimized.score_breakdown) || {};
   const bars = scoreDims().map((d) => {
-    const v0 = Number(bOrig[d.k]) || 0;
-    const v1 = Number(bOpt[d.k]) || 0;
+    const v0 = Math.max(0, Math.min(100, Number(bOrig[d.k]) || 0));
+    const v1 = Math.max(0, Math.min(100, Number(bOpt[d.k]) || 0));
     if (v0 === 0 && v1 === 0 && d.k === 'profile_fit') {
-      return '<div class="ass-row muted"><span class="ass-k">' + esc(d.label) + '</span>'
-        + '<span class="ass-vals"><i>' + esc(t('ats.score.notEvaluated')) + '</i></span>'
+      return '<div class="ass-row is-na"><div class="ass-rtop"><span class="ass-k">' + esc(d.label) + '</span>'
+        + '<span class="ass-vals"><i>' + esc(t('ats.score.notEvaluated')) + '</i></span></div>'
         + '<span class="ass-track"><i style="width:0%"></i></span></div>';
     }
-    const cls = v1 > v0 ? ' class="up"' : v1 < v0 ? ' class="down"' : '';
-    return '<div class="ass-row"><span class="ass-k">' + esc(d.label) + '</span>'
-      + '<span class="ass-vals"><i>' + v0 + '</i> → <b' + cls + '>' + v1 + '</b></span>'
-      + '<span class="ass-track"><i style="width:' + Math.max(0, Math.min(100, v1)) + '%"></i></span></div>';
+    const dv = v1 - v0;
+    const tone = dv > 0 ? 'up' : dv < 0 ? 'down' : 'flat';
+    const dBadge = dv !== 0
+      ? '<em class="ass-rdelta ' + tone + '">' + (dv > 0 ? '+' : '') + dv + '</em>'
+      : '';
+    const baseW = Math.min(v0, v1);
+    const segStyle = dv > 0
+      ? '<em class="ass-seg up" style="left:' + baseW + '%;width:' + (v1 - v0) + '%"></em>'
+      : (dv < 0 ? '<em class="ass-seg down" style="left:' + baseW + '%;width:' + (v0 - v1) + '%"></em>' : '');
+    return '<div class="ass-row is-' + tone + '"><div class="ass-rtop"><span class="ass-k">' + esc(d.label) + '</span>'
+      + '<span class="ass-vals"><i>' + v0 + '</i><span class="ass-arr">→</span><b class="' + tone + '">' + v1 + '</b>' + dBadge + '</span></div>'
+      + '<span class="ass-track"><i class="ass-base" style="width:' + baseW + '%"></i>' + segStyle + '</span></div>';
   }).join('');
   const changes = Array.isArray(comparison.key_changes) ? comparison.key_changes : [];
-  const headLeft = isSaved
-    ? '<div class="ass-status-col">'
-      + '<div class="savedbar ass-saved-pill"><b>' + esc(t('ats.score.savedBadge')) + '</b>'
-      + '<span>' + esc(acceptedLine) + '</span></div>'
-      + '<span class="ass-sub">' + esc(t('ats.score.sameRubricSub')) + '</span></div>'
-    : '<div><strong>' + esc(t('ats.score.title')) + '</strong><span>' + esc(t('ats.score.sameRubricSub')) + '</span></div>';
+  const chipsHTML = changes.length
+    ? '<div class="ass-chips">' + changes.map((c) => {
+      const txt = String(c || '').trim();
+      const tone = /(?:^|\s)\+\d+|提升|补齐|增加|强化/.test(txt) ? 'up'
+        : (/(?:^|\s)-\d+|下滑|下降|降低/.test(txt) ? 'down' : 'flat');
+      return '<span class="ass-chip is-' + tone + '"><i aria-hidden="true"></i>' + esc(txt) + '</span>';
+    }).join('') + '</div>'
+    : '';
+  const heroBase = Math.min(orig, opt);
+  const heroSeg = diff > 0
+    ? '<em class="ass-seg up" style="left:' + heroBase + '%;width:' + (opt - orig) + '%"></em>'
+    : (diff < 0 ? '<em class="ass-seg down" style="left:' + heroBase + '%;width:' + (orig - opt) + '%"></em>' : '');
+  const ribbonLeft = isSaved
+    ? '<div class="ass-ribbon-l"><span class="savedbar ass-saved-pill"><b>' + esc(t('ats.score.savedBadge')) + '</b></span>'
+      + '<span class="ass-ribbon-meta">' + esc(acceptedLine) + '</span></div>'
+    : '<div class="ass-ribbon-l"><strong>' + esc(t('ats.score.title')) + '</strong></div>';
   return '<div class="ats-score-card' + (isSaved ? ' atsx-loop-card' + flashCls : '') + '" id="atsScoreCard">'
-    + '<div class="ass-head">' + headLeft
-    + '<div class="ass-tot"><span>' + esc(t('ats.score.beforeLabel')) + ' <b>' + orig + '</b></span>'
+    + '<div class="ass-ribbon">' + ribbonLeft
+    + '<div class="ass-ribbon-r">' + engineLine
+    + '<button class="btn-ghost ass-rescore" type="button" data-ats-score' + (loading ? ' disabled' : '') + '>'
+    + ASS_REFRESH_ICON + '<span>' + esc(loading ? t('ats.score.rescoringBtn') : t('ats.score.rescoreBtn')) + '</span></button>'
+    + '</div></div>'
+    + '<div class="ass-body">'
+    + '<div class="ass-hero is-' + diffCls + '">'
+    + '<span class="ass-hero-lbl">' + esc(t('ats.score.title')) + '</span>'
+    + '<div class="ass-kpi">'
+    + '<div class="ass-kpi-main"><b>' + opt + '</b><i>/ 100</i></div>'
+    + '<em class="ass-diff ' + diffCls + '">' + diffArrow + esc(t('ats.score.ptsDelta', { delta: diffText })) + '</em>'
+    + '</div>'
+    + '<div class="ass-hero-sub">'
+    + '<span>' + esc(t('ats.score.beforeLabel')) + ' <b>' + orig + '</b></span>'
+    + '<span class="ass-arr">→</span>'
     + '<span>' + esc(t('ats.score.afterLabel')) + ' <b>' + opt + '</b></span>'
-    + '<em class="ass-diff ' + diffCls + '">' + esc(t('ats.score.ptsDelta', { delta: diffText })) + '</em>'
-    + '<button class="btn-ghost" type="button" data-ats-score' + (loading ? ' disabled' : '') + '>'
-    + esc(loading ? t('ats.score.rescoringBtn') : t('ats.score.rescoreBtn')) + '</button>' + engineLine + '</div></div>'
+    + '</div>'
+    + '<div class="ass-track ass-hero-track"><i class="ass-base" style="width:' + heroBase + '%"></i>' + heroSeg + '</div>'
     + (comparison.summary ? '<p class="ass-sum">' + esc(comparison.summary) + '</p>' : '')
+    + '</div>'
+    + '<div class="ass-dims">'
+    + '<div class="ass-dims-h">' + esc(t('ats.score.sameRubricSub')) + '</div>'
     + '<div class="ass-grid">' + bars + '</div>'
-    + (changes.length ? '<ul class="ass-list">' + changes.map((c) => '<li>' + esc(c) + '</li>').join('') + '</ul>' : '')
+    + chipsHTML
+    + '</div></div>'
     + loopActions
     + '</div>';
 }
