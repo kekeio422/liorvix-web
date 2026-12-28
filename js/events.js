@@ -113,10 +113,17 @@ function handleMainClick(e) {
   if (e.target.closest('[data-loose]')) { toggleFilter('loose'); return; }
   if (e.target.closest('#fClear')) { clearFilters(true); return; }
   const qpg = e.target.closest('[data-qpage]');
-  if (qpg) {
-    const pt = qpg.dataset.qpage, pd = parseInt(qpg.dataset.pd, 10) || 0;
+  if (qpg && !qpg.disabled) {
+    const pt = qpg.dataset.qpage;
     const sg2 = qTab[pt] || 'wait';
-    qPage[pt][sg2] = (qPage[pt][sg2] || 1) + pd;
+    const exact = parseInt(qpg.dataset.p, 10);
+    if (Number.isFinite(exact) && exact >= 1) {
+      if (qPage[pt][sg2] === exact) return;
+      qPage[pt][sg2] = exact;
+    } else {
+      const pd = parseInt(qpg.dataset.pd, 10) || 0;
+      qPage[pt][sg2] = (qPage[pt][sg2] || 1) + pd;
+    }
     renderQueue(pt);
     const box2 = document.getElementById(pt === 'ats' ? 'atsBox' : 'mockBox');
     if (box2 && box2.getBoundingClientRect().top < 24) {

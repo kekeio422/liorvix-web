@@ -729,6 +729,47 @@ function qSegHTML(type, c, tab) {
   return [['all', t('queue.seg.all'), c.all], ['wait', L.wait, c.wait], ['done', L.done, c.done], ['off', t('queue.seg.off'), c.off]].map((x) => '<button type="button" class="qs' + (x[0] === 'off' ? ' qsoff' : '') + (tab === x[0] ? ' on' : '') + '" data-qseg="' + type + '" data-sg="' + x[0] + '">' + esc(x[1]) + ' <b>' + x[2] + '</b></button>').join('');
 }
 
+function queuePageTokens(pg, pages) {
+  if (pages <= 7) {
+    const all = [];
+    for (let i = 1; i <= pages; i++) all.push(i);
+    return all;
+  }
+  const out = [1];
+  const lo = Math.max(2, pg - 1);
+  const hi = Math.min(pages - 1, pg + 1);
+  if (lo > 2) out.push('…');
+  for (let i = lo; i <= hi; i++) out.push(i);
+  if (hi < pages - 1) out.push('…');
+  out.push(pages);
+  return out;
+}
+
+function queuePagerHTML(type, pg, pages, total) {
+  const start = (pg - 1) * QPER + 1;
+  const end = Math.min(total, pg * QPER);
+  const prevTxt = String(t('queue.pagerPrev') || '').replace(/^[‹›\s]+|[‹›\s]+$/g, '');
+  const nextTxt = String(t('queue.pagerNext') || '').replace(/^[‹›\s]+|[‹›\s]+$/g, '');
+  const prevSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
+  const nextSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+  const nums = queuePageTokens(pg, pages).map((tok) => {
+    if (tok === '…') return '<span class="qpg-ell" aria-hidden="true">…</span>';
+    const active = tok === pg;
+    return '<button type="button" class="qpg-num' + (active ? ' on' : '') + '"'
+      + ' data-qpage="' + type + '" data-p="' + tok + '"'
+      + (active ? ' aria-current="page"' : '') + '>' + tok + '</button>';
+  }).join('');
+  return '<div class="qpg-meta">'
+    + '<span class="qpg-range">' + start + '–' + end + '</span>'
+    + '<span class="qpg-info">' + t('queue.pagerInfo', { total, per: QPER }) + '</span>'
+    + '</div>'
+    + '<nav class="qbtns" aria-label="Pagination">'
+    + '<button type="button" class="qpg-nav" data-qpage="' + type + '" data-pd="-1"' + (pg <= 1 ? ' disabled' : '') + '>' + prevSvg + '<span>' + esc(prevTxt) + '</span></button>'
+    + '<span class="qpg-pages">' + nums + '</span>'
+    + '<button type="button" class="qpg-nav" data-qpage="' + type + '" data-pd="1"' + (pg >= pages ? ' disabled' : '') + '><span>' + esc(nextTxt) + '</span>' + nextSvg + '</button>'
+    + '</nav>';
+}
+
 export function renderQueue(type) {
   const listEl = $(type === 'ats' ? '#atsList' : '#mockList');
   const emptyEl = $(type === 'ats' ? '#atsEmpty' : '#mockEmpty');
@@ -878,10 +919,7 @@ export function renderQueue(type) {
       pagerEl.innerHTML = '';
     } else {
       pagerEl.hidden = false;
-      pagerEl.innerHTML = '<span>' + t('queue.pagerInfo', { total, per: QPER }) + '</span><span class="qbtns">'
-        + '<button type="button" data-qpage="' + type + '" data-pd="-1"' + (pg <= 1 ? ' disabled' : '') + '>' + esc(t('queue.pagerPrev')) + '</button>'
-        + '<span class="cur">' + pg + ' / ' + pages + '</span>'
-        + '<button type="button" data-qpage="' + type + '" data-pd="1"' + (pg >= pages ? ' disabled' : '') + '>' + esc(t('queue.pagerNext')) + '</button></span>';
+      pagerEl.innerHTML = queuePagerHTML(type, pg, pages, total);
     }
   }
   wireTileLogos(listEl);
