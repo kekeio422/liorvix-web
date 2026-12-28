@@ -220,9 +220,19 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
   await expect(page.locator('#atsRunner .cmp')).toBeVisible();
   await expect(page.locator('.cmpstat')).toContainText('2 accepted');
 
-  // 未保存前不能评分：评分接口读的是服务端 reviewed_content，不是当前勾选版
+  // 未保存前不能评分且禁止提前导出：顶部无下载按钮，底部导出菜单呈锁定态，无零散 MD/复制按钮
   await expect(page.locator('#atsScoreCard')).toContainText('Save your accepted changes first');
   await expect(page.locator('#atsScoreCard [data-ats-score]')).toHaveCount(0);
+  await expect(page.locator('#atsRunner .atsx-head [data-ats-export]')).toHaveCount(0);
+  await expect(page.locator('#atsRunner .atsx-head [data-ats-export-menu]')).toHaveCount(0);
+  await expect(page.locator('#atsRunner .atsx-dock [data-ats-export-menu]')).toBeDisabled();
+  await expect(page.locator('#atsRunner .atsx-dock > .atsx-dock-r > [data-ats-export]')).toHaveCount(0);
+
+  if (process.env.ATS_EXP_SHOT_DIR) {
+    await page.locator('.atsx-dock').scrollIntoViewIfNeeded();
+    await settle(page, 150);
+    await page.screenshot({ path: `${process.env.ATS_EXP_SHOT_DIR}/ats-exp-locked-1440-light.png` });
+  }
 
   // 9) 明确的双态开关：点「✕ 跳过」还原原文，点「✓ 采纳」恢复优化版
   await page.locator('#atsRunner [data-cvh-id="0"][data-cvh-set="skip"]').click();
@@ -263,20 +273,50 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
   const cmpTop = await page.locator('#atsRunner .cmp').boundingBox();
   expect(scoreTop && cmpTop && scoreTop.y < cmpTop.y).toBe(true);
 
-  // 11) DOCX 导出：真的打到 /api/ai/optimize/export，且带当前采纳版
-  await expect(page.locator('#atsRunner [data-ats-export="docx"]')).toBeVisible();
-  await page.locator('#atsRunner [data-ats-export="docx"]').click();
+  // 11) 采纳保存后解锁统一多格式导出菜单：选择 Word (.docx) 真的打到 /api/ai/optimize/export，且带当前采纳版
+  const dockExportBtn = page.locator('#atsRunner .atsx-dock [data-ats-export-menu]');
+  await expect(dockExportBtn).toBeEnabled();
+  await dockExportBtn.click();
+  await expect(page.locator('#atsRunner .atsx-dock .atsx-expmenu')).toBeVisible();
+  await expect(page.locator('#atsRunner .atsx-dock .atsx-expmenu [data-ats-export="docx"]')).toBeVisible();
+  await expect(page.locator('#atsRunner .atsx-dock .atsx-expmenu [data-ats-export="pdf"]')).toBeVisible();
+  await expect(page.locator('#atsRunner .atsx-dock .atsx-expmenu [data-ats-export="md"]')).toBeVisible();
+  await expect(page.locator('#atsRunner .atsx-dock .atsx-expmenu [data-ats-export="copy"]')).toBeVisible();
+
+  if (process.env.ATS_EXP_SHOT_DIR) {
+    await page.locator('.atsx-dock').scrollIntoViewIfNeeded();
+    await settle(page, 150);
+    await page.screenshot({ path: `${process.env.ATS_EXP_SHOT_DIR}/ats-exp-open-1440-light.png` });
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+    await settle(page, 150);
+    await page.screenshot({ path: `${process.env.ATS_EXP_SHOT_DIR}/ats-exp-open-1440-dark.png` });
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
+  }
+
+  await page.locator('#atsRunner .atsx-dock .atsx-expmenu [data-ats-export="docx"]').click();
+  await expect(page.locator('#atsRunner .atsx-dock .atsx-expmenu')).toBeHidden();
   await expect.poll(() => Boolean(exportBody)).toBe(true);
   expect(exportBody).toMatchObject({ format: 'docx', optimizationId: 1201 });
   expect(exportBody.resumeData).toBeTruthy();
 
-  // 11b) PDF 走同源打印视图：能拿到新窗口并写入候选人的真实文本
+  // 11b) 顶部已保存闭环卡也提供同一套多格式导出：PDF 走同源打印视图，能拿到新窗口并写入候选人的真实文本
+  const cardExportBtn = page.locator('#atsScoreCard [data-ats-export-menu]');
+  await expect(cardExportBtn).toBeEnabled();
+  await cardExportBtn.click();
+  await expect(page.locator('#atsScoreCard .atsx-expmenu')).toBeVisible();
   const popupPromise = page.waitForEvent('popup');
-  await page.locator('#atsRunner [data-ats-export="pdf"]').click();
+  await page.locator('#atsScoreCard .atsx-expmenu [data-ats-export="pdf"]').click();
   const popup = await popupPromise;
   await popup.waitForLoadState('domcontentloaded');
   await expect(popup.locator('h1')).toContainText('示例候选人');
   await popup.close();
+
+  // 11c) 定稿后若再次修改采纳项，导出菜单立即重新锁定，需再次保存更新后才解锁
+  await page.locator('#atsRunner [data-cvh-id="0"][data-cvh-set="skip"]').click();
+  await expect(page.locator('#atsRunner .atsx-dock [data-ats-export-menu]')).toBeDisabled();
+  await page.locator('#atsRunner [data-cvh="0"][data-cvh-set="accept"]').click();
+  await page.locator('[data-cvsave]').click();
+  await expect(page.locator('#atsRunner .atsx-dock [data-ats-export-menu]')).toBeEnabled();
 
   // 12) 返回诊断台：原诊断台同步展示已保存优化版闭环条与更新后的评分（68 → 84）
   await page.locator('#atsRunner [data-back="ats"]').first().click();

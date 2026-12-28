@@ -4699,7 +4699,70 @@ html[data-theme="dark"] .atse-rewrite .atse-spark.tr{color:#59C98D}
 .atsx-saved-btn{background:var(--done-bg)!important;border-color:transparent!important;color:var(--hi-fg)!important;font-weight:600!important;opacity:1!important;cursor:default!important}
 .atsx-dock-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:0 0 auto}
 .atsx-dock-r .btn-ghost,.atsx-dock-r .btn-lime{white-space:nowrap}
-.atsx-dock-exp{padding:0 10px!important;font-size:11.5px!important;color:var(--muted)!important}
+
+/* 统一多格式导出按钮与弹层菜单（未采纳锁定，采纳定稿后解锁） */
+.atsx-expwrap{position:relative;display:inline-flex;align-items:center;flex:0 0 auto}
+.atsx-expwrap.is-locked{cursor:not-allowed}
+.atsx-expbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.atsx-expbtn svg{width:14px;height:14px;flex:0 0 auto}
+.atsx-expbtn .atsx-expcaret{width:13px;height:13px;opacity:.75;transition:transform .16s var(--ease-out)}
+.atsx-expwrap.is-open .atsx-expcaret{transform:rotate(180deg)}
+.atsx-expbtn.is-locked{
+  border-style:dashed!important;border-color:var(--line-mid)!important;
+  background:var(--sur-2)!important;color:var(--muted-2)!important;
+  opacity:.72!important;
+}
+.atsx-expmenu{
+  position:absolute;z-index:42;min-width:276px;padding:6px;
+  border-radius:14px;border:1px solid var(--line-mid);
+  background:var(--sur);box-shadow:var(--pop-shadow);
+  display:flex;flex-direction:column;gap:2px;
+  animation:atsxExpPop .14s var(--ease-out) both;
+}
+.atsx-expmenu[hidden]{display:none!important}
+.atsx-expwrap[data-placement="up"] .atsx-expmenu{bottom:calc(100% + 10px)}
+.atsx-expwrap[data-placement="down"] .atsx-expmenu{top:calc(100% + 8px)}
+.atsx-expwrap[data-align="right"] .atsx-expmenu{right:0}
+.atsx-expwrap[data-align="left"] .atsx-expmenu{left:0}
+@keyframes atsxExpPop{
+  from{opacity:0;transform:translateY(4px) scale(.98)}
+  to{opacity:1;transform:none}
+}
+.atsx-expmenu-h{
+  padding:6px 10px 7px;font-size:11px;font-weight:600;letter-spacing:.01em;
+  color:var(--muted-2);border-bottom:1px solid var(--line-soft);margin-bottom:3px;
+}
+.atsx-expitem{
+  display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;
+  border:0;border-radius:10px;background:transparent;text-align:left;cursor:pointer;
+  transition:background-color var(--t-hover) var(--ease-out);
+}
+.atsx-expitem:hover{background:var(--sur-2)}
+.atsx-expitem.is-rec:hover{background:color-mix(in oklab,var(--lime-deep) 11%,var(--sur-2))}
+.atsx-expic{
+  width:32px;height:32px;border-radius:8px;flex:0 0 32px;
+  display:grid;place-items:center;font-family:var(--mono);font-size:10.5px;font-weight:700;
+  letter-spacing:-.02em;
+}
+.atsx-expic svg{width:15px;height:15px}
+.atsx-expic.is-docx{background:rgba(37,99,235,.11);color:#1D4ED8}
+.atsx-expic.is-pdf{background:rgba(220,38,38,.10);color:#B91C1C}
+.atsx-expic.is-md{background:var(--sur-3);color:var(--ink)}
+.atsx-expic.is-copy{background:var(--sur-2);border:1px solid var(--line-soft);color:var(--muted)}
+html[data-theme="dark"] .atsx-expic.is-docx{background:rgba(96,165,250,.16);color:#93C5FD}
+html[data-theme="dark"] .atsx-expic.is-pdf{background:rgba(248,113,113,.16);color:#FCA5A5}
+.atsx-exptxt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.atsx-exptxt strong{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:12.5px;font-weight:600;line-height:1.3;color:var(--ink);
+}
+.atsx-exptxt strong em{
+  font-style:normal;padding:1px 6px;border-radius:999px;
+  background:var(--done-bg);color:var(--hi-fg);
+  font-size:10px;font-weight:650;line-height:1.45;
+}
+.atsx-exptxt span{font-size:11px;line-height:1.4;color:var(--muted-2)}
+.atsx-expsep{height:1px;background:var(--line-soft);margin:3px 6px}
 .atsx-score-slim{margin-top:12px;padding:11px 16px;border-radius:12px}
 .atsx-score-slim .ass-head{gap:8px}
 
@@ -4868,6 +4931,10 @@ html[data-theme="dark"] .atse-rewrite .atse-spark.tr{color:#59C98D}
   .atsx-dock{position:static;padding:12px}
   .atsx-dock-r{width:100%}
   .atsx-dock-r .btn-ghost,.atsx-dock-r .btn-lime{flex:1 1 auto;justify-content:center}
+  .atsx-dock-r .atsx-expwrap,.atsx-loop-card .ass-next .atsx-expwrap{flex:1 1 auto}
+  .atsx-dock-r .atsx-expbtn,.atsx-loop-card .ass-next .atsx-expbtn{width:100%}
+  .atsx-expwrap .atsx-expmenu{left:0;right:0;min-width:0;width:min(300px,calc(100vw - 40px))}
+  .atsx-expwrap[data-align="right"] .atsx-expmenu{left:auto;right:0}
   .atsx-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
   .atsx-tab{width:100%;padding:0 6px;text-align:center}
   .atsx-repgrid{grid-template-columns:minmax(0,1fr)}

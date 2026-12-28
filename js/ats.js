@@ -182,6 +182,10 @@ export function runAtsScore(fromSave) {
 export function exportCurrentAts(kind) {
   const st = getAtsVersion();
   if (!st || !st.resumeData) { toast(t('ats.toast.noExportVersion')); return; }
+  if (atsOpt && st === atsOpt && (!st.saved || st.dirty)) {
+    toast(t(st.saved && st.dirty ? 'ats.export.lockedDirtyTip' : 'ats.export.lockedTip'));
+    return;
+  }
   const finalData = applyAcceptedResume(st.baseResumeData || st.resumeData, st.changes, st.acc, st.originalData);
   const title = [st.j && st.j.c, st.j && st.j.title].filter(Boolean).join('-') || t('ats.export.defaultTitle');
   if (kind === 'docx') {

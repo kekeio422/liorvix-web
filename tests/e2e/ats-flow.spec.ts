@@ -323,8 +323,14 @@ test('ATS 工作区闭环：诊断 → 换岗位（搜索站内 JD）→ 一键�
   await expect(page.locator('#atsScoreCard')).toContainText('补充 Go 与 gRPC 关键词后');
   await expect(page.locator('#atsScoreCard')).toContainText('Engine rescore · 0 credits');
 
-  // 6) 导出按钮存在，且 1440 / 390 无横向溢出
-  await expect(page.locator('#atsRunner [data-ats-export="md"]')).toBeVisible();
+  // 6) 保存后统一多格式导出菜单解锁（含 docx/pdf/md/copy），且 1440 / 390 无横向溢出
+  const flowExportBtn = page.locator('#atsRunner .atsx-dock [data-ats-export-menu]');
+  await expect(flowExportBtn).toBeEnabled();
+  await flowExportBtn.click();
+  await expect(page.locator('#atsRunner .atsx-dock .atsx-expmenu [data-ats-export="md"]')).toBeVisible();
+  await expect(page.locator('#atsRunner .atsx-dock .atsx-expmenu [data-ats-export="copy"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#atsRunner .atsx-dock .atsx-expmenu')).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);

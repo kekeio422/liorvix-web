@@ -122,6 +122,50 @@ function scoreDims() {
 
 export { applyAcceptedResume, coerceResumeData } from './ats-apply.js';
 
+const EXP_DL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>';
+const EXP_LOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+const EXP_CARET_ICON = '<svg class="atsx-expcaret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const EXP_COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+
+export function exportMenuHTML(opts) {
+  const o = opts || {};
+  const unlocked = Boolean(o.unlocked);
+  const placement = o.placement === 'down' ? 'down' : 'up';
+  const align = o.align === 'left' ? 'left' : 'right';
+  const btnCls = unlocked ? (o.primary ? 'btn-lime' : 'btn-ghost') : 'btn-ghost is-locked';
+  const lockTip = o.lockReason || t('ats.export.lockedTip');
+  if (!unlocked) {
+    return '<div class="atsx-expwrap is-locked" title="' + esc(lockTip) + '">'
+      + '<button class="' + btnCls + ' atsx-expbtn" type="button" data-ats-export-menu disabled aria-disabled="true" aria-haspopup="menu" aria-expanded="false">'
+      + EXP_LOCK_ICON + '<span>' + esc(t('ats.export.menuBtn')) + '</span>' + EXP_CARET_ICON
+      + '</button></div>';
+  }
+  return '<div class="atsx-expwrap" data-placement="' + placement + '" data-align="' + align + '">'
+    + '<button class="' + btnCls + ' atsx-expbtn" type="button" data-ats-export-menu aria-haspopup="menu" aria-expanded="false">'
+    + EXP_DL_ICON + '<span>' + esc(t('ats.export.menuBtn')) + '</span>' + EXP_CARET_ICON
+    + '</button>'
+    + '<div class="atsx-expmenu" role="menu" hidden>'
+    + '<div class="atsx-expmenu-h">' + esc(t('ats.export.menuTitle')) + '</div>'
+    + '<button class="atsx-expitem is-rec" type="button" role="menuitem" data-ats-export="docx">'
+    + '<span class="atsx-expic is-docx" aria-hidden="true">W</span>'
+    + '<span class="atsx-exptxt"><strong>' + esc(t('ats.export.optDocxTitle')) + '<em>' + esc(t('ats.export.recTag')) + '</em></strong>'
+    + '<span>' + esc(t('ats.export.optDocxDesc')) + '</span></span></button>'
+    + '<button class="atsx-expitem" type="button" role="menuitem" data-ats-export="pdf">'
+    + '<span class="atsx-expic is-pdf" aria-hidden="true">PDF</span>'
+    + '<span class="atsx-exptxt"><strong>' + esc(t('ats.export.optPdfTitle')) + '</strong>'
+    + '<span>' + esc(t('ats.export.optPdfDesc')) + '</span></span></button>'
+    + '<button class="atsx-expitem" type="button" role="menuitem" data-ats-export="md">'
+    + '<span class="atsx-expic is-md" aria-hidden="true">MD</span>'
+    + '<span class="atsx-exptxt"><strong>' + esc(t('ats.export.optMdTitle')) + '</strong>'
+    + '<span>' + esc(t('ats.export.optMdDesc')) + '</span></span></button>'
+    + '<div class="atsx-expsep" role="separator"></div>'
+    + '<button class="atsx-expitem" type="button" role="menuitem" data-ats-export="copy">'
+    + '<span class="atsx-expic is-copy" aria-hidden="true">' + EXP_COPY_ICON + '</span>'
+    + '<span class="atsx-exptxt"><strong>' + esc(t('ats.export.optCopyTitle')) + '</strong>'
+    + '<span>' + esc(t('ats.export.optCopyDesc')) + '</span></span></button>'
+    + '</div></div>';
+}
+
 export function scoreComparisonHTML(comparison, loading, optimizationId, engine, canScore, opts) {
   if (!optimizationId) return '';
   const o = opts || {};
@@ -137,8 +181,7 @@ export function scoreComparisonHTML(comparison, loading, optimizationId, engine,
     : '';
   const loopActions = isSaved
     ? '<div class="ass-next">'
-      + '<button class="btn-lime" type="button" data-ats-export="docx">' + esc(t('ats.export.docxFull')) + '</button>'
-      + '<button class="btn-ghost" type="button" data-ats-export="pdf">' + esc(t('ats.export.pdfFull')) + '</button>'
+      + exportMenuHTML({ unlocked: true, placement: 'down', align: 'left', primary: true })
       + openResumeBtn
       + mockBtn
       + '<button class="btn-ghost" type="button" data-back="ats">' + esc(t('ats.nav.backDiag')) + '</button>'

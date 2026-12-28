@@ -3,7 +3,7 @@
    统一「✓ 采纳 / ✕ 跳过」双态模块头与单条控制、底部吸底保存与导出操作坞。 */
 import { esc, jobMetaLine, tileLogoHTML } from './ui.js';
 import { t } from './i18n-mod.js';
-import { scoreComparisonHTML } from './ats-export.js';
+import { scoreComparisonHTML, exportMenuHTML } from './ats-export.js';
 import {
   scoreState, flaggedList, diagSide, numOrNull,
   tabOf, tabsHTML, reportTabHTML, keywordsTabHTML, historyTabHTML,
@@ -13,7 +13,6 @@ import {
 } from './ats-runner-modules.js';
 
 const TREND_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 16 5-5 4 3 7-8"/><path d="M16 6h5v5"/></svg>';
-const DOWNLOAD_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>';
 const BACK_ICON = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 5-7 7 7 7"/></svg>';
 const REGEN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v6h6"/><path d="M20 20v-6h-6"/><path d="M5.6 15.4A7.5 7.5 0 0 0 19.4 17"/><path d="M18.4 8.6A7.5 7.5 0 0 0 4.6 7"/></svg>';
 
@@ -70,8 +69,8 @@ function compareHeadHTML(st, scopeHTML) {
   const target = targetLabel(st);
   const status = statusOf(st);
   const tab = tabOf(st);
-  const isSavedCompare = Boolean(st.saved && !st.dirty && tab === 'compare' && (st.changes || []).length);
-  const canExport = Boolean(st.resumeData);
+  const savedClean = Boolean(st.saved && !st.dirty);
+  const canHeadExport = Boolean(st.resumeData && savedClean && tab !== 'compare');
   const ctxParts = [target, resume].filter(Boolean);
   const subHTML = ctxParts.length
     ? '<p class="atsx-sub" title="' + esc(ctxParts.join(' · ')) + '">' + esc(ctxParts.join(' · ')) + '</p>'
@@ -93,10 +92,7 @@ function compareHeadHTML(st, scopeHTML) {
       : '')
     + '<button class="btn-ghost atsx-regen" type="button" data-atsd-go title="' + esc(t('ats.runner.regenTip')) + '">'
     + REGEN_ICON + esc(t('ats.runner.regenBtn')) + '</button>'
-    + (canExport && !isSavedCompare
-      ? '<button class="btn-ghost atsx-exp" type="button" data-ats-export="pdf">' + DOWNLOAD_ICON + 'PDF</button>'
-        + '<button class="btn-lime atsx-exp" type="button" data-ats-export="docx">' + DOWNLOAD_ICON + esc(t('ats.export.docxShort')) + '</button>'
-      : '')
+    + (canHeadExport ? exportMenuHTML({ unlocked: true, placement: 'down', align: 'right', primary: true }) : '')
     + '</div></header>'
     + '<div class="atsx-navrow">' + tabsHTML(st) + (scopeHTML || '') + '</div>';
 }
@@ -190,25 +186,35 @@ function actionDockHTML(st, acc, n) {
     ? '<button class="btn-ghost atsx-dock-resume" type="button" data-ats-open-resume-opt="' + esc(String(st.optimizationId)) + '">'
       + esc(t('ats.dock.goResumeBtn')) + '</button>'
     : '';
-  let primaryBtns = '';
+  const exportUnlocked = Boolean(savedClean && st.resumeData && !st.saving);
+  const lockReason = st.saved && st.dirty ? t('ats.export.lockedDirtyTip') : t('ats.export.lockedTip');
+  const exportControl = exportMenuHTML({
+    unlocked: exportUnlocked,
+    placement: 'up',
+    align: 'right',
+    primary: exportUnlocked,
+    lockReason,
+  });
+  let actionBtns = '';
   if (st.saving) {
-    primaryBtns = '<button class="btn-lime is-busy" type="button" data-cvsave disabled>'
+    actionBtns = exportControl
+      + '<button class="btn-lime is-busy" type="button" data-cvsave disabled>'
       + '<span class="atsx-spin" aria-hidden="true"></span>' + esc(t('ats.runner.statusSaving')) + '</button>';
   } else if (savedClean) {
-    primaryBtns = openResumeBtn
-      + '<button class="btn-ghost atsx-saved-btn" type="button" data-cvsave disabled>' + esc(t('ats.dock.savedBtn')) + '</button>';
+    actionBtns = '<button class="btn-ghost atsx-saved-btn" type="button" data-cvsave disabled>' + esc(t('ats.dock.savedBtn')) + '</button>'
+      + openResumeBtn
+      + exportControl;
   } else if (st.saved && st.dirty) {
-    primaryBtns = '<button class="btn-ghost" type="button" data-back="ats">' + esc(t('ats.nav.backDiag')) + '</button>'
+    actionBtns = '<button class="btn-ghost" type="button" data-back="ats">' + esc(t('ats.nav.backDiag')) + '</button>'
+      + exportControl
       + '<button class="btn-lime" type="button" data-cvsave>' + esc(t('ats.dock.saveUpdateBtn')) + '</button>';
   } else {
-    primaryBtns = '<button class="btn-ghost" type="button" data-cvdiscard>' + esc(t('ats.dock.discardBtn')) + '</button>'
+    actionBtns = '<button class="btn-ghost" type="button" data-cvdiscard>' + esc(t('ats.dock.discardBtn')) + '</button>'
+      + exportControl
       + '<button class="btn-lime" type="button" data-cvsave>' + esc(t('ats.dock.saveAcceptBtn')) + '</button>';
   }
   return '<div class="atsx-dock' + (savedClean ? ' is-saved' : '') + (st.saving ? ' is-saving' : '') + '"><div class="atsx-dock-l">' + statLine + statusHint + '</div>'
-    + '<div class="atsx-dock-r">'
-    + '<button class="btn-ghost atsx-dock-exp" type="button" data-ats-export="md">MD</button>'
-    + '<button class="btn-ghost atsx-dock-exp" type="button" data-ats-export="copy">' + esc(t('ats.export.copyShort')) + '</button>'
-    + primaryBtns + '</div></div>';
+    + '<div class="atsx-dock-r">' + actionBtns + '</div></div>';
 }
 
 function verifyBanner(st) {

@@ -36,14 +36,27 @@ const runAts = (fn) => { const m = peekAts(); return m ? fn(m) : loadAts().then(
 const runMock = (fn) => { const m = peekMock(); return m ? fn(m) : loadMock().then(fn); };
 const runResume = (fn) => { const m = peekResume(); return m ? fn(m) : loadResume().then(fn); };
 
+function closeAtsExportMenus(exceptWrap) {
+  document.querySelectorAll('.atsx-expwrap.is-open').forEach((wrap) => {
+    if (exceptWrap && wrap === exceptWrap) return;
+    wrap.classList.remove('is-open');
+    const btn = wrap.querySelector('[data-ats-export-menu]');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+    const menu = wrap.querySelector('.atsx-expmenu');
+    if (menu) menu.hidden = true;
+  });
+}
+
 function closeFloating() {
   const sp = $('#sortPop');
   if (sp && sp.classList.contains('on')) sp.classList.remove('on');
   const sb = $('#sortBtn');
   if (sb) sb.setAttribute('aria-expanded', 'false');
+  closeAtsExportMenus();
 }
 
 function handleMainClick(e) {
+  if (!e.target.closest('.atsx-expwrap')) closeAtsExportMenus();
   const S = state.S, offJobs = state.offJobs;
   const jobInfoBtn = e.target.closest('[data-job-info]');
   if (jobInfoBtn) {
@@ -179,8 +192,26 @@ function handleMainClick(e) {
     else go('mock');
     return;
   }
+  const atsExpMenu = e.target.closest('[data-ats-export-menu]');
+  if (atsExpMenu) {
+    if (atsExpMenu.disabled) return;
+    const wrap = atsExpMenu.closest('.atsx-expwrap');
+    const menu = wrap && wrap.querySelector('.atsx-expmenu');
+    if (wrap && menu) {
+      const nextOpen = !wrap.classList.contains('is-open');
+      closeAtsExportMenus(wrap);
+      wrap.classList.toggle('is-open', nextOpen);
+      atsExpMenu.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+      menu.hidden = !nextOpen;
+    }
+    return;
+  }
   const atsExp = e.target.closest('[data-ats-export]');
-  if (atsExp) { if (amNow) amNow.ats.exportCurrentAts(atsExp.dataset.atsExport); return; }
+  if (atsExp) {
+    closeAtsExportMenus();
+    if (amNow) amNow.ats.exportCurrentAts(atsExp.dataset.atsExport);
+    return;
+  }
   const cvtTab = e.target.closest('[data-atsx-tab]');
   if (cvtTab) { if (amNow) amNow.ats.setCompareTab(cvtTab.dataset.atsxTab); return; }
   const cvtScope = e.target.closest('[data-atsx-scope]');
