@@ -81,9 +81,12 @@ export function formatPublishedSalaryCompact(detail, fmtN, t) {
   const pub = intel && intel.compensation && intel.compensation.published ? intel.compensation.published : null;
   if (pub && pub.min > 0 && pub.currency) {
     const useK = pub.interval === 'year' && pub.min >= 10000;
+    const note = pub.isNonLocalCurrency
+      ? t('detail.dossier.nonLocalCurNote', { cur: pub.currency })
+      : pub.currency + ' ' + unitSuffixOf(pub.interval, t);
     return {
       text: fmtCompactRange(pub.min, pub.max, pub.currency, fmtN, useK),
-      note: pub.currency + ' ' + unitSuffixOf(pub.interval, t),
+      note,
     };
   }
   const raw = String((detail && detail.salary_range) || '').replace(/\s+/g, ' ').trim();
@@ -138,9 +141,10 @@ export function dossierCompensationCardHTML(detail, esc, t, fmtN) {
   const dolWage = intel && intel.dolWage ? intel.dolWage : null;
   const intlGovWage = intel && intel.intlGovWage ? intel.intlGovWage : null;
   const hasBench = Boolean(bench && typeof bench.p50 === 'number' && bench.p50 > 0);
+  const isNonLocal = Boolean(pub && pub.isNonLocalCurrency);
   const dolHTML = dossierDolWageBoxHTML(dolWage, esc, t, fmtN);
   const intlGovHTML = dossierIntlGovWageBoxHTML(intlGovWage, esc, t, fmtN);
-  if (!hasBench && !vsal && !dolHTML && !intlGovHTML) return '';
+  if (!hasBench && !vsal && !dolHTML && !intlGovHTML && !isNonLocal) return '';
 
   const cur = (bench && bench.currency) || (pub && pub.currency) || 'USD';
   const sampleBadge = hasBench && bench.sampleSize
@@ -156,6 +160,11 @@ export function dossierCompensationCardHTML(detail, esc, t, fmtN) {
     const formatted = formatPublishedSalaryFull(pub, detail.salary_range, fmtN, t);
     headlineVal = formatted.amount;
     headlineUnit = formatted.unit;
+    if (isNonLocal) {
+      headlineSub = pub.expectedLocalCurrency
+        ? t('detail.dossier.nonLocalCurSub', { cur: pub.currency, local: pub.expectedLocalCurrency })
+        : t('detail.dossier.nonLocalCurSubBare', { cur: pub.currency });
+    }
   } else if (hasBench) {
     headlineVal = formatBenchmarkAmount(bench, fmtN);
     headlineUnit = t('detail.dossier.perYr') + ' · ' + String(cur).toUpperCase();
@@ -165,7 +174,9 @@ export function dossierCompensationCardHTML(detail, esc, t, fmtN) {
   }
 
   let deltaPill = '';
-  if (cmp && typeof cmp.deltaPctVsP50 === 'number') {
+  if (isNonLocal) {
+    deltaPill = '<span class="jd-comp-delta is-nonlocal">' + esc(t('detail.dossier.nonLocalCurBadge')) + '</span>';
+  } else if (cmp && typeof cmp.deltaPctVsP50 === 'number') {
     const pct = cmp.deltaPctVsP50;
     const cls = pct >= 8 ? 'is-high' : (pct <= -8 ? 'is-low' : 'is-mid');
     const txt = pct > 0
@@ -181,7 +192,7 @@ export function dossierCompensationCardHTML(detail, esc, t, fmtN) {
     const p25 = Number(bench.p25) > 0 ? Number(bench.p25) : Math.round(bench.p50 * 0.85);
     const p50 = Number(bench.p50);
     const p75 = Number(bench.p75) >= p50 ? Number(bench.p75) : Math.round(p50 * 1.15);
-    const sameCurrencyPub = Boolean(pub && pub.currency === String(cur).toUpperCase() && pub.annualMin > 0);
+    const sameCurrencyPub = Boolean(pub && !isNonLocal && pub.currency === String(cur).toUpperCase() && pub.annualMin > 0);
     const dataMin = sameCurrencyPub ? Math.min(p25, pub.annualMin) : p25;
     const dataMax = sameCurrencyPub ? Math.max(p75, pub.annualMax) : p75;
     const pad = Math.max((dataMax - dataMin) * 0.14, p50 * 0.08);

@@ -7696,8 +7696,10 @@ html[data-theme="dark"] .jd-comp-card{
 .jd-comp-delta.is-mid{background:var(--tag-a-bg);color:var(--tag-a-fg);border:1px solid rgba(21,86,82,.2)}
 .jd-comp-delta.is-low{background:rgba(217,119,6,.10);color:#92400E;border:1px solid rgba(217,119,6,.26)}
 .jd-comp-delta.is-ref{background:var(--sur-gh);color:var(--muted);border:1px solid var(--line-soft)}
+.jd-comp-delta.is-nonlocal{background:rgba(217,119,6,.10);color:#92400E;border:1px solid rgba(217,119,6,.28);white-space:normal;height:auto;min-height:24px;padding:3px 10px;line-height:1.35}
 html[data-theme="dark"] .jd-comp-delta.is-high{color:#6EE7B7;background:rgba(16,185,129,.15)}
-html[data-theme="dark"] .jd-comp-delta.is-low{color:#FCD34D;background:rgba(245,158,11,.15)}
+html[data-theme="dark"] .jd-comp-delta.is-low,
+html[data-theme="dark"] .jd-comp-delta.is-nonlocal{color:#FCD34D;background:rgba(245,158,11,.15);border-color:rgba(245,158,11,.32)}
 .jd-comp-hero{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
 .jd-comp-main{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
 .jd-comp-hero strong{
