@@ -21,6 +21,10 @@ import {
   dossierMatchRingHTML,
   dossierUsVisaFourPieceHTML,
 } from './detail-dossier.js';
+import {
+  dossierJpEnglishHTML,
+  dossierIntlVisaPathwayHTML,
+} from './detail-intl.js';
 import { t, fmtDate, isEn } from './i18n-mod.js';
 
 const JOB_SKELETON_DELAY = 600;
@@ -318,9 +322,13 @@ function jdVisaCardHTML(detail) {
   const usVp = detail && detail.intelligence && detail.intelligence.usVisaProfile
     ? detail.intelligence.usVisaProfile
     : null;
+  const intlPw = detail && detail.intelligence && detail.intelligence.intlVisaPathway
+    ? detail.intelligence.intlVisaPathway
+    : null;
   const hasUsExtra = Boolean(usVp && (usVp.capExempt || usVp.perm || usVp.eVerify));
+  const hasIntlPw = Boolean(intlPw && intlPw.pathwayKey);
   const raw = (sig && sig.kind) || String(detail.sponsorship || '').toLowerCase();
-  if ((!raw || raw === 'unknown' || (sig && sig.notApplicable)) && !hasUsExtra) return '';
+  if ((!raw || raw === 'unknown' || (sig && sig.notApplicable)) && !hasUsExtra && !hasIntlPw) return '';
 
   const isNo = raw === 'no';
   const kpis = [];
@@ -387,6 +395,10 @@ function jdVisaCardHTML(detail) {
       title = t('detail.us4.evOnlyTitle');
       sub = t('detail.us4.evOnlySub');
     }
+  } else if (hasIntlPw) {
+    tone = 'is-limited';
+    title = t('detail.intlVisa.cardTitle.' + intlPw.countryCode);
+    sub = t('detail.intlVisa.cardSub.' + intlPw.countryCode);
   } else {
     return '';
   }
@@ -420,6 +432,7 @@ function jdVisaCardHTML(detail) {
   const showSub = Boolean(sub) && (isNo || !kpis.length);
   const meterHTML = dossierVisaMeterHTML(sig, esc, t);
   const us4HTML = !isNo ? dossierUsVisaFourPieceHTML(detail, esc, t, fmtN) : '';
+  const intlPwHTML = !isNo ? dossierIntlVisaPathwayHTML(detail, esc, t, fmtN) : '';
 
   return '<section class="jdvisa-card ' + tone + '" aria-label="' + esc(t('detail.visa.aria')) + '">'
     + '<div class="jdvisa-top">'
@@ -430,6 +443,7 @@ function jdVisaCardHTML(detail) {
     + '</div>'
     + meterHTML
     + us4HTML
+    + intlPwHTML
     + quoteHTML
     + footHTML
     + '</section>';
@@ -655,6 +669,9 @@ function jobSectionsHTML(detail) {
 
   const certsHTML = dossierCertificationsHTML(detail, esc, t);
   if (certsHTML) capParts.push(certsHTML);
+
+  const jpLangHTML = dossierJpEnglishHTML(detail, esc, t);
+  if (jpLangHTML) capParts.push(jpLangHTML);
 
   const langsHTML = jobLanguagesHTML(detail, esc, t);
   if (langsHTML) capParts.push(langsHTML);

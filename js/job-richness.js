@@ -1,6 +1,7 @@
-// Job detail richness helpers (U6-1 + U7-3 DOL Wages): multi-currency benchmark formatting,
-// employer-stated compensation perks, spoken-language requirement chips, and US DOL Wage Levels.
+// Job detail richness helpers (U6-1 + U7-3 DOL Wages + U8-3 Non-US Gov Wages):
+// multi-currency benchmark formatting, perks, spoken-language chips, and official gov wage boxes.
 import { dossierDolWageBoxHTML } from './detail-dossier.js';
+import { dossierIntlGovWageBoxHTML } from './detail-intl.js';
 
 const CURRENCY_PREFIX = {
   USD: '$',
@@ -135,9 +136,11 @@ export function dossierCompensationCardHTML(detail, esc, t, fmtN) {
   const cmp = comp && comp.comparison ? comp.comparison : null;
   const vsal = comp && comp.visaSalaryCheck ? comp.visaSalaryCheck : null;
   const dolWage = intel && intel.dolWage ? intel.dolWage : null;
+  const intlGovWage = intel && intel.intlGovWage ? intel.intlGovWage : null;
   const hasBench = Boolean(bench && typeof bench.p50 === 'number' && bench.p50 > 0);
   const dolHTML = dossierDolWageBoxHTML(dolWage, esc, t, fmtN);
-  if (!hasBench && !vsal && !dolHTML) return '';
+  const intlGovHTML = dossierIntlGovWageBoxHTML(intlGovWage, esc, t, fmtN);
+  if (!hasBench && !vsal && !dolHTML && !intlGovHTML) return '';
 
   const cur = (bench && bench.currency) || (pub && pub.currency) || 'USD';
   const sampleBadge = hasBench && bench.sampleSize
@@ -251,6 +254,7 @@ export function dossierCompensationCardHTML(detail, esc, t, fmtN) {
     + scaleHTML
     + visaSalaryCheckHTML(vsal, esc, t, fmtN)
     + dolHTML
+    + intlGovHTML
     + '</section>';
 }
 
