@@ -123,6 +123,7 @@
       '依目標職位 JD 即時預覽履歷匹配度、關鍵字缺口與優化建議，零積分隨時切換對比。',
       '按目标岗位 JD 实时预览简历匹配度、关键词缺口与优化建议，零积分随时切换对比',
     ],
+    'view.diag.historyBtn': ['Optimization History', '優化歷史', '优化历史'],
     'view.ats.title': ['ATS Optimizer', 'ATS 優化', 'ATS 优化'],
     'view.ats.sub': [
       'Align keywords with the JD before applying — only grounded, truthful improvements.',

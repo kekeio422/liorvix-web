@@ -11,10 +11,10 @@ import {
 } from './ats-diagnose-state.js';
 import {
   confirmedResumes, getSelectedAtsResumeId, renderAtsWorkspace, openAtsPanel, closeAtsPanel,
-  firstPickableJob, ensureAtsOptions, optionsSettled,
+  isAtsHistoryOpen, firstPickableJob, ensureAtsOptions, optionsSettled,
   getAtsHistoryState, refreshAtsHistory,
 } from './ats-workspace.js';
-import { renderAtsReport, renderAtsAssistant } from './ats-report.js';
+import { renderAtsReport } from './ats-report.js';
 import { startAtsOptimize, openHistoryOpt, getSavedOptForTarget, openSavedOptForTarget } from './ats.js';
 import { restoreTargetFromHistory, targetFromHistoryRecord } from './ats-history-target.js';
 import { paintAtsEmpty, setAtsEmptyMode, handleAtsEmptyClick } from './ats-empty.js';
@@ -175,6 +175,11 @@ function paintAssistant(html) {
   A.hidden = !html;
 }
 
+function syncDiagHistBtn(show) {
+  const btn = $('#diagHistBtn');
+  if (btn) btn.hidden = !show;
+}
+
 function paintBringLabel() {
   const btn = document.querySelector('#atsDashL [data-atsd-bring]');
   if (!btn) return;
@@ -247,6 +252,7 @@ export function renderAtsView() {
     const resumesLoading = !isGuestSession() && window.LXR && window.LXR.resumesReady === false && !confirmed.length;
     if (resumesLoading && hasCachedConfirmed) {
       setAtsEmptyMode(false);
+      syncDiagHistBtn(false);
       if (dash) dash.classList.add('is-single');
       L.innerHTML = '<div class="atsd-card atsd-state">'
         + '<h2>' + esc(t('ats.dash.syncingTitle')) + '</h2>'
@@ -261,6 +267,7 @@ export function renderAtsView() {
     const empty = !confirmed.length;
     syncTargetWithResumes(confirmed);
     setAtsEmptyMode(empty);
+    syncDiagHistBtn(!empty);
     if (empty) {
       if (dash) dash.classList.remove('is-single');
       paintAtsEmpty(L);
@@ -294,9 +301,9 @@ export function renderAtsView() {
       paintAssistant('');
     } else {
       const savedOpt = getSavedOptForTarget(target);
-      L.innerHTML = ctxHTML(data) + savedOptBannerHTML(savedOpt) + cardHTML(data, savedOpt, DASH.tab);
+      L.innerHTML = ctxHTML(data) + savedOptBannerHTML(savedOpt, data) + cardHTML(data, savedOpt, DASH.tab);
       R.innerHTML = renderAtsReport(data, savedOpt);
-      paintAssistant(renderAtsAssistant());
+      paintAssistant('');
     }
     renderAtsWorkspace();
   } finally {
@@ -355,7 +362,8 @@ export function handleAtsDashClick(e) {
     return true;
   }
   if (e.target.closest('[data-atsd-hist]')) {
-    openAtsPanel('history');
+    if (isAtsHistoryOpen()) closeAtsPanel();
+    else openAtsPanel('history');
     return true;
   }
   if (e.target.closest('[data-atsd-open-saved]')) {

@@ -18,9 +18,10 @@ import {
   upsertAtsHistoryItem, patchAtsHistoryScore,
 } from './ats-workspace.js';
 import { getAtsDetailJobKey, openAtsDetailForJob } from './ats-dashboard.js';
+import { getTarget } from './ats-diagnose-state.js';
 import {
   resumeNameOf, jobKeyForId, makeTargetJob, syncSavedQueueAndCache,
-  formatScoreSummary, lookupSavedOpt, resolveOptimizePayload,
+  formatScoreSummary, lookupSavedOpt, resolveSavedExportState, resolveOptimizePayload,
   applyModuleAcceptance, applyAllAcceptance, switchCompareTab, markAcceptanceDirty,
   buildPatchChangeItems, buildSavedHistoryRecord, buildHistoryOptState, saveToastOpts,
 } from './ats-session.js';
@@ -32,11 +33,8 @@ let lastVersion = null;
 
 export function getAtsOpt() { return atsOpt; }
 export function getAtsVersion() { return (atsOpt && atsOpt.resumeData) ? atsOpt : lastVersion; }
-function rememberVersion() { if (atsOpt && atsOpt.resumeData && atsOpt.changes && atsOpt.changes.length) lastVersion = atsOpt; }
-
-export function getSavedOptForTarget(target) {
-  return lookupSavedOpt(target, lastVersion);
-}
+function rememberVersion() { if (atsOpt && atsOpt.saved && !atsOpt.dirty && atsOpt.resumeData && atsOpt.changes && atsOpt.changes.length) lastVersion = atsOpt; }
+export function getSavedOptForTarget(target) { return lookupSavedOpt(target, lastVersion); }
 
 export function openSavedOptForTarget(target) {
   const hit = getSavedOptForTarget(target);
@@ -113,7 +111,6 @@ function animateOptReal(payload) {
       c.flagDetail = hit || '';
       atsOpt.acc[c.id] = hit ? 0 : 1;
     });
-    rememberVersion();
     const addedToMock = syncSavedQueueAndCache(atsOpt, t('ats.status.pendingSave'), true);
     if (atsOpt.k) hooks.renderJobs();
     showRunner(cmpHTML(atsOpt));
@@ -179,10 +176,12 @@ export function runAtsScore(fromSave) {
   });
 }
 
-export function exportCurrentAts(kind) {
-  const st = getAtsVersion();
+export function exportCurrentAts(kind, scope) {
+  const st = scope === 'saved'
+    ? resolveSavedExportState(getTarget(), lastVersion)
+    : (atsOpt && atsOpt.resumeData ? atsOpt : null);
   if (!st || !st.resumeData) { toast(t('ats.toast.noExportVersion')); return; }
-  if (atsOpt && st === atsOpt && (!st.saved || st.dirty)) {
+  if (!st.saved || st.dirty) {
     toast(t(st.saved && st.dirty ? 'ats.export.lockedDirtyTip' : 'ats.export.lockedTip'));
     return;
   }

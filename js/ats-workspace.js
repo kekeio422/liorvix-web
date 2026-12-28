@@ -107,6 +107,7 @@ export function closeAtsPanel() {
 }
 
 export function isAtsPanelOpen() { return WS.open; }
+export function isAtsHistoryOpen() { return WS.open && WS.mode === 'history'; }
 
 function sourcePanelHTML() {
   if (WS.tab === 'saved') {
@@ -159,6 +160,14 @@ function targetPanelHTML(list, pre) {
 
 export function renderAtsWorkspace() {
   const box = $('#atsWorkspace');
+  const dash = $('#atsDash');
+  const histBtn = $('#diagHistBtn');
+  if (dash) dash.classList.toggle('has-ws', WS.open);
+  if (histBtn) {
+    const on = WS.open && WS.mode === 'history';
+    histBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
+    histBtn.classList.toggle('is-open', on);
+  }
   if (!box) return;
   if (!WS.open) {
     box.hidden = true;

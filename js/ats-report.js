@@ -1,8 +1,7 @@
-/* ATS 右栏报告：评分环 + 四维横条 + 当前状态、关键词覆盖卡、助理动作卡。
+/* ATS 右栏报告：评分环 + 六维横条 + 当前状态、关键词覆盖卡。
    全部只读诊断响应（docs/ats-diagnose-contract.md §1），前端不算分、不四舍五入。 */
 import { esc } from './ui.js';
 import { t, getLocale } from './i18n-mod.js';
-import { getAtsVersion } from './ats.js';
 
 const RING_R = 52;
 const RING_LEN = 2 * Math.PI * RING_R;
@@ -16,13 +15,6 @@ const GRADE_ICON = {
 };
 
 const DIM_ORDER = ['ats', 'keywords', 'experience', 'evidence', 'region', 'profile_fit'];
-
-const ACT_ICON = {
-  pdf: '<path d="M14 3.2H7.4A2.2 2.2 0 0 0 5.2 5.4v13.2a2.2 2.2 0 0 0 2.2 2.2h9.2a2.2 2.2 0 0 0 2.2-2.2V8.6Z"/><path d="M14 3.2v5.4h4.6"/>',
-  docx: '<path d="M20.4 4.6 17 19.4h-3.4L11.9 9.8l-1.7 9.6H6.8L3.6 4.6h3l1.9 10.2 1.7-10.2h3.3l1.7 10.2 1.9-10.2Z"/>',
-  md: '<path d="M4 6.6v10.8M4 12l3-3.4L10 12M14 17.4V8.2l2.6 3.2 2.6-3.2v9.2M14 17.4h5.2"/>',
-  hist: '<path d="M4.2 11.4A7.8 7.8 0 1 1 6.5 17"/><path d="M4.2 5.6v5.8h5.8"/><path d="M12 8v4.2l3 1.8"/>',
-};
 
 function gradeClassOf(grade) {
   return GRADE_CLASS[grade] || 'g-risk';
@@ -175,46 +167,9 @@ function keywordsCardHTML(keywords) {
     + '</section>';
 }
 
-function actRow(kind, icon, label, enabled, hint) {
-  const go = enabled ? (hint || t('ats.assist.ready')) : t('ats.assist.optFirst');
-  return '<button type="button" class="atsd-act" data-ats-export="' + kind + '"'
-    + (enabled ? '' : ' disabled aria-disabled="true"') + '>'
-    + '<i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
-    + icon + '</svg></i>'
-    + '<span>' + esc(label) + '</span>'
-    + '<em class="go">' + esc(go) + '</em></button>';
-}
-
-function histRow() {
-  return '<button type="button" class="atsd-act" data-atsd-hist>'
-    + '<i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
-    + ACT_ICON.hist + '</svg></i>'
-    + '<span>' + esc(t('ats.assist.history')) + '</span><em class="go">' + esc(t('ats.assist.openHistory')) + '</em></button>';
-}
-
-function assistantCardHTML() {
-  const st = getAtsVersion();
-  const ready = Boolean(st && st.resumeData);
-  return '<section class="atsd-card atsd-assist">'
-    + '<div class="atsd-card-h"><h2>' + esc(t('ats.assist.title')) + '</h2><span>' + esc(t('ats.assist.sub')) + '</span></div>'
-    + '<div class="atsd-acts">'
-    + actRow('pdf', ACT_ICON.pdf, t('ats.assist.exportPdf'), ready)
-    + actRow('docx', ACT_ICON.docx, t('ats.assist.exportDocx'), ready)
-    + actRow('md', ACT_ICON.md, t('ats.assist.exportMd'), ready)
-    + histRow()
-    + '</div>'
-    + (ready ? '' : '<p class="atsd-assist-note">' + esc(t('ats.assist.note')) + '</p>')
-    + '</section>';
-}
-
-/* 评分 + 关键词覆盖留在右栏；助理卡由 ats-dashboard 放到左栏 CTA 下方，
-   避免右栏越拉越长、左栏 CTA 下面空出一大块。 */
+/* 评分 + 关键词覆盖渲染到诊断工作台右栏。 */
 export function renderAtsReport(data, savedOpt) {
   const d = data || {};
   return scoreCardHTML(d.score, (d.score && d.score.dimensions) || [], savedOpt)
     + keywordsCardHTML(d.keywords);
-}
-
-export function renderAtsAssistant() {
-  return assistantCardHTML();
 }

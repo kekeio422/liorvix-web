@@ -163,7 +163,7 @@ export function lookupSavedOpt(target, lastVersion) {
   }
   const hist = getAtsHistoryState();
   const items = Array.isArray(hist && hist.items) ? hist.items : [];
-  const rec = items.find((item) => item && matchTargetIdentity(target, {
+  const rec = items.find((item) => item && isOptRecordSaved(item) && matchTargetIdentity(target, {
     resumeId: item.resume_id,
     jobId: item.job_id,
     targetPosition: item.target_position,
@@ -358,6 +358,17 @@ export function buildHistoryOptState(record) {
     resumeId: record.resume_id, resumeName: resumeNameOf(record.resume_id),
     verification: record.verification || null, engine: record.engine || null,
   };
+}
+
+export function resolveSavedExportState(target, lastVersion) {
+  const hit = lookupSavedOpt(target, lastVersion);
+  if (!hit) return null;
+  if (hit.fromMemory && hit.st && hit.st.saved && !hit.st.dirty && hit.st.resumeData) return hit.st;
+  if (hit.record) {
+    const st = buildHistoryOptState(hit.record);
+    return (st && st.saved && st.resumeData) ? st : null;
+  }
+  return null;
 }
 
 export function saveToastOpts(optId) {

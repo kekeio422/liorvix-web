@@ -364,6 +364,7 @@
     'ats.export.docxShort': ['Export .docx', '匯出 .docx', '导出 .docx'],
     'ats.export.menuBtn': ['Export Resume', '匯出履歷', '导出简历'],
     'ats.export.menuTitle': ['Choose format · Finalized version', '選擇匯出格式 · 已定稿版本', '选择导出格式 · 已定稿版本'],
+    'ats.export.menuTitleFor': ['Export finalized version · {target}', '匯出此職缺定稿 · {target}', '导出本岗位定稿 · {target}'],
     'ats.export.recTag': ['Recommended', '推薦', '推荐'],
     'ats.export.optDocxTitle': ['Word (.docx)', 'Word 文件 (.docx)', 'Word 文档 (.docx)'],
     'ats.export.optDocxDesc': [
@@ -548,20 +549,6 @@
     'ats.report.noHardMatched': ['No hard skills matched yet', '尚未命中任何硬技能', '还没有命中任何硬技能'],
     'ats.report.hardMissingHead': ['Key Gaps ({count} to add)', '核心空缺（建議補充 {count}）', '核心空缺（建议补充 {count}）'],
     'ats.report.noHardGaps': ['All hard skills covered', '硬技能無缺口', '硬技能无缺口'],
-    'ats.assist.ready': ['Ready', '可用', '可用'],
-    'ats.assist.optFirst': ['Optimize first', '先優化一次', '先优化一次'],
-    'ats.assist.history': ['Version History', '歷史回看', '历史回看'],
-    'ats.assist.openHistory': ['Open', '開啟歷史', '打开历史'],
-    'ats.assist.title': ['AI Resume Assistant', 'AI 履歷潤飾助理', 'AI 简历润色助理'],
-    'ats.assist.sub': ['Export & History', 'Assistant', 'Assistant'],
-    'ats.assist.exportPdf': ['Export PDF (Print View)', '匯出 PDF（列印檢視）', '导出 PDF（打印视图）'],
-    'ats.assist.exportDocx': ['Export Word (.docx)', '匯出 Word（.docx）', '导出 Word（.docx）'],
-    'ats.assist.exportMd': ['Download Markdown', '下載 Markdown', '下载 Markdown'],
-    'ats.assist.note': [
-      'Exports use your accepted optimized version. Run an optimization above to unlock export actions.',
-      '匯出對象為「已採納的優化版本」：請先在上方發起一次優化，匯出功能才會啟用。',
-      '导出的对象是「已采纳的优化版本」：先在上面发起一次优化，导出才会亮起。',
-    ],
 
     /* ---- Runner Compare Workbench (ats-runner-view.js) ---- */
     'ats.runner.scorePts': ['{score} pts', '{score} 分', '{score} 分'],

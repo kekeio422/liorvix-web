@@ -7,6 +7,7 @@ import { similarJobBtnHTML } from './queue.js';
 import { getTarget, getFocusKeywords, hasFocus } from './ats-diagnose-state.js';
 import { confirmedResumes, getSelectedAtsResumeId } from './ats-workspace.js';
 import { ICON, buildDiagJobCandidates, diagJobSelectHTML } from './ats-diag-candidates.js';
+import { exportMenuHTML } from './ats-export.js';
 
 function issueKindLabel(kind) {
   switch (kind) {
@@ -214,7 +215,7 @@ function formatPanel(data) {
     + '</div>';
 }
 
-export function savedOptBannerHTML(savedOpt) {
+export function savedOptBannerHTML(savedOpt, data) {
   if (!savedOpt) return '';
   const hasScores = savedOpt.beforeScore != null && savedOpt.afterScore != null;
   const diff = hasScores ? savedOpt.afterScore - savedOpt.beforeScore : null;
@@ -228,6 +229,17 @@ export function savedOptBannerHTML(savedOpt) {
       + esc(t('ats.report.optVersion')) + ' <b>' + savedOpt.afterScore + '</b>'
       + '<em class="' + diffCls + '">' + esc(diffTxt) + '</em></span>'
     : (savedOpt.afterScore != null ? '<span class="atsd-opt-sc">' + esc(t('ats.dash.optScoreLabel')) + ' <b>' + savedOpt.afterScore + '</b> / 100</span>' : '');
+  const tg = (data && data.target) || {};
+  const curTarget = getTarget() || {};
+  const targetLabel = [tg.company || curTarget.targetCompany, tg.position || curTarget.targetPosition].filter(Boolean).join(' — ');
+  const exportBtn = exportMenuHTML({
+    unlocked: true,
+    placement: 'down',
+    align: 'left',
+    primary: false,
+    scope: 'saved',
+    menuTitle: targetLabel ? t('ats.export.menuTitleFor', { target: targetLabel }) : t('ats.export.menuTitle'),
+  });
   const mockBtn = savedOpt.k
     ? '<button type="button" class="btn-ghost" data-ats-to-mock="' + esc(savedOpt.k) + '">' + esc(t('ats.dash.goMock')) + '</button>'
     : '';
@@ -238,7 +250,7 @@ export function savedOptBannerHTML(savedOpt) {
     + '</div>'
     + '<div class="atsd-opt-acts">'
     + '<button type="button" class="btn-lime" data-atsd-open-saved>' + esc(t('ats.dash.openSavedDiff')) + '</button>'
-    + '<button type="button" class="btn-ghost" data-ats-export="docx">' + esc(t('ats.export.docxShort')) + '</button>'
+    + exportBtn
     + mockBtn
     + '</div></div>';
 }

@@ -208,8 +208,10 @@ function handleMainClick(e) {
   }
   const atsExp = e.target.closest('[data-ats-export]');
   if (atsExp) {
+    const scopeWrap = atsExp.closest('[data-ats-export-scope]');
+    const scope = scopeWrap ? (scopeWrap.dataset.atsExportScope || '') : '';
     closeAtsExportMenus();
-    if (amNow) amNow.ats.exportCurrentAts(atsExp.dataset.atsExport);
+    if (amNow) amNow.ats.exportCurrentAts(atsExp.dataset.atsExport, scope);
     return;
   }
   const cvtTab = e.target.closest('[data-atsx-tab]');

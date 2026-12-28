@@ -133,18 +133,21 @@ export function exportMenuHTML(opts) {
   const align = o.align === 'left' ? 'left' : 'right';
   const btnCls = unlocked ? (o.primary ? 'btn-lime' : 'btn-ghost') : 'btn-ghost is-locked';
   const lockTip = o.lockReason || t('ats.export.lockedTip');
+  const btnLabel = o.btnLabel || t('ats.export.menuBtn');
+  const menuTitle = o.menuTitle || t('ats.export.menuTitle');
+  const scopeAttr = o.scope ? ' data-ats-export-scope="' + esc(o.scope) + '"' : '';
   if (!unlocked) {
     return '<div class="atsx-expwrap is-locked" title="' + esc(lockTip) + '">'
       + '<button class="' + btnCls + ' atsx-expbtn" type="button" data-ats-export-menu disabled aria-disabled="true" aria-haspopup="menu" aria-expanded="false">'
-      + EXP_LOCK_ICON + '<span>' + esc(t('ats.export.menuBtn')) + '</span>' + EXP_CARET_ICON
+      + EXP_LOCK_ICON + '<span>' + esc(btnLabel) + '</span>' + EXP_CARET_ICON
       + '</button></div>';
   }
-  return '<div class="atsx-expwrap" data-placement="' + placement + '" data-align="' + align + '">'
+  return '<div class="atsx-expwrap" data-placement="' + placement + '" data-align="' + align + '"' + scopeAttr + '>'
     + '<button class="' + btnCls + ' atsx-expbtn" type="button" data-ats-export-menu aria-haspopup="menu" aria-expanded="false">'
-    + EXP_DL_ICON + '<span>' + esc(t('ats.export.menuBtn')) + '</span>' + EXP_CARET_ICON
+    + EXP_DL_ICON + '<span>' + esc(btnLabel) + '</span>' + EXP_CARET_ICON
     + '</button>'
     + '<div class="atsx-expmenu" role="menu" hidden>'
-    + '<div class="atsx-expmenu-h">' + esc(t('ats.export.menuTitle')) + '</div>'
+    + '<div class="atsx-expmenu-h">' + esc(menuTitle) + '</div>'
     + '<button class="atsx-expitem is-rec" type="button" role="menuitem" data-ats-export="docx">'
     + '<span class="atsx-expic is-docx" aria-hidden="true">W</span>'
     + '<span class="atsx-exptxt"><strong>' + esc(t('ats.export.optDocxTitle')) + '<em>' + esc(t('ats.export.recTag')) + '</em></strong>'
@@ -326,6 +329,8 @@ export function downloadBlob(blob, fileName) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = fileName || t('ats.export.defaultFileBase');
+  a.style.display = 'none';
+  a.addEventListener('click', (ev) => ev.stopPropagation());
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 300);

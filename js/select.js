@@ -97,11 +97,15 @@ export function initSelects() {
   document.addEventListener('keydown', onKeydown);
   document.addEventListener('mouseover', onMouseOver);
   window.addEventListener('resize', () => closeAll(), { passive: true });
-  // 页面（或弹层之外的祖先）滚动时，绝对定位的弹层会跟丢锚点：直接收起。
+  // 仅当包含下拉框的局部滚动容器（弹窗/抽屉内）滚动时收起，避免被裁剪；
+  // 页面级 document/window 滚动时，position:absolute 弹层会随锚点同步移动，无需误收起。
   window.addEventListener('scroll', (e) => {
     const t = e.target;
-    if (t && t.closest && t.closest('.lxsel-pop')) return;
-    closeAll();
+    if (!t || t === window || t === document || t === document.documentElement || t === document.body) return;
+    if (t.closest && t.closest('.lxsel-pop')) return;
+    document.querySelectorAll('.lxsel[data-open="1"]').forEach((w) => {
+      if (t.contains && t.contains(w)) closeWrap(w);
+    });
   }, true);
 }
 

@@ -129,8 +129,11 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
   // 第一组 = 技术架构（命中 8 个），第二组 = 核心空缺（6 个）
   await expect(page.locator('.atsd-kwg').nth(0).locator('.atsd-tag.ok')).toHaveCount(8);
   await expect(page.locator('.atsd-tag.miss')).toHaveCount(6);
-  // 还没优化过 → 导出动作不可点，不做假数据兜底
-  await expect(page.locator('#atsDashA [data-ats-export="docx"]')).toBeDisabled();
+  // 还没优化过 → 不再展示底部冗余的「AI 简历润色助理」下载卡，避免未知版本误导；历史入口收口到顶栏右上角
+  await expect(page.locator('#atsDashA')).toBeHidden();
+  await expect(page.locator('#v-diag [data-ats-export]')).toHaveCount(0);
+  await expect(page.locator('#v-diag [data-ats-export-menu]')).toHaveCount(0);
+  await expect(page.locator('#diagHistBtn')).toBeVisible();
 
   // 7) 点选优先覆盖关键词 → CTA 发起优化（focusKeywords 真的进了请求体）
   await page.locator('[data-atsd-kw="LLM"]').click();
@@ -318,12 +321,14 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
   await page.locator('[data-cvsave]').click();
   await expect(page.locator('#atsRunner .atsx-dock [data-ats-export-menu]')).toBeEnabled();
 
-  // 12) 返回诊断台：原诊断台同步展示已保存优化版闭环条与更新后的评分（68 → 84）
+  // 12) 返回诊断台：原诊断台同步展示已保存优化版闭环条（含本岗位定向导出菜单）与更新后的评分（68 → 84），底部无冗余助理卡
   await page.locator('#atsRunner [data-back="ats"]').first().click();
   await expect(page.locator('#atsDash')).toBeVisible();
   await expect(page.locator('#atsRunner')).toBeHidden();
+  await expect(page.locator('#atsDashA')).toBeHidden();
   await expect(page.locator('#atsDashOptBanner')).toContainText('Saved Optimization');
   await expect(page.locator('#atsDashOptBanner')).toContainText('+16 pts');
+  await expect(page.locator('#atsDashOptBanner [data-ats-export-scope="saved"] [data-ats-export-menu]')).toBeEnabled();
   await expect(page.locator('.atsd-opt-score')).toContainText('84');
   await expect(page.locator('.atsd-opt-score')).toContainText('+16 pts');
   await expect(page.locator('.atsd-bar .val.has-opt').first()).toBeVisible();
@@ -955,6 +960,167 @@ test('A2-5: 项目多要点改写智能归位且右侧直出修改卡、不重�
   await expect(projMod.locator('.atsx-pane.after .cvline.cvbul')).toHaveCount(0);
   await expect(projMod.locator('.atsx-pane.after .cvline.mod')).toHaveCount(1);
   await expect(expMod.locator('.atsx-pane.after .cvline.cvbul.is-same')).toHaveCount(1);
+
+  await expectCleanConsole(diagnostics);
+});
+
+test('A2-7: 诊断工作台移除冗余跨岗下载卡，顶栏展开历史，仅当前岗位已定稿时提供目标绑定多格式导出', async ({ page, diagnostics }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    localStorage.setItem('lrx_lang', 'zh-CN');
+    localStorage.setItem('lrx_theme', 'light');
+  });
+  await seedSession(page);
+
+  const exportBodies: any[] = [];
+  const savedRecJobA = {
+    id: 7201,
+    resume_id: 711,
+    job_id: 1003,
+    target_company: 'Meridian AI',
+    target_position: 'Machine Learning Engineer, New Grad',
+    target_region: 'Singapore',
+    original_score: 68,
+    optimized_score: 84,
+    original_data: {
+      name: 'David Chen',
+      contact: { email: 'david@university.edu', phone: '', location: 'Singapore', linkedin: '' },
+      summary: 'ML engineer focusing on LLM inference.',
+      skills: ['Python', 'PyTorch'],
+      experience: [{ title: 'ML Intern', company: 'LabX', location: 'SG', period: '2025', highlights: ['Trained models'] }],
+      education: [{ degree: 'B.S.', school: 'NUS', major: 'CS', period: '2022 - 2026', gpa: '' }],
+      projects: [],
+      certifications: [],
+    },
+    optimized_content: {
+      name: 'David Chen',
+      contact: { email: 'david@university.edu', phone: '', location: 'Singapore', linkedin: '' },
+      summary: 'ML engineer specializing in LLM inference and PyTorch.',
+      skills: ['Python', 'PyTorch', 'LLM'],
+      experience: [{ title: 'ML Intern', company: 'LabX', location: 'SG', period: '2025', highlights: ['Trained 7B LLM with PyTorch'] }],
+      education: [{ degree: 'B.S.', school: 'NUS', major: 'CS', period: '2022 - 2026', gpa: '' }],
+      projects: [],
+      certifications: [],
+    },
+    reviewed_content: {
+      name: 'David Chen',
+      contact: { email: 'david@university.edu', phone: '', location: 'Singapore', linkedin: '' },
+      summary: 'ML engineer specializing in LLM inference and PyTorch.',
+      skills: ['Python', 'PyTorch', 'LLM'],
+      experience: [{ title: 'ML Intern', company: 'LabX', location: 'SG', period: '2025', highlights: ['Trained 7B LLM with PyTorch'] }],
+      education: [{ degree: 'B.S.', school: 'NUS', major: 'CS', period: '2022 - 2026', gpa: '' }],
+      projects: [],
+      certifications: [],
+    },
+    change_items: [
+      { id: 'c1', section: 'skills', title: 'Add LLM', before: '', after: 'LLM', rationale: 'Match JD', evidence: 'LLM', jd_keywords: ['LLM'], status: 'accepted' },
+    ],
+    created_at: '2026-12-28T06:00:00Z',
+    updated_at: '2026-12-28T06:00:00Z',
+  };
+
+  await page.route('**/api/resume', (route) => route.fulfill({ json: { resumes: [confirmedResume] } }));
+  await page.route('**/api/optimize/job-options', (route) =>
+    route.fulfill({
+      json: {
+        favorites: [
+          { id: 1003, title: 'Machine Learning Engineer, New Grad', company: 'Meridian AI', region: 'Singapore' },
+          { id: 1001, title: 'Inside Sales Representative', company: 'Teledyne FLIR', region: 'Hawthorne, CA, US' },
+        ],
+        applications: [],
+      },
+    })
+  );
+  await page.route('**/api/ai/optimize**', async (route) => {
+    const req = route.request();
+    const pathname = new URL(req.url()).pathname;
+    if (req.method() === 'POST' && pathname === '/api/ai/optimize/diagnose') {
+      const body = req.postDataJSON() || {};
+      const upstream = await route.fetch();
+      const json = await upstream.json();
+      if (Number(body.jobId) === 1001) {
+        json.target = { jobId: 1001, position: 'Inside Sales Representative', company: 'Teledyne FLIR', region: 'Hawthorne, CA, US', jdChars: 1450, jdKeywordCount: 15 };
+        json.score.overall = 34;
+      } else {
+        json.target = { jobId: 1003, position: 'Machine Learning Engineer, New Grad', company: 'Meridian AI', region: 'Singapore', jdChars: 1820, jdKeywordCount: 14 };
+        json.score.overall = 68;
+      }
+      await route.fulfill({ json });
+      return;
+    }
+    if (req.method() === 'POST' && pathname === '/api/ai/optimize/export') {
+      exportBodies.push(req.postDataJSON());
+      await route.fulfill({
+        status: 200,
+        headers: {
+          'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          'Content-Disposition': 'attachment; filename="Meridian_AI.docx"',
+        },
+        body: Buffer.from('PK\x03\x04mock-docx'),
+      });
+      return;
+    }
+    if (req.method() === 'GET' && pathname === '/api/ai/optimize') {
+      await route.fulfill({ json: { optimizations: [savedRecJobA], hasMore: false } });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.goto('/app#diag');
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady), undefined, { timeout: 20000 });
+  await expect(page.locator('#v-diag')).toHaveClass(/\bon\b/);
+  await expect(page.locator('.atsd-ring-v b')).toHaveText('68');
+
+  // 1) 当前目标为已优化岗位 A（Meridian AI）：顶部展示本岗位已保存闭环条 + 目标绑定多格式导出，底部无冗余助理卡
+  await expect(page.locator('#atsDashA')).toBeHidden();
+  await expect(page.locator('#atsDashOptBanner')).toBeVisible();
+  const savedExpBtn = page.locator('#atsDashOptBanner [data-ats-export-scope="saved"] [data-ats-export-menu]');
+  await expect(savedExpBtn).toBeEnabled();
+  await savedExpBtn.click();
+  await expect(page.locator('#atsDashOptBanner .atsx-expmenu-h')).toContainText('Meridian AI');
+  if (process.env.ATS_DIAG_SHOT_DIR) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await settle(page, 150);
+    await page.screenshot({ path: path.join(process.env.ATS_DIAG_SHOT_DIR, 'diag-saved-1440-light.png') });
+  }
+  await page.locator('#atsDashOptBanner .atsx-expmenu [data-ats-export="docx"]').click();
+  await expect.poll(() => exportBodies.length).toBe(1);
+  expect(exportBodies[0]).toMatchObject({ optimizationId: 7201, format: 'docx' });
+
+  // 2) 切换到未优化岗位 B（Teledyne FLIR）：绝不出现「AI 简历润色助理」下载卡，也绝不串岗显示岗位 A 的闭环条或导出入口
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.locator('.atsd-job-sel .lxsel-btn').click();
+  await expect(page.locator('#diagJobSelect-pop')).toBeVisible();
+  await page.locator('#diagJobSelect-pop [data-v="1001"]').click();
+  await expect(page.locator('.atsd-ring-v b')).toHaveText('34');
+  await expect(page.locator('#atsDashA')).toBeHidden();
+  await expect(page.locator('#atsDashOptBanner')).toHaveCount(0);
+  await expect(page.locator('#v-diag [data-ats-export]')).toHaveCount(0);
+  await expect(page.locator('#v-diag [data-ats-export-menu]')).toHaveCount(0);
+
+  if (process.env.ATS_DIAG_SHOT_DIR) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await settle(page, 150);
+    await page.screenshot({ path: path.join(process.env.ATS_DIAG_SHOT_DIR, 'diag-unopt-1440-light.png') });
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+    await settle(page, 150);
+    await page.screenshot({ path: path.join(process.env.ATS_DIAG_SHOT_DIR, 'diag-unopt-1440-dark.png') });
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
+  }
+
+  // 3) 顶栏右上角「优化历史」支持原地展开与再次点击收起，0 横向溢出
+  const histBtn = page.locator('#diagHistBtn');
+  await expect(histBtn).toBeVisible();
+  await expect(histBtn).toHaveAttribute('aria-expanded', 'false');
+  await histBtn.click();
+  await expect(page.locator('#atsWorkspace')).toBeVisible();
+  await expect(histBtn).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#atsHistoryList')).toContainText('Meridian AI');
+  await histBtn.click();
+  await expect(page.locator('#atsWorkspace')).toBeHidden();
+  await expect(histBtn).toHaveAttribute('aria-expanded', 'false');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 
   await expectCleanConsole(diagnostics);
 });
