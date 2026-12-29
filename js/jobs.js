@@ -628,6 +628,15 @@ export function renderJobs() {
     }
   }
   const noSource = !ordered.length && !JOBS.length && !S.q.trim() && !activeFilters().length && !(window.LXR && window.LXR.serverActive);
+  if (S.tab === 'all' && !noSource && !(window.LXR && window.LXR.jobsLoading) && typeof window.lrxTrackSearch === 'function') {
+    const fList = activeFilters();
+    if (S.q.trim() || fList.length) {
+      window.lrxTrackSearch(S.q, total, {
+        filters: fList.map((x) => `${x.f}:${x.v}`).join(',').slice(0, 120),
+        filterCount: fList.length,
+      });
+    }
+  }
   const jerr = $('#jerror');
   if (jerr) jerr.hidden = !noSource;
   const jempty = $('#jempty');

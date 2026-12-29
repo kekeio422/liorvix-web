@@ -1416,6 +1416,21 @@ export function openJob(id, trigger) {
     body.innerHTML = jobDetailHTML(detail, card);
     dlg.setAttribute('aria-busy', 'false');
     wireJobLogo();
+    window.__LRX_ACTIVE_JOB__ = {
+      id: Number(detail.id || id) || null,
+      company: String(detail.company || (card && card.c) || '').trim(),
+      country: String(detail.country_code || (card && card.countryCode) || '').trim(),
+      kind: String(detail.employment_kind || (card && card.kind) || '').trim(),
+      title: String(detail.title || (card && card.title) || '').trim(),
+    };
+    if (typeof window.lrxTrack === 'function') {
+      window.lrxTrack('job_view', {
+        jobId: window.__LRX_ACTIVE_JOB__.id || undefined,
+        companyName: window.__LRX_ACTIVE_JOB__.company || undefined,
+        jobCountry: window.__LRX_ACTIVE_JOB__.country || undefined,
+        employmentKind: window.__LRX_ACTIVE_JOB__.kind || undefined,
+      });
+    }
     loadJobMatch(detail, ctx.seq);
     loadJobSimilar(detail.id, ctx.seq);
     scheduleJobVerify(detail.id, ctx);
