@@ -333,3 +333,35 @@ export function jobLanguagesHTML(detail, esc, t) {
     + '<h3>' + esc(t('detail.sec.languages')) + '</h3>'
     + '<div class="jdchips jdlangs-list">' + chips.join('') + '</div></section>';
 }
+
+const EDU_RANKS = { high_school: 1, associate: 2, bachelor: 3, master: 4, phd: 5 };
+
+export function formatJobEducationFact(facets, t) {
+  if (!facets || typeof facets !== 'object') return null;
+  const reqCode = facets.education_level ? String(facets.education_level).toLowerCase() : '';
+  const prefCode = facets.education_preferred ? String(facets.education_preferred).toLowerCase() : '';
+  const reqRank = EDU_RANKS[reqCode] || 0;
+  const prefRank = EDU_RANKS[prefCode] || 0;
+  const rawField = typeof facets.education_field === 'string' ? facets.education_field.trim() : '';
+  const cleanField = rawField && rawField.length <= 40 ? rawField : '';
+
+  if (reqRank > 0) {
+    const text = t('detail.edu.' + reqCode);
+    if (!text) return null;
+    if (prefRank > reqRank) {
+      const prefNote = t('detail.eduPref.' + prefCode);
+      const combined = cleanField && cleanField.length <= 22 ? (prefNote + ' · ' + cleanField) : prefNote;
+      return { text, note: combined };
+    }
+    return { text, note: cleanField };
+  }
+
+  if (prefRank > 0) {
+    const prefText = t('detail.eduPref.' + prefCode);
+    if (!prefText) return null;
+    return { text: prefText, note: cleanField || t('detail.eduPref.notStrict') };
+  }
+
+  return null;
+}
+

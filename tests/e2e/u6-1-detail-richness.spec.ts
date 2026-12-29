@@ -73,4 +73,57 @@ test.describe('U6-1 detail richness: perks, languages, EUR benchmark & native-v2
     expect(overflow, 'mobile detail scroll overflow').toBeLessThanOrEqual(1);
     expectCleanConsole(diagnostics);
   });
+
+  test('U8-10 renders minimum degree floor + preferred degree note and preferred-only non-strict floor', async ({
+    page,
+    baseURL,
+    diagnostics,
+  }) => {
+    let mode: 'floor_with_pref' | 'pref_only' = 'floor_with_pref';
+    await page.route('**/api/jobs/1002*', async (route) => {
+      const upstream = await route.fetch();
+      const json = await upstream.json();
+      const job = json.job || json;
+      job.requirements_structured = job.requirements_structured || { sections: {}, facets: {} };
+      job.requirements_structured.facets = {
+        ...(job.requirements_structured.facets || {}),
+        ...(mode === 'floor_with_pref'
+          ? { education_level: 'bachelor', education_preferred: 'master', education_field: 'Computer Science' }
+          : { education_level: undefined, education_preferred: 'master', education_field: '' }),
+      };
+      if (mode === 'pref_only') delete job.requirements_structured.facets.education_level;
+      await route.fulfill({ response: upstream, json });
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addInitScript(() => {
+      localStorage.setItem('lrx_lang', 'zh-CN');
+    });
+    await page.goto(`${baseURL}/app#jobs`);
+    await page.waitForSelector('#rows .job[data-open="1002"]');
+
+    // Case 1: Bachelor's required + Master's preferred -> main "本科及以上", note "硕士及以上优先 · Computer Science"
+    await page.locator('#rows .job[data-open="1002"]').click();
+    await expect(page.locator('#jobDlg')).toHaveAttribute('aria-busy', 'false');
+    await expect(page.locator('#jobDlgBody .jdfacts-detail')).toContainText('本科及以上');
+    await expect(page.locator('#jobDlgBody .jdfacts-detail')).toContainText('硕士及以上优先 · Computer Science');
+
+    // Case 2: Only Master's preferred (no required degree floor) -> main "硕士及以上优先", note "加分项 · 非硬性门槛"
+    mode = 'pref_only';
+    await page.locator('#jobDlg [data-jdclose]').click();
+    await page.evaluate(() => {
+      try { sessionStorage.clear(); } catch {}
+      Object.keys(localStorage).forEach((k) => {
+        if (k !== 'lrx_lang') localStorage.removeItem(k);
+      });
+    });
+    await page.reload();
+    await page.waitForSelector('#rows .job[data-open="1002"]');
+    await page.locator('#rows .job[data-open="1002"]').click();
+    await expect(page.locator('#jobDlg')).toHaveAttribute('aria-busy', 'false');
+    await expect(page.locator('#jobDlgBody .jdfacts-detail')).toContainText('硕士及以上优先');
+    await expect(page.locator('#jobDlgBody .jdfacts-detail')).toContainText('加分项 · 非硬性门槛');
+
+    expectCleanConsole(diagnostics);
+  });
 });

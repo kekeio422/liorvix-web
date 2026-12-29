@@ -10,6 +10,7 @@ import {
   dossierCompensationCardHTML,
   jobPerksHTML,
   jobLanguagesHTML,
+  formatJobEducationFact,
 } from './job-richness.js';
 import {
   dossierEyebrowHTML,
@@ -25,6 +26,12 @@ import {
   dossierJpEnglishHTML,
   dossierIntlVisaPathwayHTML,
 } from './detail-intl.js';
+import {
+  formatWorkModelText,
+  formatWorkModelFact,
+  formatEmploymentText,
+  formatEmploymentFact,
+} from './job-work-labels.js';
 import { t, fmtDate, isEn } from './i18n-mod.js';
 
 const JOB_SKELETON_DELAY = 600;
@@ -149,11 +156,6 @@ function jdExternalUrl(url) {
 
 function jdInitial(name) {
   return companyMonogram(name);
-}
-
-function jdWords(value) {
-  const s = String(value || '').trim();
-  return s ? s.replace(/(^|\s)\S/g, (t) => t.toUpperCase()) : '';
 }
 
 function jdSalaryText(salary) {
@@ -302,15 +304,6 @@ function jdExperience(detail, card) {
   if (hi != null) return t('bridge.expMax', { n: hi });
   if (card && card.exp && card.exp !== '未标注' && card.exp !== '未標註' && card.exp !== 'Unspecified') return card.exp;
   return null;
-}
-
-function jdWorkplaceText(raw) {
-  const s = String(raw || '').trim().toLowerCase();
-  if (!s) return null;
-  if (s === 'remote') return t('label.modeShort.remote');
-  if (s === 'hybrid') return t('label.modeShort.hybrid');
-  if (s === 'on-site' || s === 'onsite' || s === 'in-office') return t('label.modeShort.onsite');
-  return String(raw).trim();
 }
 
 const SPONSOR_NO_REASONS = new Set(['export_control_itar', 'security_clearance', 'citizenship_required', 'explicit_no']);
@@ -491,14 +484,19 @@ function jobHeadHTML(detail, card) {
   if (!eyebrow && company) bits.push(esc(company));
   if (region) bits.push(esc(region));
   if (detail) {
-    const workplace = jdWorkplaceText(detail.workplace_type);
+    const workplace = formatWorkModelText(detail.workplace_type, t)
+      || formatWorkModelText(card && card.mode, t);
     if (workplace) bits.push(esc(workplace));
-    if (detail.employment_type) bits.push(esc(detail.employment_type));
+    const empLabel = formatEmploymentText(detail, card, t);
+    if (empLabel) bits.push(esc(empLabel));
     const posted = jdPosted(detail);
     if (posted) bits.push(esc(t('detail.postedPrefix', { ago: posted })));
   } else if (card) {
     if (card.level && card.level !== '未标注' && card.level !== '未標註' && card.level !== 'Unspecified') bits.push(esc(card.level));
-    if (card.mode && card.mode !== '未标注' && card.mode !== '未標註' && card.mode !== 'Unspecified') bits.push(esc(jdWorkplaceText(card.mode) || card.mode));
+    const cardMode = formatWorkModelText(card.mode, t);
+    if (cardMode) bits.push(esc(cardMode));
+    const cardEmp = formatEmploymentText(null, card, t);
+    if (cardEmp) bits.push(esc(cardEmp));
   }
   const logo = detail
     ? (detail.logo_url || detail.logo_fallback_url)
@@ -530,16 +528,9 @@ function jobSkeletonHTML(card) {
     + '</div>';
 }
 
-const JD_EDU_KEYS = new Set(['phd', 'master', 'bachelor', 'associate', 'high_school']);
-
 function jdEducationText(detail) {
   const facets = detail && detail.requirements_structured && detail.requirements_structured.facets;
-  if (!facets || typeof facets !== 'object') return null;
-  const code = facets.education_level ? String(facets.education_level).toLowerCase() : '';
-  const label = JD_EDU_KEYS.has(code) ? t('detail.edu.' + code) : '';
-  if (!label) return null;
-  const field = typeof facets.education_field === 'string' ? facets.education_field.trim() : '';
-  return { text: label, note: field && field.length <= 36 ? field : '' };
+  return formatJobEducationFact(facets, t);
 }
 
 function jobFactsHTML(detail, card) {
@@ -560,9 +551,13 @@ function jobFactsHTML(detail, card) {
   if (deadline) {
     facts.push(jdFactHTML(t('detail.fact.deadline'), deadline.text, deadline.note, deadline.cls));
   }
-  const mode = jdWorkplaceText(detail.workplace_type) || jdWords(detail.employment_type);
-  if (mode) {
-    facts.push(jdFactHTML(t('detail.fact.mode'), mode, '', ''));
+  const workModel = formatWorkModelFact(detail, card, t, isEn);
+  if (workModel) {
+    facts.push(jdFactHTML(workModel.label, workModel.value, workModel.note, ''));
+  }
+  const empType = formatEmploymentFact(detail, card, t, isEn);
+  if (empType) {
+    facts.push(jdFactHTML(empType.label, empType.value, empType.note, ''));
   }
   const edu = jdEducationText(detail);
   if (edu) facts.push(jdFactHTML(t('detail.fact.edu'), edu.text, edu.note, ''));
