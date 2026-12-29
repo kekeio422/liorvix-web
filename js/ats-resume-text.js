@@ -220,9 +220,8 @@ export function buildResumePrintHTML(data, title) {
         if (!e) return;
         const co = tidy(e.company);
         const role = tidy(e.title);
-        body += '<div class="entry">' + splitRowHTML(co || role, co ? role : '', tidy(e.period));
-        if (tidy(e.location)) body += '<div class="subline">' + esc(tidy(e.location)) + '</div>';
-        body += bulletsHTML(e.highlights) + '</div>';
+        const rightMeta = [e.location, e.period].map(tidy).filter(Boolean).join('  |  ');
+        body += '<div class="entry">' + splitRowHTML(co || role, co ? role : '', rightMeta) + bulletsHTML(e.highlights) + '</div>';
       });
     } else if (key === 'projects') {
       (d.projects || []).forEach((p) => {
@@ -236,10 +235,9 @@ export function buildResumePrintHTML(data, title) {
         if (!e) return;
         const deg = [e.degree, e.major].map(tidy).filter(Boolean).join(lang === 'zh' ? ' · ' : ' in ');
         const sub = [deg, tidy(e.gpa) ? 'GPA: ' + tidy(e.gpa) : ''].filter(Boolean).join('  |  ');
-        body += '<div class="entry">' + splitRowHTML(tidy(e.school) || deg, '', tidy(e.period));
-        if (sub || tidy(e.location)) {
-          body += '<div class="row subline"><span>' + esc(tidy(e.school) ? sub : '') + '</span><span>' + esc(tidy(e.location)) + '</span></div>';
-        }
+        const rightMeta = [e.location, e.period].map(tidy).filter(Boolean).join('  |  ');
+        body += '<div class="entry">' + splitRowHTML(tidy(e.school) || deg, '', rightMeta);
+        if (tidy(e.school) && sub) body += '<div class="subline">' + esc(sub) + '</div>';
         arr(e.details).forEach((dt) => { body += '<p class="detail">' + esc(dt) + '</p>'; });
         body += '</div>';
       });
@@ -251,8 +249,8 @@ export function buildResumePrintHTML(data, title) {
       body += bulletsHTML(sec.items);
       (sec.entries || []).forEach((en) => {
         if (!en) return;
-        body += '<div class="entry">' + splitRowHTML(tidy(en.heading), tidy(en.subheading), tidy(en.period))
-          + (tidy(en.location) ? '<div class="subline">' + esc(tidy(en.location)) + '</div>' : '')
+        const rightMeta = [en.location, en.period].map(tidy).filter(Boolean).join('  |  ');
+        body += '<div class="entry">' + splitRowHTML(tidy(en.heading), tidy(en.subheading), rightMeta)
           + bulletsHTML(en.bullets) + '</div>';
       });
     }
@@ -262,15 +260,15 @@ export function buildResumePrintHTML(data, title) {
     ? '"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif'
     : 'Calibri,"Segoe UI",Arial,Helvetica,sans-serif';
   return '<!doctype html><html lang="' + docLang + '"><head><meta charset="utf-8"><title>' + esc(docTitle)
-    + '</title><style>@page{size:letter;margin:0.5in 0.55in}*{box-sizing:border-box}body{font-family:' + font
-    + ';max-width:740px;margin:0 auto;padding:12px 18px;color:#111827;font-size:10pt;line-height:1.38}'
-    + 'h1{text-align:center;font-size:17pt;margin:0 0 4px;letter-spacing:.01em}'
-    + '.meta{text-align:center;font-size:9pt;color:#4B5563;margin:0 0 10px}'
-    + 'h2{font-size:10pt;letter-spacing:.05em;border-bottom:1px solid #1F2937;padding-bottom:2px;margin:11px 0 5px}'
-    + '.entry{margin:0 0 6px}.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}'
-    + '.rl .sub{font-style:italic;font-weight:400}.rr{font-size:9pt;color:#4B5563;white-space:nowrap}'
-    + '.subline{font-size:9pt;color:#4B5563;font-style:italic;margin:1px 0 2px}.detail{font-size:9pt;color:#4B5563;margin:1px 0}'
-    + 'p{margin:2px 0}ul{margin:2px 0 4px;padding-left:16px}li{margin:1.5px 0}</style></head><body>'
+    + '</title><style>@page{size:letter;margin:0.42in 0.48in}*{box-sizing:border-box}body{font-family:' + font
+    + ';max-width:740px;margin:0 auto;padding:4px 10px;color:#111827;font-size:9.3pt;line-height:1.28}'
+    + 'h1{text-align:center;font-size:15.5pt;margin:0 0 3px;letter-spacing:.01em}'
+    + '.meta{text-align:center;font-size:8.6pt;color:#4B5563;margin:0 0 7px}'
+    + 'h2{font-size:9.6pt;letter-spacing:.05em;border-bottom:1px solid #1F2937;padding-bottom:1.5px;margin:8px 0 4px;break-after:avoid;page-break-after:avoid}'
+    + '.entry{margin:0 0 4px}.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;break-after:avoid;page-break-after:avoid}'
+    + '.rl .sub{font-style:italic;font-weight:400}.rr{font-size:8.6pt;color:#4B5563;white-space:nowrap}'
+    + '.subline{font-size:8.6pt;color:#4B5563;font-style:italic;margin:1px 0 1.5px}.detail{font-size:8.6pt;color:#4B5563;margin:1px 0}'
+    + 'p{margin:1.5px 0}ul{margin:1.5px 0 3px;padding-left:15px}li{margin:1px 0}</style></head><body>'
     + body + '</body></html>';
 }
 
