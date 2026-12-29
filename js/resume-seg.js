@@ -2,6 +2,7 @@
 import { state, hooks, lsSet, K_RES, K_RES_CUR, applyBridgeResumes } from './state.js';
 import { $, esc, toast } from './ui.js';
 import { t, onLocaleChange } from './i18n-mod.js';
+import { orderedResumeSections, resumeSectionHeading, customSectionByKey } from './ats-resume-text.js';
 
 function getStageOptions() {
   return [
@@ -387,6 +388,7 @@ export function buildOptimizedResumeHTML(record, fallbackMe) {
     contact.location || info.region || d.loc,
     contact.linkedin,
     contact.github,
+    contact.website,
   ].filter(Boolean).map((x) => esc(String(x)));
 
   const tags = [t('res.pv.atsOptTag')];
@@ -406,36 +408,61 @@ export function buildOptimizedResumeHTML(record, fallbackMe) {
     + '<div class="pvtags">' + tags.map((tg) => '<span>' + esc(tg) + '</span>').join('') + '</div>'
     + '</div>';
 
-  if (data.summary && String(data.summary).trim()) {
-    out += '<div class="pvsec"><div class="pvh">' + esc(t('res.pv.secSummary')) + '</div>'
-      + '<div class="pvline">' + esc(String(data.summary).trim()) + '</div></div>';
-  }
-
-  const eduList = Array.isArray(data.education)
-    ? data.education.map((e) => {
-      if (!e || typeof e !== 'object') return String(e || '').trim();
-      return [e.school, e.degree, e.major, e.period || [e.startYear, e.endYear].filter(Boolean).join('–'), e.gpa ? 'GPA ' + e.gpa : ''].filter(Boolean).join(' · ');
-    }).filter(Boolean)
-    : [];
-  if (eduList.length) {
-    out += '<div class="pvsec"><div class="pvh">' + esc(t('res.pv.secEducation')) + '</div>'
-      + eduList.map((line) => '<div class="pvline">' + esc(line) + '</div>').join('') + '</div>';
-  }
-
-  out += renderExpGroup(t('res.pv.secExperience'), data.experience, false);
-  out += renderExpGroup(t('res.pv.secProjects'), data.projects, true);
-
-  const skills = Array.isArray(data.skills) ? data.skills.filter(Boolean) : [];
-  if (skills.length) {
-    out += '<div class="pvsec"><div class="pvh">' + esc(t('res.pv.secSkills')) + '</div><div class="pvchips">'
-      + skills.map((s) => '<span>' + esc(String(s)) + '</span>').join('') + '</div></div>';
-  }
-
-  const certs = Array.isArray(data.certifications) ? data.certifications.filter(Boolean) : [];
-  if (certs.length) {
-    out += '<div class="pvsec"><div class="pvh">' + esc(t('res.pv.secCerts')) + '</div>'
-      + certs.map((c) => '<div class="pvline">' + esc(String(c)) + '</div>').join('') + '</div>';
-  }
+  orderedResumeSections(data).forEach((secKey) => {
+    const heading = resumeSectionHeading(data, secKey);
+    if (secKey === 'summary') {
+      out += '<div class="pvsec"><div class="pvh">' + esc(heading) + '</div>'
+        + '<div class="pvline">' + esc(String(data.summary || '').trim()) + '</div></div>';
+    } else if (secKey === 'education') {
+      const eduHtml = (Array.isArray(data.education) ? data.education : []).map((e) => {
+        if (!e || typeof e !== 'object') return '<div class="pvline">' + esc(String(e || '').trim()) + '</div>';
+        const line = [e.school, e.degree, e.major, e.location, e.period || [e.startYear, e.endYear].filter(Boolean).join('–'), e.gpa ? 'GPA ' + e.gpa : ''].filter(Boolean).join(' · ');
+        const dets = Array.isArray(e.details) ? e.details.filter(Boolean).map((dt) => '<div class="pvline">' + esc(String(dt)) + '</div>').join('') : '';
+        return (line ? '<div class="pvline">' + esc(line) + '</div>' : '') + dets;
+      }).filter(Boolean).join('');
+      if (eduHtml) out += '<div class="pvsec"><div class="pvh">' + esc(heading) + '</div>' + eduHtml + '</div>';
+    } else if (secKey === 'experience') {
+      out += renderExpGroup(heading, data.experience, false);
+    } else if (secKey === 'projects') {
+      out += renderExpGroup(heading, data.projects, true);
+    } else if (secKey === 'skills') {
+      const groups = (Array.isArray(data.skill_groups) ? data.skill_groups : []).filter((g) => g && Array.isArray(g.items) && g.items.length);
+      if (groups.length) {
+        out += '<div class="pvsec"><div class="pvh">' + esc(heading) + '</div>'
+          + groups.map((g) => '<div class="pvline">' + (g.category ? '<strong>' + esc(String(g.category)) + ': </strong>' : '') + esc(g.items.join(', ')) + '</div>').join('')
+          + '</div>';
+      } else {
+        const skills = Array.isArray(data.skills) ? data.skills.filter(Boolean) : [];
+        if (skills.length) {
+          out += '<div class="pvsec"><div class="pvh">' + esc(heading) + '</div><div class="pvchips">'
+            + skills.map((s) => '<span>' + esc(String(s)) + '</span>').join('') + '</div></div>';
+        }
+      }
+    } else if (secKey === 'certifications') {
+      const certs = Array.isArray(data.certifications) ? data.certifications.filter(Boolean) : [];
+      if (certs.length) {
+        out += '<div class="pvsec"><div class="pvh">' + esc(heading) + '</div>'
+          + certs.map((c) => '<div class="pvline">' + esc(String(c)) + '</div>').join('') + '</div>';
+      }
+    } else if (secKey.startsWith('custom:')) {
+      const sec = customSectionByKey(data, secKey);
+      if (!sec) return;
+      let body = '';
+      if (Array.isArray(sec.items) && sec.items.length) {
+        body += '<ul class="pvbullets">' + sec.items.filter(Boolean).map((it) => '<li>' + esc(String(it)) + '</li>').join('') + '</ul>';
+      }
+      (Array.isArray(sec.entries) ? sec.entries : []).forEach((en) => {
+        if (!en) return;
+        const head = [en.heading, en.subheading, en.location, en.period].filter(Boolean).join(' · ');
+        body += '<div class="pvexp">' + (head ? '<div class="pvexp-h">' + esc(head) + '</div>' : '');
+        if (Array.isArray(en.bullets) && en.bullets.length) {
+          body += '<ul class="pvbullets">' + en.bullets.filter(Boolean).map((b) => '<li>' + esc(String(b)) + '</li>').join('') + '</ul>';
+        }
+        body += '</div>';
+      });
+      if (body) out += '<div class="pvsec"><div class="pvh">' + esc(heading) + '</div>' + body + '</div>';
+    }
+  });
 
   return out + '</div>';
 }

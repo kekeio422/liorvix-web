@@ -451,3 +451,154 @@ test('保存失败时给出清晰错误反馈且允许直接重试成功', async
   );
   expect(unexpectedErrors).toEqual([]);
 });
+
+test('A6 回归：中文界面下导出英文简历保持纯英文标题与原版块顺序，并走服务端 PDF 导出', async ({ page, diagnostics }) => {
+  let exportPdfBody: any = null;
+  const EN_OPT_DATA = {
+    name: 'Maya Patel',
+    contact: {
+      email: 'maya@nyu.edu',
+      phone: '+1 917-555-0192',
+      location: 'New York, NY',
+      linkedin: 'linkedin.com/in/mayapatel',
+      github: 'github.com/mayapatel',
+    },
+    summary: '',
+    language: 'en',
+    has_original_summary: false,
+    section_order: ['education', 'experience', 'skills', 'custom:0'],
+    section_titles: {
+      education: 'EDUCATION',
+      experience: 'PROFESSIONAL EXPERIENCE',
+      skills: 'TECHNICAL SKILLS',
+    },
+    education: [{
+      school: 'New York University',
+      degree: 'B.S.',
+      major: 'Computer Science',
+      period: '2022 - 2026',
+      gpa: '3.92',
+      details: ['Relevant Coursework: Distributed Systems, Machine Learning'],
+    }],
+    experience: [{
+      title: 'Software Engineering Intern',
+      company: 'Meridian AI',
+      location: 'New York, NY',
+      period: 'Jun 2025 - Aug 2025',
+      highlights: ['Engineered FastAPI microservices in Python handling 18k requests/min.'],
+    }],
+    projects: [],
+    skills: ['Python', 'TypeScript', 'SQL', 'FastAPI'],
+    skill_groups: [
+      { category: 'Languages', items: ['Python', 'TypeScript', 'SQL'] },
+      { category: 'Frameworks', items: ['FastAPI'] },
+    ],
+    certifications: [],
+    custom_sections: [{
+      id: 'custom:0',
+      title: 'LEADERSHIP & ACTIVITIES',
+      items: [],
+      entries: [{
+        heading: 'VP of Engineering, NYU Tech Club',
+        subheading: '',
+        location: '',
+        period: '2024 - 2025',
+        bullets: ['Organized 6 technical workshops for 200+ students.'],
+      }],
+    }],
+  };
+
+  await seedSession(page, 'zh-CN');
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user: { id: 'u-ats-en', email: 'maya@nyu.edu', displayName: 'Maya', avatarUrl: null, preferredRegion: 'us' },
+        hasResume: true,
+        onboardingCompleted: true,
+      },
+    }),
+  );
+  await page.route('**/api/resume', (route) => route.fulfill({ json: { resumes: [CONFIRMED_RESUME] } }));
+  await page.route('**/api/ai/optimize/export', async (route) => {
+    exportPdfBody = route.request().postDataJSON();
+    await route.fulfill({
+      status: 200,
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': 'attachment; filename="Meridian-SWE.pdf"',
+      },
+      body: Buffer.from('%PDF-1.4\n%mock-pdf\n'),
+    });
+  });
+  await page.route('**/api/ai/optimize**', async (route) => {
+    const req = route.request();
+    if (new URL(req.url()).pathname !== '/api/ai/optimize') { await route.fallback(); return; }
+    await route.fulfill({
+      json: {
+        optimizations: [{
+          id: 9701,
+          resume_id: 801,
+          job_id: 1001,
+          target_company: 'Meridian AI',
+          target_position: 'Software Engineer',
+          target_region: 'us',
+          original_data: EN_OPT_DATA,
+          optimized_content: EN_OPT_DATA,
+          reviewed_content: EN_OPT_DATA,
+          change_items: [{
+            id: 'en-1',
+            section: 'experience',
+            title: '强化微服务要点',
+            before: 'Built APIs in Python.',
+            after: 'Engineered FastAPI microservices in Python handling 18k requests/min.',
+            rationale: '对齐后端要求',
+            evidence: 'Built APIs in Python.',
+            jd_keywords: ['Python', 'FastAPI'],
+            status: 'accepted',
+          }],
+          original_score: 74,
+          optimized_score: 86,
+          created_at: '2026-12-28T10:00:00Z',
+          updated_at: '2026-12-28T10:05:00Z',
+        }],
+        hasMore: false,
+      },
+    });
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`http://127.0.0.1:${webPort}/app#resume`);
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await page.locator('#foldBar [data-rf=":ats"]').click();
+  await page.locator('#resList .rit[data-opt-id="9701"] [data-pv="opt:9701"]').first().click();
+  await expect(page.locator('#pvMask')).toHaveClass(/\bon\b/);
+
+  // 1) 预览弹窗严格按原简历语言与顺序渲染（Education 在 Experience 前，含技能分组与自定义板块，无中文标题）
+  const headings = await page.locator('#pvBody .pvh').allTextContents();
+  expect(headings).toEqual(['EDUCATION', 'PROFESSIONAL EXPERIENCE', 'TECHNICAL SKILLS', 'LEADERSHIP & ACTIVITIES']);
+  await expect(page.locator('#pvBody')).toContainText('Languages:');
+  await expect(page.locator('#pvBody')).toContainText('github.com/mayapatel');
+  await expect(page.locator('#pvBody')).toContainText('Relevant Coursework: Distributed Systems, Machine Learning');
+
+  // 2) 点击导出 PDF 必须走服务端 /api/ai/optimize/export (format: 'pdf') 并触发真实 .pdf 下载
+  const dlPromise = page.waitForEvent('download');
+  await page.locator('#pvOptPdf').click();
+  const dl = await dlPromise;
+  expect(dl.suggestedFilename()).toContain('.pdf');
+  expect(exportPdfBody?.format).toBe('pdf');
+  expect(exportPdfBody?.optimizationId).toBe(9701);
+
+  // 3) 校验 ats-resume-text.js 导出的 Markdown 在中文 UI 下完全不含中文且保持原顺序
+  const mdOut = await page.evaluate(async (data) => {
+    const mod = await import('/js/ats-resume-text.js');
+    return mod.formatResumeMarkdown(data);
+  }, EN_OPT_DATA);
+  expect(mdOut).not.toMatch(/[\u4e00-\u9fff]/);
+  expect(mdOut.indexOf('## EDUCATION')).toBeLessThan(mdOut.indexOf('## PROFESSIONAL EXPERIENCE'));
+  expect(mdOut).toContain('**Languages**: Python, TypeScript, SQL');
+  expect(mdOut).toContain('## LEADERSHIP & ACTIVITIES');
+
+  await settle(page);
+  expectCleanConsole(diagnostics);
+});

@@ -302,17 +302,18 @@ test('ATS 诊断工作台：诊断 → 一键优化 → 逐条采纳 → 同口�
   expect(exportBody).toMatchObject({ format: 'docx', optimizationId: 1201 });
   expect(exportBody.resumeData).toBeTruthy();
 
-  // 11b) 顶部已保存闭环卡也提供同一套多格式导出：PDF 走同源打印视图，能拿到新窗口并写入候选人的真实文本
+  // 11b) 顶部已保存闭环卡也提供同一套多格式导出：PDF 直连服务端 /api/ai/optimize/export 产出纯文本层 .pdf 下载
+  exportBody = null;
   const cardExportBtn = page.locator('#atsScoreCard [data-ats-export-menu]');
   await expect(cardExportBtn).toBeEnabled();
   await cardExportBtn.click();
   await expect(page.locator('#atsScoreCard .atsx-expmenu')).toBeVisible();
-  const popupPromise = page.waitForEvent('popup');
+  const pdfDlPromise = page.waitForEvent('download');
   await page.locator('#atsScoreCard .atsx-expmenu [data-ats-export="pdf"]').click();
-  const popup = await popupPromise;
-  await popup.waitForLoadState('domcontentloaded');
-  await expect(popup.locator('h1')).toContainText('示例候选人');
-  await popup.close();
+  const pdfDl = await pdfDlPromise;
+  expect(pdfDl.suggestedFilename()).toContain('.pdf');
+  await expect.poll(() => Boolean(exportBody)).toBe(true);
+  expect(exportBody).toMatchObject({ format: 'pdf', optimizationId: 1201 });
 
   // 11c) 定稿后若再次修改采纳项，导出菜单立即重新锁定，需再次保存更新后才解锁
   await page.locator('#atsRunner [data-cvh-id="0"][data-cvh-set="skip"]').click();

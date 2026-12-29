@@ -1,7 +1,10 @@
 // ATS optimization pure helpers: apply change acceptance, same-scale score comparison UI, and resume export.
 import { esc, toast } from './ui.js';
-import { t, htmlLang } from './i18n-mod.js';
+import { t } from './i18n-mod.js';
 import { matchChangeToSectionLines } from './ats-diff-render.js';
+import {
+  formatResumeMarkdown, formatResumePlainText, buildResumePrintHTML, orderedResumeSections,
+} from './ats-resume-text.js';
 
 const KNOWN_SECTIONS = new Set(['summary', 'skills', 'experience', 'education', 'projects', 'certifications', 'contact']);
 
@@ -20,8 +23,8 @@ function sectionLabel(secKey, fallbackKey) {
 
 export function sectionsFromOriginal(od) {
   od = od || {};
-  const sections = [];
-  function push(k, h, lines, roles) {
+  const byKey = {};
+  function put(k, h, lines, roles) {
     const clean = [];
     const cleanRoles = [];
     (lines || []).forEach((x, idx) => {
@@ -30,13 +33,14 @@ export function sectionsFromOriginal(od) {
       clean.push(s);
       cleanRoles.push((roles && roles[idx]) || 'plain');
     });
-    if (clean.length) sections.push({ key: k, h, lines: clean, roles: cleanRoles });
+    if (clean.length) byKey[k] = { key: k, h, lines: clean, roles: cleanRoles };
   }
   const edu = [];
   (od.education || []).forEach((e) => {
-    edu.push([e.school, e.degree, e.major, e.period, e.gpa ? 'GPA: ' + e.gpa : ''].filter(Boolean).join(' — '));
+    edu.push([e.school, e.degree, e.major, e.location, e.period, e.gpa ? 'GPA: ' + e.gpa : ''].filter(Boolean).join(' — '));
+    (e.details || []).forEach((d) => edu.push(String(d)));
   });
-  push('education', sectionLabel('education'), edu, edu.map(() => 'plain'));
+  put('education', sectionLabel('education'), edu, edu.map(() => 'plain'));
   const proj = [];
   const projRoles = [];
   (od.projects || []).forEach((p) => {
@@ -45,7 +49,7 @@ export function sectionsFromOriginal(od) {
     if (p.description) { proj.push(String(p.description)); projRoles.push('bullet'); }
     (p.highlights || []).forEach((x) => { proj.push(String(x)); projRoles.push('bullet'); });
   });
-  push('projects', sectionLabel('projects'), proj, projRoles);
+  put('projects', sectionLabel('projects'), proj, projRoles);
   const exp = [];
   const expRoles = [];
   (od.experience || []).forEach((e) => {
@@ -53,10 +57,21 @@ export function sectionsFromOriginal(od) {
     if (head) { exp.push(head); expRoles.push('head'); }
     (e.highlights || []).forEach((x) => { exp.push(String(x)); expRoles.push('bullet'); });
   });
-  push('experience', sectionLabel('experience'), exp, expRoles);
-  push('skills', sectionLabel('skills'), (od.skills || []).map(String));
-  push('summary', sectionLabel('summary'), [od.summary]);
-  push('certifications', sectionLabel('certifications'), (od.certifications || []).map(String));
+  put('experience', sectionLabel('experience'), exp, expRoles);
+  const skillLines = Array.isArray(od.skill_groups) && od.skill_groups.length
+    ? od.skill_groups.map((g) => (g.category ? g.category + ': ' : '') + (g.items || []).join(', ')).filter(Boolean)
+    : (od.skills || []).map(String);
+  put('skills', sectionLabel('skills'), skillLines);
+  if (od.has_original_summary !== false && od.summary) put('summary', sectionLabel('summary'), [od.summary]);
+  put('certifications', sectionLabel('certifications'), (od.certifications || []).map(String));
+  const order = Array.isArray(od.section_order) && od.section_order.length
+    ? od.section_order
+    : orderedResumeSections(od);
+  const sections = [];
+  const seen = new Set();
+  [...order, 'education', 'experience', 'projects', 'skills', 'summary', 'certifications'].forEach((k) => {
+    if (byKey[k] && !seen.has(k)) { sections.push(byKey[k]); seen.add(k); }
+  });
   return sections;
 }
 
@@ -289,39 +304,7 @@ export function scoreComparisonHTML(comparison, loading, optimizationId, engine,
 }
 
 export function resumeToMarkdown(data) {
-  const d = data || {};
-  const lines = [];
-  if (d.name) lines.push('# ' + d.name);
-  const contact = d.contact || {};
-  const meta = [contact.email, contact.phone, contact.location, contact.linkedin].filter(Boolean);
-  if (meta.length) lines.push(meta.join(' | '));
-  if (d.summary) lines.push('', '## ' + t('ats.export.mdSummary'), d.summary);
-  if (Array.isArray(d.skills) && d.skills.length) lines.push('', '## ' + t('ats.export.mdSkills'), d.skills.join(', '));
-  if (Array.isArray(d.experience) && d.experience.length) {
-    lines.push('', '## ' + t('ats.export.mdExperience'));
-    d.experience.forEach((e) => {
-      lines.push('### ' + [e.title, e.company, e.location, e.period].filter(Boolean).join(' · '));
-      (e.highlights || []).forEach((h) => lines.push('- ' + h));
-    });
-  }
-  if (Array.isArray(d.projects) && d.projects.length) {
-    lines.push('', '## ' + t('ats.export.mdProjects'));
-    d.projects.forEach((p) => {
-      lines.push('### ' + [p.name, p.role, p.period].filter(Boolean).join(' · '));
-      if (p.description) lines.push(p.description);
-      (p.highlights || []).forEach((h) => lines.push('- ' + h));
-    });
-  }
-  if (Array.isArray(d.education) && d.education.length) {
-    lines.push('', '## ' + t('ats.export.mdEducation'));
-    d.education.forEach((e) => {
-      lines.push('- ' + [e.degree, e.school, e.major, e.period, e.gpa ? 'GPA ' + e.gpa : ''].filter(Boolean).join(' · '));
-    });
-  }
-  if (Array.isArray(d.certifications) && d.certifications.length) {
-    lines.push('', '## ' + t('ats.export.mdCertifications'), d.certifications.map((c) => '- ' + c).join('\n'));
-  }
-  return lines.join('\n').trim() + '\n';
+  return formatResumeMarkdown(data);
 }
 
 /* 统一的二进制落地：导出接口返回 Blob，文件名来自 Content-Disposition。 */
@@ -337,8 +320,8 @@ export function downloadBlob(blob, fileName) {
 }
 
 export function exportAtsResume(kind, data, title) {
-  const md = resumeToMarkdown(data);
   if (kind === 'md') {
+    const md = formatResumeMarkdown(data);
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
     const base = String(title || t('ats.export.defaultFileBase')).replace(/[^\w\u4e00-\u9fff-]+/g, '_') || t('ats.export.defaultFileBase');
     downloadBlob(blob, base + '.md');
@@ -346,7 +329,7 @@ export function exportAtsResume(kind, data, title) {
     return;
   }
   if (kind === 'copy') {
-    const plain = md.replace(/^#{1,3}\s+/gm, '').replace(/^- /gm, '• ');
+    const plain = formatResumePlainText(data);
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(plain).then(() => toast(t('ats.export.copyDone'))).catch(() => toast(t('ats.export.copyFail')));
     } else {
@@ -360,16 +343,7 @@ export function exportAtsResume(kind, data, title) {
     const win = window.open('', '_blank', 'width=840,height=920');
     if (!win) { toast(t('ats.export.pdfPopupBlocked')); return; }
     try { win.opener = null; } catch (e) {}
-    const htmlBody = md.split('\n').map((line) => {
-      if (line.startsWith('# ')) return '<h1>' + esc(line.slice(2)) + '</h1>';
-      if (line.startsWith('## ')) return '<h2>' + esc(line.slice(3)) + '</h2>';
-      if (line.startsWith('### ')) return '<h3>' + esc(line.slice(4)) + '</h3>';
-      if (line.startsWith('- ')) return '<li>' + esc(line.slice(2)) + '</li>';
-      return line ? '<p>' + esc(line) + '</p>' : '';
-    }).join('');
-    win.document.write('<!doctype html><html lang="' + esc(htmlLang()) + '"><head><meta charset="utf-8"><title>' + esc(title || t('ats.export.pdfTitle'))
-      + '</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:740px;margin:32px auto;padding:0 24px;color:#001D21;line-height:1.6}h1{font-size:22px;margin:0 0 6px}h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;border-bottom:1px solid #d5d8d6;padding-bottom:4px;margin:18px 0 8px}h3{font-size:14px;margin:10px 0 4px}p,li{font-size:12.5px;margin:2px 0}</style></head><body>'
-      + htmlBody + '</body></html>');
+    win.document.write(buildResumePrintHTML(data, title));
     win.document.close();
     win.focus();
     setTimeout(() => { try { win.print(); } catch (e) {} }, 250);

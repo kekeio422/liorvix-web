@@ -56,7 +56,7 @@ export function numOrNull(value) {
 export function scoreState(st) {
   const d = (st && st.diagnosis) || {};
   const db = diagSide(d.before) || {};
-  const da = diagSide(d.after) || {};
+  const da = diagSide(d.default_after) || diagSide(d.after) || {};
   const cmp = (st && st.comparison) || {};
   const cmpBefore = numOrNull(cmp.original && cmp.original.match_score);
   const cmpAfter = numOrNull(cmp.optimized && cmp.optimized.match_score);

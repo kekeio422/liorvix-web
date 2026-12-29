@@ -1101,7 +1101,7 @@
      鉴权头 / 401 刷新 / 错误信封都与 api() 保持一致。 */
   function exportOptimization(options) {
     var o = options || {};
-    var format = o.format === 'md' || o.format === 'txt' ? o.format : 'docx';
+    var format = o.format === 'md' || o.format === 'txt' || o.format === 'pdf' ? o.format : 'docx';
     var body = { format: format };
     if (o.optimizationId) body.optimizationId = Number(o.optimizationId);
     if (o.resumeData) body.resumeData = o.resumeData;

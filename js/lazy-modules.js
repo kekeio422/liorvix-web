@@ -4,7 +4,7 @@
 import { applyDom } from './i18n-mod.js';
 
 const LOCALE_URLS = {
-  ats: '/js/locales/ats.js?v=20261228-ats-diag1',
+  ats: '/js/locales/ats.js?v=20261229-a6-1',
   mock: '/js/locales/mock.js?v=20261223-i18n1',
 };
 

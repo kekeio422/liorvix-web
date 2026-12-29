@@ -383,7 +383,7 @@ function sendExport(req, res, format, parsed) {
   const base = String(parsed.fileName || atsExportFileName)
     .replace(/[^\w\u4e00-\u9fff-]+/g, '-')
     .replace(/^-+|-+$/g, '') || atsExportFileName;
-  const ext = format === 'docx' ? '.docx' : format === 'md' ? '.md' : '.txt';
+  const ext = format === 'docx' ? '.docx' : format === 'pdf' ? '.pdf' : format === 'md' ? '.md' : '.txt';
   const name = base + ext;
   const headers = baseHeaders({
     'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(name),
@@ -397,6 +397,16 @@ function sendExport(req, res, format, parsed) {
     res.writeHead(200, {
       ...headers,
       'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'Content-Length': String(buf.length),
+    });
+    res.end(buf);
+    return;
+  }
+  if (format === 'pdf') {
+    const buf = Buffer.from('%PDF-1.4\n% mock server-side ATS PDF export\n%%EOF\n', 'utf8');
+    res.writeHead(200, {
+      ...headers,
+      'Content-Type': 'application/pdf',
       'Content-Length': String(buf.length),
     });
     res.end(buf);
@@ -1417,8 +1427,8 @@ async function handle(req, res) {
   if (pathname === '/api/ai/optimize/export' && method === 'POST') {
     const parsed = parseJsonBody(await readBody(req));
     const format = String(parsed.format || '');
-    if (format !== 'docx' && format !== 'md' && format !== 'txt') {
-      sendJson(req, res, 400, { error: 'format 只支持 docx / md / txt' });
+    if (format !== 'docx' && format !== 'pdf' && format !== 'md' && format !== 'txt') {
+      sendJson(req, res, 400, { error: 'format 只支持 docx / pdf / md / txt' });
       return;
     }
     if (!parsed.optimizationId && !parsed.resumeData) {

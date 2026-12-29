@@ -9,6 +9,7 @@ import {
   applyAcceptedResume, coerceResumeData, exportAtsResume, downloadBlob, mapRealOptimization,
   verificationFlags, atsGuideHTML,
 } from './ats-export.js';
+import { buildCleanExportTitle, exportServerResumeFile } from './ats-resume-text.js';
 import {
   optStageHTML, resetOptProgress, applyOptEvent, finishOptProgress, stopOptProgress,
 } from './ats-progress.js';
@@ -186,16 +187,14 @@ export function exportCurrentAts(kind, scope) {
     return;
   }
   const finalData = applyAcceptedResume(st.baseResumeData || st.resumeData, st.changes, st.acc, st.originalData);
-  const title = [st.j && st.j.c, st.j && st.j.title].filter(Boolean).join('-') || t('ats.export.defaultTitle');
-  if (kind === 'docx') {
-    if (!window.LXR || typeof window.LXR.exportOptimization !== 'function') { toast(t('ats.toast.exportUnavailable')); return; }
-    window.LXR.exportOptimization({ optimizationId: st.optimizationId || undefined, format: 'docx', resumeData: finalData, fileName: title })
-      .then((res) => {
-        if (!res || !res.blob) { toast(t('ats.toast.exportNoFile')); return; }
-        downloadBlob(res.blob, res.fileName || (title + '.docx'));
-        toast(t('ats.toast.exportDocxDone'));
-      })
-      .catch((error) => { toast((error && (error.serverMessage || error.message)) || t('ats.toast.exportFailed')); });
+  const title = buildCleanExportTitle(st.j && st.j.c, st.j && st.j.title, finalData.name, t('ats.export.defaultTitle'));
+  if (kind === 'docx' || kind === 'pdf') {
+    exportServerResumeFile(
+      kind,
+      { optimizationId: st.optimizationId || undefined, resumeData: finalData, fileName: title },
+      downloadBlob,
+      kind === 'pdf' ? () => exportAtsResume('pdf', finalData, title) : null,
+    );
     return;
   }
   exportAtsResume(kind, finalData, title);

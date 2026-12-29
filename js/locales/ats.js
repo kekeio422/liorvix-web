@@ -152,6 +152,11 @@
       '已匯出 Word 履歷（ATS 可解析）',
       '已导出 Word 简历（ATS 可解析）',
     ],
+    'ats.toast.exportPdfDone': [
+      'Exported ATS-friendly PDF resume (.pdf)',
+      '已匯出 PDF 履歷（ATS 純文字層可解析）',
+      '已导出 PDF 简历（ATS 纯文本层可解析）',
+    ],
     'ats.toast.exportFailed': ['Export failed, please try again', '匯出失敗，請重試', '导出失败，请重试'],
     'ats.toast.jobOffline': [
       'This role is offline and can no longer be optimized',

@@ -7,6 +7,7 @@ import { t, fmtNum, fmtDate, onLocaleChange } from './i18n-mod.js';
 import { renderSegPanel, buildStructuredResumeHTML, buildOptimizedResumeHTML } from './resume-seg.js';
 import { getAtsHistoryState, removeAtsHistoryItem, isOptRecordSaved } from './ats-workspace.js';
 import { downloadBlob, exportAtsResume } from './ats-export.js';
+import { exportServerResumeFile } from './ats-resume-text.js';
 import { jobInfoBtnHTML } from './queue.js';
 
 let resFilter = '';
@@ -519,6 +520,24 @@ export function exportPvOpt(kind, btn) {
   if (!optIt || !optIt.rawRecord) { toast(t('res.toastExportNotFound'), { tone: 'err' }); return; }
   const rec = optIt.rawRecord;
   const resumeData = rec.reviewed_content || rec.optimized_content || rec.original_data || {};
+  if (kind === 'pdf') {
+    const prevLabel = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = t('res.exporting'); }
+    exportServerResumeFile(
+      'pdf',
+      {
+        optimizationId: optIt.optId,
+        resumeData,
+        fileName: optIt.name,
+        doneToast: t('res.toastExported', { name: optIt.name }),
+      },
+      downloadBlob,
+      () => exportAtsResume('pdf', resumeData, optIt.name),
+    ).finally(() => {
+      if (btn) { btn.disabled = false; btn.textContent = prevLabel; }
+    });
+    return;
+  }
   exportAtsResume(kind, resumeData, optIt.name);
 }
 

@@ -50,7 +50,7 @@ export function coerceResumeData(primary, fallback) {
   const cloned = JSON.parse(JSON.stringify(picked));
   delete cloned.change_items;
   const c = cloned.contact && typeof cloned.contact === 'object' && !Array.isArray(cloned.contact) ? cloned.contact : {};
-  return {
+  const out = {
     name: cleanStr(cloned.name),
     contact: {
       email: cleanStr(c.email),
@@ -70,13 +70,12 @@ export function coerceResumeData(primary, fallback) {
       }))
       : [],
     education: Array.isArray(cloned.education)
-      ? cloned.education.filter((e) => e && typeof e === 'object').map((e) => ({
-        degree: cleanStr(e.degree),
-        school: cleanStr(e.school),
-        major: cleanStr(e.major),
-        period: cleanStr(e.period),
-        gpa: cleanStr(e.gpa),
-      }))
+      ? cloned.education.filter((e) => e && typeof e === 'object').map((e) => {
+        const edu = { degree: cleanStr(e.degree), school: cleanStr(e.school), major: cleanStr(e.major), period: cleanStr(e.period), gpa: cleanStr(e.gpa) };
+        if (cleanStr(e.location)) edu.location = cleanStr(e.location);
+        if (Array.isArray(e.details) && e.details.length) edu.details = cleanStrArr(e.details);
+        return edu;
+      })
       : [],
     projects: Array.isArray(cloned.projects)
       ? cloned.projects.filter((p) => p && typeof p === 'object').map((p) => ({
@@ -89,6 +88,15 @@ export function coerceResumeData(primary, fallback) {
       : [],
     certifications: cleanStrArr(cloned.certifications),
   };
+  if (cleanStr(c.github)) out.contact.github = cleanStr(c.github);
+  if (cleanStr(c.website)) out.contact.website = cleanStr(c.website);
+  if (cloned.language === 'en' || cloned.language === 'zh') out.language = cloned.language;
+  if (typeof cloned.has_original_summary === 'boolean') out.has_original_summary = cloned.has_original_summary;
+  if (Array.isArray(cloned.section_order) && cloned.section_order.length) out.section_order = cleanStrArr(cloned.section_order);
+  if (cloned.section_titles && typeof cloned.section_titles === 'object' && !Array.isArray(cloned.section_titles)) out.section_titles = cloned.section_titles;
+  if (Array.isArray(cloned.skill_groups) && cloned.skill_groups.length) out.skill_groups = cloned.skill_groups;
+  if (Array.isArray(cloned.custom_sections) && cloned.custom_sections.length) out.custom_sections = cloned.custom_sections;
+  return out;
 }
 
 function stripBullet(s) {
@@ -119,7 +127,9 @@ function splitSkillList(text) {
 
 function splitLines(text) {
   return String(text || '')
+    .replace(/\b(U\.S|Inc|Ltd|Corp|Co|Dr|Mr|Ms|Jr|Sr|Ph\.D|M\.S|B\.S|B\.A|e\.g|i\.e|vs)\.,\s+/gi, '$1.\u0000 ')
     .replace(/([.!?]),\s+(?=[A-Z0-9\u4e00-\u9fff])/g, '$1\n')
+    .replace(/\u0000/g, ',')
     .replace(/([。！？])[,，]\s*/g, '$1\n')
     .split(/\r?\n+/)
     .map(stripBullet)
@@ -219,6 +229,8 @@ function applySkillsChange(out, c, isAccepted, orig) {
   const cur = Array.isArray(out.skills) ? out.skills.map(String) : [];
   const afterSkills = splitSkillList(c.after);
   const beforeSkills = splitSkillList(c.before);
+  const origSkills = Array.isArray(orig && orig.skills) ? orig.skills.map(String) : [];
+  const origSet = new Set(origSkills.map((x) => x.trim().toLowerCase()).filter(Boolean));
   if (!isAccepted) {
     if (!c.after) return;
     const next = [];
@@ -227,7 +239,7 @@ function applySkillsChange(out, c, isAccepted, orig) {
       const s = String(skill).trim();
       if (!s) return;
       if (afterSkills.indexOf(s) > -1 || s === c.after) {
-        if (beforeSkills.indexOf(s) > -1) {
+        if (beforeSkills.indexOf(s) > -1 || origSet.has(s.toLowerCase())) {
           if (next.indexOf(s) < 0) next.push(s);
         } else if (!replaced) {
           beforeSkills.forEach((b) => { if (next.indexOf(b) < 0) next.push(b); });
@@ -242,9 +254,8 @@ function applySkillsChange(out, c, isAccepted, orig) {
       }
       if (next.indexOf(s) < 0) next.push(s);
     });
-    const origSkills = Array.isArray(orig && orig.skills) ? orig.skills.map(String) : [];
     beforeSkills.forEach((b) => {
-      if ((replaced || origSkills.indexOf(b) > -1) && next.indexOf(b) < 0) next.push(b);
+      if ((replaced || origSet.has(b.toLowerCase())) && next.indexOf(b) < 0) next.push(b);
     });
     out.skills = next;
     return;
@@ -326,6 +337,12 @@ function applyEntrySection(entries, fields, hasHighlights, c, isAccepted) {
 export function applyAcceptedResume(data, changes, acc, originalData) {
   const out = coerceResumeData(data, originalData);
   const orig = coerceResumeData(originalData, null);
+  if (!out.language && orig.language) out.language = orig.language;
+  if (out.has_original_summary === undefined && orig.has_original_summary !== undefined) out.has_original_summary = orig.has_original_summary;
+  if (!out.section_order && orig.section_order) out.section_order = orig.section_order;
+  if (!out.section_titles && orig.section_titles) out.section_titles = orig.section_titles;
+  if (!out.skill_groups && orig.skill_groups) out.skill_groups = orig.skill_groups;
+  if (!out.custom_sections && orig.custom_sections) out.custom_sections = orig.custom_sections;
   const list = Array.isArray(changes) ? changes : [];
   const accepted = acc || {};
   list.forEach((c) => {
