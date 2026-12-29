@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="/assets/fonts/fonts.css?v=20261225-p1" />
 <script src="/config.js"></script>
 <script src="/js/i18n.js?v=20261223-i18n1"></script>
-<script src="/js/locales/site.js?v=20261225-m2-1"></script>
+<script src="/js/locales/site.js?v=20261229-u8-11"></script>
 <script>
   /* Theme: decide light/dark before first paint to avoid white flash */
   (function(){
@@ -1526,22 +1526,31 @@ function authHeaders(){
   return I18N ? I18N.headers(base) : base;
 }
 
+function normHomeMode(raw){
+  const s = String(raw || '').trim().toLowerCase();
+  if(!s || /<\/?[a-z]|[\r\n]|\b(?:not|non|no)\s+remote\b/.test(s)) return '';
+  if(/^(?:(?:100%\s+|fully\s+)?remote(?:[-_\s]+(?:first|only|local))?|wfh|work\s*from\s*home)$/.test(s)) return 'remote';
+  if(/^hybrid(?:\s+(?:work|model|role))?$/.test(s)) return 'hybrid';
+  if(/^(?:(?:100%\s+|fully\s+)?(?:on[\s-]?site|in[\s-]?office|office[\s-]?based|in[\s-]?person|on[\s-]?location)(?:\s+only)?|field)$/.test(s)) return 'onsite';
+  return '';
+}
 function formatMode(mode){
-  return MODE_KEYS[mode] ? t(MODE_KEYS[mode]) : mode;
+  const code = normHomeMode(mode);
+  return MODE_KEYS[code] ? t(MODE_KEYS[code]) : '';
 }
 function formatLevel(lvl){
   return LEVEL_KEYS[lvl] ? t(LEVEL_KEYS[lvl]) : lvl;
 }
 function formatKind(raw){
   const s = String(raw || '').trim();
-  if(!s) return '';
+  if(!s || /^(?:unknown|未知|未注明|未註明|n\/a|other)$/i.test(s)) return '';
   if(/实习|intern/i.test(s)) return t('home.kind.intern');
   if(/校招|new.?grad|campus|grad/i.test(s)) return t('home.kind.new_grad');
   if(/社招|experienced/i.test(s)) return t('home.kind.experienced');
   if(/全职|full.?time/i.test(s)) return t('home.kind.full_time');
   if(/兼职|part.?time/i.test(s)) return t('home.kind.part_time');
   if(/合同|contract/i.test(s)) return t('home.kind.contract');
-  return s;
+  return '';
 }
 function formatCity(raw){
   const s = String(raw || '').trim();
@@ -1577,14 +1586,14 @@ function sameOriginLogo(u){
 function mapJob(j){
   const cv=j.card_v2||{}, comp=cv.company||{}, loc=cv.location||{};
   const rawName=(j.company||comp.name||'').trim();
-  const mode=String(j.workplace_type||loc.workModel||'').toLowerCase();
+  const mode=normHomeMode(loc.workModel)||normHomeMode(j.workplace_type);
   const lvl=String(cv.level||'').toLowerCase();
   const spon=(cv.sponsorship&&cv.sponsorship.kind)||j.sponsorship||'unknown';
   const ts=parseTs(j.posted_at||j.first_seen_at||j.created_at);
   const mins=minsAgoTs(ts);
   const indParts=[];
   if(comp.industry) indParts.push(comp.industry);
-  else if(j.direction) indParts.push(j.direction);
+  else if(j.direction && String(j.direction).toLowerCase()!=='unknown') indParts.push(j.direction);
   if(comp.fundingStage) indParts.push(comp.fundingStage);
   const rawLogo=j.logo_url||comp.logoUrl||'';
   const logo=sameOriginLogo(rawLogo);

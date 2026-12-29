@@ -361,7 +361,7 @@
 
     'me.gapSalary': ['Expected salary', '期望薪資', '期望薪资'],
     'me.gapSalaryWhy': ['Ranking', '推薦排序', '推荐排序'],
-    'me.gapMode': ['Work model', '工作方式', '工作方式'],
+    'me.gapMode': ['Work model', '辦公模式', '办公模式'],
     'me.gapModeWhy': ['Filter prefill', '篩選預填', '筛选预填'],
     'me.gapMetrics': ['Project metrics', '專案量化指標', '项目指标'],
     'me.gapMetricsWhy': ['ATS scoring', 'ATS 評分項', 'ATS 打分项'],
@@ -389,9 +389,9 @@
     'me.clickToEdit': ['Click to edit', '點擊修改', '点击修改'],
     'me.clickToFill': ['Click to add', '點擊填寫', '点击填写'],
 
-    'me.modeRemote': ['Remote', '遠端 (Remote)', '远程 (Remote)'],
+    'me.modeRemote': ['Remote', '遠端辦公 (Remote)', '远程办公 (Remote)'],
     'me.modeHybrid': ['Hybrid', '混合辦公 (Hybrid)', '混合办公 (Hybrid)'],
-    'me.modeOnsite': ['On-site', '現場辦公 (On-site)', '线下办公 (On-site)'],
+    'me.modeOnsite': ['On-site', '現場辦公 (On-site)', '现场办公 (On-site)'],
     'me.modeAny': ['Any', '不限', '不限'],
 
     'me.gapHint': [

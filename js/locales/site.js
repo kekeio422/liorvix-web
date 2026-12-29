@@ -127,7 +127,7 @@
     'home.board.f_region': ['Region', '地區', '地区'],
     'home.board.f_fn': ['Function', '職能', '职能'],
     'home.board.f_level': ['Level', '屆別', '届别'],
-    'home.board.f_mode': ['Work mode', '工作模式', '工作方式'],
+    'home.board.f_mode': ['Work Model', '辦公模式', '办公模式'],
     'home.board.f_visa': ['Visa friendly', '簽證友善', '签证友好'],
     'home.board.f_today': ['Added today', '僅今日新增', '仅今日新增'],
     'home.board.f_reset': ['Reset', '重設', '重置'],

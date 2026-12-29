@@ -7895,10 +7895,21 @@ html[data-theme="dark"] .jd-tele-pill.is-evergreen{color:#FCD34D;background:rgba
     grid-template-columns:minmax(185px,1.32fr) repeat(2,minmax(0,1fr));
   }
   .jdfacts.jdfacts-detail[data-cols="4"]:has(> .jdfact.pay:first-child),
-  .jdfacts.jdfacts-detail[data-cols="4"]:has(> .jdfact.bench:first-child),
-  .jdfacts.jdfacts-detail[data-cols="5"]:has(> .jdfact.pay:first-child),
-  .jdfacts.jdfacts-detail[data-cols="5"]:has(> .jdfact.bench:first-child){
+  .jdfacts.jdfacts-detail[data-cols="4"]:has(> .jdfact.bench:first-child){
     grid-template-columns:minmax(176px,1.38fr) repeat(3,minmax(0,1fr));
+  }
+  .jdfacts.jdfacts-detail[data-cols="5"]{
+    grid-template-columns:repeat(6,minmax(0,1fr));
+  }
+  .jdfacts.jdfacts-detail[data-cols="5"] > .jdfact:nth-child(1),
+  .jdfacts.jdfacts-detail[data-cols="5"] > .jdfact:nth-child(2){
+    grid-column:span 3;
+  }
+  .jdfacts.jdfacts-detail[data-cols="5"] > .jdfact:nth-child(n+3){
+    grid-column:span 2;
+  }
+  .jdfacts.jdfacts-detail[data-cols="6"]{
+    grid-template-columns:repeat(3,minmax(0,1fr));
   }
 }
 .jdfact{

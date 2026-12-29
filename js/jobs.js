@@ -149,7 +149,8 @@ function factsHTML(j) {
   if (kl) facts.push({ ic: IC.cap, t: kl });
   const modeTxt = modeLabel(j.mode);
   if (modeTxt) facts.push({ ic: IC.brief, t: modeTxt });
-  const dirTxt = dimText(DIM_BY_ST.dir, j.dir || '');
+  const rawDir = String(j.dir || '').trim();
+  const dirTxt = rawDir && rawDir.toLowerCase() !== 'unknown' ? dimText(DIM_BY_ST.dir, rawDir) : '';
   if (dirTxt && dirTxt.length <= 24) facts.push({ ic: IC.grid, t: dirTxt, cls: 'jdir' });
   const sp = sponsorText(j);
   if (sp) {

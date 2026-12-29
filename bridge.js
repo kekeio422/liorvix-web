@@ -743,6 +743,7 @@
       experience_text: detailText(job.experience_text),
       experience_min_years: detailNumber(job.experience_min_years),
       experience_max_years: detailNumber(job.experience_max_years),
+      employment_kind: detailText(job.employment_kind),
       employment_type: detailText(job.employment_type),
       workplace_type: detailText(job.workplace_type),
       job_url: detailText(job.job_url),

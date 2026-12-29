@@ -248,7 +248,7 @@
     'view.me.targetRoles': ['Target Roles', '目標職位', '目标岗位'],
     'view.me.techStack': ['Skills & Stack', '技術棧', '技术栈'],
     'view.me.expectedSalary': ['Expected Salary', '期望薪資', '期望薪资'],
-    'view.me.workModel': ['Work Model', '工作方式', '工作方式'],
+    'view.me.workModel': ['Work Model', '辦公模式', '办公模式'],
     'view.me.notFilled': ['Not set', '未填寫', '未填写'],
     'view.me.completeness': ['Complete', '完善度', '完善度'],
     'view.me.gapHint': ['Fill in your profile to calculate completeness', '資料尚未填寫，補齊後即可計算完善度', '资料还没填，补齐后才能算完善度'],
