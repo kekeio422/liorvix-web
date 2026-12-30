@@ -226,6 +226,8 @@
     'jobs.jumpBtn': ['Go', '確定', '确定'],
     'jobs.enterPageToast': ['Please enter a page number', '請輸入頁碼', '请输入页码'],
     'jobs.clampedPageToast': ['Showing page {n} (last available page)', '目前共 {n} 頁，已自動跳轉至最後一頁', '当前共 {n} 页，已自动跳转到最后一页'],
+    'jobs.pageCapHint': ['First {max} pages · filter to narrow', '可瀏覽前 {max} 頁 · 篩選縮小範圍', '可浏览前 {max} 页 · 筛选缩小范围'],
+    'jobs.pageCapToast': ['Up to {max} pages per query — narrow filters to see more roles', '單次篩選最多瀏覽前 {max} 頁，請透過條件縮小範圍查看更多', '单次筛选最多浏览前 {max} 页，请通过筛选条件缩小范围查看更多'],
     'jobs.pageLoadFail': ['Failed to load this page. Please try again.', '該頁載入失敗，請稍後重試', '该页加载失败，请稍后重试'],
     'jobs.loadFail': ['Failed to load. Please try again.', '載入失敗，請重試', '加载失败，请重试'],
     'jobs.noMore': ['No more roles to load', '沒有更多職位了', '没有更多岗位了'],

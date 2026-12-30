@@ -563,7 +563,12 @@ function fetchPageFor(page, prevPage, opts) {
       if (Number.isFinite(prevPage) && prevPage >= 1 && prevPage !== state.S.page) {
         state.S.page = prevPage;
       }
-      toast(t('jobs.pageLoadFail'));
+      const serverMsg = err && typeof err.serverMessage === 'string' ? err.serverMessage.trim() : '';
+      if (err && (err.code === 'INVALID_PAGE' || err.status === 429) && serverMsg) {
+        toast(serverMsg);
+      } else {
+        toast(t('jobs.pageLoadFail'));
+      }
       renderJobs();
     });
     return page;
@@ -637,7 +642,8 @@ export function renderJobs() {
   const totalLabel = totalMeta.unknown ? fmtNum(total) + '+' : fmtNum(total);
   const hasMore = Boolean(window.LXR && window.LXR.pagination && window.LXR.pagination.has_more);
   const totalPages = Math.max(1, Math.ceil(total / PER), (totalMeta.unknown && hasMore) ? S.page + 1 : 1);
-  if (S.page > totalPages) S.page = totalPages;
+  const browsablePages = browsablePageLimit(totalPages);
+  if (S.page > browsablePages) S.page = browsablePages;
   if (S.page < 1) S.page = 1;
   const localOnly = S.tab === 'saved';
   if (isGuestSession() && S.tab === 'all' && !localOnly) {
@@ -661,7 +667,7 @@ export function renderJobs() {
   if (needFetch) {
     if (pageFetchingTarget !== S.page) fetchPageFor(S.page, lastRenderedPage);
     syncJobsLoadingUI();
-    renderPager(total, totalPages, totalMeta.unknown, windowOffset + ordered.length, pageEnd);
+    renderPager(total, totalPages, browsablePages, totalMeta.unknown, windowOffset + ordered.length, pageEnd);
     return;
   }
   if (!serverPaged && ordered.length < pageEnd && !hasMore) {
@@ -747,7 +753,7 @@ export function renderJobs() {
   renderFilterBar(total);
   renderAutoBar();
   saveFilters();
-  renderPager(total, totalPages, totalMeta.unknown, windowOffset + ordered.length, shown);
+  renderPager(total, totalPages, browsablePages, totalMeta.unknown, windowOffset + ordered.length, shown);
   $('#sortLabel').textContent = (SORTS.filter((s) => s.k === S.sort)[0] || { t: t('sort.rec') }).t;
   renderTodayCount();
   $$('#sortPop button').forEach((b) => { b.classList.toggle('on', b.dataset.sort === S.sort); });
@@ -783,6 +789,20 @@ export function wireRowLogos(root) {
 
 const GUEST_PREVIEW_CAP = PER;
 
+function browsablePageLimit(totalPages) {
+  const S = state.S;
+  if (S.tab === 'saved' || isGuestSession()) return totalPages;
+  const p = window.LXR && window.LXR.pagination;
+  const rawMax = p && Number.isFinite(Number(p.max_browsable)) && Number(p.max_browsable) > 0
+    ? Number(p.max_browsable)
+    : (p && Number.isFinite(Number(p.max_offset)) && Number(p.max_offset) > 0
+        ? Number(p.max_offset)
+        : 0);
+  if (!rawMax || rawMax <= 0) return totalPages;
+  const capPages = Math.max(1, Math.floor(rawMax / PER));
+  return Math.min(totalPages, capPages);
+}
+
 function pageItems(totalPages, cur) {
   if (totalPages <= 7) {
     const all = [];
@@ -801,32 +821,38 @@ function pageItems(totalPages, cur) {
   return out;
 }
 
-function renderPager(total, totalPages, totalUnknown, loaded, shown) {
+function renderPager(total, totalPages, browsablePages, totalUnknown, loaded, shown) {
   const pg = $('#pager');
   if (!pg) return;
   const S = state.S;
-  state.pagerPages = totalPages;
+  const displayPages = Math.max(1, browsablePages || totalPages || 1);
+  const isCapped = displayPages < totalPages && !isGuestSession() && S.tab === 'all';
+  state.pagerPages = displayPages;
+  state.pagerTotalPages = Math.max(displayPages, totalPages || 1);
   const totalLabel = fmtNum(total) + (totalUnknown ? '+' : '');
   let html = '';
-  if (totalPages > 1) {
+  if (displayPages > 1) {
     html += '<button class="pg pg-nav" type="button" data-pg="prev" aria-label="' + esc(t('ui.prevPage')) + '"' + (S.page <= 1 ? ' disabled' : '') + '>'
       + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>';
-    pageItems(totalPages, S.page).forEach((it) => {
+    pageItems(displayPages, S.page).forEach((it) => {
       if (it === '…') { html += '<span class="pgd" aria-hidden="true">…</span>'; return; }
       html += '<button class="pg' + (it === S.page ? ' on' : '') + '" type="button" data-pg="' + it + '"'
         + (it === S.page ? ' aria-current="page"' : '') + '>' + it + '</button>';
     });
-    html += '<button class="pg pg-nav" type="button" data-pg="next" aria-label="' + esc(t('ui.nextPage')) + '"' + (S.page >= totalPages ? ' disabled' : '') + '>'
+    html += '<button class="pg pg-nav" type="button" data-pg="next" aria-label="' + esc(t('ui.nextPage')) + '"' + (S.page >= displayPages ? ' disabled' : '') + '>'
       + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>';
   }
   html += '<span class="pgtxt">' + esc(t('jobs.totalRoles', { n: totalLabel })) + '</span>';
-  if (totalPages > 1) {
+  if (displayPages > 1) {
     const unit = t('jobs.jumpUnit');
-    html += '<span class="pgjump">' + esc(t('jobs.jumpTo')) + ' <input id="pgJump" class="pgjump-in" type="number" inputmode="numeric" min="1" max="' + totalPages + '" value="' + S.page + '" aria-label="' + esc(t('jobs.jumpAria')) + '">' + (unit ? ' ' + esc(unit) : '')
+    html += '<span class="pgjump">' + esc(t('jobs.jumpTo')) + ' <input id="pgJump" class="pgjump-in" type="number" inputmode="numeric" min="1" max="' + displayPages + '" value="' + S.page + '" aria-label="' + esc(t('jobs.jumpAria')) + '">' + (unit ? ' ' + esc(unit) : '')
       + ' <button class="pgjump-go" id="pgGo" type="button">' + esc(t('jobs.jumpBtn')) + '</button></span>';
   }
+  if (isCapped) {
+    html += '<span class="pgcap">' + esc(t('jobs.pageCapHint', { max: fmtNum(displayPages) })) + '</span>';
+  }
   pg.hidden = !(total > 0);
-  pg.classList.toggle('has-pages', totalPages > 1);
+  pg.classList.toggle('has-pages', displayPages > 1);
   pg.innerHTML = html;
 
   let box = $('#lxrMore');

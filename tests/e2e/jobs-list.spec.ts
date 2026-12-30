@@ -873,4 +873,105 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     await settle(page);
     expectCleanConsole(diagnostics);
   });
+
+  test('Stage U8-16 · 分页末页对齐服务端可浏览上限（100页），点末页直接成功且超限跳页不报错', async ({ page, diagnostics }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('lrx_lang', 'zh-CN');
+      localStorage.setItem(
+        'liorvix.auth.session.v1',
+        JSON.stringify({
+          access_token: 'u816-tok-1',
+          refresh_token: 'u816-ref-1',
+          expires_at: Math.floor(Date.now() / 1000) + 3600,
+          user: { id: 'u-u816', email: 'u816@example.com' },
+        }),
+      );
+    });
+    await page.route('**/api/auth/me', (route) =>
+      route.fulfill({
+        json: {
+          authenticated: true,
+          user: { id: 'u-u816', email: 'u816@example.com', display_name: 'Tester' },
+        },
+      }),
+    );
+
+    const requestedOffsets: number[] = [];
+    await page.route('**/api/jobs?*', (route) => {
+      const url = new URL(route.request().url());
+      const offset = Number(url.searchParams.get('offset') || '0');
+      requestedOffsets.push(offset);
+      if (offset > 2000) {
+        return route.fulfill({
+          status: 400,
+          json: {
+            error: '单次筛选最多浏览前 2,000 条岗位，请使用国家、专精或关键词条件缩小范围',
+            code: 'INVALID_PAGE',
+            max_offset: 2000,
+            max_browsable: 2000,
+          },
+        });
+      }
+      const mkJob = (idx: number) => ({
+        id: 90000 + offset + idx,
+        title: `Software Engineer #${offset + idx + 1}`,
+        company: `Employer ${(idx % 12) + 1}`,
+        region: 'New York, NY, US',
+        country_code: 'US',
+        direction: 'SDE',
+        employment_kind: '社招',
+        posted_at: '2026-12-30T06:00:00Z',
+        first_seen_at: '2026-12-30T06:00:00Z',
+        card_v2: {
+          id: 90000 + offset + idx,
+          title: `Software Engineer #${offset + idx + 1}`,
+          company: `Employer ${(idx % 12) + 1}`,
+          location: 'New York, NY',
+          employment: '社招',
+          work_model: 'Hybrid',
+          skills: ['TypeScript'],
+          company_meta: { name: `Employer ${(idx % 12) + 1}` },
+        },
+      });
+      return route.fulfill({
+        json: {
+          jobs: Array.from({ length: 20 }, (_, i) => mkJob(i)),
+          pagination: {
+            offset,
+            limit: 40,
+            returned: 20,
+            total: 540000,
+            total_is_estimate: false,
+            has_more: offset < 1980,
+            max_offset: 2000,
+            max_browsable: 2000,
+          },
+        },
+      });
+    });
+
+    await openJobs(page);
+    await expect(page.locator('#rows .job')).toHaveCount(20);
+    // 顶部总数仍诚实展示全库 540,000，但末页按钮严格封顶在 100（不再渲染必败的 27000）
+    await expect(page.locator('#cTot')).toContainText('540,000');
+    const lastPageBtn = page.locator('#pager button[data-pg]').filter({ hasText: /^\d+$/ }).last();
+    await expect(lastPageBtn).toHaveText('100');
+    await expect(page.locator('#pager .pgcap')).toContainText('100');
+
+    // 直接点击最右边的 [100] 页码按钮：应直接请求 offset=1980 并成功渲染，不提示失败
+    await lastPageBtn.click();
+    await expect(page.locator('#rows .job').first()).toContainText('Software Engineer #1981');
+    await expect(page.locator('#pager button[data-pg="100"]')).toHaveClass(/\bon\b/);
+    expect(requestedOffsets).toContain(1980);
+    expect(requestedOffsets.every((o) => o <= 2000)).toBe(true);
+
+    // 在跳页框手动输入超限页码 500：不发 offset>2000 请求，给出友好提示
+    await page.locator('#pgJump').fill('500');
+    await page.locator('#pgGo').click();
+    await expect(page.locator('#toast')).toContainText('100');
+    expect(requestedOffsets.every((o) => o <= 2000)).toBe(true);
+
+    await settle(page);
+    expectCleanConsole(diagnostics);
+  });
 });

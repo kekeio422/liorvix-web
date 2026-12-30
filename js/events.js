@@ -446,8 +446,12 @@ function handleMainClick(e) {
   if (pgGo) {
     const inp = $('#pgJump');
     const totalP = Math.max(1, state.pagerPages || 1);
+    const rawTotalP = Math.max(totalP, state.pagerTotalPages || totalP);
     const raw = inp ? parseInt(inp.value, 10) : NaN;
     if (!Number.isFinite(raw)) { toast(t('jobs.enterPageToast')); return; }
+    if (raw > totalP && totalP < rawTotalP && !isGuestSession()) {
+      toast(t('jobs.pageCapToast', { max: String(totalP) }));
+    }
     const target = Math.max(1, Math.min(totalP, raw));
     if (isGuestSession() && S.tab === 'all' && target > 1) {
       requireAuth({ type: 'jobs_more' }, t('auth.reason.jobsMore'));
