@@ -13,6 +13,7 @@ import { t, fmtNum, onLocaleChange } from './i18n-mod.js';
 import {
   foldSameTitleCrossLocation, locGroupToggleHTML, locGroupPanelHTML,
 } from './job-fold.js';
+import { formatBenchmarkCompact } from './job-richness.js';
 
 let skeletonTimer = 0;
 let skeletonDue = false;
@@ -161,13 +162,31 @@ function factsHTML(j) {
       title: sp.title || '',
     });
   }
-  if (j.pay > 0 && j.payText && j.payText !== '面议' && j.payText !== '面議' && j.payText !== 'Negotiable') {
+  const hasOfficialPay = j.pay > 0 && j.payText && j.payText !== '面议' && j.payText !== '面議' && j.payText !== 'Negotiable';
+  if (hasOfficialPay) {
     facts.push({ ic: IC.pay, t: j.payText, cls: 'pay jpay' });
+  } else if (j.payBench) {
+    const estRange = formatBenchmarkCompact(j.payBench, fmtNum, t);
+    if (estRange) {
+      const b = j.payBench;
+      const estTitle = b.scope === 'company-direction' && b.sampleSize
+        ? t('jobs.card.payEstTitleCo', { co: b.companyName || j.c || t('detail.bench.thisCo'), n: fmtNum(b.sampleSize) })
+        : b.sampleSize
+          ? t('jobs.card.payEstTitleMkt', { n: fmtNum(b.sampleSize) })
+          : t('jobs.card.payEstTitleGen');
+      facts.push({
+        ic: IC.pay,
+        t: estRange,
+        prefixHTML: '<em class="jpay-tag">' + esc(t('jobs.card.payEstTag')) + '</em>',
+        cls: 'pay-est jpay-est',
+        title: estTitle,
+      });
+    }
   }
   if (!facts.length) return '';
   return '<div class="jmeta jfacts">' + facts.map((c) => (
     '<div class="jf' + (c.cls ? ' ' + c.cls : '') + '"' + (c.title ? ' title="' + esc(c.title) + '"' : '') + '>'
-    + c.ic + '<b>' + esc(c.t) + '</b>' + (c.extraHTML || '') + '</div>'
+    + c.ic + '<b>' + (c.prefixHTML || '') + esc(c.t) + '</b>' + (c.extraHTML || '') + '</div>'
   )).join('') + '</div>';
 }
 

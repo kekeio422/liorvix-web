@@ -641,6 +641,10 @@
           : '',
       pay: salary.pay,
       payText: salary.payText || job.salary_range || bt('bridge.salaryNegotiable'),
+      payBench:
+        job.salary_benchmark && typeof job.salary_benchmark === 'object' && typeof job.salary_benchmark.p50 === 'number'
+          ? job.salary_benchmark
+          : null,
       postedAt: posted,
       postedTs: postedTs,
       ago: ago,

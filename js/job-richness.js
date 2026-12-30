@@ -29,6 +29,26 @@ export function formatBenchmarkAmount(b, fmtN) {
     : prefix + fmtN(lo) + ' – ' + prefix + fmtN(hi);
 }
 
+const COMPACT_K_CURRENCIES = new Set(['USD', 'GBP', 'EUR', 'CAD', 'AUD', 'NZD', 'SGD', 'CHF']);
+
+/** Compact P25–P75 range for list cards (e.g. "$118K–$155K/yr" or "$118K–$155K/年"). */
+export function formatBenchmarkCompact(b, fmtN, t) {
+  if (!b || typeof b.p50 !== 'number') return '';
+  const currency = String(b.currency || '').toUpperCase();
+  const prefix = CURRENCY_PREFIX[currency] || (currency ? currency + ' ' : '$');
+  const hasRange = typeof b.p25 === 'number' && typeof b.p75 === 'number' && b.p25 > 0 && b.p75 >= b.p25;
+  const lo = hasRange ? Math.round(b.p25) : Math.round(b.p50);
+  const hi = hasRange ? Math.round(b.p75) : Math.round(b.p50);
+  const yr = typeof t === 'function' ? t('jobs.card.payEstYr') : '/yr';
+  if (COMPACT_K_CURRENCIES.has(currency) && lo >= 10_000) {
+    const loK = fmtN(Math.round(lo / 1000)) + 'K';
+    const hiK = fmtN(Math.round(hi / 1000)) + 'K';
+    return (loK === hiK ? prefix + loK : prefix + loK + '–' + prefix + hiK) + yr;
+  }
+  const base = formatBenchmarkAmount(b, fmtN);
+  return base ? base + yr : '';
+}
+
 function fmtCurrencyBare(amount, currency, fmtN) {
   const n = Number(amount);
   if (!Number.isFinite(n) || n <= 0) return '';

@@ -239,4 +239,47 @@ test.describe('工作台冒烟（mock 后端）', () => {
       '停止后端口不再响应'
     ).rejects.toThrow();
   });
+
+  test('统计预估薪资：无官方薪资且有 salary_benchmark 时展示独立预估徽章（S10-2）', async ({ page, baseURL, diagnostics }) => {
+    await freezeClock(page);
+    await page.route('**/api/jobs?*', async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      if (Array.isArray(json.jobs)) {
+        json.jobs = json.jobs.map((row: any) =>
+          String(row.id) === '1002'
+            ? {
+                ...row,
+                salary_benchmark: {
+                  sampleSize: 420,
+                  currency: 'USD',
+                  p25: 118000,
+                  p50: 135000,
+                  p75: 155000,
+                  scope: 'country',
+                  band: 'entry',
+                  countryCode: 'US',
+                },
+              }
+            : row
+        );
+      }
+      await route.fulfill({ response, json });
+    });
+
+    await page.goto(`${baseURL}/app#jobs`);
+    await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+
+    const card = page.locator('#rows .job[data-open="1002"]');
+    await expect(card.locator('.jpay'), '不冒充官方薪资').toHaveCount(0);
+    const est = card.locator('.jpay-est');
+    await expect(est, '展示独立预估薪资胶囊').toHaveCount(1);
+    await expect(est.locator('.jpay-tag'), '带明确预估角标').toContainText(/Est\.|预估|預估/);
+    await expect(est, '展示紧凑 P25–P75 区间').toContainText('$118K–$155K');
+    const tip = await est.getAttribute('title');
+    expect(tip || '', '悬停提示包含样本量说明').toContain('420');
+
+    await settle(page);
+    expectCleanConsole(diagnostics);
+  });
 });
