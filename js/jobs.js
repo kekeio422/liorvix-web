@@ -788,18 +788,21 @@ export function wireRowLogos(root) {
 }
 
 const GUEST_PREVIEW_CAP = PER;
+const MAX_VISIBLE_PAGES = 100;
 
 function browsablePageLimit(totalPages) {
   const S = state.S;
-  if (S.tab === 'saved' || isGuestSession()) return totalPages;
-  const p = window.LXR && window.LXR.pagination;
-  const rawMax = p && Number.isFinite(Number(p.max_browsable)) && Number(p.max_browsable) > 0
-    ? Number(p.max_browsable)
-    : (p && Number.isFinite(Number(p.max_offset)) && Number(p.max_offset) > 0
-        ? Number(p.max_offset)
-        : 0);
-  if (!rawMax || rawMax <= 0) return totalPages;
-  const capPages = Math.max(1, Math.floor(rawMax / PER));
+  if (S.tab === 'saved') return totalPages;
+  let capPages = MAX_VISIBLE_PAGES;
+  if (!isGuestSession()) {
+    const p = window.LXR && window.LXR.pagination;
+    const rawMax = p && Number.isFinite(Number(p.max_browsable)) && Number(p.max_browsable) > 0
+      ? Number(p.max_browsable)
+      : (p && Number.isFinite(Number(p.max_offset)) && Number(p.max_offset) > 0
+          ? Number(p.max_offset)
+          : 0);
+    if (rawMax > 0) capPages = Math.min(capPages, Math.max(1, Math.floor(rawMax / PER)));
+  }
   return Math.min(totalPages, capPages);
 }
 
@@ -826,7 +829,6 @@ function renderPager(total, totalPages, browsablePages, totalUnknown, loaded, sh
   if (!pg) return;
   const S = state.S;
   const displayPages = Math.max(1, browsablePages || totalPages || 1);
-  const isCapped = displayPages < totalPages && !isGuestSession() && S.tab === 'all';
   state.pagerPages = displayPages;
   state.pagerTotalPages = Math.max(displayPages, totalPages || 1);
   const totalLabel = fmtNum(total) + (totalUnknown ? '+' : '');
@@ -847,9 +849,6 @@ function renderPager(total, totalPages, browsablePages, totalUnknown, loaded, sh
     const unit = t('jobs.jumpUnit');
     html += '<span class="pgjump">' + esc(t('jobs.jumpTo')) + ' <input id="pgJump" class="pgjump-in" type="number" inputmode="numeric" min="1" max="' + displayPages + '" value="' + S.page + '" aria-label="' + esc(t('jobs.jumpAria')) + '">' + (unit ? ' ' + esc(unit) : '')
       + ' <button class="pgjump-go" id="pgGo" type="button">' + esc(t('jobs.jumpBtn')) + '</button></span>';
-  }
-  if (isCapped) {
-    html += '<span class="pgcap">' + esc(t('jobs.pageCapHint', { max: fmtNum(displayPages) })) + '</span>';
   }
   pg.hidden = !(total > 0);
   pg.classList.toggle('has-pages', displayPages > 1);

@@ -5547,7 +5547,6 @@ html[data-theme="dark"] .atsx-expic.is-pdf{background:rgba(248,113,113,.16);colo
     font-size:11.5px;cursor:pointer;
   }
   #v-jobs .pgjump-go:hover{border-color:var(--ink)}
-  #v-jobs .pgcap{font-size:11px;color:var(--muted-2);margin-left:4px;white-space:nowrap}
   #v-jobs .lxrmore{display:flex;justify-content:center;padding:0 16px 14px;background:transparent}
   #v-jobs .lxrmore[hidden]{display:none}
 

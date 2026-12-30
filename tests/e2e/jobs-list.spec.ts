@@ -355,7 +355,7 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
 
   test('大页码跳转：直接按目标 offset 单次请求，不卡死、不循环拉取，可瞬间切回第 1 页', async ({ page, diagnostics }) => {
     const HUGE_TOTAL = 200_000;
-    const LAST_PAGE = HUGE_TOTAL / FIRST_SCREEN; // 10000
+    const LAST_PAGE = 100; // 统一最多展示前 100 页
     const seenOffsets: number[] = [];
 
     const makeFakePageJobs = (offset: number, count: number) =>
@@ -432,23 +432,24 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     });
 
     await openJobs(page);
-    await expect(page.locator('#pager [data-pg="10000"]')).toBeVisible();
+    await expect(page.locator('#pager [data-pg="100"]')).toBeVisible();
+    await expect(page.locator('#pager [data-pg="10000"]')).toHaveCount(0);
     seenOffsets.length = 0;
 
-    // 1. 直接点击末页按钮 10000：只能发 1 次 offset=199980 请求，立刻渲染末页卡片
-    await page.locator('#pager [data-pg="10000"]').click();
+    // 1. 直接点击末页按钮 100：只能发 1 次 offset=1980 请求，立刻渲染末页卡片
+    await page.locator('#pager [data-pg="100"]').click();
     await expect(page.locator('#pager .pg.on')).toHaveText(String(LAST_PAGE));
-    await expect(page.locator('#rows .job').first()).toContainText('Deep Page Role #199981');
-    await expect(page.locator('#cShown')).toContainText('Showing 200,000 of 200,000');
-    expect(seenOffsets, '点击第 10000 页应只发 1 次定向请求').toEqual([199_980]);
+    await expect(page.locator('#rows .job').first()).toContainText('Deep Page Role #1981');
+    await expect(page.locator('#cShown')).toContainText('Showing 2,000 of 200,000');
+    expect(seenOffsets, '点击第 100 页应只发 1 次定向请求').toEqual([1_980]);
 
-    // 2. 通过输入框回车跳到第 500 页：同样单次 offset=9980 请求
+    // 2. 通过输入框回车跳到第 50 页：同样单次 offset=980 请求
     seenOffsets.length = 0;
-    await page.locator('#pgJump').fill('500');
+    await page.locator('#pgJump').fill('50');
     await page.locator('#pgJump').press('Enter');
-    await expect(page.locator('#pager .pg.on')).toHaveText('500');
-    await expect(page.locator('#rows .job').first()).toContainText('Deep Page Role #9981');
-    expect(seenOffsets, '输入 500 回车应只发 1 次定向请求').toEqual([9_980]);
+    await expect(page.locator('#pager .pg.on')).toHaveText('50');
+    await expect(page.locator('#rows .job').first()).toContainText('Deep Page Role #981');
+    expect(seenOffsets, '输入 50 回车应只发 1 次定向请求').toEqual([980]);
 
     // 3. 点回第 1 页：命中前端缓存，0 次额外请求，立即回到第 1 页
     seenOffsets.length = 0;
@@ -952,11 +953,11 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
 
     await openJobs(page);
     await expect(page.locator('#rows .job')).toHaveCount(20);
-    // 顶部总数仍诚实展示全库 540,000，但末页按钮严格封顶在 100（不再渲染必败的 27000）
+    // 顶部总数仍诚实展示全库 540,000，分页器只显示最多 100 页，不渲染多余页数提示
     await expect(page.locator('#cTot')).toContainText('540,000');
     const lastPageBtn = page.locator('#pager button[data-pg]').filter({ hasText: /^\d+$/ }).last();
     await expect(lastPageBtn).toHaveText('100');
-    await expect(page.locator('#pager .pgcap')).toContainText('100');
+    await expect(page.locator('#pager .pgcap')).toHaveCount(0);
 
     // 直接点击最右边的 [100] 页码按钮：应直接请求 offset=1980 并成功渲染，不提示失败
     await lastPageBtn.click();
