@@ -2,7 +2,7 @@
 // with linked server-side popular skill chips.
 import { state, vocabList } from './state.js';
 import { esc } from './ui.js';
-import { t } from './i18n-mod.js';
+import { t, fmtNum } from './i18n-mod.js';
 
 export const SPECIALTY_GROUPS = {
   tech: [
@@ -134,11 +134,27 @@ function trackCountMap() {
   return map;
 }
 
-function fmtCompactCount(n) {
+function hasOtherNarrowingFilters() {
+  const S = state.S;
+  return Boolean(
+    (S.q && S.q.trim())
+    || S.country.length
+    || S.continent.length
+    || S.state.length
+    || S.kind.length
+    || S.band.length
+    || S.mode.length
+    || S.posted
+    || S.sponsor
+    || S.payMin > 0
+    || S.payMax > 0
+    || S.skills.length
+  );
+}
+
+function fmtExactCount(n) {
   if (typeof n !== 'number' || !Number.isFinite(n) || n <= 0) return '';
-  if (n >= 10000) return (n / 1000).toFixed(0) + 'k';
-  if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
-  return String(n);
+  return fmtNum(n);
 }
 
 function iconBox(paths) {
@@ -235,7 +251,7 @@ export function specialtyLevel2HTML(domain) {
   const S = state.S;
   const info = domainSelectionInfo(activeDomain);
   const groups = SPECIALTY_GROUPS[activeDomain] || [];
-  const counts = trackCountMap();
+  const counts = hasOtherNarrowingFilters() ? Object.create(null) : trackCountMap();
   const skills = skillsForDomain(activeDomain);
 
   const navBar = '<div class="fspec-subhead">'
@@ -264,7 +280,7 @@ export function specialtyLevel2HTML(domain) {
     const items = grp.tracks.map((tr) => {
       const on = info.full || S.track.indexOf(tr) > -1;
       const lbl = t('label.track.' + tr);
-      const cnt = fmtCompactCount(counts[tr]);
+      const cnt = fmtExactCount(counts[tr]);
       return '<button type="button" class="fopt fopt-track' + (on ? ' on' : '') + (info.full ? ' via-all' : '') + '" data-fdim="track" data-fv="' + tr + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(lbl) + '">'
         + '<span class="fopt-lbl">' + esc(lbl) + '</span>'
         + (cnt ? '<span class="fspec-cnt">' + esc(cnt) + '</span>' : '')
