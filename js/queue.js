@@ -238,11 +238,18 @@ function captureSaveSnapshot(k) {
   };
 }
 
-function paintSaveViews() {
+function paintSaveViews(changedKey, opts) {
   renderQueue('ats');
   renderQueue('mock');
   paintBadges();
-  if ($('#rows')) hooks.renderJobs();
+  if (changedKey && state.S.tab !== 'saved' && typeof hooks.syncJobCardState === 'function') {
+    hooks.syncJobCardState(changedKey, opts);
+  } else {
+    if ($('#rows')) hooks.renderJobs();
+    if (changedKey && $('#coRows') && typeof hooks.syncJobCardState === 'function') {
+      hooks.syncJobCardState(changedKey, opts);
+    }
+  }
   if (typeof hooks.renderRecPanel === 'function') hooks.renderRecPanel();
   if (typeof hooks.refreshJobDialog === 'function') hooks.refreshJobDialog();
 }
@@ -260,7 +267,7 @@ function restoreSaveSnapshot(k, snap) {
   lsSet(K_SAVED, Array.from(state.saved));
   lsSet(K_ATS, state.que.ats);
   lsSet(K_MOCK, state.que.mock);
-  paintSaveViews();
+  paintSaveViews(k, { animatePop: false });
 }
 
 /* 收藏状态落本地：列表卡片和详情抽屉共用同一套逻辑，单次批量渲染避免 4× 重复重绘 */
@@ -288,7 +295,7 @@ export function applySaveLocal(k, next, note, opts) {
     }
   }
   lsSet(K_SAVED, Array.from(state.saved));
-  paintSaveViews();
+  paintSaveViews(k, { id: opts && opts.id, animatePop: Boolean(next && !(opts && opts.silentPop)) });
 }
 
 /* idOverride：选岗/详情里的岗位可能不在当前列表页，LXR.idByKey 查不到，
@@ -310,7 +317,7 @@ export function toggleSaved(k, onDone, idOverride) {
       job: jobHint,
       skipBridgeRefresh: true,
     });
-    applySaveLocal(k, addFav);
+    applySaveLocal(k, addFav, null, { id: favId });
     if (onDone) onDone(addFav);
 
     syncPromise.then(() => {
@@ -336,7 +343,7 @@ export function toggleSaved(k, onDone, idOverride) {
       if (onDone) onDone(!addFav);
     });
   } else {
-    applySaveLocal(k, addFav);
+    applySaveLocal(k, addFav, null, { id: idOverride });
     if (onDone) onDone(addFav);
   }
   return addFav;

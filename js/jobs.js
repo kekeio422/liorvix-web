@@ -4,7 +4,7 @@ import {
   countryLabel, dimText, DIM_BY_ST, filterSig, saveFilters, jobIdOf, setJobs, isGuestSession,
 } from './state.js';
 import { $, $$, key, esc, IC, ago, toast, syncSearchUI, companyMonogram, companyTone, sameOriginLogoUrl } from './ui.js';
-import { inQueue, isSaved, isOpt, paintBadges } from './queue.js';
+import { inQueue, isSaved, isOpt, paintBadges, sameFavJob } from './queue.js';
 import { syncMobileSavedTab } from './mobile-nav.js';
 import {
   jobFiltered, sortJobsList, activeFilters, renderAutoBar, renderFilterBar, writeJobsHash,
@@ -18,6 +18,7 @@ import { formatBenchmarkCompact } from './job-richness.js';
 let skeletonTimer = 0;
 let skeletonDue = false;
 let lastRowsHTML = '';
+let lastRenderedPageList = [];
 let rowsSettled = false;
 let settleTimer = 0;
 
@@ -190,17 +191,84 @@ function factsHTML(j) {
   )).join('') + '</div>';
 }
 
-export function jobHTML(j) {
-  const k = key(j), jid = jobIdOf(j), sv = isSaved(k, jid), od = isOpt(k), off = state.offJobs.has(k);
+function cardActionMeta(k, jid) {
+  const sv = isSaved(k, jid), od = isOpt(k), off = state.offJobs.has(k);
   const QUE = state.que;
   let qa = null;
-  for (let qi = 0; qi < QUE.ats.length; qi++) { if (QUE.ats[qi].k === k) { qa = QUE.ats[qi]; break; } }
+  for (let qi = 0; qi < QUE.ats.length; qi++) { if (sameFavJob(QUE.ats[qi].k, k)) { qa = QUE.ats[qi]; break; } }
   const st = od ? 'done' : (qa ? (qa.s === 'wait' ? 'wait' : (qa.s === 'run' ? 'run' : '')) : '');
   const atsLbl = st === 'done' ? t('jobs.card.atsDone') : st === 'wait' ? t('jobs.card.atsWait') : st === 'run' ? t('jobs.card.atsRun') : t('jobs.card.ats');
   let qm = null;
-  for (let qj = 0; qj < QUE.mock.length; qj++) { if (QUE.mock[qj].k === k) { qm = QUE.mock[qj]; break; } }
+  for (let qj = 0; qj < QUE.mock.length; qj++) { if (sameFavJob(QUE.mock[qj].k, k)) { qm = QUE.mock[qj]; break; } }
   const mst = qm ? (qm.s === 'wait' ? 'wait' : 'done') : '';
   const mockLbl = mst === 'done' ? t('jobs.card.mockDone') : mst === 'wait' ? t('jobs.card.mockWait') : t('jobs.card.mock');
+  return { sv, off, st, atsLbl, mst, mockLbl };
+}
+
+function pulseHeart(btn) {
+  if (!btn) return;
+  if (btn._popTimer) { clearTimeout(btn._popTimer); btn._popTimer = 0; }
+  btn.classList.remove('is-pop');
+  void btn.offsetWidth;
+  btn.classList.add('is-pop');
+  const clear = () => {
+    if (btn._popTimer) { clearTimeout(btn._popTimer); btn._popTimer = 0; }
+    btn.classList.remove('is-pop');
+  };
+  btn.addEventListener('animationend', clear, { once: true });
+  btn._popTimer = setTimeout(clear, 360);
+}
+
+/* 原地更新单张（或同岗位）卡片的收藏与队列按钮状态，避免重建整页 #rows 引起其他卡片爱心弹跳、Logo 闪动或焦点丢失。 */
+export function syncJobCardState(k, opts) {
+  const targetId = opts && opts.id != null ? String(opts.id) : '';
+  const animatePop = Boolean(opts && opts.animatePop);
+  let patchedRows = false;
+  [$('#rows'), $('#coRows')].filter(Boolean).forEach((root) => {
+    root.querySelectorAll('.job').forEach((card) => {
+      const saveBtn = card.querySelector('button[data-save]');
+      if (!saveBtn) return;
+      const cardKey = saveBtn.dataset.save || '';
+      const cardId = saveBtn.dataset.saveId || card.getAttribute('data-open') || '';
+      const hit = (k && sameFavJob(cardKey, k)) || (targetId && cardId && cardId === targetId);
+      if (!hit) return;
+      const meta = cardActionMeta(cardKey || k, cardId || targetId);
+      card.classList.toggle('is-saved', meta.sv);
+      saveBtn.classList.toggle('on', meta.sv);
+      saveBtn.setAttribute('aria-pressed', meta.sv ? 'true' : 'false');
+      const saveLbl = t(meta.sv ? 'jobs.card.saved' : 'jobs.card.save');
+      saveBtn.setAttribute('aria-label', saveLbl);
+      saveBtn.setAttribute('title', saveLbl);
+      if (animatePop && meta.sv) pulseHeart(saveBtn);
+      else if (!meta.sv) saveBtn.classList.remove('is-pop');
+
+      const atsBtn = card.querySelector('button[data-ats]');
+      if (atsBtn) {
+        atsBtn.className = 'act ats' + (meta.st ? ' ' + meta.st : '');
+        atsBtn.disabled = Boolean(meta.off && meta.st !== 'done');
+        atsBtn.innerHTML = '<i class="ichip">' + IC.spark + '</i>' + esc(meta.atsLbl);
+      }
+      const mockBtn = card.querySelector('button[data-mock]');
+      if (mockBtn) {
+        mockBtn.className = 'act mock' + (meta.mst ? ' ' + meta.mst : '');
+        mockBtn.disabled = Boolean(meta.off && meta.mst !== 'done');
+        mockBtn.innerHTML = '<i class="ichip">' + IC.chat + '</i>' + esc(meta.mockLbl);
+      }
+      if (root.id === 'rows') patchedRows = true;
+    });
+  });
+  if (patchedRows) {
+    lastRowsHTML = lastRenderedPageList.length
+      ? batchRows(lastRenderedPageList, lastRenderedPageList.length)
+      : '';
+  }
+  syncMobileSavedTab(state.S.tab, state.saved ? state.saved.size : 0);
+}
+
+export function jobHTML(j) {
+  const k = key(j), jid = jobIdOf(j);
+  const { sv, off, st, atsLbl, mst, mockLbl } = cardActionMeta(k, jid);
+  const saveLbl = t(sv ? 'jobs.card.saved' : 'jobs.card.save');
 
   const brandHTML = '<div class="jbrand">'
     + '<button type="button" class="jbrand-go" data-open-company="' + esc(j.c) + '"'
@@ -237,9 +305,9 @@ export function jobHTML(j) {
     + (deadline ? '<span class="jdl">' + esc(t('jobs.card.deadline', { date: deadline })) + '</span>' : '')
     + '</div>'
     + '<div class="acts">'
-    + '<button class="ico ' + (sv ? 'on' : '') + '" type="button" data-save="' + esc(k) + '"' + (jid ? ' data-save-id="' + esc(jid) + '"' : '') + ' aria-label="' + esc(t('jobs.card.save')) + '" title="' + esc(t('jobs.card.save')) + '">' + IC.heart + '</button>'
-    + '<button class="act ats ' + st + '" data-ats="' + esc(k) + '"' + ((off && st !== 'done') ? ' disabled' : '') + '><i class="ichip">' + IC.spark + '</i>' + esc(atsLbl) + '</button>'
-    + '<button class="act mock ' + mst + '" data-mock="' + esc(k) + '"' + ((off && mst !== 'done') ? ' disabled' : '') + '><i class="ichip">' + IC.chat + '</i>' + esc(mockLbl) + '</button>'
+    + '<button class="ico' + (sv ? ' on' : '') + '" type="button" data-save="' + esc(k) + '"' + (jid ? ' data-save-id="' + esc(jid) + '"' : '') + ' aria-pressed="' + (sv ? 'true' : 'false') + '" aria-label="' + esc(saveLbl) + '" title="' + esc(saveLbl) + '">' + IC.heart + '</button>'
+    + '<button class="act ats' + (st ? ' ' + st : '') + '" data-ats="' + esc(k) + '"' + ((off && st !== 'done') ? ' disabled' : '') + '><i class="ichip">' + IC.spark + '</i>' + esc(atsLbl) + '</button>'
+    + '<button class="act mock' + (mst ? ' ' + mst : '') + '" data-mock="' + esc(k) + '"' + ((off && mst !== 'done') ? ' disabled' : '') + '><i class="ichip">' + IC.chat + '</i>' + esc(mockLbl) + '</button>'
     + '</div>'
     + '</div>'
     + '</div>'
@@ -443,6 +511,7 @@ function renderJobsSkeleton(keepPager) {
   const rows = $('#rows');
   if (!rows) return;
   lastRowsHTML = '';
+  lastRenderedPageList = [];
   rows.classList.remove('is-filtering');
   if (!$('#jobsSkeleton')) rows.innerHTML = jobsSkeletonHTML();
   rows.setAttribute('aria-busy', 'true');
@@ -615,6 +684,7 @@ export function renderJobs() {
   if (rowsEl && (hasSkeleton || nextHTML !== lastRowsHTML)) {
     rowsEl.innerHTML = nextHTML;
     lastRowsHTML = nextHTML;
+    lastRenderedPageList = pageList.slice();
     wireRowLogos();
     if (ordered.length && !rowsSettled) {
       clearTimeout(settleTimer);

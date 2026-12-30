@@ -806,7 +806,8 @@
   .ico svg{width:16px;height:16px}
   .ico:hover{border-color:rgba(0,29,33,.28);color:var(--ink);transform:translateY(-1px);box-shadow:0 8px 16px -12px rgba(0,29,33,.55)}
   .ico:active{transform:scale(.92)}
-  .ico.on{background:var(--ico-on);border-color:var(--ico-on-bd);color:var(--tag-v-fg);animation:heartPop 280ms var(--ease-spring) both}
+  .ico.on{background:var(--ico-on);border-color:var(--ico-on-bd);color:var(--tag-v-fg)}
+  .ico.is-pop{animation:heartPop 280ms var(--ease-spring) both}
   .ico.on svg{fill:currentColor;stroke:currentColor}
   /* 卡片动作按钮（带 .ichip 图标块）：色在下面的变体里，形在文末「按钮体系」 */
   .act{white-space:nowrap}
@@ -5478,7 +5479,11 @@ html[data-theme="dark"] .atsx-expic.is-pdf{background:rgba(248,113,113,.16);colo
   :is(#v-jobs,#v-company) .job .acts{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-left:auto;flex:0 0 auto}
   :is(#v-jobs,#v-company) .job .ico{width:27px;height:27px;border-radius:8px;padding:0;flex:0 0 27px}
   :is(#v-jobs,#v-company) .job .ico svg{width:13.5px;height:13.5px}
-  :is(#v-jobs,#v-company) .job .act{height:27px;padding:0 10px;border-radius:8px;font-size:11.5px}
+  :is(#v-jobs,#v-company) .job .act{height:27px;padding:0 10px;border-radius:8px;font-size:11.5px;justify-content:center}
+  :is(#v-jobs,#v-company) .job .act.ats{min-width:88px}
+  :is(#v-jobs,#v-company) .job .act.mock{min-width:86px}
+  html[data-lang="en"] :is(#v-jobs,#v-company) .job .act.ats{min-width:112px}
+  html[data-lang="en"] :is(#v-jobs,#v-company) .job .act.mock{min-width:92px}
   :is(#v-jobs,#v-company) .job .act:has(.ichip){padding-left:4px}
   :is(#v-jobs,#v-company) .job .act .ichip{width:18px;height:18px;border-radius:5px;flex:0 0 18px}
   :is(#v-jobs,#v-company) .job .act .ichip svg{width:12px;height:12px}

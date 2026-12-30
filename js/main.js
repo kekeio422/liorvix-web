@@ -19,7 +19,7 @@ import {
   syncVisaUI, jobsHash,
   parseJobsHash, applyHashFilters, applyServerFilters, activeFilters,
 } from './filters.js';
-import { renderJobs, scheduleSkeleton, clearSkeleton, cancelPageFetch, syncJobsLoadingUI } from './jobs.js';
+import { renderJobs, syncJobCardState, scheduleSkeleton, clearSkeleton, cancelPageFetch, syncJobsLoadingUI } from './jobs.js';
 import { openCompanyPage, parseCompanyHash, renderCompanyPage } from './company-page.js';
 import { initFilterDock, rebuildFilterDrawer } from './filter-dock.js';
 import { loadAts, loadMock, loadResume, peekAts, peekMock, peekResume, bindNavPrefetch } from './lazy-modules.js';
@@ -98,6 +98,7 @@ hooks.openResumeAtsOpt = (optId) => {
 };
 hooks.jobsHash = jobsHash;
 hooks.renderJobs = renderJobs;
+hooks.syncJobCardState = syncJobCardState;
 hooks.syncJobsLoadingUI = syncJobsLoadingUI;
 hooks.scheduleSkeleton = scheduleSkeleton;
 hooks.clearSkeleton = clearSkeleton;

@@ -759,4 +759,118 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     expect(diagnostics.failedRequests).toEqual([]);
     expect(diagnostics.consoleErrors.filter((m) => !/\b502\b/.test(m))).toEqual([]);
   });
+
+  test('收藏按钮隔离与对齐（S11-2）：点一个岗位的收藏不引起其他卡片重绘/爱心跳动，且中英文下爱心横坐标 0 偏移', async ({ page, diagnostics }) => {
+    for (const lang of ['zh-CN', 'en'] as const) {
+      await page.addInitScript((l) => {
+        try { localStorage.setItem('lrx_lang', l); } catch {}
+      }, lang);
+      await openJobs(page);
+      await page.waitForFunction(() => Boolean((window as any).LXR?.favoritesReady));
+
+      const cards = page.locator('#rows .job');
+      const card0 = cards.nth(0);
+      const card1 = cards.nth(1);
+      const heart0 = card0.locator('button[data-save]');
+      const heart1 = card1.locator('button[data-save]');
+      await expect(heart0).toBeVisible();
+      await expect(heart1).toBeVisible();
+
+      // Ensure both start unsaved
+      if (await heart0.evaluate((el) => el.classList.contains('on'))) await heart0.click();
+      if (await heart1.evaluate((el) => el.classList.contains('on'))) await heart1.click();
+      await expect(heart0).not.toHaveClass(/\bon\b/);
+      await expect(heart1).not.toHaveClass(/\bon\b/);
+
+      // Record initial horizontal alignment of both hearts
+      const x0Before = (await heart0.boundingBox())!.x;
+      const x1Before = (await heart1.boundingBox())!.x;
+      expect(Math.abs(x0Before - x1Before)).toBeLessThanOrEqual(0.5);
+
+      // Save card 0 -> card 0 heart turns on and stays in the exact same horizontal column
+      await heart0.click();
+      await expect(heart0).toHaveClass(/\bon\b/);
+      await expect(card0).toHaveClass(/\bis-saved\b/);
+      // Wait for card 0's own pop animation to finish & clean up
+      await page.waitForTimeout(380);
+      await expect(heart0).not.toHaveClass(/\bis-pop\b/);
+
+      const x0After = (await heart0.boundingBox())!.x;
+      const x1BesideSaved = (await heart1.boundingBox())!.x;
+      expect(Math.abs(x0After - x0Before)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(x0After - x1BesideSaved)).toBeLessThanOrEqual(0.5);
+
+      // Capture exact DOM references on card 0 and listen for heartPop animations on #rows
+      const key0 = await heart0.getAttribute('data-save');
+      const key1 = await heart1.getAttribute('data-save');
+      await page.evaluate(() => {
+        const c0 = document.querySelectorAll('#rows .job')[0];
+        const h0 = c0?.querySelector('button[data-save]') || null;
+        (window as any).__s11Card0 = c0;
+        (window as any).__s11Heart0 = h0;
+        (window as any).__s11PoppedKeys = [];
+        document.getElementById('rows')?.addEventListener('animationstart', (ev) => {
+          if (ev.animationName === 'heartPop') {
+            const btn = (ev.target as HTMLElement | null)?.closest('button[data-save]') as HTMLElement | null;
+            (window as any).__s11PoppedKeys.push(btn?.dataset.save || 'unknown');
+          }
+        }, true);
+      });
+
+      // Save card 1: card 0 must NOT be remounted and must NOT play heartPop
+      await heart1.click();
+      await expect(heart1).toHaveClass(/\bon\b/);
+      // Even mid-pop animation, card 1's centerX stays anchored in the exact same column
+      const box1Mid = (await heart1.boundingBox())!;
+      expect(Math.abs((box1Mid.x + box1Mid.width / 2) - (x1Before + 13.5))).toBeLessThanOrEqual(1);
+
+      const afterSave1 = await page.evaluate(() => {
+        const c0 = document.querySelectorAll('#rows .job')[0];
+        const h0 = c0?.querySelector('button[data-save]') || null;
+        return {
+          sameCard0: c0 === (window as any).__s11Card0,
+          sameHeart0: h0 === (window as any).__s11Heart0,
+          heart0HasPop: Boolean(h0?.classList.contains('is-pop')),
+          poppedKeys: ((window as any).__s11PoppedKeys || []).slice(),
+        };
+      });
+      expect(afterSave1.sameCard0).toBe(true);
+      expect(afterSave1.sameHeart0).toBe(true);
+      expect(afterSave1.heart0HasPop).toBe(false);
+      expect(afterSave1.poppedKeys).not.toContain(key0);
+      expect(afterSave1.poppedKeys).toContain(key1);
+
+      // Once card 1's pop settles, its exact left edge aligns 0px with before and with card 0
+      await expect(heart1).not.toHaveClass(/\bis-pop\b/, { timeout: 1000 });
+      const x1After = (await heart1.boundingBox())!.x;
+      expect(Math.abs(x1After - x1Before)).toBeLessThanOrEqual(0.5);
+
+      // Unsave card 1: card 0 must STILL stay mounted & not pop, and card 1 heart stays aligned
+      await page.evaluate(() => { (window as any).__s11PoppedKeys = []; });
+      await heart1.click();
+      await expect(heart1).not.toHaveClass(/\bon\b/);
+      const x1Unsaved = (await heart1.boundingBox())!.x;
+      expect(Math.abs(x1Unsaved - x1Before)).toBeLessThanOrEqual(0.5);
+
+      const afterUnsave1 = await page.evaluate(() => {
+        const c0 = document.querySelectorAll('#rows .job')[0];
+        const h0 = c0?.querySelector('button[data-save]') || null;
+        return {
+          sameCard0: c0 === (window as any).__s11Card0,
+          sameHeart0: h0 === (window as any).__s11Heart0,
+          poppedKeys: ((window as any).__s11PoppedKeys || []).slice(),
+        };
+      });
+      expect(afterUnsave1.sameCard0).toBe(true);
+      expect(afterUnsave1.sameHeart0).toBe(true);
+      expect(afterUnsave1.poppedKeys).toEqual([]);
+
+      // Clean up card 0
+      await heart0.click();
+      await expect(heart0).not.toHaveClass(/\bon\b/);
+    }
+
+    await settle(page);
+    expectCleanConsole(diagnostics);
+  });
 });

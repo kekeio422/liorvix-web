@@ -166,6 +166,7 @@ export const hooks = {
   go: () => {},
   guardView: () => true,
   renderJobs: () => {},
+  syncJobCardState: () => {},
   syncJobsLoadingUI: () => {},
   scheduleSkeleton: () => {},
   clearSkeleton: () => {},
