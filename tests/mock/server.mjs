@@ -633,6 +633,38 @@ async function handle(req, res) {
     return;
   }
 
+  if (pathname === '/api/jobs/showcase' && method === 'GET') {
+    const rawLimit = Number.parseInt(url.searchParams.get('limit') || '24', 10);
+    const limit = Number.isFinite(rawLimit) ? Math.min(32, Math.max(8, rawLimit)) : 24;
+    const seen = new Set();
+    const picked = [];
+    for (const item of jobs) {
+      if (picked.length >= limit) break;
+      const co = String(item.company || '').trim().toLowerCase();
+      if (!co || seen.has(co)) continue;
+      seen.add(co);
+      picked.push(withCompanyCard(item));
+    }
+    sendJson(req, res, 200, {
+      jobs: picked,
+      pagination: {
+        total: jobs.length,
+        limit,
+        returned: picked.length,
+        has_more: jobs.length > picked.length,
+      },
+      meta: {
+        curated: true,
+        sectors: ['tech', 'finance'],
+        distinctCompanies: picked.length,
+        techCount: Math.ceil(picked.length / 2),
+        financeCount: Math.floor(picked.length / 2),
+        generated_at: new Date().toISOString(),
+      },
+    });
+    return;
+  }
+
   if (pathname === '/api/jobs/trend' && method === 'GET') {
     const rawDays = Number.parseInt(url.searchParams.get('days') || '14', 10);
     const days = Number.isFinite(rawDays) ? Math.min(30, Math.max(7, rawDays)) : 14;

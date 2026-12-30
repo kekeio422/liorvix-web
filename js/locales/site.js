@@ -112,7 +112,7 @@
     'home.growth.avg_delta': ['Avg +{n}/d', '日均 +{n}', '日均 +{n}'],
     'home.growth.axis_today': ['Today', '今日', '今日'],
 
-    'home.board.label': ['Live board · Open roles', '即時看板 · 開放職缺', '实时看板 · 岗位开放'],
+    'home.board.label': ['Live board · Tech & Finance Giants', '即時看板 · 金融與科技大廠精選', '实时看板 · 金融与科技大厂精选'],
     'home.board.new_today': ['New today', '今日新增', '今日新增'],
     'home.board.search_ph': [
       'Search roles, companies, or cities',
@@ -123,6 +123,7 @@
     'home.board.tab_saved': ['Saved', '收藏', '收藏'],
     'home.board.tab_opt': ['Tailored', '已優化', '已优化'],
     'home.board.sort_latest': ['Most recent', '最新發布', '最新发布'],
+    'home.board.sort_featured': ['Top Tech & Finance', '科技與金融名企', '科技与金融名企'],
     'home.board.filters': ['Filter', '篩選', '筛选'],
     'home.board.f_region': ['Region', '地區', '地区'],
     'home.board.f_fn': ['Function', '職能', '职能'],

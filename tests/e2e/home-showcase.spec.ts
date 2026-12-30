@@ -141,6 +141,8 @@ test.describe('首页展示页回归（参考稿布局 + 实时岗位 + 展示�
     await page.goto(`${baseURL}/`);
     await expect(page.locator('#rows .row').first()).toBeVisible();
 
+    // 悬停滚动区先暂停平滑滚动，保证点击精准命中
+    await page.locator('#rows').hover();
     await page.locator('#rows .row').first().locator('.fbtn-ats').click();
     await page.waitForURL((url) => url.pathname === '/app' && url.hash === '#ats');
     expect(new URL(page.url()).pathname).toBe('/app');
@@ -149,6 +151,7 @@ test.describe('首页展示页回归（参考稿布局 + 实时岗位 + 展示�
     await page.goto(`${baseURL}/`);
     await expect(page.locator('#rows .row').first()).toBeVisible();
 
+    await page.locator('#rows').hover();
     await page.locator('#rows .row').first().locator('.fbtn-mock').click();
     await page.waitForURL((url) => url.pathname === '/app' && url.hash === '#mock');
     expect(new URL(page.url()).pathname).toBe('/app');
@@ -185,6 +188,110 @@ test.describe('首页展示页回归（参考稿布局 + 实时岗位 + 展示�
     await expect(page.locator('#aboutLiveTotal')).not.toHaveText('—');
     await expect(page.locator('#aboutLiveGeo')).not.toHaveText('—');
     await expect(page.locator('#ctaTotal')).not.toHaveText('Live-synced');
+
+    await settle(page);
+    expectCleanConsole(diagnostics);
+  });
+});
+
+test.describe('Stage U8-15 · Homepage Tech & Finance Showcase Ticker', () => {
+  test('requests /api/jobs/showcase, enforces 1 job per company with zero clustering, and runs smooth brisk ticker with hover pause', async ({ page, baseURL, diagnostics }) => {
+    const showcaseHits: string[] = [];
+    const now = Date.now();
+    const mk = (id: number, company: string, title: string, sector: 'tech' | 'finance', region: string, salary: string) => ({
+      id,
+      title,
+      company,
+      region,
+      city: region.split(',')[0],
+      country_code: 'US',
+      direction: sector === 'tech' ? 'SDE' : 'Finance',
+      specialty_domain: sector,
+      showcase_sector: sector,
+      employment_kind: '社招',
+      workplace_type: 'Hybrid',
+      salary_range: salary,
+      experience_min_years: 2,
+      sponsorship: 'yes',
+      posted_at: new Date(now - id * 3600_000).toISOString(),
+      card_v2: {
+        id: String(id),
+        title,
+        company: { id: company.toLowerCase(), name: company, industry: sector === 'tech' ? 'Technology' : 'Financial Services' },
+        location: { label: region, extra: 0, count: null, workModel: 'hybrid' },
+        level: 'mid',
+        employment: 'full_time',
+        salary: { min: 180000, max: 260000, currency: 'USD', interval: 'year' },
+        postedAt: new Date(now - id * 3600_000).toISOString(),
+        sponsorship: { kind: 'explicit', basis: 'jd' },
+      },
+    });
+
+    await page.route('**/api/jobs/showcase*', async (route) => {
+      showcaseHits.push(route.request().url());
+      const curated = [
+        mk(1, 'Google', 'Software Engineer, Cloud AI', 'tech', 'Mountain View, CA, United States', '$185K - $265K'),
+        mk(2, 'Goldman Sachs', 'Investment Banking Associate, TMT', 'finance', 'New York, NY, United States', '$175K - $225K'),
+        mk(3, 'NVIDIA', 'Senior GPU Systems Engineer', 'tech', 'Santa Clara, CA, United States', '$200K - $300K'),
+        mk(4, 'JPMorgan Chase', 'Quantitative Research VP', 'finance', 'New York, NY, United States', '$190K - $275K'),
+        mk(5, 'OpenAI', 'Research Engineer, Applied AI', 'tech', 'San Francisco, CA, United States', '$240K - $370K'),
+        mk(6, 'Jane Street', 'Quantitative Trader', 'finance', 'New York, NY, United States', '$250K - $400K'),
+        mk(7, 'Google', 'Duplicate Google Role Should Be Filtered', 'tech', 'Seattle, WA, United States', '$180K - $240K'),
+        mk(8, 'Morgan Stanley', 'Sales & Trading Analyst', 'finance', 'London, United Kingdom', '$130K - $170K'),
+        mk(9, 'Stripe', 'Backend Engineer, Global Payments', 'tech', 'New York, NY, United States', '$185K - $255K'),
+        mk(10, 'BlackRock', 'Portfolio Analytics Associate', 'finance', 'New York, NY, United States', '$150K - $205K'),
+      ];
+      await route.fulfill({
+        json: {
+          jobs: curated,
+          pagination: { total: 541200, limit: 24, returned: curated.length, has_more: true },
+          meta: { curated: true, sectors: ['tech', 'finance'], distinctCompanies: 9, generated_at: new Date().toISOString() },
+        },
+      });
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${baseURL}/`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#rows .rows-run:not([aria-hidden="true"]) .row').first()).toBeVisible();
+
+    expect(showcaseHits.length, 'Homepage fetches /api/jobs/showcase').toBeGreaterThanOrEqual(1);
+
+    // Primary run must have strictly distinct companies (duplicate Google filtered out -> 9 rows)
+    const companies = await page.locator('#rows .rows-run:not([aria-hidden="true"]) .row').evaluateAll((els) =>
+      els.map((el) => el.getAttribute('data-co') || '')
+    );
+    expect(companies).toHaveLength(9);
+    expect(new Set(companies).size, 'Zero duplicate companies in showcase').toBe(9);
+    expect(companies.slice(0, 6)).toEqual(['Google', 'Goldman Sachs', 'NVIDIA', 'JPMorgan Chase', 'OpenAI', 'Jane Street']);
+
+    // Smooth vertical ticker is active with brisk speed & seamless 2x track
+    await expect(page.locator('#rows')).toHaveClass(/\bis-ticker\b/);
+    await expect(page.locator('#rows .rows-run[aria-hidden="true"] .row')).toHaveCount(9);
+    await expect(page.locator('#sortLabel')).toContainText('Top Tech & Finance');
+
+    const animState = await page.evaluate(() => {
+      const track = document.querySelector('#rows .rows-track') as HTMLElement | null;
+      const cs = track ? getComputedStyle(track) : null;
+      return {
+        name: cs?.animationName || '',
+        dur: cs ? parseFloat(cs.animationDuration) : 0,
+        playState: cs?.animationPlayState || '',
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    });
+    expect(animState.name).toBe('boardRoll');
+    expect(animState.dur, 'Brisk marquee cycle duration').toBeGreaterThan(0);
+    expect(animState.dur, 'Faster than legacy slow scroll').toBeLessThanOrEqual(32);
+    expect(animState.playState).toBe('running');
+    expect(animState.overflow).toBeLessThanOrEqual(1);
+
+    // Hovering pauses the vertical ticker cleanly
+    await page.locator('#rows').hover();
+    const pausedState = await page.evaluate(() => {
+      const track = document.querySelector('#rows .rows-track') as HTMLElement | null;
+      return track ? getComputedStyle(track).animationPlayState : '';
+    });
+    expect(pausedState).toBe('paused');
 
     await settle(page);
     expectCleanConsole(diagnostics);

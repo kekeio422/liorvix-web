@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="/assets/fonts/fonts.css?v=20261225-p1" />
 <script src="/config.js"></script>
 <script src="/js/i18n.js?v=20261223-i18n1"></script>
-<script src="/js/locales/site.js?v=20261229-u8-11"></script>
+<script src="/js/locales/site.js?v=20261230-u8-15"></script>
 <script>
   /* Theme: decide light/dark before first paint to avoid white flash */
   (function(){
@@ -611,15 +611,29 @@
     opacity:1;
   }
 
-  /* 列表 */
-  .rows-wrap{position:relative}
+  /* 列表：金融与科技超大厂精选无缝垂直滚动带（悬停/聚焦即停，GPU 合成 60fps） */
+  .rows-wrap{position:relative;overflow:hidden}
   .board.is-empty .rows-wrap{display:none}
-  .rows-wrap:after{    content:"";position:absolute;left:0;right:0;bottom:0;height:52px;pointer-events:none;
+  .rows-wrap:before{
+    content:"";position:absolute;left:0;right:0;top:0;height:28px;pointer-events:none;z-index:2;
+    background:linear-gradient(180deg,var(--sur) 0%,var(--fade-b) 42%,var(--fade-a) 100%);
+    opacity:0;transition:opacity .2s;
+  }
+  .rows-wrap.is-rolling:before{opacity:1}
+  .rows-wrap:after{
+    content:"";position:absolute;left:0;right:0;bottom:0;height:52px;pointer-events:none;z-index:2;
     background:linear-gradient(180deg,var(--fade-a),var(--fade-b) 70%,var(--sur) 100%);
-    border-radius:0 0 0 0;transition:opacity .2s;
+    border-radius:0;transition:opacity .2s;
   }
   .rows-wrap.nofade:after{opacity:0}
   .rows{max-height:430px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+  .rows.is-ticker{height:430px;overflow:hidden}
+  .rows-track{display:flex;flex-direction:column;will-change:transform}
+  .rows-run{display:flex;flex-direction:column;flex:none}
+  .rows.is-ticker .rows-track{animation:boardRoll var(--ticker-dur,26s) linear infinite}
+  .rows.is-ticker:hover .rows-track,
+  .rows.is-ticker:focus-within .rows-track{animation-play-state:paused}
+  @keyframes boardRoll{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,-50%,0)}}
   .rows::-webkit-scrollbar{width:6px}
   .rows::-webkit-scrollbar-thumb{background:var(--scroll-th);border-radius:3px}
   .row{
@@ -627,7 +641,7 @@
     padding:14px 22px 15px;border-bottom:1px solid var(--line-2);
     transition:background .16s;position:relative;
   }
-  .row:last-child{border-bottom:none}
+  .rows:not(.is-ticker) .row:last-child{border-bottom:none}
   .row:hover{background:var(--sur-h)}
   .tile{
     width:40px;height:40px;border-radius:9px;background:var(--deep);color:var(--off);
@@ -758,7 +772,7 @@
     -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 120px,#000 calc(100% - 120px),transparent 100%);
     mask-image:linear-gradient(90deg,transparent 0,#000 120px,#000 calc(100% - 120px),transparent 100%);
   }
-  .inds-track{display:flex;width:max-content;animation:indWalk 40s linear infinite}
+  .inds-track{display:flex;width:max-content;animation:indWalk 20s linear infinite}
   .inds-run{display:flex;flex:none}
   .inds span{white-space:nowrap;padding-right:88px}
   .inds:hover .inds-track{animation-play-state:paused}
@@ -1178,6 +1192,10 @@
   }
 
   @media (prefers-reduced-motion:reduce){
+    .rows.is-ticker{height:auto;overflow-y:auto}
+    .rows.is-ticker .rows-track{animation:none}
+    .rows-run[aria-hidden="true"]{display:none}
+    .rows-wrap.is-rolling:before{opacity:0}
     .sc-spark .line{stroke-dashoffset:0}
     .sc-spark .tip{transform:none}
     .nav-panel::before,.nav-panel-in,.nav-burger-lines::before,.nav-burger-lines::after{transition:none}
@@ -1349,7 +1367,7 @@
     <div class="board">
 
       <div class="bhead">
-        <span class="lbl"><span class="dot"></span><span data-i18n="home.board.label">Live board · Open roles</span></span>
+        <span class="lbl"><span class="dot"></span><span data-i18n="home.board.label">Live board · Tech &amp; Finance Giants</span></span>
         <span class="upd"><i class="live"></i><span data-i18n="home.board.new_today">New today</span> <b class="num" id="nTodayBoard" style="color:var(--ink);font-weight:500">—</b></span>
       </div>
 
@@ -1366,7 +1384,7 @@
         <div class="sortwrap is-showcase" aria-disabled="true">
           <button type="button" class="sortbtn" id="sortBtn" tabindex="-1" aria-disabled="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
-            <span id="sortLabel" data-i18n="home.board.sort_latest">Most recent</span>
+            <span id="sortLabel" data-i18n="home.board.sort_featured">Top Tech &amp; Finance</span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </button>
         </div>
@@ -1495,8 +1513,8 @@
 const I18N = window.LXR_I18N;
 const t = (key, vars, fb) => (I18N && typeof I18N.t === 'function') ? I18N.t(key, vars, fb) : (fb !== undefined ? fb : key);
 const API_BASE = ((window.WORKSPACE_CONFIG && window.WORKSPACE_CONFIG.apiBase) || '').replace(/\/+$/, '');
-const JOBS_LIMIT = 16;
-const POLL_MS = 60_000;
+const JOBS_LIMIT = 24;
+const POLL_MS = 120_000;
 let JOBS = [], JOBS_TOTAL = 0, TODAY_COUNT = null, GEO_COUNT = null;
 let DAILY_TREND = null, GROWTH_PTS = [], GROWTH_HOVER_IDX = -1;
 let JOBS_STATE = 'loading', JOBS_ERR_KEY = '', JOBS_ERR_VARS = null, JOBS_ERR_RAW = '';
@@ -1861,7 +1879,7 @@ function updateFade(){
 }
 
 /* Single job row: actions deep-link to the workspace */
-function rowHTML(j){
+function rowHTML(j, isClone){
   const kindLabel = formatKind(j.kind);
   const tg=[
     j.fresh?'<span class="tg tg-n"><i></i>'+esc(t('home.job.tag_new'))+'</span>':'',
@@ -1869,7 +1887,7 @@ function rowHTML(j){
     kindLabel?'<span class="tg tg-e">'+esc(kindLabel)+'</span>':''
   ].join('');
   const tile=j.logo
-    ? '<div class="tile has-logo" data-letter="'+esc(j.i)+'"><span class="tl" aria-hidden="true">'+esc(j.i)+'</span><img class="logo" src="'+esc(j.logo)+'" data-fb="'+esc(j.logo2)+'" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></div>'
+    ? '<div class="tile has-logo" data-letter="'+esc(j.i)+'"><span class="tl" aria-hidden="true">'+esc(j.i)+'</span><img class="logo" src="'+esc(j.logo)+'" data-fb="'+esc(j.logo2)+'" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer"></div>'
     : '<div class="tile">'+esc(j.i)+'</div>';
   const companyName = j.rawName || t('home.job.unnamed_company');
   const cityLabel = formatCity(j.city);
@@ -1879,10 +1897,11 @@ function rowHTML(j){
   const expText = j.expYears!=null ? t('home.job.exp_years', { n: j.expYears }) : '';
   const lvlMeta = lvlText ? (lvlText + (expText ? ' · ' + expText : '')) : expText;
   const saveAria = t('home.job.save_aria');
-  return '<article class="row" data-id="'+esc(j.id)+'">'
+  const tabAttr = isClone ? ' tabindex="-1"' : '';
+  return '<article class="row" data-id="'+esc(j.id)+'" data-co="'+esc(companyName)+'">'
     + tile
     + '<div class="rmain">'
-    +   '<a class="rtitle" href="/app#jobs">'+esc(j.title)+'</a>'
+    +   '<a class="rtitle" href="/app#jobs"'+tabAttr+'>'+esc(j.title)+'</a>'
     +   '<div class="rco"><b>'+esc(companyName)+'</b>'+(j.ind?' · '+esc(j.ind):'')+'</div>'
     +   '<div class="rmeta">'
     +     (cityLabel?'<span>'+IC.pin+esc(cityLabel)+'</span>':'')
@@ -1894,10 +1913,10 @@ function rowHTML(j){
     + '</div>'
     + '<div class="rside">'
     +   '<span class="ago num">'+esc(agoFromTs(j.ts))+'</span>'
-    +   '<a class="ico" href="/app#jobs" aria-label="'+esc(saveAria)+'" title="'+esc(saveAria)+'">'+IC.heart+'</a>'
+    +   '<a class="ico" href="/app#jobs" aria-label="'+esc(saveAria)+'" title="'+esc(saveAria)+'"'+tabAttr+'>'+IC.heart+'</a>'
     +   '<div class="rfns">'
-    +     '<a class="fbtn fbtn-ats" href="/app#ats">'+IC.doc+esc(t('home.job.btn_ats'))+'</a>'
-    +     '<a class="fbtn fbtn-mock" href="/app#mock">'+IC.mic+esc(t('home.job.btn_mock'))+'</a>'
+    +     '<a class="fbtn fbtn-ats" href="/app#ats"'+tabAttr+'>'+IC.doc+esc(t('home.job.btn_ats'))+'</a>'
+    +     '<a class="fbtn fbtn-mock" href="/app#mock"'+tabAttr+'>'+IC.mic+esc(t('home.job.btn_mock'))+'</a>'
     +   '</div>'
     + '</div>'
     + '</article>';
@@ -1905,6 +1924,7 @@ function rowHTML(j){
 
 function render(preserveScroll){
   const rr=$('#rows');
+  const wrap=document.querySelector('.rows-wrap');
   const prevTop = preserveScroll && rr ? rr.scrollTop : 0;
   const cT=$('#cTotal'); if(cT) cT.textContent=JOBS_TOTAL?fmtN(JOBS_TOTAL):'—';
   const nA=$('#nAll'); if(nA) nA.textContent=JOBS.length?fmtN(JOBS.length):'—';
@@ -1912,6 +1932,8 @@ function render(preserveScroll){
 
   if(JOBS_STATE==='loading'){
     if(board) board.classList.remove('is-empty');
+    if(rr) rr.classList.remove('is-ticker');
+    if(wrap) wrap.classList.remove('is-rolling');
     rr.innerHTML='<div class="bstate"><i class="bs-spin"></i>'+esc(t('home.board.loading'))+'</div>';
     $('#bempty').style.display='none';
     updateFade();
@@ -1919,6 +1941,8 @@ function render(preserveScroll){
   }
   if(JOBS_STATE==='error'){
     if(board) board.classList.remove('is-empty');
+    if(rr) rr.classList.remove('is-ticker');
+    if(wrap) wrap.classList.remove('is-rolling');
     const errDetail = JOBS_ERR_KEY ? t(JOBS_ERR_KEY, JOBS_ERR_VARS) : (JOBS_ERR_RAW || '');
     rr.innerHTML='<div class="bstate is-err"><b>'+esc(t('home.board.err_title'))+'</b><span>'+esc(errDetail)+'</span><button class="btn btn-dark" type="button" data-retry>'+esc(t('home.board.retry'))+'</button></div>';
     $('#bempty').style.display='none';
@@ -1930,10 +1954,25 @@ function render(preserveScroll){
   const isEmpty = !JOBS.length;
   if(board) board.classList.toggle('is-empty', isEmpty);
   $('#bempty').style.display=isEmpty?'flex':'none';
-  rr.innerHTML=JOBS.map(rowHTML).join('');
-  if(preserveScroll) rr.scrollTop = prevTop;
+  const shouldRoll = JOBS.length >= 4;
+  if(rr) rr.classList.toggle('is-ticker', shouldRoll);
+  if(wrap){
+    wrap.classList.toggle('is-rolling', shouldRoll);
+    if(shouldRoll) wrap.classList.remove('nofade');
+  }
+  if(shouldRoll){
+    const durSec = Math.max(14, Math.round(JOBS.length * 1.15));
+    rr.style.setProperty('--ticker-dur', durSec + 's');
+    const primaryHTML = JOBS.map(j => rowHTML(j, false)).join('');
+    const cloneHTML = JOBS.map(j => rowHTML(j, true)).join('');
+    rr.innerHTML = '<div class="rows-track"><div class="rows-run">'+primaryHTML+'</div><div class="rows-run" aria-hidden="true">'+cloneHTML+'</div></div>';
+  }else{
+    rr.style.removeProperty('--ticker-dur');
+    rr.innerHTML = JOBS.map(j => rowHTML(j, false)).join('');
+    if(preserveScroll) rr.scrollTop = prevTop;
+  }
   wireLogos();
-  requestAnimationFrame(updateFade);
+  if(!shouldRoll) requestAnimationFrame(updateFade);
 }
 
 /* Logo fallback chain: primary -> fallback URL -> monogram letter */
@@ -2011,7 +2050,10 @@ async function loadAll(silent){
     }).catch(()=>{});
 
   try{
-    const res=await fetch(API_BASE+'/api/jobs?limit=20&summary=1&lite=1&sort=posted',{headers,cache:'no-store'});
+    let res = await fetch(API_BASE+'/api/jobs/showcase?limit='+JOBS_LIMIT, {headers});
+    if(res.status === 404){
+      res = await fetch(API_BASE+'/api/jobs?limit='+JOBS_LIMIT+'&summary=1&lite=1', {headers,cache:'no-store'});
+    }
     if(!res.ok){
       const e = new Error('HTTP '+res.status);
       e.i18nKey = 'home.err.http'; e.i18nVars = { status: res.status };
@@ -2025,22 +2067,15 @@ async function loadAll(silent){
       throw e;
     }
 
-    /* Dedupe by company + title and diversify companies across the preview list */
-    const seen=new Set(), uniq=[];
-    raw.forEach(r=>{ const kk=(r.company||'')+'|'+(r.title||''); if(seen.has(kk)) return; seen.add(kk); uniq.push(r); });
-    const pick=(cap)=>{
-      const n={}, out=[];
-      uniq.forEach(r=>{
-        if(out.length>=JOBS_LIMIT) return;
-        const co=(r.company||'').toLowerCase();
-        if(cap && (n[co]||0)>=cap) return;
-        n[co]=(n[co]||0)+1; out.push(r);
-      });
-      return out;
-    };
-    let chosen=pick(2);
-    if(chosen.length<Math.min(JOBS_LIMIT,uniq.length)) chosen=pick(3);
-    if(chosen.length<Math.min(JOBS_LIMIT,uniq.length)) chosen=pick(0);
+    /* Strictly enforce at most 1 job per company across the showcase board (zero clustering) */
+    const seenCo=new Set(), chosen=[];
+    raw.forEach(r=>{
+      if(chosen.length>=JOBS_LIMIT) return;
+      const co=String(r.company||(r.card_v2&&r.card_v2.company&&r.card_v2.company.name)||'').trim().toLowerCase();
+      if(co && seenCo.has(co)) return;
+      if(co) seenCo.add(co);
+      chosen.push(r);
+    });
 
     const nextJobs=chosen.slice(0,JOBS_LIMIT).map(mapJob);
     const nextTotal=(data.pagination&&data.pagination.total)||nextJobs.length;
