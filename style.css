@@ -5349,43 +5349,43 @@ html[data-theme="dark"] .atsx-expic.is-pdf{background:rgba(248,113,113,.16);colo
   }
   #v-jobs .fedit .cnt[hidden]{display:none}
 
-  #v-jobs .autobar,#v-jobs .guestbar{margin:10px 14px 4px;border-radius:10px;border:1px solid var(--line-soft)}
+  #v-jobs .autobar,#v-jobs .guestbar{margin:8px 14px 4px;border-radius:10px;border:1px solid var(--line-soft)}
   :is(#v-jobs,#v-company) .rows{
-    display:flex;flex-direction:column;gap:10px;padding:10px 12px 12px;background:transparent;overflow:visible;
+    display:flex;flex-direction:column;gap:8px;padding:8px 12px 10px;background:transparent;overflow:visible;
   }
   #v-company .rows{padding:0}
   :is(#v-jobs,#v-company) .job{
-    display:grid;grid-template-columns:96px minmax(0,1fr);gap:0 18px;align-items:start;
-    padding:15px 18px 13px;border:1px solid var(--line-soft);border-radius:14px;background:var(--sur);
+    display:grid;grid-template-columns:92px minmax(0,1fr);gap:0 16px;align-items:center;
+    padding:10px 16px 9px;border:1px solid var(--line-soft);border-radius:13px;background:var(--sur);
     position:relative;box-shadow:none;
     transition:background .16s,border-color .16s,box-shadow .2s;
   }
   :is(#v-jobs,#v-company) .job:hover{background:var(--sur-h);border-color:var(--line);box-shadow:0 6px 18px -14px rgba(0,29,33,.5);transform:none}
   :is(#v-jobs,#v-company) .job::before{
-    display:block;content:"";position:absolute;left:-1px;top:12px;bottom:12px;width:3px;
+    display:block;content:"";position:absolute;left:-1px;top:10px;bottom:10px;width:3px;
     border-radius:0 3px 3px 0;background:var(--lime);opacity:0;transform:none;transition:opacity .16s;
   }
   :is(#v-jobs,#v-company) .job:hover::before{opacity:1}
   :is(#v-jobs,#v-company) .job.is-saved::before{opacity:.85;background:var(--lime-deep)}
   html[data-theme="dark"] :is(#v-jobs,#v-company) .job.is-saved::before{background:var(--lime)}
   :is(#v-jobs,#v-company) .job .jbrand{
-    display:flex;flex-direction:column;align-items:center;min-width:0;width:100%;
+    display:flex;flex-direction:column;align-items:center;align-self:center;min-width:0;width:100%;
   }
   :is(#v-jobs,#v-company) .job .jbrand-go{
-    appearance:none;background:transparent;border:0;padding:2px 0;margin:0;width:100%;min-width:0;
-    display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;cursor:pointer;
-    border-radius:12px;
+    appearance:none;background:transparent;border:0;padding:0;margin:0;width:100%;min-width:0;
+    display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;cursor:pointer;
+    border-radius:11px;
   }
   :is(#v-jobs,#v-company) .job .jbrand-go:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
   :is(#v-jobs,#v-company) .job .tile{
     display:grid;place-items:center;position:relative;
-    width:58px;height:58px;flex:0 0 58px;border-radius:14px;background:var(--solid);color:var(--off);
+    width:56px;height:56px;flex:0 0 56px;border-radius:13px;background:var(--solid);color:var(--off);
     border:0;box-shadow:none;overflow:hidden;
     transition:background .18s,color .18s,transform .2s var(--ease),box-shadow .22s,border-color .18s;
   }
   :is(#v-jobs,#v-company) .job .tile.has-img.ok{background:#fff;border:1px solid var(--line-soft)}
   :is(#v-jobs,#v-company) .job .tile .tmono{
-    border-radius:14px;font-size:18px;font-weight:600;letter-spacing:-.02em;
+    border-radius:13px;font-size:17px;font-weight:600;letter-spacing:-.02em;
     background:var(--solid);color:var(--off);transition:background .18s,color .18s;
   }
   :is(#v-jobs,#v-company) .job:hover .tile:not(.has-img.ok){
@@ -5396,10 +5396,10 @@ html[data-theme="dark"] .atsx-expic.is-pdf{background:rgba(248,113,113,.16);colo
   :is(#v-jobs,#v-company) .job .jbrand-go:hover .tile.has-img.ok{
     border-color:var(--line-strong);transform:translateY(-1px);box-shadow:0 6px 14px -10px rgba(0,29,33,.35);
   }
-  :is(#v-jobs,#v-company) .job .tile .timg{object-fit:contain;padding:5px;background:#fff;border-radius:13px;border:0}
+  :is(#v-jobs,#v-company) .job .tile .timg{object-fit:contain;padding:5px;background:#fff;border-radius:12px;border:0}
   :is(#v-jobs,#v-company) .job .jbrand .jco{
     display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
-    width:100%;max-width:100%;font-size:12px;font-weight:600;line-height:1.32;letter-spacing:-.01em;
+    width:100%;max-width:100%;font-size:11.5px;font-weight:600;line-height:1.26;letter-spacing:-.01em;
     color:var(--ink);text-align:center;overflow-wrap:anywhere;word-break:break-word;
     text-decoration:none;transition:color .15s;
   }
@@ -5410,27 +5410,27 @@ html[data-theme="dark"] .atsx-expic.is-pdf{background:rgba(248,113,113,.16);colo
   :is(#v-jobs,#v-company) .jmain{display:flex;flex-direction:column;min-width:0}
   :is(#v-jobs,#v-company) .job .jt{
     display:flex;align-items:center;gap:8px;flex-wrap:wrap;height:auto;white-space:normal;overflow:visible;
-    font-size:16.5px;font-weight:600;letter-spacing:-.02em;line-height:1.32;color:var(--ink);
+    font-size:15.5px;font-weight:600;letter-spacing:-.02em;line-height:1.28;color:var(--ink);
   }
   :is(#v-jobs,#v-company) .job .jtitle{min-width:0;overflow-wrap:anywhere}
   :is(#v-jobs,#v-company) .job .jfacts{
-    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(20px,auto);
-    gap:5px 18px;margin-top:10px;padding-top:9px;border-top:1px solid var(--line-soft);
+    display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;
+    margin-top:5px;padding-top:0;border-top:0;
   }
-  :is(#v-jobs,#v-company) .job .jf{display:flex;align-items:center;gap:6px;min-width:0;color:var(--muted)}
-  :is(#v-jobs,#v-company) .job .jf svg{width:14px;height:14px;flex:0 0 14px;opacity:.55}
+  :is(#v-jobs,#v-company) .job .jf{display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:100%;color:var(--muted)}
+  :is(#v-jobs,#v-company) .job .jf svg{width:13px;height:13px;flex:0 0 13px;opacity:.55}
   :is(#v-jobs,#v-company) .job .jf b{
-    font-weight:400;font-size:12.5px;color:var(--ink);opacity:.9;
-    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    font-weight:400;font-size:12px;line-height:1.35;color:var(--ink);opacity:.9;
+    max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   }
   :is(#v-jobs,#v-company) .job .jf.pay b{
     font-weight:600;color:var(--pay-fg);background:var(--pay-bg);border-radius:5px;
-    padding:1px 6px;font-variant-numeric:tabular-nums;opacity:1;
+    padding:0.5px 6px;font-variant-numeric:tabular-nums;opacity:1;
   }
   html[data-theme="dark"] :is(#v-jobs,#v-company) .job .jf.pay b{background:rgba(228,242,34,.18);color:#E9F67F}
   :is(#v-jobs,#v-company) .job .jmeta .jspn{
-    display:flex;align-items:center;gap:6px;height:auto;padding:0;border:0;border-radius:0;background:none;
-    font-size:12.5px;font-weight:400;line-height:normal;letter-spacing:0;
+    display:inline-flex;align-items:center;gap:5px;height:auto;padding:0;border:0;border-radius:0;background:none;
+    font-size:12px;font-weight:400;line-height:1.35;letter-spacing:0;
   }
   :is(#v-jobs,#v-company) .job .jmeta .jspn::before{display:none}
   :is(#v-jobs,#v-company) .job .jf.jspn.is-yes svg,:is(#v-jobs,#v-company) .job .jf.jspn.is-yes b{color:#155652;opacity:1}
@@ -5443,28 +5443,28 @@ html[data-theme="dark"] .atsx-expic.is-pdf{background:rgba(248,113,113,.16);colo
   html[data-theme="dark"] :is(#v-jobs,#v-company) .job .jf.jspn.is-limited svg,html[data-theme="dark"] :is(#v-jobs,#v-company) .job .jf.jspn.is-limited b{color:#E4C57F}
   html[data-theme="dark"] :is(#v-jobs,#v-company) .job .jf.jspn.is-no svg,html[data-theme="dark"] :is(#v-jobs,#v-company) .job .jf.jspn.is-no b{color:#E8A69C}
 
-  :is(#v-jobs,#v-company) .job .jsk{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;height:auto;overflow:visible}
+  :is(#v-jobs,#v-company) .job .jsk{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;height:auto;overflow:visible}
   :is(#v-jobs,#v-company) .job .jsk span{
-    display:inline-flex;align-items:center;height:21px;padding:0 8px;border-radius:999px;
-    background:var(--sur-gh);border:1px solid var(--line-soft);color:var(--muted);font-size:11px;line-height:1;white-space:nowrap;
+    display:inline-flex;align-items:center;height:19px;padding:0 7px;border-radius:999px;
+    background:var(--sur-gh);border:1px solid var(--line-soft);color:var(--muted);font-size:10.5px;line-height:1;white-space:nowrap;
   }
   :is(#v-jobs,#v-company) .job .jsk span.more{color:var(--muted-2);font-family:var(--mono)}
   html[data-theme="dark"] :is(#v-jobs,#v-company) .job .jsk span{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.08)}
 
   :is(#v-jobs,#v-company) .job .jfoot{
-    display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;
-    margin-top:8px;padding-top:7px;border-top:1px solid var(--line-soft);min-height:0;
+    display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;
+    margin-top:6px;padding-top:6px;border-top:1px solid var(--line-soft);min-height:0;
   }
-  :is(#v-jobs,#v-company) .job .jtagline{display:flex;align-items:center;gap:8px;margin-right:auto;min-width:0;flex-wrap:wrap}
-  :is(#v-jobs,#v-company) .job .jtagline .ago{display:inline;font-size:12px;color:var(--muted-2)}
-  :is(#v-jobs,#v-company) .job .jtagline .jdl{font-size:11.5px;color:var(--muted-2);font-variant-numeric:tabular-nums}
-  :is(#v-jobs,#v-company) .job .acts{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:7px;margin-left:auto;flex:0 0 auto}
-  :is(#v-jobs,#v-company) .job .ico{width:30px;height:30px;border-radius:9px;padding:0;flex:0 0 30px}
-  :is(#v-jobs,#v-company) .job .ico svg{width:14px;height:14px}
-  :is(#v-jobs,#v-company) .job .act{height:30px;padding:0 11px;border-radius:9px;font-size:12px}
-  :is(#v-jobs,#v-company) .job .act:has(.ichip){padding-left:5px}
-  :is(#v-jobs,#v-company) .job .act .ichip{width:20px;height:20px;border-radius:6px;flex:0 0 20px}
-  :is(#v-jobs,#v-company) .job .act .ichip svg{width:13px;height:13px}
+  :is(#v-jobs,#v-company) .job .jtagline{display:flex;align-items:center;gap:7px;margin-right:auto;min-width:0;flex-wrap:wrap}
+  :is(#v-jobs,#v-company) .job .jtagline .ago{display:inline;font-size:11.5px;color:var(--muted-2)}
+  :is(#v-jobs,#v-company) .job .jtagline .jdl{font-size:11px;color:var(--muted-2);font-variant-numeric:tabular-nums}
+  :is(#v-jobs,#v-company) .job .acts{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-left:auto;flex:0 0 auto}
+  :is(#v-jobs,#v-company) .job .ico{width:27px;height:27px;border-radius:8px;padding:0;flex:0 0 27px}
+  :is(#v-jobs,#v-company) .job .ico svg{width:13.5px;height:13.5px}
+  :is(#v-jobs,#v-company) .job .act{height:27px;padding:0 10px;border-radius:8px;font-size:11.5px}
+  :is(#v-jobs,#v-company) .job .act:has(.ichip){padding-left:4px}
+  :is(#v-jobs,#v-company) .job .act .ichip{width:18px;height:18px;border-radius:5px;flex:0 0 18px}
+  :is(#v-jobs,#v-company) .job .act .ichip svg{width:12px;height:12px}
 
   #v-jobs .bfoot{
     display:flex;align-items:center;gap:10px;padding:13px 18px;border-top:1px solid var(--line-soft);
@@ -5500,9 +5500,6 @@ html[data-theme="dark"] .atsx-expic.is-pdf{background:rgba(248,113,113,.16);colo
   #v-jobs .lxrmore{display:flex;justify-content:center;padding:0 16px 14px;background:transparent}
   #v-jobs .lxrmore[hidden]{display:none}
 
-  @media (max-width:1240px){
-    :is(#v-jobs,#v-company) .job .jfacts{grid-template-columns:repeat(2,minmax(0,1fr))}
-  }
   @media (max-width:980px){
     #v-jobs .search.search-main{flex:1 1 100%;width:100%;max-width:none}
     #v-jobs .tgroup{flex:1 1 auto}
@@ -5515,10 +5512,9 @@ html[data-theme="dark"] .atsx-expic.is-pdf{background:rgba(248,113,113,.16);colo
     #v-jobs .fbar{padding:9px 12px;gap:8px}
     #v-jobs .fbar .fbar-sep{display:none}
     #v-jobs .autobar,#v-jobs .guestbar{margin:8px 12px 2px}
-    #v-jobs .rows{padding:8px 10px 10px;gap:9px}
-    :is(#v-jobs,#v-company) .job{grid-template-columns:72px minmax(0,1fr);gap:0 12px;padding:12px 12px 10px}
-    :is(#v-jobs,#v-company) .job .tile{width:50px;height:50px;flex:0 0 50px;border-radius:12px}
-    :is(#v-jobs,#v-company) .job .jfacts{grid-template-columns:1fr;gap:4px}
+    #v-jobs .rows{padding:8px 10px 10px;gap:8px}
+    :is(#v-jobs,#v-company) .job{grid-template-columns:68px minmax(0,1fr);gap:0 12px;padding:10px 12px 9px}
+    :is(#v-jobs,#v-company) .job .tile{width:46px;height:46px;flex:0 0 46px;border-radius:11px}
     :is(#v-jobs,#v-company) .job .acts{width:100%;justify-content:flex-start;margin-left:0}
     #v-jobs .bfoot{padding:12px 12px}
     #v-jobs .pager{margin-left:0;width:100%;justify-content:center}
@@ -8701,28 +8697,28 @@ html[data-theme="dark"] .jdm-ring.is-high .jdm-ring-fg{stroke:var(--lime)}
 
   /* ---- 6. Pure, Airy, Editorial Mobile Job Cards (NO ATS, NO AI Mock, NO Clutter) ---- */
   #v-jobs .rows{
-    padding:12px 14px 14px;gap:10px;background:transparent;
+    padding:10px 14px 12px;gap:8px;background:transparent;
   }
   :is(#v-jobs,#v-company) .job{
-    grid-template-columns:72px minmax(0,1fr);gap:0 12px;
-    padding:14px 14px 13px;border-radius:16px;
+    grid-template-columns:68px minmax(0,1fr);gap:0 12px;align-items:center;
+    padding:10px 13px 9px;border-radius:14px;
     border:1px solid var(--line-soft);background:var(--sur);
     box-shadow:0 1px 2px rgba(0,29,33,.03);
   }
   :is(#v-jobs,#v-company) .job::before{display:none}
   :is(#v-jobs,#v-company) .job:hover{transform:none;box-shadow:0 1px 2px rgba(0,29,33,.03)}
-  :is(#v-jobs,#v-company) .job .jbrand-go{gap:5px;padding:0}
+  :is(#v-jobs,#v-company) .job .jbrand-go{gap:4px;padding:0}
   :is(#v-jobs,#v-company) .job .tile{
-    width:50px;height:50px;flex:0 0 50px;border-radius:12px;margin-top:0;
+    width:46px;height:46px;flex:0 0 46px;border-radius:11px;margin-top:0;
   }
-  :is(#v-jobs,#v-company) .job .tile .tmono{border-radius:12px;font-size:15.5px}
-  :is(#v-jobs,#v-company) .job .tile .timg{border-radius:11px;padding:4px}
+  :is(#v-jobs,#v-company) .job .tile .tmono{border-radius:11px;font-size:15px}
+  :is(#v-jobs,#v-company) .job .tile .timg{border-radius:10px;padding:4px}
   :is(#v-jobs,#v-company) .job .jbrand .jco{
-    font-size:11px;font-weight:550;line-height:1.26;color:var(--muted);
+    font-size:11px;font-weight:550;line-height:1.22;color:var(--muted);
   }
   :is(#v-jobs,#v-company) .job .jt{
     height:auto;white-space:normal;overflow:visible;
-    padding-right:36px;font-size:15.5px;font-weight:600;line-height:1.34;letter-spacing:-.02em;
+    padding-right:34px;font-size:15px;font-weight:600;line-height:1.28;letter-spacing:-.02em;
   }
   :is(#v-jobs,#v-company) .job .jtitle{
     display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
@@ -8736,38 +8732,38 @@ html[data-theme="dark"] .jdm-ring.is-high .jdm-ring-fg{stroke:var(--lime)}
 
   /* Clean 2-Line Decision Metadata (No internal hairline clutter) */
   :is(#v-jobs,#v-company) .job .jfacts{
-    display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;
-    margin-top:8px;padding-top:0;border-top:0;
+    display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;
+    margin-top:5px;padding-top:0;border-top:0;
   }
   :is(#v-jobs,#v-company) .job .jf{
-    flex:0 1 auto;max-width:100%;gap:4px;font-size:12px;color:var(--muted-2);
+    flex:0 1 auto;max-width:100%;gap:4px;font-size:11.5px;color:var(--muted-2);
   }
-  :is(#v-jobs,#v-company) .job .jf svg{width:13px;height:13px;flex:0 0 13px;opacity:.55}
-  :is(#v-jobs,#v-company) .job .jf b{font-size:12px;font-weight:450;color:var(--muted);white-space:nowrap}
+  :is(#v-jobs,#v-company) .job .jf svg{width:12.5px;height:12.5px;flex:0 0 12.5px;opacity:.55}
+  :is(#v-jobs,#v-company) .job .jf b{font-size:11.5px;font-weight:450;color:var(--muted);max-width:none;white-space:nowrap}
   :is(#v-jobs,#v-company) .job .jf.jloc{flex-basis:100%;order:-3}
   :is(#v-jobs,#v-company) .job .jf.jloc b{
-    color:var(--muted);white-space:normal;overflow-wrap:anywhere;line-height:1.35;
+    color:var(--muted);white-space:normal;overflow-wrap:anywhere;line-height:1.3;
   }
   :is(#v-jobs,#v-company) .job .jf.pay{order:-2}
   :is(#v-jobs,#v-company) .job .jf.pay b{
-    padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600;color:var(--pay-fg);
+    padding:1px 7px;border-radius:6px;font-size:11.5px;font-weight:600;color:var(--pay-fg);
   }
   :is(#v-jobs,#v-company) .job .jf.jspn{order:-1}
   :is(#v-jobs,#v-company) .job .jf.jspn b{font-weight:550}
 
   /* Minimal Borderless Top-Right Bookmark Heart + Whisper-Quiet Footer */
   :is(#v-jobs,#v-company) .job .jfoot{
-    margin-top:8px;padding-top:0;border-top:0;min-height:0;
+    margin-top:5px;padding-top:0;border-top:0;min-height:0;
     justify-content:flex-start;gap:0;
   }
-  :is(#v-jobs,#v-company) .job .jtagline{font-size:11.5px;gap:6px;color:var(--muted-2)}
+  :is(#v-jobs,#v-company) .job .jtagline{font-size:11px;gap:6px;color:var(--muted-2)}
   :is(#v-jobs,#v-company) .job .jfoot .ago{display:inline}
   :is(#v-jobs,#v-company) .job .acts{
     width:0;height:0;overflow:visible;margin:0;padding:0;
   }
   :is(#v-jobs,#v-company) .job .acts .ico{
-    position:absolute;top:10px;right:10px;
-    width:38px;height:38px;min-width:38px;min-height:38px;border-radius:10px;
+    position:absolute;top:6px;right:6px;
+    width:34px;height:34px;min-width:34px;min-height:34px;border-radius:9px;
     border:1px solid transparent;background:transparent;color:var(--muted-2);z-index:2;
   }
   :is(#v-jobs,#v-company) .job .acts .ico.on{
