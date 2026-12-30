@@ -6,31 +6,22 @@
 (function () {
   'use strict';
 
-  var VID_KEY = 'lrx_vid_v1';
-  var SID_KEY = 'lrx_sid_v1';
-  var DEDUP_KEY = 'lrx_vt_v2';
-  var UTM_KEY = 'lrx_utm_v1';
-  var FT_KEY = 'lrx_ft_v1';
-  var SESSION_KEY = 'liorvix.auth.session.v1';
-  var SESSION_GAP_MS = 30 * 60 * 1000;
-  var DEDUP_MS = 2 * 60 * 1000;
-  var TOKEN_EXPIRY_SKEW_MS = 15 * 1000;
-  var AUTH_WAIT_MS = 2500;
-  var IDLE_THRESHOLD_MS = 90 * 1000;
-  var TICK_MS = 5 * 1000;
-  var HEARTBEAT_FLUSH_MS = 60 * 1000;
-  var MAX_TICK_STEP_SEC = 10;
+  var VID_KEY = 'lrx_vid_v1', SID_KEY = 'lrx_sid_v1', DEDUP_KEY = 'lrx_vt_v2';
+  var UTM_KEY = 'lrx_utm_v1', FT_KEY = 'lrx_ft_v1', SESSION_KEY = 'liorvix.auth.session.v1';
+  var SESSION_GAP_MS = 30 * 60 * 1000, DEDUP_MS = 2 * 60 * 1000, TOKEN_EXPIRY_SKEW_MS = 15 * 1000;
+  var AUTH_WAIT_MS = 2500, IDLE_THRESHOLD_MS = 90 * 1000, TICK_MS = 5 * 1000;
+  var FIRST_HEARTBEAT_SEC = 8, HEARTBEAT_FLUSH_MS = 30 * 1000, MAX_TICK_STEP_SEC = 10;
 
-  var lastInteractionAt = Date.now();
-  var lastInteractionMark = 0;
-  var lastTickAt = Date.now();
-  var lastFlushAt = Date.now();
-  var pendingActiveSec = 0;
-  var activePath = '';
-  var lastAuthedPathSent = '';
-  var initialSent = false;
-  var authWaitTimer = 0;
-  var hashTimer = 0;
+  var lastInteractionAt = Date.now(), lastInteractionMark = 0;
+  var lastTickAt = Date.now(), lastFlushAt = Date.now();
+  var pendingActiveSec = 0, activePath = '', lastAuthedPathSent = '';
+  var initialSent = false, hasSentHeartbeat = false;
+  var isPageVisible = document.visibilityState !== 'hidden';
+  var authWaitTimer = 0, hashTimer = 0;
+
+  function isAutomatedBrowser() {
+    try { return Boolean(navigator && navigator.webdriver); } catch (_e) { return false; }
+  }
 
   function randomId(prefix) {
     var p = prefix || 'v_';
@@ -225,86 +216,89 @@
     }
   }
 
+  function buildBaseBody(eventType, activeSeconds, path) {
+    var env = readEnvContext();
+    return {
+      eventType: eventType,
+      activeSeconds: activeSeconds || undefined,
+      path: path,
+      visitorId: getVisitorId(),
+      sessionId: getSessionId(),
+      clientTz: env.clientTz,
+      tzOffsetMin: env.tzOffsetMin,
+      uiLang: env.uiLang,
+      uiTheme: env.uiTheme,
+      screenWidth: env.screenWidth,
+      viewportWidth: env.viewportWidth,
+      viewportHeight: env.viewportHeight,
+    };
+  }
+
   function sendVisit(force) {
     try {
+      if (isAutomatedBrowser()) return;
       var path = currentPath();
       activePath = path;
-      var session = readSessionInfo();
-      var token = session.token;
+      var token = readSessionInfo().token;
       if (shouldSkip(path, Boolean(token), force)) return;
 
       initialSent = true;
       if (token) lastAuthedPathSent = path;
 
       var carrySeconds = 0;
-      if (pendingActiveSec >= 3) {
+      if (pendingActiveSec >= 2) {
         carrySeconds = Math.min(300, Math.round(pendingActiveSec));
         pendingActiveSec = 0;
         lastFlushAt = Date.now();
+        hasSentHeartbeat = true;
       }
 
       var utm = readUtm();
       ensureFirstTouch(path, utm);
       var env = readEnvContext();
-      postPayload(apiBase() + '/api/site/visit', JSON.stringify({
-        eventType: 'pageview',
-        activeSeconds: carrySeconds || undefined,
-        path: path,
+      var body = Object.assign(buildBaseBody('pageview', carrySeconds, path), {
         referrer: document.referrer || '',
-        visitorId: getVisitorId(),
-        sessionId: getSessionId(),
         utmSource: utm.utmSource || undefined,
         utmMedium: utm.utmMedium || undefined,
         utmCampaign: utm.utmCampaign || undefined,
         utmContent: utm.utmContent || undefined,
         utmTerm: utm.utmTerm || undefined,
-        clientTz: env.clientTz,
-        tzOffsetMin: env.tzOffsetMin,
-        uiLang: env.uiLang,
         browserLang: env.browserLang,
-        uiTheme: env.uiTheme,
-        screenWidth: env.screenWidth,
-        viewportWidth: env.viewportWidth,
-        viewportHeight: env.viewportHeight,
-      }), token);
+      });
+      postPayload(apiBase() + '/api/site/visit', JSON.stringify(body), token);
     } catch (_e) {}
   }
 
-  function accumulateActive() {
+  function accumulateActive(allowHiddenFinal) {
     var now = Date.now();
     var elapsedSec = (now - lastTickAt) / 1000;
     lastTickAt = now;
-    if (elapsedSec <= 0 || document.visibilityState !== 'visible') return;
-    if (now - lastInteractionAt > IDLE_THRESHOLD_MS) return;
-    if (isAdminPath(activePath || currentPath())) return;
+    var visibleNow = document.visibilityState === 'visible';
+    if (elapsedSec <= 0 || (!visibleNow && !(allowHiddenFinal && isPageVisible))) {
+      isPageVisible = visibleNow;
+      return;
+    }
+    isPageVisible = visibleNow;
+    if (now - lastInteractionAt > IDLE_THRESHOLD_MS || isAdminPath(activePath || currentPath())) return;
     pendingActiveSec += Math.min(MAX_TICK_STEP_SEC, elapsedSec);
   }
 
-  function flushHeartbeat(minSeconds) {
+  function flushHeartbeat(minSeconds, allowHiddenFinal) {
     try {
-      accumulateActive();
+      if (isAutomatedBrowser()) { pendingActiveSec = 0; return; }
+      accumulateActive(Boolean(allowHiddenFinal));
       if (pendingActiveSec < (typeof minSeconds === 'number' ? minSeconds : 5)) return;
       var path = activePath || currentPath();
       if (isAdminPath(path)) { pendingActiveSec = 0; return; }
-      var session = readSessionInfo();
       var secondsToSend = Math.min(300, Math.round(pendingActiveSec));
       pendingActiveSec = 0;
       lastFlushAt = Date.now();
-      var env = readEnvContext();
-      postPayload(apiBase() + '/api/site/visit', JSON.stringify({
-        eventType: 'heartbeat',
-        activeSeconds: secondsToSend,
-        path: path,
-        visitorId: getVisitorId(),
-        sessionId: getSessionId(),
-        clientTz: env.clientTz,
-        tzOffsetMin: env.tzOffsetMin,
-        uiLang: env.uiLang,
-        uiTheme: env.uiTheme,
-        screenWidth: env.screenWidth,
-        viewportWidth: env.viewportWidth,
-        viewportHeight: env.viewportHeight,
-      }), session.token);
+      hasSentHeartbeat = true;
+      postPayload(
+        apiBase() + '/api/site/visit',
+        JSON.stringify(buildBaseBody('heartbeat', secondsToSend, path)),
+        readSessionInfo().token
+      );
     } catch (_e) {}
   }
 
@@ -315,7 +309,14 @@
     lastInteractionAt = now;
   }
 
+  function touchActivity() {
+    lastInteractionAt = Date.now();
+    accumulateActive(false);
+    if (!hasSentHeartbeat && pendingActiveSec >= 2) flushHeartbeat(2, false);
+  }
+
   function scheduleInitial() {
+    if (isAutomatedBrowser()) return;
     activePath = currentPath();
     var session = readSessionInfo();
     if (!session.token && session.hasRefreshable) {
@@ -337,8 +338,8 @@
     if (!readSessionInfo().token) return;
     var path = currentPath();
     if (lastAuthedPathSent !== path) {
+      accumulateActive(false);
       lastInteractionAt = Date.now();
-      lastTickAt = Date.now();
       sendVisit(true);
     }
   }
@@ -352,6 +353,8 @@
     getEnvContext: readEnvContext,
     getApiBase: apiBase,
     postPayload: postPayload,
+    isAutomated: isAutomatedBrowser,
+    touchActivity: touchActivity,
   };
 
   if (document.readyState === 'complete' || document.readyState === 'interactive') scheduleInitial();
@@ -366,8 +369,8 @@
   window.addEventListener('hashchange', function () {
     var nextPath = currentPath();
     if (nextPath.indexOf('/app') !== 0) return;
-    accumulateActive();
-    if (pendingActiveSec >= 5 && activePath && activePath !== nextPath) flushHeartbeat(5);
+    accumulateActive(false);
+    if (pendingActiveSec >= 3 && activePath && activePath !== nextPath) flushHeartbeat(3, false);
     activePath = nextPath;
     window.clearTimeout(hashTimer);
     hashTimer = window.setTimeout(function () { sendVisit(false); }, 450);
@@ -377,14 +380,18 @@
     window.addEventListener(evt, markInteraction, { passive: true });
   });
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden') flushHeartbeat(3);
-    else { lastTickAt = Date.now(); lastInteractionAt = Date.now(); }
+    if (document.visibilityState === 'hidden') flushHeartbeat(2, true);
+    else { isPageVisible = true; lastTickAt = Date.now(); lastInteractionAt = Date.now(); }
   });
-  window.addEventListener('pagehide', function () { flushHeartbeat(3); });
+  window.addEventListener('pagehide', function () { flushHeartbeat(2, true); });
   window.setInterval(function () {
-    accumulateActive();
-    if (pendingActiveSec >= 60 || (pendingActiveSec >= 10 && Date.now() - lastFlushAt >= HEARTBEAT_FLUSH_MS)) {
-      flushHeartbeat(10);
+    accumulateActive(false);
+    if (!hasSentHeartbeat && pendingActiveSec >= FIRST_HEARTBEAT_SEC) {
+      flushHeartbeat(FIRST_HEARTBEAT_SEC, false);
+      return;
+    }
+    if (pendingActiveSec >= 30 || (pendingActiveSec >= 10 && Date.now() - lastFlushAt >= HEARTBEAT_FLUSH_MS)) {
+      flushHeartbeat(10, false);
     }
   }, TICK_MS);
 })();

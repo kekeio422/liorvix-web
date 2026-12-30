@@ -38,7 +38,7 @@
   function flushQueue(extraBody) {
     if (flushTimer) { window.clearTimeout(flushTimer); flushTimer = 0; }
     var v = visitApi();
-    if (!v || isAdmin()) { queue = []; return; }
+    if (!v || isAdmin() || (v.isAutomated && v.isAutomated())) { queue = []; return; }
     if (!queue.length && !extraBody) return;
 
     var batch = queue.splice(0, MAX_BATCH);
@@ -61,9 +61,15 @@
   function track(eventName, data) {
     try {
       if (!eventName || isAdmin()) return;
-      var item = Object.assign({ eventName: String(eventName), path: currentPath() }, data || {});
+      var name = String(eventName);
+      var v = visitApi();
+      if (v && v.isAutomated && v.isAutomated()) return;
+      if (name !== 'web_vitals' && v && typeof v.touchActivity === 'function') {
+        v.touchActivity();
+      }
+      var item = Object.assign({ eventName: name, path: currentPath() }, data || {});
       queue.push(item);
-      if (queue.length >= MAX_BATCH || eventName === 'apply_click' || eventName === 'auth_success') {
+      if (queue.length >= MAX_BATCH || name === 'apply_click' || name === 'auth_success') {
         flushQueue();
         return;
       }
