@@ -43,7 +43,9 @@ test('编辑筛选弹窗：多选地区排序、职位类型、发布时间、�
   await expect(page.locator('#fEdit')).toBeVisible();
   await expect(page.locator('#fchips')).toContainText('No filters applied');
 
-  // 0) 顶栏快捷筛选胶囊：实习 / 校招 / 近 7 天一键联动
+  // 0) 顶栏快捷筛选胶囊：计算机专精 / 金融专精 + 实习 / 校招 / 近 7 天一键联动
+  await expect(page.locator('#qfilters [data-qf-domain="tech"]')).toBeVisible();
+  await expect(page.locator('#qfilters [data-qf-domain="finance"]')).toBeVisible();
   await expect(page.locator('#qfilters [data-qf-kind="实习"]')).toBeVisible();
   await expect(page.locator('#qfilters [data-qf-kind="校招"]')).toBeVisible();
   await expect(page.locator('#qfilters [data-qf-posted="7d"]')).toBeVisible();
@@ -85,11 +87,26 @@ test('编辑筛选弹窗：多选地区排序、职位类型、发布时间、�
   await expect(page.locator('#fBody [data-fdim="kind"][data-fv="校招"]')).toHaveClass(/\bon\b/);
   await expect(page.locator('#qfilters [data-qf-kind="校招"]')).toHaveClass(/\bon\b/);
 
-  // 3) 岗位类型（12 项白领职能，已移除 trades）
-  await expect(page.locator('#fBody [data-fdim="func"][data-fv="trades"]'), '已移除蓝领 trades 职能').toHaveCount(0);
-  await expect(page.locator('#fBody [data-fdim="func"][data-fv="engineering"] .fopt-ico svg'), '岗位类型卡片带图标').toBeVisible();
-  await expect(page.locator('#fBody [data-fdim="func"][data-fv="engineering"]')).toHaveText('Software & Engineering');
-  await page.locator('#fBody [data-fdim="func"][data-fv="engineering"]').click();
+  // 3) 岗位专精方向（一级两大核心板块 Tech & CS / Finance + 折叠其他 6 项 -> 点击钻取二级专精面板 + 技能联动）
+  await expect(page.locator('#fBody [data-fspec-open="tech"]')).toBeVisible();
+  await expect(page.locator('#fBody [data-fspec-open="finance"]')).toBeVisible();
+  await expect(page.locator('#fBody [data-fdim="track"][data-fv="other_consulting"]'), '其他 6 项默认折叠').toHaveCount(0);
+  await page.locator('#fBody [data-fspec-toggle-other]').click();
+  await expect(page.locator('#fBody [data-fdim="track"][data-fv="other_consulting"]')).toBeVisible();
+  // 钻取计算机二级专精视图：选择 Backend + AI/ML + 热门技能 Python，再切金融 Tab 选 IBD
+  await page.locator('#fBody [data-fspec-open="tech"]').click();
+  await expect(page.locator('#fBody .fspec-subview')).toBeVisible();
+  await page.locator('#fBody [data-fdim="track"][data-fv="cs_backend"]').click();
+  await page.locator('#fBody [data-fdim="track"][data-fv="cs_ai_ml"]').click();
+  await expect(page.locator('#fBody [data-fdim="skills"][data-fv="python"]')).toBeVisible();
+  await page.locator('#fBody [data-fdim="skills"][data-fv="python"]').click();
+  await page.locator('#fBody [data-fspec-tab="finance"]').click();
+  await page.locator('#fBody [data-fdim="track"][data-fv="fin_ibd_cm"]').click();
+  await page.locator('#fBody [data-fspec-back]').click();
+  await expect(page.locator('#fBody [data-fspec-open="tech"]')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#fBody [data-fspec-open="finance"]')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#qfilters [data-qf-domain="tech"]')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#qfilters [data-qf-domain="finance"]')).toHaveClass(/\bon\b/);
 
   // 4) 发布时间（Date Posted）：与快捷胶囊双向同步
   await expect(page.locator('#fBody [data-fdim="posted"][data-fv="7d"]')).toHaveClass(/\bon\b/);
@@ -141,6 +158,8 @@ test('编辑筛选弹窗：多选地区排序、职位类型、发布时间、�
   await page.waitForTimeout(250);
   expect(apiRequests.some((u) => u.includes('salary_min=') && u.includes('salary_max='))).toBe(true);
   expect(apiRequests.some((u) => u.includes('posted=24h'))).toBe(true);
+  expect(apiRequests.some((u) => u.includes('track=cs_backend') && u.includes('track=fin_ibd_cm'))).toBe(true);
+  expect(apiRequests.some((u) => u.includes('skill=python'))).toBe(true);
 
   if (await page.locator('#fMore').count()) {
     await page.locator('#fMore').click();
@@ -156,6 +175,18 @@ test('编辑筛选弹窗：多选地区排序、职位类型、发布时间、�
   await expect(page.locator('#fCnt')).toBeHidden();
   await expect(page.locator('#visaFriendly')).not.toHaveClass(/\bon\b/);
   await expect(page.locator('#qfilters [data-qf-kind="实习"]')).not.toHaveClass(/\bon\b/);
+
+  // 顶栏「金融专精」胶囊一键直达金融二级面板
+  await page.locator('#qfilters [data-qf-domain="finance"]').click();
+  await expect(page.locator('#fdrawer')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#fBody .fspec-subview')).toBeVisible();
+  await expect(page.locator('#fBody [data-fdim="track"][data-fv="fin_quant"]')).toBeVisible();
+  await page.locator('#fBody [data-fspec-all="finance"]').click();
+  await expect(page.locator('#fBody [data-fspec-all="finance"]')).toHaveClass(/\bon\b/);
+  await page.locator('#fDone').click();
+  await expect(page.locator('#fchips')).toContainText('Finance');
+  await page.locator('#resetAll').click();
+  await expect(page.locator('#fchips')).toContainText('No filters applied');
 
   await settle(page);
   expectCleanConsole(diagnostics);

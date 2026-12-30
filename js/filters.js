@@ -8,6 +8,7 @@ import {
 import { $, key, esc, toast, syncSearchUI } from './ui.js';
 import { inQueue, isSaved, isOpt } from './queue.js';
 import { t, fmtNum } from './i18n-mod.js';
+import { domainSelectionInfo, skillDisplayLabel } from './filter-specialty.js';
 
 export function baseList() {
   if (state.S.tab !== 'saved') return state.jobs.slice();
@@ -133,7 +134,8 @@ export function activeFilters() {
       }
     }
     selectedOf(d).forEach((v) => {
-      out.push({ f: d.st, v, g: d.chip, t: dimText(d, v) });
+      const label = d.st === 'skills' ? skillDisplayLabel(v) : dimText(d, v);
+      out.push({ f: d.st, v, g: d.chip, t: label });
     });
   });
   if (S.payMin || S.payMax) out.push({ f: 'payRange', v: '1', g: t('dim.salary.chip'), t: payRangeText() });
@@ -203,6 +205,19 @@ export function syncQuickFiltersUI() {
     const on = S.posted === b.dataset.qfPosted;
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  const domBtns = box.querySelectorAll('[data-qf-domain]');
+  for (let i = 0; i < domBtns.length; i++) {
+    const b = domBtns[i];
+    const dom = b.dataset.qfDomain;
+    const info = domainSelectionInfo(dom);
+    b.classList.toggle('on', info.active);
+    b.setAttribute('aria-pressed', info.active ? 'true' : 'false');
+    const badge = b.querySelector('.qpill-cnt');
+    if (badge) {
+      badge.textContent = info.full ? t('filter.spec.allShort') : String(info.picked.length || '');
+      badge.hidden = !info.active;
+    }
   }
 }
 

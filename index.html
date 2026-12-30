@@ -57,15 +57,16 @@
     "/js/detail-dossier.js": "/js/detail-dossier.js?v=20261225-u7-3",
     "/js/detail-intl.js": "/js/detail-intl.js?v=20261228-u8-3",
     "/js/detail.js": "/js/detail.js?v=20261229-u8-11",
-    "/js/events.js": "/js/events.js?v=20261228-ats-diag1",
-    "/js/filter-dock.js": "/js/filter-dock.js?v=20261225-u7-2b",
-    "/js/filters.js": "/js/filters.js?v=20261225-u7-2",
+    "/js/events.js": "/js/events.js?v=20261229-s9-1",
+    "/js/filter-dock.js": "/js/filter-dock.js?v=20261229-s9-1",
+    "/js/filter-specialty.js": "/js/filter-specialty.js?v=20261229-s9-1",
+    "/js/filters.js": "/js/filters.js?v=20261229-s9-1",
     "/js/flags.js": "/js/flags.js?v=20261223-filter2",
     "/js/jd-format.js": "/js/jd-format.js?v=20261223-i18n1",
     "/js/job-fold.js": "/js/job-fold.js?v=20261225-p1",
     "/js/job-richness.js": "/js/job-richness.js?v=20261229-u8-10",
     "/js/job-work-labels.js": "/js/job-work-labels.js?v=20261229-u8-11",
-    "/js/jobs-prefill.js": "/js/jobs-prefill.js?v=20261223-i18n1",
+    "/js/jobs-prefill.js": "/js/jobs-prefill.js?v=20261229-s9-1",
     "/js/jobs-recommend.js": "/js/jobs-recommend.js?v=20261225-p2b",
     "/js/jobs.js": "/js/jobs.js?v=20261229-u8-11",
     "/js/main.js": "/js/main.js?v=20261228-queue1",
@@ -86,7 +87,7 @@
     "/js/resume.js": "/js/resume.js?v=20261229-a6-1",
     "/js/search-suggest.js": "/js/search-suggest.js?v=20261225-p2",
     "/js/select.js": "/js/select.js?v=20261228-ats-diag1",
-    "/js/state.js": "/js/state.js?v=20261225-u7-2b",
+    "/js/state.js": "/js/state.js?v=20261229-s9-1",
     "/js/ui.js": "/js/ui.js?v=20261225-ats-save2"
   }
 }
@@ -95,15 +96,16 @@
 <link rel="modulepreload" href="/js/lazy-modules.js?v=20261229-a6-1">
 <link rel="modulepreload" href="/js/main.js?v=20261228-queue1">
 <link rel="modulepreload" href="/js/mobile-nav.js?v=20261225-m2-1">
-<link rel="modulepreload" href="/js/state.js?v=20261225-u7-2b">
+<link rel="modulepreload" href="/js/state.js?v=20261229-s9-1">
 <link rel="modulepreload" href="/js/ui.js?v=20261225-ats-save2">
-<link rel="modulepreload" href="/js/filters.js?v=20261225-u7-2">
+<link rel="modulepreload" href="/js/filters.js?v=20261229-s9-1">
 <link rel="modulepreload" href="/js/jobs.js?v=20261229-u8-11">
 <link rel="modulepreload" href="/js/job-fold.js?v=20261225-p1">
 <link rel="modulepreload" href="/js/company-page.js?v=20261225-u6-3">
-<link rel="modulepreload" href="/js/filter-dock.js?v=20261225-u7-2b">
+<link rel="modulepreload" href="/js/filter-dock.js?v=20261229-s9-1">
+<link rel="modulepreload" href="/js/filter-specialty.js?v=20261229-s9-1">
 <link rel="modulepreload" href="/js/flags.js?v=20261223-filter2">
-<link rel="modulepreload" href="/js/events.js?v=20261228-ats-diag1">
+<link rel="modulepreload" href="/js/events.js?v=20261229-s9-1">
 <link rel="modulepreload" href="/js/me.js?v=20261225-p2">
 <link rel="modulepreload" href="/js/me-avatar.js?v=20261223-me1">
 <link rel="modulepreload" href="/js/me-upload.js?v=20261225-p2">
@@ -114,7 +116,7 @@
 <link rel="modulepreload" href="/js/detail-intl.js?v=20261228-u8-3">
 <link rel="modulepreload" href="/js/detail.js?v=20261229-u8-11">
 <link rel="modulepreload" href="/js/jobs-recommend.js?v=20261225-p2b">
-<link rel="modulepreload" href="/js/jobs-prefill.js?v=20261223-i18n1">
+<link rel="modulepreload" href="/js/jobs-prefill.js?v=20261229-s9-1">
 <link rel="modulepreload" href="/js/auth-modal.js?v=20261225-p1">
 <link rel="modulepreload" href="/js/select.js?v=20261228-ats-diag1">
 <link rel="modulepreload" href="/js/search-suggest.js?v=20261225-p2">
@@ -275,6 +277,16 @@
             <span data-i18n="jobs.filterLabel">Filters</span>
           </span>
           <div class="qfilters" id="qfilters" role="group" data-i18n-aria="jobs.quick.aria" aria-label="Quick filters">
+            <button type="button" class="qpill qpill-spec" data-qf-domain="tech" aria-pressed="false">
+              <span data-i18n="jobs.quick.tech">Tech &amp; CS</span>
+              <span class="qpill-cnt" hidden></span>
+              <svg class="qpill-chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>
+            </button>
+            <button type="button" class="qpill qpill-spec" data-qf-domain="finance" aria-pressed="false">
+              <span data-i18n="jobs.quick.finance">Finance</span>
+              <span class="qpill-cnt" hidden></span>
+              <svg class="qpill-chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>
+            </button>
             <button type="button" class="qpill" data-qf-kind="实习" aria-pressed="false" data-i18n="jobs.quick.intern">Internship</button>
             <button type="button" class="qpill" data-qf-kind="校招" aria-pressed="false" data-i18n="jobs.quick.newgrad">New Grad</button>
             <button type="button" class="qpill" data-qf-posted="7d" aria-pressed="false" data-i18n="jobs.quick.posted7d">Past 7d</button>

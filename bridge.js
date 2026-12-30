@@ -1931,6 +1931,9 @@
     modes: 'mode',
     bands: 'band',
     functions: 'function',
+    domains: 'domain',
+    tracks: 'track',
+    skills: 'skill',
     directions: 'direction',
   };
   var DIM_KEYS = Object.keys(DIM_PARAM);
@@ -2348,7 +2351,7 @@
      都是全库口径、不随当前筛选变化；内存 + sessionStorage 缓存 5 分钟。哪一份失败只让对应维度
      没有选项或计数（geo / counts 为 false、dir 为空），不影响岗位列表本身。 */
   var VOCAB_TTL = 5 * 60 * 1000;
-  var VOCAB_STORAGE_KEY = 'lxr.vocab.cache.v2';
+  var VOCAB_STORAGE_KEY = 'lxr.vocab.cache.v3';
   var vocabCache = null;
   var vocabPending = null;
 
@@ -2471,6 +2474,8 @@
           mode: facetList('workplace_mode'),
           band: facetList('experience_band'),
           func: facetList('job_function'),
+          specialtyDomain: facetList('specialty_domain'),
+          specialtyTrack: facetList('specialty_track'),
           sponsor: facetList('sponsorship'),
           dir: configs && configs.configs && Array.isArray(configs.configs.direction)
             ? configs.configs.direction.map(function (row) { return vocabOption(row.config_value, null); })
@@ -3005,6 +3010,9 @@
       modes: [],
       bands: [],
       functions: [],
+      domains: [],
+      tracks: [],
+      skills: [],
       directions: [],
       sponsorship: '',
       posted: '',

@@ -10,7 +10,10 @@ import { $, esc } from './ui.js';
 import {
   applyServerFilters, clearFilters, syncVisaUI, renderFilterBar, activeFilters, jobFiltered,
 } from './filters.js';
-import { fnFromRoles } from './me.js';
+import {
+  specialtyLevel1HTML, specialtyLevel2HTML, toggleOtherExpanded,
+  toggleDomainAll, toggleSpecialtyTrack, clearDomainSelection, clearAllSpecialty,
+} from './filter-specialty.js';
 import { t, fmtNum } from './i18n-mod.js';
 import { countryFlagHTML } from './flags.js';
 
@@ -18,10 +21,6 @@ const PRIORITY_COUNTRIES = ['US', 'GB', 'CA', 'DE', 'SG', 'AU', 'JP', 'HK', 'NL'
 const DEFAULT_COUNTRY_LIMIT = 12;
 const KIND_ORDER = ['实习', '校招', '社招', '合同', '兼职'];
 const POSTED_ORDER = ['', '24h', '3d', '7d', '30d'];
-const FUNC_ORDER = [
-  'engineering', 'data', 'product_design', 'finance', 'marketing', 'sales',
-  'operations', 'legal', 'hr', 'healthcare', 'education', 'admin',
-];
 const MODE_ORDER = ['hybrid', 'remote', 'onsite'];
 
 const KIND_ICONS = {
@@ -34,22 +33,6 @@ const KIND_ICONS = {
 
 const CHECK_SVG = '<svg class="fopt-chk" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 5"/></svg>';
 const SEARCH_SVG = '<svg class="fsec-search-ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="5.8"/><path d="m16.5 16.5-3.4-3.4"/></svg>';
-
-const FUNC_ICONS = {
-  engineering: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
-  data: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>',
-  product_design: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
-  finance: '<line x1="12" y1="2" x2="12" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
-  marketing: '<path d="m3 11 18-5v12L3 13v-2Z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
-  sales: '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
-  operations: '<path d="m16.5 9.4-9-5.19M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
-  legal: '<path d="M12 3v18"/><path d="M5 7h14"/><path d="m3 13 2-6 2 6a2 2 0 0 1-4 0Z"/><path d="m17 13 2-6 2 6a2 2 0 0 1-4 0Z"/>',
-  hr: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
-  healthcare: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
-  education: '<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
-  admin: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/>',
-  trades: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/>',
-};
 
 const MODE_ICONS = {
   hybrid: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 20h10M12 16v4"/><path d="M9 9.5h6"/>',
@@ -78,6 +61,7 @@ function sponsorOptions() {
 }
 
 let drawerOpen = false;
+let activeSpecialtyDomain = null;
 let query = { country: '' };
 let bound = false;
 let drawerFetchTimer = 0;
@@ -129,38 +113,13 @@ function syncRangeVisual(kind, max, step, lo, hi) {
 
 function syncDrawerSelectionInPlace() {
   const body = $('#fBody');
-  if (!body || !drawerOpen) return false;
+  if (!body || !drawerOpen || activeSpecialtyDomain) return false;
   const S = state.S;
   if (vocabList('country').length && !body.querySelector('[data-fdim="country"]')) return false;
   if (Boolean(body.querySelector('[data-fdclr="location"]')) !== Boolean(S.country.length)) return false;
   if (Boolean(body.querySelector('[data-fdclr="kind"]')) !== Boolean(S.kind.length)) return false;
-  if (Boolean(body.querySelector('[data-fdclr="func"]')) !== Boolean(S.func.length)) return false;
-  const btns = body.querySelectorAll('[data-fdim]');
-  if (!btns.length) return false;
-  for (let i = 0; i < btns.length; i++) {
-    const btn = btns[i];
-    const dim = btn.dataset.fdim;
-    const val = btn.dataset.fv;
-    let on = false;
-    if (dim === 'country') on = S.country.indexOf(val) > -1;
-    else if (dim === 'sponsor') on = (S.sponsor || '') === val;
-    else if (dim === 'posted') on = (S.posted || '') === val;
-    else if (DIM_BY_ST[dim]) {
-      on = DIM_BY_ST[dim].multi ? S[dim].indexOf(val) > -1 : S[dim] === val;
-    }
-    btn.classList.toggle('on', on);
-    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-  }
-  const exp = expRangeFromBands(S.band);
-  syncRangeVisual('exp', EXP_BAND_ORDER.length, 1, exp.lo, exp.hi);
-  syncRangeVisual('pay', PAY_MAX, PAY_STEP, S.payMin, S.payMax);
-  return true;
-}
-
-function resumeFunctions() {
-  const roles = (state.meState && state.meState.roles) || [];
-  if (!roles.length) return [];
-  try { return fnFromRoles(roles); } catch (e) { return []; }
+  if (Boolean(body.querySelector('[data-fspec-clr-all]')) !== Boolean(S.domain.length || S.track.length || S.skills.length || S.func.length)) return false;
+  return false;
 }
 
 function optBtn(dim, value, label, on, extraClass, title, leadHTML, withCheck) {
@@ -289,21 +248,7 @@ function postedSectionHTML() {
 }
 
 function functionSectionHTML() {
-  const S = state.S, matched = resumeFunctions();
-  const order = FUNC_ORDER.slice().sort((a, b) => {
-    const am = matched.indexOf(a) > -1 ? 0 : 1, bm = matched.indexOf(b) > -1 ? 0 : 1;
-    return am - bm || FUNC_ORDER.indexOf(a) - FUNC_ORDER.indexOf(b);
-  });
-  const headAction = S.func.length
-    ? '<button type="button" class="fsec-clr" data-fdclr="func">' + esc(t('ui.clear')) + '</button>'
-    : '';
-  const grid = '<div class="fgrid fgrid-func">' + order.map((key) => {
-    const lbl = LABEL.func[key] || key;
-    const ico = iconSVG(FUNC_ICONS[key] || FUNC_ICONS.engineering, 'fopt-ico');
-    return optBtn('func', key, lbl, S.func.indexOf(key) > -1, 'fopt-func', lbl, ico, true);
-  }).join('') + '</div>';
-  const hint = matched.length ? t('filter.sec.funcHintMatched') : t('filter.sec.funcHint');
-  return secHTML(esc(t('filter.sec.func')), 'FUNCTION', grid, esc(hint), true, headAction);
+  return specialtyLevel1HTML();
 }
 
 function bandSectionHTML() {
@@ -368,14 +313,19 @@ function renderDrawerBody() {
   const body = $('#fBody');
   if (!body || !drawerOpen) return;
   const scrollTop = body.scrollTop;
-  body.innerHTML = locationSectionHTML()
-    + kindSectionHTML()
-    + functionSectionHTML()
-    + postedSectionHTML()
-    + bandSectionHTML()
-    + paySectionHTML()
-    + modeSectionHTML()
-    + sponsorSectionHTML();
+  body.classList.toggle('is-subview', Boolean(activeSpecialtyDomain));
+  if (activeSpecialtyDomain) {
+    body.innerHTML = specialtyLevel2HTML(activeSpecialtyDomain);
+  } else {
+    body.innerHTML = locationSectionHTML()
+      + kindSectionHTML()
+      + functionSectionHTML()
+      + postedSectionHTML()
+      + bandSectionHTML()
+      + paySectionHTML()
+      + modeSectionHTML()
+      + sponsorSectionHTML();
+  }
   body.scrollTop = scrollTop;
 }
 
@@ -385,9 +335,12 @@ export function renderFDock() {
   if (!syncDrawerSelectionInPlace()) renderDrawerBody();
 }
 
-export function openFilters() {
+export function openFilters(opts) {
   const el = $('#fdrawer');
   if (!el) return;
+  activeSpecialtyDomain = (opts && (opts.specialtyDomain === 'tech' || opts.specialtyDomain === 'finance'))
+    ? opts.specialtyDomain
+    : null;
   drawerOpen = true;
   loadVocab();
   el.classList.add('on');
@@ -395,6 +348,8 @@ export function openFilters() {
   const btn = $('#fEdit');
   if (btn) btn.setAttribute('aria-expanded', 'true');
   renderDrawerBody();
+  const body = $('#fBody');
+  if (body) body.scrollTop = 0;
   syncCounts();
 }
 
@@ -402,6 +357,7 @@ export function closeFilters() {
   const el = $('#fdrawer');
   if (!el) return;
   drawerOpen = false;
+  activeSpecialtyDomain = null;
   el.classList.remove('on');
   el.setAttribute('aria-hidden', 'true');
   const btn = $('#fEdit');
@@ -597,10 +553,69 @@ function onDrawerClick(e) {
     applyNow(false, true);
     return;
   }
+  const specOpen = e.target.closest('[data-fspec-open]');
+  if (specOpen) {
+    activeSpecialtyDomain = specOpen.dataset.fspecOpen === 'finance' ? 'finance' : 'tech';
+    renderDrawerBody();
+    const body = $('#fBody');
+    if (body) body.scrollTop = 0;
+    return;
+  }
+  if (e.target.closest('[data-fspec-back]')) {
+    activeSpecialtyDomain = null;
+    renderDrawerBody();
+    const body = $('#fBody');
+    if (body) body.scrollTop = 0;
+    return;
+  }
+  const specTab = e.target.closest('[data-fspec-tab]');
+  if (specTab) {
+    activeSpecialtyDomain = specTab.dataset.fspecTab === 'finance' ? 'finance' : 'tech';
+    renderDrawerBody();
+    return;
+  }
+  if (e.target.closest('[data-fspec-toggle-other]')) {
+    toggleOtherExpanded();
+    renderDrawerBody();
+    return;
+  }
+  const specAll = e.target.closest('[data-fspec-all]');
+  if (specAll) {
+    toggleDomainAll(specAll.dataset.fspecAll);
+    resetPageState();
+    applyNow(false, true);
+    return;
+  }
+  const specClrDom = e.target.closest('[data-fspec-clr-domain]');
+  if (specClrDom) {
+    clearDomainSelection(specClrDom.dataset.fspecClrDomain);
+    resetPageState();
+    applyNow(false, true);
+    return;
+  }
+  if (e.target.closest('[data-fspec-clr-skills]')) {
+    state.S.skills = [];
+    resetPageState();
+    applyNow(false, true);
+    return;
+  }
+  if (e.target.closest('[data-fspec-clr-all]')) {
+    clearAllSpecialty();
+    resetPageState();
+    applyNow(false, true);
+    return;
+  }
   const opt = e.target.closest('[data-fdim]');
   if (!opt) return;
   const dim = opt.dataset.fdim, val = opt.dataset.fv;
   const S = state.S;
+
+  if (dim === 'track') {
+    toggleSpecialtyTrack(val);
+    resetPageState();
+    applyNow(false, true);
+    return;
+  }
 
   if (dim === 'country') {
     const i = S.country.indexOf(val);

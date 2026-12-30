@@ -5723,17 +5723,172 @@ html[data-theme="dark"] .fopt-posted.on{
 html[data-theme="dark"] .fopt-func.on .fopt-ico{background:rgba(228,242,34,.20);color:var(--lime)}
 html[data-theme="dark"] .fopt-seg.on .fopt-seg-ico{color:var(--lime)}
 
+/* Stage S9-2: Two-Level Specialty Filter (Tech & CS / Finance + Collapsed Other + Skill Linkage) */
+.qpill-spec{display:inline-flex;align-items:center;gap:5px}
+.qpill-chev{width:11px;height:11px;opacity:.68;flex:0 0 auto}
+.qpill-cnt{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:16px;height:16px;padding:0 5px;border-radius:999px;
+  background:rgba(228,242,34,.22);color:var(--lime);
+  font-family:var(--mono);font-size:10px;font-weight:700;line-height:1;
+}
+.fspec-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fspec-card{
+  display:flex;flex-direction:column;gap:10px;text-align:left;width:100%;
+  padding:13px 14px;border-radius:12px;
+  background:var(--sur);border:1px solid var(--field-line);color:var(--ink);
+  cursor:pointer;transition:border-color .14s var(--ease),background .14s var(--ease),box-shadow .14s var(--ease);
+}
+.fspec-card:hover{border-color:var(--ink-2);background:var(--sur-2)}
+.fspec-card.on{
+  background:var(--solid);border-color:var(--solid);color:var(--off);
+  box-shadow:0 4px 14px -4px rgba(0,29,33,.32);
+}
+.fspec-card-top{display:flex;align-items:flex-start;gap:10px;width:100%}
+.fspec-ico{
+  flex:0 0 auto;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;
+  background:var(--sur-3);color:var(--ink);
+}
+.fspec-ico svg{width:16px;height:16px;display:block}
+.fspec-card.on .fspec-ico{background:rgba(228,242,34,.16);color:var(--lime)}
+.fspec-card-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.fspec-card-meta strong{font-size:13.5px;font-weight:600;line-height:1.25}
+.fspec-card-meta span{
+  font-size:11.5px;color:var(--muted);line-height:1.35;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.fspec-card.on .fspec-card-meta span{color:rgba(244,244,242,.74)}
+.fspec-chev{flex:0 0 auto;width:15px;height:15px;color:var(--muted-2);margin-top:4px;transition:transform .14s var(--ease)}
+.fspec-card:hover .fspec-chev{transform:translateX(2px);color:var(--ink)}
+.fspec-card.on .fspec-chev{color:var(--lime)}
+.fspec-card-foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.fspec-badge{
+  display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;
+  background:var(--sur-3);color:var(--muted);font-size:11px;font-weight:500;
+}
+.fspec-badge.on{background:rgba(228,242,34,.2);color:var(--lime);font-weight:600}
+.fspec-tags{display:flex;flex-wrap:wrap;gap:4px}
+.fspec-tags span{
+  display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:5px;
+  background:rgba(255,255,255,.12);color:var(--off);font-size:10.5px;max-width:136px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.fspec-other{margin-top:10px;border-top:1px dashed var(--line-soft);padding-top:10px}
+.fspec-other-btn{
+  display:inline-flex;align-items:center;gap:6px;padding:4px 6px;border-radius:8px;
+  background:transparent;border:0;color:var(--muted);font-size:12px;font-weight:500;cursor:pointer;
+}
+.fspec-other-btn:hover{color:var(--ink);background:var(--sur-3)}
+.fspec-other-btn .fspec-chev{width:13px;height:13px;margin:0;transform:rotate(90deg)}
+.fspec-other-btn.open .fspec-chev{transform:rotate(-90deg)}
+.fspec-other-cnt{
+  font-style:normal;font-family:var(--mono);font-size:10.5px;font-weight:700;
+  padding:1px 6px;border-radius:999px;background:var(--solid);color:var(--lime);
+}
+.fgrid-other{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:9px;
+}
+.fopt-other{
+  width:100%;height:36px;padding:0 10px;justify-content:space-between;border-radius:9px;
+}
+.fopt-other.on{
+  background:var(--solid);border-color:var(--solid);color:var(--off);
+}
+
+/* Level 2 Drill-down Specialty View inside #fBody */
+.fpanel-b.is-subview{display:block;padding:16px 24px 22px}
+.fspec-subview{display:flex;flex-direction:column;gap:14px}
+.fspec-subhead{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding-bottom:10px;border-bottom:1px solid var(--line-soft);
+}
+.fspec-back{
+  display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 11px 0 8px;border-radius:9px;
+  background:var(--sur-2);border:1px solid var(--line);color:var(--ink);font-size:12.5px;font-weight:500;cursor:pointer;
+}
+.fspec-back svg{width:14px;height:14px;display:block}
+.fspec-back:hover{background:var(--sur-3)}
+.fspec-tabs{
+  display:inline-flex;align-items:center;gap:4px;padding:3px;border-radius:10px;
+  background:var(--paper-2);border:1px solid var(--line-soft);
+}
+.fspec-tab{
+  display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:7px;
+  border:0;background:transparent;color:var(--muted);font-size:12.5px;font-weight:500;cursor:pointer;
+}
+.fspec-tab:hover{color:var(--ink)}
+.fspec-tab.on{background:var(--solid);color:var(--off);font-weight:600}
+.fspec-dot{
+  font-style:normal;font-family:var(--mono);font-size:10px;font-weight:700;
+  padding:1px 6px;border-radius:999px;background:rgba(228,242,34,.22);color:var(--lime);
+}
+.fspec-subbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.fspec-allbtn{
+  display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 13px;border-radius:10px;
+  background:var(--sur);border:1px solid var(--field-line);color:var(--ink);
+  font-size:12.5px;font-weight:600;cursor:pointer;
+}
+.fspec-allbtn:hover{border-color:var(--ink-2)}
+.fspec-allbtn.on{background:var(--solid);border-color:var(--solid);color:var(--off)}
+.fspec-allbtn.on .fopt-chk{opacity:1;transform:scale(1)}
+.fspec-grp{
+  padding:13px 14px;border:1px solid var(--line-soft);border-radius:13px;background:var(--paper-2);
+}
+.fspec-grph{
+  font-size:11.5px;font-weight:600;color:var(--muted);letter-spacing:.02em;margin-bottom:9px;
+}
+.fgrid-track{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fopt-track{
+  width:100%;height:38px;padding:0 10px 0 11px;border-radius:9px;justify-content:space-between;gap:6px;
+}
+.fopt-track .fopt-lbl{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fspec-cnt{
+  flex:0 0 auto;font-family:var(--mono);font-size:10.5px;color:var(--muted-2);
+}
+.fopt-track.on{
+  background:var(--solid);border-color:var(--solid);color:var(--off);
+  box-shadow:0 3px 10px -3px rgba(0,29,33,.25);
+}
+.fopt-track.on .fspec-cnt{color:rgba(244,244,242,.68)}
+.fopt-track.via-all{opacity:.92}
+.fspec-skills{
+  padding:13px 14px;border:1px solid var(--line-soft);border-radius:13px;background:var(--paper-2);
+}
+.fspec-skillh{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px;
+  font-size:12px;font-weight:600;color:var(--ink);
+}
+.fspec-skillgrid{display:flex;flex-wrap:wrap;gap:7px}
+.fopt-skill{height:30px;padding:0 11px;border-radius:999px;font-size:12px}
+.fopt-skill.on{background:var(--solid);border-color:var(--solid);color:var(--lime);font-weight:600}
+
+html[data-theme="dark"] .fspec-card.on,
+html[data-theme="dark"] .fopt-track.on,
+html[data-theme="dark"] .fopt-other.on,
+html[data-theme="dark"] .fspec-allbtn.on,
+html[data-theme="dark"] .fspec-tab.on,
+html[data-theme="dark"] .fopt-skill.on{
+  background:rgba(228,242,34,.14);border-color:rgba(228,242,34,.58);color:var(--off);
+  box-shadow:0 0 0 1px rgba(228,242,34,.12);
+}
+html[data-theme="dark"] .fopt-skill.on{color:var(--lime)}
+html[data-theme="dark"] .fspec-card.on .fspec-ico{background:rgba(228,242,34,.20);color:var(--lime)}
+
 @media (max-width:720px){
   .fgrid-country{grid-template-columns:repeat(3,minmax(0,1fr))}
   .fgrid-kind{grid-template-columns:repeat(3,minmax(0,1fr))}
   .fgrid-posted{grid-template-columns:repeat(3,minmax(0,1fr))}
   .fgrid-func{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fgrid-track,.fgrid-other{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fpanel-b.is-subview{padding:12px 14px 16px}
 }
 @media (max-width:520px){
   .fgrid-country{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fgrid-kind{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fgrid-posted{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fgrid-func{grid-template-columns:1fr}
+  .fspec-cards{grid-template-columns:1fr}
+  .fgrid-track,.fgrid-other{grid-template-columns:1fr}
 }
 
 /* L1 弹窗：粘贴外部 JD & 从公司库选岗（左公司目录 · 右岗位列表双栏） */

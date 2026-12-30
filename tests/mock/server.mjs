@@ -505,6 +505,8 @@ function filterJobs(query) {
   const kinds = query.getAll('kind').filter(Boolean).map((v) => v.trim());
   const modes = query.getAll('mode').filter(Boolean).map((v) => v.trim().toLowerCase());
   const regions = query.getAll('region').filter(Boolean).map((value) => value.toUpperCase());
+  const domains = query.getAll('domain').flatMap((v) => v.split(',')).map((v) => v.trim().toLowerCase()).filter(Boolean);
+  const tracks = query.getAll('track').flatMap((v) => v.split(',')).map((v) => v.trim().toLowerCase()).filter(Boolean);
   const directions = query.getAll('direction').concat(query.getAll('direction_code')).filter(Boolean).map((v) => v.trim().toLowerCase());
   const skills = query.getAll('skill').flatMap((v) => v.split(',')).map((v) => v.trim().toLowerCase()).filter(Boolean);
   const perks = query.getAll('perk').flatMap((v) => v.split(',')).map((v) => v.trim().toLowerCase()).filter(Boolean);
@@ -535,6 +537,22 @@ function filterJobs(query) {
     if (directions.length) {
       const jd = String(job.direction || '').trim().toLowerCase();
       if (!directions.includes(jd)) return false;
+    }
+    if (domains.length || tracks.length) {
+      const tLow = String(job.title || '').toLowerCase();
+      const jobTracks = Array.isArray(job.specialty_tags) ? job.specialty_tags : (
+        /backend|distributed|infrastructure|platform|software/.test(tLow) ? ['cs_swe', 'cs_backend']
+          : /machine learning|ai\b|ml\b/.test(tLow) ? ['cs_ai_ml']
+          : /data/.test(tLow) ? ['cs_data_science', 'cs_data_eng']
+          : /quant/.test(tLow) ? ['fin_quant']
+          : /invest|bank|finance|m&a/.test(tLow) ? ['fin_ibd_cm', 'fin_corp_fpa']
+          : ['cs_swe']
+      );
+      const want = new Set(tracks);
+      if (domains.includes('tech')) ['cs_swe', 'cs_backend', 'cs_frontend', 'cs_fullstack', 'cs_mobile', 'cs_qa_sdet', 'cs_ai_ml', 'cs_data_science', 'cs_data_eng', 'cs_data_analyst', 'cs_infra_cloud', 'cs_security', 'cs_embedded_chip', 'cs_pm_design'].forEach((t) => want.add(t));
+      if (domains.includes('finance')) ['fin_ibd_cm', 'fin_pe_vc', 'fin_quant', 'fin_st_trading', 'fin_am_research', 'fin_corp_fpa', 'fin_risk_actuary', 'fin_corp_banking', 'fin_acct_audit_tax'].forEach((t) => want.add(t));
+      if (domains.includes('other')) ['other_consulting', 'other_marketing', 'other_sales', 'other_operations', 'other_legal', 'other_hr'].forEach((t) => want.add(t));
+      if (!jobTracks.some((t) => want.has(t))) return false;
     }
     if (skills.length) {
       const jobSkills = (job.card_v2?.skills || []).map((s) => String(typeof s === 'string' ? s : s?.name || '').trim().toLowerCase());
@@ -948,6 +966,18 @@ async function handle(req, res) {
         workplace_mode: [{ value: 'remote', jobs: jobs.length }],
         experience_band: [{ value: '0-1', jobs: jobs.length }],
         job_function: [{ value: 'engineering', jobs: jobs.length }],
+        specialty_domain: [
+          { value: 'tech', jobs: 68400 },
+          { value: 'finance', jobs: 21800 },
+          { value: 'other', jobs: 45200 },
+        ],
+        specialty_track: [
+          { value: 'cs_swe', jobs: 15120 },
+          { value: 'cs_backend', jobs: 3140 },
+          { value: 'cs_ai_ml', jobs: 8120 },
+          { value: 'fin_ibd_cm', jobs: 1500 },
+          { value: 'fin_quant', jobs: 1190 },
+        ],
         sponsorship: [{ value: 'unknown', jobs: jobs.length }],
       },
     });

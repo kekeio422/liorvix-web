@@ -49,7 +49,9 @@ export const DIMS = [
   { st: 'state', hash: 'state', param: 'states', voc: 'subdivision', get chip() { return t('dim.state.chip'); }, get title() { return t('dim.state.title'); }, en: 'SUBDIVISION', multi: true, server: true, hidden: true, dock: true,
     get hint() { return t('dim.state.hint'); } },
   { st: 'kind', hash: 'kind', param: 'kinds', voc: 'kind', get chip() { return t('dim.kind.chip'); }, get title() { return t('dim.kind.title'); }, en: 'JOB TYPE', multi: true, server: true, dock: true },
-  { st: 'func', hash: 'function', param: 'functions', voc: 'func', get chip() { return t('dim.func.chip'); }, get title() { return t('dim.func.title'); }, en: 'JOB FUNCTION', multi: true, server: true, dock: true },
+  { st: 'domain', hash: 'domain', param: 'domains', voc: 'specialtyDomain', get chip() { return t('dim.domain.chip'); }, get title() { return t('dim.domain.title'); }, en: 'SECTOR', multi: true, server: true, dock: true },
+  { st: 'track', hash: 'track', param: 'tracks', voc: 'specialtyTrack', get chip() { return t('dim.track.chip'); }, get title() { return t('dim.track.title'); }, en: 'SPECIALTY', multi: true, server: true, dock: true },
+  { st: 'func', hash: 'function', param: 'functions', voc: 'func', get chip() { return t('dim.func.chip'); }, get title() { return t('dim.func.title'); }, en: 'JOB FUNCTION', multi: true, server: true, hidden: true },
   { st: 'dir', hash: 'direction', param: 'directions', voc: 'dir', get chip() { return t('dim.dir.chip'); }, get title() { return t('dim.dir.title'); }, en: 'TRACK', multi: true, server: true, hidden: true,
     get hint() { return t('dim.dir.hint'); } },
   { st: 'sponsor', hash: 'sponsor', param: 'sponsorship', voc: 'sponsor', get chip() { return t('dim.sponsor.chip'); }, get title() { return t('dim.sponsor.title'); }, en: 'SPONSORSHIP', multi: false, server: true,
@@ -60,7 +62,7 @@ export const DIMS = [
     get hint() { return t('dim.band.hint'); } },
   { st: 'posted', hash: 'posted', param: 'posted', voc: 'posted', get chip() { return t('dim.posted.chip'); }, get title() { return t('dim.posted.title'); }, en: 'POSTED', multi: false, server: true, dock: true,
     get hint() { return t('dim.posted.hint'); } },
-  { st: 'skills', hash: 'skill', param: '', voc: '', get chip() { return t('dim.skills.chip'); }, get title() { return t('dim.skills.title'); }, en: 'SKILLS', multi: true, server: false, hidden: true,
+  { st: 'skills', hash: 'skill', param: 'skills', voc: '', get chip() { return t('dim.skills.chip'); }, get title() { return t('dim.skills.title'); }, en: 'SKILLS', multi: true, server: true,
     get hint() { return t('dim.skills.hint'); } },
 ];
 
@@ -71,6 +73,15 @@ export const ALLOWED = {
   kind: ['实习', '校招', '社招', '兼职', '合同', 'unknown'],
   mode: ['remote', 'hybrid', 'onsite'],
   band: ['0-1', '2', '3-4', '5-7', '8+'],
+  domain: ['tech', 'finance', 'other'],
+  track: [
+    'cs_swe', 'cs_backend', 'cs_frontend', 'cs_fullstack', 'cs_mobile', 'cs_qa_sdet',
+    'cs_ai_ml', 'cs_data_science', 'cs_data_eng', 'cs_data_analyst',
+    'cs_infra_cloud', 'cs_security', 'cs_embedded_chip', 'cs_pm_design',
+    'fin_ibd_cm', 'fin_pe_vc', 'fin_quant', 'fin_st_trading', 'fin_am_research',
+    'fin_corp_fpa', 'fin_risk_actuary', 'fin_corp_banking', 'fin_acct_audit_tax',
+    'other_consulting', 'other_marketing', 'other_sales', 'other_operations', 'other_legal', 'other_hr',
+  ],
   func: ['engineering', 'data', 'product_design', 'marketing', 'sales', 'operations', 'finance', 'healthcare', 'education', 'legal', 'hr', 'trades', 'admin'],
   sponsor: ['supported', 'explicit', 'exclude_no', 'yes', 'no', 'unknown'],
   posted: ['24h', '3d', '7d', '30d'],
@@ -95,6 +106,8 @@ export const LABEL = {
   kind: dynMap('label.kind', (p) => KIND_KEY_MAP[p] || ''),
   mode: dynMap('label.mode'),
   band: dynMap('label.band'),
+  domain: dynMap('label.domain'),
+  track: dynMap('label.track'),
   func: dynMap('label.func'),
   sponsor: dynMap('label.sponsor'),
   posted: dynMap('label.posted'),
@@ -228,7 +241,7 @@ export const state = {
   plog: [],
   pLogPage: 1,
   S: {
-    q: '', tab: 'all', sort: 'rec', continent: [], country: [], state: [], kind: [], func: [], dir: [], sponsor: '',
+    q: '', tab: 'all', sort: 'rec', continent: [], country: [], state: [], kind: [], domain: [], track: [], func: [], dir: [], sponsor: '',
     mode: [], band: [], posted: '', skills: [], payMin: 0, payMax: 0, auto: false, loose: true,
     moreCountry: false, countryLoose: false, page: 1, shown: PER, foldOpen: {}, chipsAll: false,
   },
@@ -587,8 +600,11 @@ export function loadFilters() {
 }
 
 const AUTO_RELAX = [
+  () => { if (!state.S.skills.length) return false; state.S.skills = []; return true; },
   () => { if (!state.S.mode.length) return false; state.S.mode = []; return true; },
   () => { if (!state.S.kind.length) return false; state.S.kind = []; return true; },
+  () => { if (!state.S.track.length) return false; state.S.track = []; return true; },
+  () => { if (!state.S.domain.length) return false; state.S.domain = []; return true; },
   () => { if (!state.S.dir.length) return false; state.S.dir = []; return true; },
   () => { if (!state.S.func.length) return false; state.S.func = []; return true; },
   () => { if (!state.S.band.length) return false; state.S.band = []; return true; },

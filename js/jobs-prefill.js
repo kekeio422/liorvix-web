@@ -49,12 +49,13 @@ export function activeRealResumeId(explicitId) {
 function hasAnyActiveFilter() {
   const S = state.S;
   return Boolean(
-    S.q.trim() || S.country.length || S.state.length || S.func.length
-    || S.kind.length || S.band.length || S.mode.length || S.posted || S.sponsor
+    S.q.trim() || S.country.length || S.state.length || S.domain.length || S.track.length
+    || S.func.length || S.skills.length || S.kind.length || S.band.length || S.mode.length
+    || S.posted || S.sponsor
   );
 }
 
-function applyContextFiltersToState(filters) {
+function applyContextFiltersToState(filters, specialtyTracks) {
   const S = state.S;
   DIMS.forEach((d) => { S[d.st] = d.multi ? [] : ''; });
   S.payMin = 0;
@@ -66,7 +67,11 @@ function applyContextFiltersToState(filters) {
   if (Array.isArray(filters.country) && filters.country.length) S.country = filters.country.slice();
   if (Array.isArray(filters.kind) && filters.kind.length) S.kind = filters.kind.slice();
   if (Array.isArray(filters.band) && filters.band.length) S.band = filters.band.slice();
-  if (Array.isArray(filters.function) && filters.function.length) S.func = filters.function.slice();
+  if (Array.isArray(specialtyTracks) && specialtyTracks.length) {
+    S.track = specialtyTracks.slice();
+  } else if (Array.isArray(filters.function) && filters.function.length) {
+    S.func = filters.function.slice();
+  }
   S.auto = true;
   S.page = 1;
   S.shown = 20;
@@ -108,7 +113,7 @@ export function applyResumeContextPrefill(resumeId, options) {
         if (!prev && hasAnyActiveFilter()) return false;
       }
 
-      applyContextFiltersToState(ctx.filters);
+      applyContextFiltersToState(ctx.filters, ctx.specialtyTracks);
       writePrefillRecord({
         resumeId: ctx.resumeId,
         profileVersion: ctx.profileVersion,
