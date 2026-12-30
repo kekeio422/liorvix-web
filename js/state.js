@@ -243,7 +243,7 @@ export const state = {
   pLogPage: 1,
   S: {
     q: '', tab: 'all', sort: 'rec', continent: [], country: [], state: [], kind: [], domain: [], track: [], func: [], dir: [], sponsor: '',
-    mode: [], band: [], posted: '', skills: [], payMin: 0, payMax: 0, auto: false, loose: true,
+    mode: [], band: [], posted: '', skills: [], payMin: 0, payMax: 0, payEst: false, auto: false, loose: true,
     moreCountry: false, countryLoose: false, page: 1, shown: PER, foldOpen: {}, chipsAll: false,
   },
   searchSeq: 0,
@@ -571,14 +571,14 @@ export function normalizeSelection() {
 
 export function filterSig() {
   const S = state.S;
-  const parts = [S.q, S.tab, S.sort, S.payMin, S.payMax, S.loose ? 1 : 0];
+  const parts = [S.q, S.tab, S.sort, S.payMin, S.payMax, S.payEst ? 1 : 0, S.loose ? 1 : 0];
   DIMS.forEach((d) => { parts.push(d.multi ? S[d.st].join(',') : S[d.st]); });
   return parts.join('|');
 }
 
 export function saveFilters() {
   const S = state.S;
-  const out = { q: S.q, tab: S.tab, sort: S.sort, payMin: S.payMin, payMax: S.payMax, auto: S.auto, loose: S.loose };
+  const out = { q: S.q, tab: S.tab, sort: S.sort, payMin: S.payMin, payMax: S.payMax, payEst: Boolean(S.payEst), auto: S.auto, loose: S.loose };
   DIMS.forEach((d) => { out[d.st] = S[d.st]; });
   lsSet(K_FILTER, out);
 }
@@ -586,7 +586,7 @@ export function loadFilters() {
   const f = lsGet(K_FILTER, null);
   if (!f) return;
   const S = state.S;
-  ['q', 'tab', 'sort', 'payMin', 'payMax', 'auto', 'loose'].forEach((k) => {
+  ['q', 'tab', 'sort', 'payMin', 'payMax', 'payEst', 'auto', 'loose'].forEach((k) => {
     if (f[k] !== undefined && f[k] !== null) S[k] = f[k];
   });
   DIMS.forEach((d) => {
@@ -596,6 +596,7 @@ export function loadFilters() {
   normalizeSelection();
   if (S.tab !== 'saved') S.tab = 'all';
   ['payMin', 'payMax'].forEach((k) => { S[k] = Math.max(0, Number(S[k]) || 0); });
+  S.payEst = Boolean(S.payEst);
   const qi = document.getElementById('q');
   if (qi && S.q) qi.value = S.q;
 }
@@ -752,15 +753,18 @@ export function expRangeText(bands) {
   if (hi >= EXP_BAND_ORDER.length) return t('state.expPlus', { n: EXP_START[lo] });
   const s = EXP_START[lo];
   const e = EXP_END[hi - 1];
-  return s === e ? t('state.expSingle', { n: s }) : t('state.expRange', { s, e });
+  return s === e
+    ? t(s === 1 ? 'state.expSingleOne' : 'state.expSingle', { n: s })
+    : t('state.expRange', { s, e });
 }
 
 export function payRangeText() {
   const lo = state.S.payMin, hi = state.S.payMax;
   if (!lo && !hi) return t('state.any');
-  if (lo && hi) return '$' + lo + 'K – $' + hi + 'K';
-  if (lo) return '≥ $' + lo + 'K';
-  return '≤ $' + hi + 'K';
+  const base = lo && hi
+    ? '$' + lo + 'K – $' + hi + 'K'
+    : (lo ? '≥ $' + lo + 'K' : '≤ $' + hi + 'K');
+  return state.S.payEst ? base + ' · ' + t('filter.sec.payEstChip') : base;
 }
 
 export function jobKey(j) {

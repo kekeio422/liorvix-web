@@ -3,6 +3,7 @@ import { state, isGuestSession, saveFilters, resetList } from './state.js';
 import { $, $$, toast } from './ui.js';
 import { t } from './i18n-mod.js';
 import { applyServerFilters } from './filters.js';
+import { specialtyFromFunctions } from './filter-specialty.js';
 import { upRun } from './me-upload.js';
 
 let obBound = false;
@@ -116,7 +117,12 @@ export function initOnboarding() {
       const funcs = selectedValues('data-ob-func');
       if (countries.length) state.S.country = countries;
       if (kinds.length) state.S.kind = kinds;
-      if (funcs.length) state.S.func = funcs;
+      if (funcs.length) {
+        const mapped = specialtyFromFunctions(funcs);
+        if (mapped.domains.length) state.S.domain = mapped.domains;
+        if (mapped.tracks.length) state.S.track = mapped.tracks;
+        state.S.func = [];
+      }
       if (countries.length || kinds.length || funcs.length) {
         state.S.page = 1;
         saveFilters();

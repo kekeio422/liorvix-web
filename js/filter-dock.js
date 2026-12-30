@@ -4,7 +4,7 @@
 import {
   state, hooks, DIM_BY_ST, PER, LABEL, PAY_MAX, PAY_STEP, EXP_BAND_ORDER,
   loadVocab, vocabList, countryLabel, visibleTotal,
-  payRangeText, expRangeFromBands, bandsFromExpRange, expRangeText,
+  payRangeText, expRangeFromBands, bandsFromExpRange, expRangeText, isContiguousBands,
 } from './state.js';
 import { $, esc } from './ui.js';
 import {
@@ -67,6 +67,7 @@ let bound = false;
 let drawerFetchTimer = 0;
 let drawerFetchPending = false;
 let activeDrag = null;
+let countryComposing = false;
 
 function scheduleDrawerServerFilter() {
   drawerFetchPending = true;
@@ -109,6 +110,18 @@ function syncRangeVisual(kind, max, step, lo, hi) {
   }
   const out = document.getElementById(kind === 'pay' ? 'payOut' : 'expOut');
   if (out) out.textContent = kind === 'pay' ? payRangeText() : expRangeText();
+  if (kind === 'exp') {
+    const disjoint = state.S.band.length > 0 && !isContiguousBands(state.S.band);
+    track.classList.toggle('is-disjoint', disjoint);
+    const scale = body.querySelector('[data-frscale="exp"]');
+    if (scale) {
+      const selected = new Set(state.S.band);
+      const hasFilter = selected.size > 0;
+      scale.querySelectorAll('[data-exp-seg]').forEach((el) => {
+        el.classList.toggle('on', hasFilter && selected.has(el.dataset.expSeg));
+      });
+    }
+  }
 }
 
 function syncDrawerSelectionInPlace() {
@@ -119,7 +132,32 @@ function syncDrawerSelectionInPlace() {
   if (Boolean(body.querySelector('[data-fdclr="location"]')) !== Boolean(S.country.length)) return false;
   if (Boolean(body.querySelector('[data-fdclr="kind"]')) !== Boolean(S.kind.length)) return false;
   if (Boolean(body.querySelector('[data-fspec-clr-all]')) !== Boolean(S.domain.length || S.track.length || S.skills.length || S.func.length)) return false;
-  return false;
+  const techBtn = body.querySelector('[data-fspec-open="tech"]');
+  const finBtn = body.querySelector('[data-fspec-open="finance"]');
+  if (techBtn && techBtn.classList.contains('on') !== Boolean(S.domain.indexOf('tech') > -1 || S.track.some((tr) => tr.indexOf('cs_') === 0))) return false;
+  if (finBtn && finBtn.classList.contains('on') !== Boolean(S.domain.indexOf('finance') > -1 || S.track.some((tr) => tr.indexOf('fin_') === 0))) return false;
+
+  body.querySelectorAll('[data-fdim]').forEach((btn) => {
+    const dim = btn.dataset.fdim;
+    const val = btn.dataset.fv || '';
+    let on = false;
+    if (dim === 'sponsor') on = (S.sponsor || '') === val;
+    else if (dim === 'posted') on = (S.posted || '') === val;
+    else if (Array.isArray(S[dim])) on = S[dim].indexOf(val) > -1;
+    else on = S[dim] === val;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+
+  const estBtn = body.querySelector('[data-fpay-est]');
+  if (estBtn) {
+    estBtn.classList.toggle('on', Boolean(S.payEst));
+    estBtn.setAttribute('aria-checked', S.payEst ? 'true' : 'false');
+  }
+  const expRange = expRangeFromBands(S.band);
+  syncRangeVisual('exp', EXP_BAND_ORDER.length, 1, expRange.lo, expRange.hi);
+  syncRangeVisual('pay', PAY_MAX, PAY_STEP, S.payMin, S.payMax);
+  return true;
 }
 
 function optBtn(dim, value, label, on, extraClass, title, leadHTML, withCheck) {
@@ -152,7 +190,7 @@ function rangeHTML(kind, max, step, lo, hi, loLabel, hiLabel) {
     + '</div>';
 }
 
-function locationSectionHTML() {
+function countryGridItemsHTML() {
   const S = state.S, rawList = vocabList('country');
   const seenCode = Object.create(null);
   const list = [];
@@ -168,11 +206,7 @@ function locationSectionHTML() {
       list.push(copy);
     }
   }
-  if (!list.length) {
-    return secHTML(esc(t('filter.sec.location')), 'LOCATION',
-      '<div class="fsec-empty">' + esc(state.vocabLoading ? t('filter.sec.locationLoading') : t('filter.sec.locationEmpty')) + '</div>',
-      '', true);
-  }
+  if (!list.length) return '';
   const q = query.country.trim().toLowerCase();
   const sorted = list.slice().sort((a, b) => {
     const ai = PRIORITY_COUNTRIES.indexOf(a.v);
@@ -206,6 +240,44 @@ function locationSectionHTML() {
       }
     }
   }
+  return top.map((row) => {
+    const lbl = countryLabel(row.v);
+    return optBtn('country', row.v, lbl, S.country.indexOf(row.v) > -1, 'fopt-country', lbl, countryFlagHTML(row.v), true);
+  }).join('');
+}
+
+function syncCountryGridInPlace() {
+  const body = $('#fBody');
+  if (!body) return false;
+  const grid = body.querySelector('[data-fgrid="country"]');
+  if (!grid) return false;
+  grid.innerHTML = countryGridItemsHTML();
+  const wrap = body.querySelector('.fsec-searchwrap');
+  if (wrap) {
+    const existingClr = wrap.querySelector('[data-fdqclr="country"]');
+    if (query.country && !existingClr) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'fsec-search-clr';
+      btn.dataset.fdqclr = 'country';
+      btn.setAttribute('aria-label', t('ui.clear'));
+      btn.textContent = '×';
+      wrap.appendChild(btn);
+    } else if (!query.country && existingClr) {
+      existingClr.remove();
+    }
+  }
+  return true;
+}
+
+function locationSectionHTML() {
+  const S = state.S;
+  const gridItems = countryGridItemsHTML();
+  if (!gridItems && !query.country.trim()) {
+    return secHTML(esc(t('filter.sec.location')), 'LOCATION',
+      '<div class="fsec-empty">' + esc(state.vocabLoading ? t('filter.sec.locationLoading') : t('filter.sec.locationEmpty')) + '</div>',
+      '', true);
+  }
   const headAction = S.country.length
     ? '<button type="button" class="fsec-clr" data-fdclr="location">' + esc(t('filter.sec.clearLocation')) + '</button>'
     : '';
@@ -216,11 +288,8 @@ function locationSectionHTML() {
     + (query.country ? '<button type="button" class="fsec-search-clr" data-fdqclr="country" aria-label="' + esc(t('ui.clear')) + '">×</button>' : '')
     + '</div>'
     + '</div>'
-    + '<div class="fgrid fgrid-country">'
-    + top.map((row) => {
-      const lbl = countryLabel(row.v);
-      return optBtn('country', row.v, lbl, S.country.indexOf(row.v) > -1, 'fopt-country', lbl, countryFlagHTML(row.v), true);
-    }).join('')
+    + '<div class="fgrid fgrid-country" data-fgrid="country">'
+    + gridItems
     + '</div>';
   return secHTML(esc(t('filter.sec.location')), 'LOCATION', inner, esc(t('filter.sec.locationHint')), true, headAction);
 }
@@ -253,10 +322,20 @@ function functionSectionHTML() {
 
 function bandSectionHTML() {
   const { lo, hi } = expRangeFromBands(state.S.band);
+  const selected = new Set(state.S.band);
+  const hasFilter = selected.size > 0;
+  const disjoint = hasFilter && !isContiguousBands(state.S.band);
+  const segKeys = ['filter.sec.expSeg0', 'filter.sec.expSeg1', 'filter.sec.expSeg2', 'filter.sec.expSeg3', 'filter.sec.expSeg4'];
+  const segScale = '<div class="frscale frscale-segs" data-frscale="exp">'
+    + EXP_BAND_ORDER.map((code, idx) => (
+      '<span data-exp-seg="' + code + '"' + (hasFilter && selected.has(code) ? ' class="on"' : '') + '>' + esc(t(segKeys[idx])) + '</span>'
+    )).join('')
+    + '</div>';
+  const track = rangeHTML('exp', EXP_BAND_ORDER.length, 1, lo, hi, esc(t('filter.sec.expMinAria')), esc(t('filter.sec.expMaxAria')));
   return '<section class="fsec">'
     + '<div class="frhead"><h4>' + esc(t('filter.sec.exp')) + '</h4><span>EXPERIENCE</span><b id="expOut">' + esc(expRangeText()) + '</b></div>'
-    + rangeHTML('exp', EXP_BAND_ORDER.length, 1, lo, hi, esc(t('filter.sec.expMinAria')), esc(t('filter.sec.expMaxAria')))
-    + '<div class="frscale"><span>' + esc(t('filter.sec.expScale0')) + '</span><span>' + esc(t('filter.sec.expScale1')) + '</span><span>' + esc(t('filter.sec.expScale2')) + '</span><span>' + esc(t('filter.sec.expScale4')) + '</span><span>' + esc(t('filter.sec.expScale7')) + '</span><span>' + esc(t('filter.sec.expScaleAny')) + '</span></div>'
+    + (disjoint ? track.replace('class="frtrack"', 'class="frtrack is-disjoint"') : track)
+    + segScale
     + '<p class="fsec-hint">' + esc(t('filter.sec.expHint')) + '</p>'
     + '</section>';
 }
@@ -273,10 +352,19 @@ function modeSectionHTML() {
 
 function paySectionHTML() {
   const S = state.S;
+  const estOn = Boolean(S.payEst);
+  const estToggle = '<button type="button" role="switch" class="fpay-est-btn' + (estOn ? ' on' : '') + '"'
+    + ' data-fpay-est="1" aria-checked="' + (estOn ? 'true' : 'false') + '"'
+    + ' title="' + esc(t('filter.sec.payEstDesc')) + '">'
+    + '<span class="fpay-est-meta"><span class="fpay-est-lbl">' + esc(t('filter.sec.payEstLabel')) + '</span>'
+    + '<span class="fpay-est-sub">' + esc(t('filter.sec.payEstDesc')) + '</span></span>'
+    + '<span class="sw" aria-hidden="true"></span>'
+    + '</button>';
   return '<section class="fsec">'
     + '<div class="frhead"><h4>' + esc(t('filter.sec.pay')) + '</h4><span>SALARY</span><b id="payOut">' + esc(payRangeText()) + '</b></div>'
     + rangeHTML('pay', PAY_MAX, PAY_STEP, S.payMin, S.payMax, esc(t('filter.sec.payMinAria')), esc(t('filter.sec.payMaxAria')))
     + '<div class="frscale"><span>$0</span><span>$200K</span><span>' + esc(t('filter.sec.payScaleMax')) + '</span></div>'
+    + estToggle
     + '<p class="fsec-hint">' + esc(t('filter.sec.payHint')) + '</p>'
     + '</section>';
 }
@@ -332,6 +420,12 @@ function renderDrawerBody() {
 export function renderFDock() {
   syncCounts();
   if (!drawerOpen || activeDrag) return;
+  const body = $('#fBody');
+  const active = document.activeElement;
+  if (body && active && body.contains(active) && active.matches && active.matches('[data-fdq]')) {
+    syncDrawerSelectionInPlace();
+    return;
+  }
   if (!syncDrawerSelectionInPlace()) renderDrawerBody();
 }
 
@@ -516,6 +610,7 @@ function onDrawerClick(e) {
     return;
   }
   if (e.target.closest('#fClear')) {
+    e.stopPropagation();
     if (drawerFetchTimer) { clearTimeout(drawerFetchTimer); drawerFetchTimer = 0; }
     drawerFetchPending = false;
     clearFilters(true);
@@ -523,10 +618,30 @@ function onDrawerClick(e) {
     renderFDock();
     return;
   }
+  const payEstBtn = e.target.closest('[data-fpay-est]');
+  if (payEstBtn) {
+    const S = state.S;
+    S.payEst = !S.payEst;
+    payEstBtn.classList.toggle('on', S.payEst);
+    payEstBtn.setAttribute('aria-checked', S.payEst ? 'true' : 'false');
+    const payOut = document.getElementById('payOut');
+    if (payOut) payOut.textContent = payRangeText();
+    resetPageState();
+    renderFilterBar();
+    syncCounts();
+    if (S.tab === 'saved') hooks.renderJobs();
+    else if (S.payMin > 0 || S.payMax > 0 || S.sort === 'pay') scheduleDrawerServerFilter();
+    return;
+  }
   const qclr = e.target.closest('[data-fdqclr]');
   if (qclr) {
     const k = qclr.dataset.fdqclr;
     query[k] = '';
+    if (k === 'country' && syncCountryGridInPlace()) {
+      const inp = $('#fBody') && $('#fBody').querySelector('[data-fdq="country"]');
+      if (inp) { inp.value = ''; inp.focus({ preventScroll: true }); }
+      return;
+    }
     renderDrawerBody();
     const next = $('#fBody') && $('#fBody').querySelector('[data-fdq="' + k + '"]');
     if (next) next.focus({ preventScroll: true });
@@ -661,8 +776,10 @@ function onDrawerInput(e) {
   }
   const input = e.target.closest('[data-fdq]');
   if (!input) return;
+  if (e.isComposing || countryComposing) return;
   const k = input.dataset.fdq;
   query[k] = input.value;
+  if (k === 'country' && syncCountryGridInPlace()) return;
   renderDrawerBody();
   const next = $('#fBody') && $('#fBody').querySelector('[data-fdq="' + k + '"]');
   if (next) {
@@ -679,6 +796,17 @@ export function initFilterDock() {
   if (drawer) {
     drawer.addEventListener('click', onDrawerClick);
     drawer.addEventListener('input', onDrawerInput);
+    drawer.addEventListener('compositionstart', (e) => {
+      if (e.target && e.target.closest && e.target.closest('[data-fdq]')) countryComposing = true;
+    });
+    drawer.addEventListener('compositionend', (e) => {
+      const input = e.target && e.target.closest && e.target.closest('[data-fdq]');
+      if (!input) return;
+      countryComposing = false;
+      const k = input.dataset.fdq;
+      query[k] = input.value;
+      if (k === 'country') syncCountryGridInPlace();
+    });
     drawer.addEventListener('pointerdown', onDrawerPointerDown);
     drawer.addEventListener('pointermove', onDrawerPointerMove);
     drawer.addEventListener('pointerup', endRangeDrag);

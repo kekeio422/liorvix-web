@@ -237,12 +237,13 @@ function skillsForDomain(domain) {
     seen[sk] = true;
     pool.push(sk);
   };
+  // Keep currently active skills first so they are never sliced off past the default 12-item cap.
+  state.S.skills.forEach(push);
   if (info.picked.length) {
     info.picked.forEach((tr) => { (TRACK_SKILLS[tr] || []).forEach(push); });
   }
   (DOMAIN_DEFAULT_SKILLS[domain] || []).forEach(push);
-  state.S.skills.forEach(push);
-  return pool.slice(0, 12);
+  return pool.slice(0, Math.max(12, state.S.skills.length));
 }
 
 /** Level 2 full-drawer drill-down view for Tech & CS or Finance. */
@@ -329,19 +330,38 @@ export function toggleDomainAll(domain) {
 export function toggleSpecialtyTrack(track) {
   const S = state.S;
   const dom = domainOfTrack(track);
+  const domTracks = DOMAIN_TRACKS[dom] || [];
   S.func = [];
   const domIdx = S.domain.indexOf(dom);
   if (domIdx > -1) {
-    // Switching from "All of domain" to fine-grained picks: keep only this track.
+    // Domain is currently "All selected": clicking a checked sub-track unchecks just that track
+    // by expanding to the remaining N-1 tracks in this domain.
     S.domain.splice(domIdx, 1);
-    const domTracks = DOMAIN_TRACKS[dom] || [];
     S.track = S.track.filter((tr) => domTracks.indexOf(tr) < 0);
-    S.track.push(track);
+    domTracks.forEach((tr) => {
+      if (tr !== track) S.track.push(tr);
+    });
     return;
   }
   const idx = S.track.indexOf(track);
-  if (idx > -1) S.track.splice(idx, 1);
-  else S.track.push(track);
+  if (idx > -1) {
+    S.track.splice(idx, 1);
+  } else {
+    S.track.push(track);
+    // If all tracks of tech/finance are now checked individually, collapse back to domain-all.
+    if ((dom === 'tech' || dom === 'finance') && domTracks.length && domTracks.every((tr) => S.track.indexOf(tr) > -1)) {
+      if (S.domain.indexOf(dom) < 0) S.domain.push(dom);
+      S.track = S.track.filter((tr) => domTracks.indexOf(tr) < 0);
+    }
+  }
+}
+
+function skillPoolOfDomain(domain) {
+  const set = new Set(DOMAIN_DEFAULT_SKILLS[domain] || []);
+  (DOMAIN_TRACKS[domain] || []).forEach((tr) => {
+    (TRACK_SKILLS[tr] || []).forEach((sk) => set.add(sk));
+  });
+  return set;
 }
 
 export function clearDomainSelection(domain) {
@@ -349,6 +369,18 @@ export function clearDomainSelection(domain) {
   const domTracks = DOMAIN_TRACKS[domain] || [];
   S.domain = S.domain.filter((d) => d !== domain);
   S.track = S.track.filter((tr) => domTracks.indexOf(tr) < 0);
+  // Remove skills belonging to this domain unless still referenced by another active domain/track.
+  if (S.skills.length) {
+    const clearedPool = skillPoolOfDomain(domain);
+    const keepPool = new Set();
+    S.domain.forEach((d) => {
+      skillPoolOfDomain(d).forEach((sk) => keepPool.add(sk));
+    });
+    S.track.forEach((tr) => {
+      (TRACK_SKILLS[tr] || []).forEach((sk) => keepPool.add(sk));
+    });
+    S.skills = S.skills.filter((sk) => !clearedPool.has(sk) || keepPool.has(sk));
+  }
 }
 
 export function clearAllSpecialty() {
@@ -357,4 +389,29 @@ export function clearAllSpecialty() {
   S.track = [];
   S.skills = [];
   S.func = [];
+}
+
+const FUNC_TO_SPECIALTY = {
+  engineering: { tracks: ['cs_swe', 'cs_backend', 'cs_frontend', 'cs_fullstack', 'cs_mobile', 'cs_infra_cloud'] },
+  data: { tracks: ['cs_ai_ml', 'cs_data_science', 'cs_data_eng', 'cs_data_analyst'] },
+  product_design: { tracks: ['cs_pm_design'] },
+  finance: { domains: ['finance'] },
+  marketing: { tracks: ['other_marketing'] },
+  sales: { tracks: ['other_sales'] },
+  operations: { tracks: ['other_operations'] },
+  legal: { tracks: ['other_legal'] },
+  hr: { tracks: ['other_hr'] },
+  consulting: { tracks: ['other_consulting'] },
+};
+
+export function specialtyFromFunctions(funcs) {
+  const domains = [];
+  const tracks = [];
+  (funcs || []).forEach((fn) => {
+    const m = FUNC_TO_SPECIALTY[String(fn || '').trim().toLowerCase()];
+    if (!m) return;
+    (m.domains || []).forEach((d) => { if (domains.indexOf(d) < 0) domains.push(d); });
+    (m.tracks || []).forEach((tr) => { if (tracks.indexOf(tr) < 0) tracks.push(tr); });
+  });
+  return { domains, tracks };
 }

@@ -345,7 +345,7 @@ function diversify(list) {
 function orderedJobs(list) {
   const S = state.S;
   const out = sortJobsList(list.slice(), S.sort);
-  if (S.tab === 'saved') return out;
+  if (S.tab === 'saved' || S.q.trim()) return out;
   return S.sort === 'rec' ? diversify(out) : out;
 }
 
@@ -639,7 +639,7 @@ export function renderJobs() {
   const totalPages = Math.max(1, Math.ceil(total / PER), (totalMeta.unknown && hasMore) ? S.page + 1 : 1);
   if (S.page > totalPages) S.page = totalPages;
   if (S.page < 1) S.page = 1;
-  const localOnly = Boolean(S.skills.length || S.payMin || S.payMax);
+  const localOnly = S.tab === 'saved';
   if (isGuestSession() && S.tab === 'all' && !localOnly) {
     const guestPages = Math.max(1, Math.ceil(GUEST_PREVIEW_CAP / PER));
     if (S.page > guestPages) S.page = guestPages;

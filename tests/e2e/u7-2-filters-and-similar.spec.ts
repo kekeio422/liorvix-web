@@ -25,7 +25,7 @@ test('Stage U7-2: Clean 8-section filter drawer (ignores stale hidden filter cac
   await page.addInitScript(() => {
     localStorage.setItem('lrx_app_filters', JSON.stringify({
       dir: ['ML/AI'],
-      skills: ['Python'],
+      func: ['engineering'],
       perks: ['equity'],
       langs: ['english_only'],
       cohort: ['summer_2027'],

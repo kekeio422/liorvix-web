@@ -3,6 +3,7 @@ import { state, hooks, DIMS, lsGet, lsSet, isGuestSession } from './state.js';
 import { $, toast } from './ui.js';
 import { t } from './i18n-mod.js';
 import { applyServerFilters, syncVisaUI, renderAutoBar } from './filters.js';
+import { specialtyFromFunctions } from './filter-specialty.js';
 
 const K_REC_PREFILL = 'lrx_app_rec_prefill_v1';
 let prefillInFlight = false;
@@ -60,6 +61,7 @@ function applyContextFiltersToState(filters, specialtyTracks) {
   DIMS.forEach((d) => { S[d.st] = d.multi ? [] : ''; });
   S.payMin = 0;
   S.payMax = 0;
+  S.payEst = false;
   S.q = '';
   const qi = $('#q');
   if (qi) qi.value = '';
@@ -70,7 +72,10 @@ function applyContextFiltersToState(filters, specialtyTracks) {
   if (Array.isArray(specialtyTracks) && specialtyTracks.length) {
     S.track = specialtyTracks.slice();
   } else if (Array.isArray(filters.function) && filters.function.length) {
-    S.func = filters.function.slice();
+    const mapped = specialtyFromFunctions(filters.function);
+    if (mapped.domains.length) S.domain = mapped.domains;
+    if (mapped.tracks.length) S.track = mapped.tracks;
+    if (!mapped.domains.length && !mapped.tracks.length) S.func = filters.function.slice();
   }
   S.auto = true;
   S.page = 1;
@@ -110,6 +115,7 @@ export function applyResumeContextPrefill(resumeId, options) {
 
       if (!force) {
         if (sameVersion) return false;
+        if (prev && prev.touched && (sameResume || prev.resumeId == null)) return false;
         if (!prev && hasAnyActiveFilter()) return false;
       }
 

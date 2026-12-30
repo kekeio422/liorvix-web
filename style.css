@@ -1450,6 +1450,34 @@
   .frin::-moz-range-track{height:26px;background:transparent;border:0}
   .frin::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--sur);border:2px solid var(--lime-deep);pointer-events:auto;cursor:grab}
   .frscale{display:flex;justify-content:space-between;margin-top:2px;padding:0 1px;font-family:var(--mono);font-size:10px;color:var(--muted-2)}
+  .frscale-segs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));text-align:center;gap:2px;margin-top:3px;padding:0}
+  .frscale-segs span{padding:2px 0;border-radius:4px;transition:color .12s,font-weight .12s}
+  .frscale-segs span.on{color:var(--ink);font-weight:600}
+  .frtrack.is-disjoint .frfill{opacity:.28;border-style:dashed}
+  .fpay-est-btn{
+    width:100%;margin-top:10px;padding:8px 10px;border-radius:9px;
+    border:1px solid var(--field-line);background:var(--sur);color:var(--ink);
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    text-align:left;cursor:pointer;transition:border-color .13s var(--ease),background .13s var(--ease);
+  }
+  .fpay-est-btn:hover{border-color:var(--line-strong);background:var(--sur-h)}
+  .fpay-est-btn.on{border-color:var(--lime-deep);background:rgba(185,204,18,.08)}
+  .fpay-est-meta{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .fpay-est-lbl{font-size:12px;font-weight:600;line-height:1.25;color:var(--ink)}
+  .fpay-est-sub{font-size:10.5px;line-height:1.35;color:var(--muted-2)}
+  .fpay-est-btn .sw{
+    flex:0 0 32px;width:32px;height:18px;border-radius:9999px;background:var(--track);
+    position:relative;transition:background .13s var(--ease);
+  }
+  .fpay-est-btn .sw:after{
+    content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;
+    background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.22);transition:transform .13s var(--ease);
+  }
+  .fpay-est-btn.on .sw{background:var(--lime-deep)}
+  .fpay-est-btn.on .sw:after{transform:translateX(14px)}
+  html[data-theme="dark"] .fpay-est-btn.on{border-color:var(--lime);background:rgba(228,242,34,.09)}
+  html[data-theme="dark"] .fpay-est-btn.on .sw{background:var(--lime)}
+  html[data-theme="dark"] .fpay-est-btn .sw:after{background:#0B1410}
   html[data-theme="dark"] .frfill{background:var(--lime)}
   html[data-theme="dark"] .frin::-webkit-slider-thumb{border-color:var(--lime)}
   html[data-theme="dark"] .frin::-moz-range-thumb{border-color:var(--lime)}

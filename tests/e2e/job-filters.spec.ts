@@ -228,3 +228,157 @@ test('编辑筛选弹窗：服务端返回大小写不一致大洲导致重复�
   await settle(page);
   expectCleanConsole(diagnostics);
 });
+
+test('S12-1 止血回归：Est.薪资开关、专精全选反选/孤儿技能清理、经验5段标尺、#fClear单次请求、收藏全维筛选与技能翻页不白屏', async ({ page, diagnostics }) => {
+  const apiRequests: string[] = [];
+  page.on('request', (req) => {
+    if (req.url().includes('/api/jobs?')) apiRequests.push(req.url());
+  });
+
+  await page.goto(`http://127.0.0.1:${webPort}/app#jobs`);
+  await page.waitForFunction(() => Boolean((window as any).LXR?.appReady));
+  await page.waitForFunction(() => Boolean((window as any).LXR?.jobsReady));
+  await expect(page.locator('#rows .job').first()).toBeVisible();
+
+  // 1) 经验滑块 5 段精确刻度 + 2 yrs 复数对齐
+  await page.locator('#fEdit').click();
+  await expect(page.locator('#fdrawer')).toHaveClass(/\bon\b/);
+  const segTexts = await page.locator('#fBody [data-frscale="exp"] [data-exp-seg]').allTextContents();
+  expect(segTexts).toEqual(['0–1 yr', '2 yrs', '3–4 yrs', '5–7 yrs', '8+ yrs']);
+
+  // 选中仅第 2 段（'2'）：#expOut 必须为 '2 yrs' 而非 '2 yr'
+  const expTrack = page.locator('#fBody [data-frtrack="exp"]');
+  await expTrack.scrollIntoViewIfNeeded();
+  await page.evaluate(() => {
+    const lo = document.querySelector('#fBody [data-frtrack="exp"] [data-part="lo"]') as HTMLInputElement;
+    const hi = document.querySelector('#fBody [data-frtrack="exp"] [data-part="hi"]') as HTMLInputElement;
+    if (lo && hi) {
+      lo.value = '1';
+      lo.dispatchEvent(new Event('input', { bubbles: true }));
+      hi.value = '2';
+      hi.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+  await expect(page.locator('#expOut')).toHaveText('2 yrs');
+
+  // 2) 薪资区间 + Est. 统计预估开关：开启后发送 salary_include_est=1 且文案展示 +Est.
+  await page.evaluate(() => {
+    const lo = document.querySelector('#fBody [data-frtrack="pay"] [data-part="lo"]') as HTMLInputElement;
+    if (lo) {
+      lo.value = '100';
+      lo.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+  const estBtn = page.locator('#fBody [data-fpay-est]');
+  await expect(estBtn).toBeVisible();
+  await expect(estBtn).toHaveAttribute('aria-checked', 'false');
+  await estBtn.click();
+  await expect(estBtn).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#payOut')).toContainText('+Est.');
+  await page.waitForTimeout(260);
+  expect(apiRequests.some((u) => u.includes('salary_min=100000') && u.includes('salary_include_est=1'))).toBe(true);
+
+  // 3) 国家搜索不丢焦点
+  const countrySearch = page.locator('#fBody [data-fdq="country"]');
+  await countrySearch.scrollIntoViewIfNeeded();
+  await countrySearch.click();
+  await countrySearch.type('Ger', { delay: 10 });
+  const stillFocused = await page.evaluate(() => document.activeElement?.getAttribute('data-fdq'));
+  expect(stillFocused).toBe('country');
+  await expect(page.locator('#fBody [data-fdim="country"][data-fv="DE"]')).toBeVisible();
+
+  // 4) #fClear 点击不得触发重复 /api/jobs 请求（阻止冒泡到 events.js）
+  const beforeClearCount = apiRequests.length;
+  await page.locator('#fClear').click();
+  await page.waitForTimeout(300);
+  expect(apiRequests.length - beforeClearCount, '#fClear 仅应触发 1 次服务端筛选请求').toBeLessThanOrEqual(1);
+
+  // 5) 专精「全选板块」后点击取消单项应保留剩余 N-1 项；清空板块同步清理该板块孤儿技能
+  await page.locator('#fBody [data-fspec-open="finance"]').click();
+  await page.locator('#fBody [data-fspec-all="finance"]').click();
+  await expect(page.locator('#fBody [data-fspec-all="finance"]')).toHaveClass(/\bon\b/);
+  // 点击取消 fin_quant，应保留其余 8 项而非仅剩 fin_quant
+  await page.locator('#fBody [data-fdim="track"][data-fv="fin_quant"]').click();
+  await expect(page.locator('#fBody [data-fdim="track"][data-fv="fin_quant"]')).not.toHaveClass(/\bon\b/);
+  await expect(page.locator('#fBody [data-fdim="track"][data-fv="fin_ibd_cm"]')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#fBody [data-fdim="track"][data-fv="fin_pe_vc"]')).toHaveClass(/\bon\b/);
+  // 再勾选回 fin_quant，自动合并回全选
+  await page.locator('#fBody [data-fdim="track"][data-fv="fin_quant"]').click();
+  await expect(page.locator('#fBody [data-fspec-all="finance"]')).toHaveClass(/\bon\b/);
+  // 选中金融技能 bloomberg 后点击「清空本板块」，bloomberg 必须一并清理
+  await page.locator('#fBody [data-fdim="skills"][data-fv="bloomberg"]').click();
+  await expect(page.locator('#fBody [data-fdim="skills"][data-fv="bloomberg"]')).toHaveClass(/\bon\b/);
+  await page.locator('#fBody [data-fspec-clr-domain="finance"]').click();
+  await expect(page.locator('#fBody [data-fdim="skills"][data-fv="bloomberg"]')).not.toHaveClass(/\bon\b/);
+  await page.locator('#fDone').click();
+
+  // 6) 收藏页多维筛选（国家/用工/办公）不再绕过
+  await page.locator('#btnFavorites').click();
+  const savedAllCount = await page.locator('#rows .job').count();
+  if (savedAllCount > 0) {
+    await page.locator('#fEdit').click();
+    await page.locator('#fBody [data-fdim="country"][data-fv="KR"]').click();
+    await page.locator('#fDone').click();
+    await expect(page.locator('#rows .job')).toHaveCount(0);
+    await page.locator('#resetAll').click();
+    await expect(page.locator('#rows .job')).toHaveCount(savedAllCount);
+  }
+  await page.locator('#tabAll').click();
+
+  // 7) 选中技能筛选后翻到第 3 页必须正常走服务端翻页，不得白屏
+  await page.route('**/api/jobs?*', async (route) => {
+    const reqUrl = new URL(route.request().url());
+    if (reqUrl.searchParams.get('skill') === 'python') {
+      const offset = Number(reqUrl.searchParams.get('offset') || '0');
+      const items = Array.from({ length: 20 }, (_, i) => {
+        const idx = offset + i + 1;
+        return {
+          id: 90000 + idx,
+          title: `Python Backend Engineer #${idx}`,
+          company: `AcmeCorp ${idx}`,
+          region: 'San Francisco, CA',
+          country_code: 'US',
+          employment_kind: '社招',
+          workplace_type: 'Remote',
+          specialty_domain: 'tech',
+          specialty_tags: ['cs_backend'],
+          posted_at: new Date().toISOString(),
+          card_v2: {
+            id: String(90000 + idx),
+            title: `Python Backend Engineer #${idx}`,
+            company: { id: `acme${idx}`, name: `AcmeCorp ${idx}`, listedStatus: 'unknown', industry: ['Tech'] },
+            location: { label: 'San Francisco, CA', extra: 0, count: null, workModel: 'remote' },
+            level: 'mid',
+            employment: '社招',
+            salary: { min: 150000, max: 200000, currency: 'USD', interval: 'year' },
+            postedAt: new Date().toISOString(),
+            sponsorship: { kind: 'explicit', basis: 'jd' },
+            skills: [{ name: 'Python', must: true }],
+            isActive: true,
+          },
+        };
+      });
+      await route.fulfill({
+        json: {
+          jobs: items,
+          pagination: { offset, limit: 40, returned: items.length, total: 65, has_more: offset + items.length < 65 },
+        },
+      });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.locator('#fEdit').click();
+  await page.locator('#fBody [data-fspec-open="tech"]').click();
+  await page.locator('#fBody [data-fdim="skills"][data-fv="python"]').click();
+  await page.locator('#fDone').click();
+  await expect(page.locator('#rows .job').first()).toContainText('Python Backend Engineer #1');
+  // 翻到第 3 页（offset = 40）：修复前这里 100% 白屏（0 条卡片）
+  await page.locator('#pager [data-pg="3"]').click();
+  await expect(page.locator('#rows .job').first()).toContainText('Python Backend Engineer #41');
+  await expect(page.locator('#rows .job')).toHaveCount(20);
+
+  await settle(page);
+  expectCleanConsole(diagnostics);
+});

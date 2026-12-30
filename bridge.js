@@ -542,13 +542,14 @@
   }
 
   function mapSalary(salary) {
-    if (!salary || typeof salary.min !== 'number') return { pay: 0, payText: '' };
+    if (!salary || typeof salary.min !== 'number') return { pay: 0, payMax: 0, payText: '' };
     var min = salary.min;
     var max = typeof salary.max === 'number' ? salary.max : null;
     var yearlyMin = salary.interval === 'hour' ? min * 2080 : salary.interval === 'month' ? min * 12 : min;
     var yearlyMax =
       max == null ? null : salary.interval === 'hour' ? max * 2080 : salary.interval === 'month' ? max * 12 : max;
     var pay = Math.round(yearlyMin / 1000);
+    var payMax = yearlyMax == null ? pay : Math.round(yearlyMax / 1000);
     var text;
     if (salary.interval === 'hour') {
       text = salary.currency + ' ' + min + (max == null ? '' : ' - ' + max) + ' / hr';
@@ -561,7 +562,7 @@
         (yearlyMax == null ? '' : ' - ' + Math.round(yearlyMax / 1000) + 'K') +
         ' / yr';
     }
-    return { pay: pay, payText: text };
+    return { pay: pay, payMax: payMax, payText: text };
   }
 
   function mapJob(job) {
@@ -631,15 +632,34 @@
          cc 国家码 / dir 方向 / kind 用工类型 / mode 工作方式 / level 级别 */
       cc: countryCode(job.country_code),
       dir: direction,
+      domain: typeof job.specialty_domain === 'string' ? job.specialty_domain : '',
+      tracks: Array.isArray(job.specialty_tags) ? job.specialty_tags.filter(Boolean) : [],
+      func: typeof job.job_function === 'string' ? job.job_function : '',
       kind: kind,
       mode: mapMode(mode),
       level: mapLevel(card.level),
+      expMin: typeof job.experience_min_years === 'number' && Number.isFinite(job.experience_min_years)
+        ? job.experience_min_years
+        : null,
+      expBand: typeof job.experience_band === 'string' ? job.experience_band : '',
       exp: job.experience_min_years
         ? bt('bridge.expMin', { n: job.experience_min_years })
         : job.experience_max_years
           ? bt('bridge.expMax', { n: job.experience_max_years })
           : '',
       pay: salary.pay,
+      payMax: salary.payMax,
+      payUsdMin: typeof job.salary_usd_min === 'number' && Number.isFinite(job.salary_usd_min)
+        ? Math.round(job.salary_usd_min / 1000)
+        : null,
+      payUsdMax: typeof job.salary_usd_max === 'number' && Number.isFinite(job.salary_usd_max)
+        ? Math.round(job.salary_usd_max / 1000)
+        : null,
+      payUsd: typeof job.salary_usd_max === 'number' && Number.isFinite(job.salary_usd_max)
+        ? Math.round(job.salary_usd_max / 1000)
+        : (typeof job.salary_usd_min === 'number' && Number.isFinite(job.salary_usd_min)
+          ? Math.round(job.salary_usd_min / 1000)
+          : null),
       payText: salary.payText || job.salary_range || bt('bridge.salaryNegotiable'),
       payBench:
         job.salary_benchmark && typeof job.salary_benchmark === 'object' && typeof job.salary_benchmark.p50 === 'number'
@@ -1954,6 +1974,7 @@
       posted: opts.posted || '',
       salaryMin: salaryMin,
       salaryMax: salaryMax,
+      salaryIncludeEst: Boolean(opts.salaryIncludeEst),
       sort: sort,
     };
     DIM_KEYS.forEach(function (key) {
@@ -1991,6 +2012,9 @@
     if (filters.posted) params.set('posted', filters.posted);
     if (filters.salaryMin > 0) params.set('salary_min', String(Math.round(filters.salaryMin * 1000)));
     if (filters.salaryMax > 0) params.set('salary_max', String(Math.round(filters.salaryMax * 1000)));
+    if (filters.salaryIncludeEst && (filters.salaryMin > 0 || filters.salaryMax > 0 || filters.sort === 'salary')) {
+      params.set('salary_include_est', '1');
+    }
     if (filters.sort) params.set('sort', filters.sort);
     return params;
   }

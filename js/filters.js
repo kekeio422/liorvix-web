@@ -1,14 +1,14 @@
 // Job list filtering, chips, URL hash sync, and server query dispatch.
 import {
   state, hooks, DIMS, DIM_BY_ST, SORTS,
-  setJobs, dimText, selectedOf, serverSortOf,
+  setJobs, dimText, selectedOf, serverSortOf, vocabList,
   buildDims, resetList, normalizeSelection, relaxAutoFilters,
   visibleTotal, payRangeText, expRangeText, isContiguousBands,
 } from './state.js';
 import { $, key, esc, toast, syncSearchUI } from './ui.js';
 import { inQueue, isSaved, isOpt } from './queue.js';
 import { t, fmtNum } from './i18n-mod.js';
-import { skillDisplayLabel } from './filter-specialty.js';
+import { skillDisplayLabel, domainOfTrack } from './filter-specialty.js';
 
 export function baseList() {
   if (state.S.tab !== 'saved') return state.jobs.slice();
@@ -42,29 +42,104 @@ export function hasSkill(j, list) {
   return false;
 }
 
+const POSTED_MS = { '24h': 86400e3, '3d': 3 * 86400e3, '7d': 7 * 86400e3, '30d': 30 * 86400e3 };
+
 function payHit(j) {
   const S = state.S;
   if (!S.payMin && !S.payMax) return true;
-  if (!j.pay) return false;
-  if (S.payMin && j.pay < S.payMin) return false;
-  if (S.payMax && j.pay > S.payMax) return false;
-  return true;
-}
-
-function looseOk(j, dim) {
-  if (!state.S.loose) return false;
-  if (dim === 'pay') return !j.pay;
+  const lo = typeof j.payUsdMin === 'number' && j.payUsdMin > 0 ? j.payUsdMin : (j.pay > 0 ? j.pay : 0);
+  const hi = typeof j.payUsdMax === 'number' && j.payUsdMax > 0
+    ? j.payUsdMax
+    : (j.payMax > 0 ? j.payMax : lo);
+  if (lo > 0 || hi > 0) {
+    if (S.payMin && hi < S.payMin) return false;
+    if (S.payMax && lo > S.payMax) return false;
+    return true;
+  }
+  if (S.payEst && j.payBench && typeof j.payBench === 'object') {
+    const bLo = Math.round((Number(j.payBench.p25 || j.payBench.p50) || 0) / 1000);
+    const bHi = Math.round((Number(j.payBench.p75 || j.payBench.p50) || 0) / 1000);
+    if (bLo > 0 || bHi > 0) {
+      if (S.payMin && bHi < S.payMin) return false;
+      if (S.payMax && bLo > S.payMax) return false;
+      return true;
+    }
+  }
   return false;
 }
 
+function bandOfSavedJob(j) {
+  if (j.expBand && j.expBand !== 'unknown') return j.expBand;
+  const y = typeof j.expMin === 'number' && Number.isFinite(j.expMin) ? j.expMin : null;
+  if (y === null) {
+    return (j.kind === '实习' || j.kind === '校招') ? '0-1' : 'unknown';
+  }
+  if (y <= 1) return '0-1';
+  if (y < 3) return '2';
+  if (y < 5) return '3-4';
+  if (y < 8) return '5-7';
+  return '8+';
+}
+
+function sponsorHit(j, want) {
+  if (!want) return true;
+  const raw = String((j.sponsorSignal && j.sponsorSignal.kind) || j.sponsor || 'unknown').toLowerCase();
+  if (want === 'explicit' || want === 'yes') return raw === 'explicit' || raw === 'yes';
+  if (want === 'supported') return raw === 'explicit' || raw === 'yes' || raw === 'likely' || Boolean(j.visa);
+  if (want === 'exclude_no') return raw !== 'no';
+  if (want === 'no') return raw === 'no';
+  if (want === 'unknown') return !raw || raw === 'unknown';
+  return true;
+}
+
+function continentOfCountry(cc) {
+  if (!cc) return '';
+  const list = vocabList('country');
+  for (let i = 0; i < list.length; i++) {
+    if (list[i] && list[i].v === cc) return String(list[i].continent || '').toLowerCase();
+  }
+  return '';
+}
+
 // All structural dimensions, track, salary, skills, perks, languages & cohort are filtered on the server;
-// client-side matching only narrows the local Bookmarks tab.
+// client-side matching narrows the local Bookmarks tab across every active dimension.
 export function matchJob(j) {
   const S = state.S;
-  if (S.tab === 'saved') {
-    if (S.skills.length && !hasSkill(j, S.skills)) return false;
-    if ((S.payMin || S.payMax) && !payHit(j) && !looseOk(j, 'pay')) return false;
+  if (S.tab !== 'saved') return true;
+  // Automatic resume prefill narrows "All Jobs" discovery; never hide a user's own bookmarks until they apply manual filters.
+  if (S.auto) return true;
+  if (S.country.length && (!j.cc || S.country.indexOf(j.cc) < 0)) return false;
+  if (!S.country.length && S.continent.length) {
+    const cont = continentOfCountry(j.cc);
+    if (!cont || S.continent.indexOf(cont) < 0) return false;
   }
+  if (S.kind.length && (!j.kind || S.kind.indexOf(j.kind) < 0)) return false;
+  if (S.mode.length && (!j.mode || S.mode.indexOf(j.mode) < 0)) return false;
+  if (S.sponsor && !sponsorHit(j, S.sponsor)) return false;
+  if (S.posted && POSTED_MS[S.posted]) {
+    const ts = typeof j.postedTs === 'number' && Number.isFinite(j.postedTs)
+      ? j.postedTs
+      : (j.postedAt ? Date.parse(j.postedAt) : NaN);
+    if (!Number.isFinite(ts) || Date.now() - ts > POSTED_MS[S.posted]) return false;
+  }
+  if (S.band.length) {
+    const b = bandOfSavedJob(j);
+    if (S.band.indexOf(b) < 0) return false;
+  }
+  if (S.domain.length || S.track.length) {
+    const jTracks = Array.isArray(j.tracks) ? j.tracks : [];
+    const jDom = j.domain || (jTracks.length ? domainOfTrack(jTracks[0]) : '');
+    const hitDom = S.domain.length > 0 && (
+      (jDom && S.domain.indexOf(jDom) > -1)
+      || jTracks.some((tr) => S.domain.indexOf(domainOfTrack(tr)) > -1)
+    );
+    const hitTrack = S.track.length > 0 && jTracks.some((tr) => S.track.indexOf(tr) > -1);
+    if (!hitDom && !hitTrack) return false;
+  }
+  if (S.func.length && (!j.func || S.func.indexOf(j.func) < 0)) return false;
+  if (S.dir.length && (!j.dir || S.dir.indexOf(j.dir) < 0)) return false;
+  if (S.skills.length && !hasSkill(j, S.skills)) return false;
+  if ((S.payMin || S.payMax) && !payHit(j)) return false;
   return true;
 }
 
@@ -102,12 +177,22 @@ export function compareByNewest(a, b) {
 }
 
 export function sortJobsList(list, sort) {
+  const serverPaySorted = state.S.tab !== 'saved'
+    && window.LXR && window.LXR.filters && window.LXR.filters.sort === 'salary';
   if (sort === 'new') {
     list.sort(compareByNewest);
   } else if (sort === 'fresh') {
     list.sort((a, b) => ((b.fresh ? 1 : 0) - (a.fresh ? 1 : 0)) || compareByNewest(a, b));
-  } else if (sort === 'pay') {
-    list.sort((a, b) => ((b.pay || -1) - (a.pay || -1)) || compareByNewest(a, b));
+  } else if (sort === 'pay' && !serverPaySorted) {
+    const payRank = (j) => {
+      if (typeof j.payUsd === 'number' && j.payUsd > 0) return j.payUsd;
+      if (j.pay > 0) return j.pay;
+      if (state.S.payEst && j.payBench && typeof j.payBench.p50 === 'number') {
+        return Math.round(j.payBench.p50 / 1000);
+      }
+      return -1;
+    };
+    list.sort((a, b) => (payRank(b) - payRank(a)) || compareByNewest(a, b));
   }
   list.sort((a, b) => (state.offJobs.has(key(a)) ? 1 : 0) - (state.offJobs.has(key(b)) ? 1 : 0));
   return list;
@@ -157,7 +242,9 @@ export function renderAutoBar() {
       parts.push(expRangeText());
       return;
     }
-    selectedOf(d).forEach((v) => { parts.push(dimText(d, v)); });
+    selectedOf(d).forEach((v) => {
+      parts.push(d.st === 'skills' ? skillDisplayLabel(v) : dimText(d, v));
+    });
   });
   if (S.payMin || S.payMax) parts.push(payRangeText());
   $('#autoSub').innerHTML = parts.map((p) => '<i>' + esc(p) + '</i>').join('');
@@ -221,7 +308,7 @@ export function toggleFilter(field, raw) {
     renderFilterBar();
     applyServerFilters();
   } else if (field === 'payRange') {
-    S.payMin = 0; S.payMax = 0;
+    S.payMin = 0; S.payMax = 0; S.payEst = false;
     S.page = 1;
     renderFilterBar();
     applyServerFilters();
@@ -256,7 +343,7 @@ export function toggleFilter(field, raw) {
 export function clearFilters(keepQuery) {
   const S = state.S;
   DIMS.forEach((d) => { S[d.st] = d.multi ? [] : ''; });
-  S.payMin = 0; S.payMax = 0; S.auto = false; S.countryLoose = false;
+  S.payMin = 0; S.payMax = 0; S.payEst = false; S.auto = false; S.countryLoose = false;
   if (hooks.markPrefillTouched) hooks.markPrefillTouched();
   S.shown = 20; S.foldOpen = {};
   syncVisaUI();
@@ -276,6 +363,7 @@ export function serverParams() {
     posted: '',
     salaryMin: S.payMin || 0,
     salaryMax: S.payMax || 0,
+    salaryIncludeEst: Boolean(S.payEst),
     sort: serverSortOf(S.sort),
   };
   DIMS.forEach((d) => {
@@ -299,6 +387,7 @@ export function jobsHash() {
   });
   if (S.payMin) parts.push('payMin=' + S.payMin);
   if (S.payMax) parts.push('payMax=' + S.payMax);
+  if (S.payEst) parts.push('payEst=1');
   if (S.sort && S.sort !== 'rec') parts.push('sort=' + encodeURIComponent(S.sort));
   return '#jobs' + (parts.length ? '?' + parts.join('&') : '');
 }
@@ -337,8 +426,10 @@ export function applyHashFilters(input) {
   S.q = (input.q && input.q[0]) || '';
   S.payMin = Math.max(0, Number(input.payMin && input.payMin[0]) || 0);
   S.payMax = Math.max(0, Number(input.payMax && input.payMax[0]) || 0);
+  S.payEst = Boolean(input.payEst && (input.payEst[0] === '1' || input.payEst[0] === 'true'));
   const hashSort = input.sort && input.sort[0];
-  if (hashSort && SORTS.some((item) => item.k === hashSort)) S.sort = hashSort;
+  if (hashSort === 'match') S.sort = 'new';
+  else if (hashSort && SORTS.some((item) => item.k === hashSort)) S.sort = hashSort;
   normalizeSelection();
   S.auto = false;
   const qi = $('#q'); if (qi) qi.value = S.q;

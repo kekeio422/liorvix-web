@@ -5,6 +5,7 @@ import {
 import { $, $$, esc, go, toast, syncSearchUI, syncThemeSeg } from './ui.js';
 import { t, fmtNum, onLocaleChange } from './i18n-mod.js';
 import { syncVisaUI, clearFilters, applyServerFilters } from './filters.js';
+import { specialtyFromFunctions } from './filter-specialty.js';
 import { renderJobs } from './jobs.js';
 import { loadResume } from './lazy-modules.js';
 import { upRun, upShowDone, syncMeCard } from './me-upload.js';
@@ -447,13 +448,26 @@ export function fnFromRoles(roles) {
   return out;
 }
 
+function applyRoleSpecialtyToState(roles) {
+  const mapped = specialtyFromFunctions(fnFromRoles(roles));
+  state.S.domain = mapped.domains;
+  state.S.track = mapped.tracks;
+  state.S.func = [];
+}
+
 function shortFilterText() {
   const S = state.S, p = [];
   if (S.country.length) {
     const first = dimText(DIM_BY_ST.country, S.country[0]);
     p.push(S.country.length > 1 ? t('me.filterMore', { label: first, n: S.country.length - 1 }) : first);
   }
-  if (S.func.length) {
+  if (S.domain.length) {
+    const first = dimText(DIM_BY_ST.domain, S.domain[0]);
+    p.push(S.domain.length > 1 ? t('me.filterMore', { label: first, n: S.domain.length - 1 }) : first);
+  } else if (S.track.length) {
+    const first = dimText(DIM_BY_ST.track, S.track[0]);
+    p.push(S.track.length > 1 ? t('me.filterMore', { label: first, n: S.track.length - 1 }) : first);
+  } else if (S.func.length) {
     const first = dimText(DIM_BY_ST.func, S.func[0]);
     p.push(S.func.length > 1 ? t('me.filterMore', { label: first, n: S.func.length - 1 }) : first);
   }
@@ -468,12 +482,12 @@ export function applyResumeFilters(d, silent) {
   S.tab = 'all'; S.sort = 'rec'; S.page = 1;
   DIMS.forEach((x) => { S[x.st] = x.multi ? [] : ''; });
   S.country = d.cc ? [d.cc] : [];
-  S.func = fnFromRoles(d.roles);
+  applyRoleSpecialtyToState(d.roles);
   S.dir = [];
   const modeCode = (d.modePref && !isAnyModePref(d.modePref)) ? normMode(d.modePref) : '';
   S.mode = modeCode ? [modeCode] : [];
   S.skills = (d.stack || []).filter((s) => FL.skills[s]).slice(0, 3);
-  S.payMin = salaryK(d.salary); S.payMax = 0;
+  S.payMin = salaryK(d.salary); S.payMax = 0; S.payEst = false;
   S.countryLoose = false;
   S.auto = true;
   syncVisaUI();
@@ -502,7 +516,7 @@ function askAddTag(kind) {
       state.meState[isStack ? 'stack' : 'roles'] = arr;
       lsSet(K_ME, state.meState);
       resume.closeFm(); paintMe();
-      if (state.S.auto && !isStack) { state.S.func = fnFromRoles(arr); applyServerFilters(); }
+      if (state.S.auto && !isStack) { applyRoleSpecialtyToState(arr); applyServerFilters(); }
       toast(t('me.toastTagAdded', { name: v }));
     },
   }));
@@ -522,7 +536,7 @@ function meChipsClick(e) {
   state.meState[kind] = arr;
   lsSet(K_ME, state.meState);
   paintMe();
-  if (state.S.auto && kind === 'roles') { state.S.func = fnFromRoles(arr); applyServerFilters(); }
+  if (state.S.auto && kind === 'roles') { applyRoleSpecialtyToState(arr); applyServerFilters(); }
   toast(t('me.toastTagRemoved', { name }));
 }
 

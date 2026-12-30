@@ -515,6 +515,7 @@ function filterJobs(query) {
   const sponsorship = String(query.get('sponsorship') || '').trim().toLowerCase();
   const salaryMin = Number.parseInt(query.get('salary_min') || '', 10);
   const salaryMax = Number.parseInt(query.get('salary_max') || '', 10);
+  const salaryIncludeEst = query.get('salary_include_est') === '1' || query.get('salary_include_est') === 'true';
 
   return jobs.filter((job) => {
     if (companyExact.length) {
@@ -571,19 +572,21 @@ function filterJobs(query) {
       const jobCohorts = Array.isArray(job.cohortTags) ? job.cohortTags.map((c) => String(c).toLowerCase()) : (titleLow.includes('2027') ? ['2027', 'summer_2027', 'summer'] : ['2026', 'summer_2026']);
       if (!cohorts.some((c) => jobCohorts.includes(c))) return false;
     }
-    if (Number.isFinite(salaryMin) && salaryMin > 0) {
+    if ((Number.isFinite(salaryMin) && salaryMin > 0) || (Number.isFinite(salaryMax) && salaryMax > 0)) {
       const sal = job.card_v2?.salary;
-      const annualMin = sal && typeof sal.min === 'number'
+      let lo = sal && typeof sal.min === 'number'
         ? (sal.interval === 'hour' ? sal.min * 2080 : sal.interval === 'month' ? sal.min * 12 : sal.min)
         : null;
-      if (annualMin === null || annualMin < salaryMin) return false;
-    }
-    if (Number.isFinite(salaryMax) && salaryMax > 0) {
-      const sal = job.card_v2?.salary;
-      const annualMin = sal && typeof sal.min === 'number'
-        ? (sal.interval === 'hour' ? sal.min * 2080 : sal.interval === 'month' ? sal.min * 12 : sal.min)
-        : null;
-      if (annualMin === null || annualMin > salaryMax) return false;
+      let hi = sal && typeof sal.max === 'number'
+        ? (sal.interval === 'hour' ? sal.max * 2080 : sal.interval === 'month' ? sal.max * 12 : sal.max)
+        : lo;
+      if (lo === null && salaryIncludeEst && job.salary_benchmark && typeof job.salary_benchmark.p50 === 'number') {
+        lo = Number(job.salary_benchmark.p25 || job.salary_benchmark.p50);
+        hi = Number(job.salary_benchmark.p75 || job.salary_benchmark.p50);
+      }
+      if (lo === null) return false;
+      if (Number.isFinite(salaryMin) && salaryMin > 0 && hi < salaryMin) return false;
+      if (Number.isFinite(salaryMax) && salaryMax > 0 && lo > salaryMax) return false;
     }
     if (sponsorship) {
       const kind = String(job.card_v2?.sponsorship?.kind || 'unknown').toLowerCase();
