@@ -175,14 +175,27 @@ test.describe('岗位列表 v2（20 条/批 · 去重 · cap=2 · 折叠）', ()
     await expect(full, '截止日期').toContainText(/Closes (?:2027-)?01-15/);
     await expect(full.locator('.jspn'), 'Sponsor 明确').toContainText('Sponsors Visa');
 
-    // 标题/公司/地点顺序：标题 → 公司 →（可选简介）→ 地点与决策信息 → 技能与操作
+    // 列表卡精简结构（U8-12）：左侧品牌列「放大 Logo + 下方公司名」，右侧「标题 → 决策事实 → 技能」，不再展示冗余公司简介与上市/行业/规模行
+    await expect(full.locator('.jone'), '首页列表不展示公司一行简介').toHaveCount(0);
+    await expect(full.locator('.jsub'), '首页列表不展示公司行业/规模元数据行').toHaveCount(0);
+    await expect(full.locator('.jlst'), '首页列表不展示上市标签').toHaveCount(0);
+    const brandGeo = await full.evaluate((el) => {
+      const tile = el.querySelector('.jbrand .tile')?.getBoundingClientRect();
+      const co = el.querySelector('.jbrand .jco')?.getBoundingClientRect();
+      const main = el.querySelector('.jmain')?.getBoundingClientRect();
+      return { tile, co, main };
+    });
+    expect(brandGeo.tile?.width ?? 0, '桌面端 Logo 放大至 >= 56px').toBeGreaterThanOrEqual(56);
+    expect(brandGeo.co?.y ?? 0, '公司名位于 Logo 正下方').toBeGreaterThanOrEqual((brandGeo.tile?.y ?? 0) + (brandGeo.tile?.height ?? 0) - 1);
+    expect((brandGeo.co?.x ?? 0) + (brandGeo.co?.width ?? 0), '公司名位于左侧品牌列内').toBeLessThanOrEqual((brandGeo.main?.x ?? 9999) + 1);
+
     const order = await full.evaluate((el) => {
-      const kids = Array.from(el.querySelectorAll('.jt, .jsub, .jline, .jmeta, .jsk'));
+      const kids = Array.from(el.querySelectorAll('.jmain .jt, .jmain .jsub, .jmain .jline, .jmain .jmeta, .jmain .jsk'));
       return kids.map((node) => node.className.split(' ')[0]);
     });
     expect(order, '旧的 .jline 行已移除').not.toContain('jline');
-    expect(order.slice(0, 2), '标题与公司在最前').toEqual(['jt', 'jsub']);
-    expect(order.indexOf('jmeta'), '地点信息在技能之前').toBeGreaterThan(1);
+    expect(order[0], '右侧主列标题在最前').toBe('jt');
+    expect(order.indexOf('jmeta'), '决策信息紧接标题并在技能之前').toBe(1);
     expect(order.indexOf('jsk'), '技能在 meta 之后').toBeGreaterThan(order.indexOf('jmeta'));
 
     await settle(page);

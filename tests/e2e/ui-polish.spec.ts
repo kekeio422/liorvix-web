@@ -109,7 +109,7 @@ test('岗位加载与筛选进度条严格裁切在列表顶部轨道内，无�
     jobsReqCount += 1;
     if (jobsReqCount === 1) {
       await initialGate;
-    } else if (u.searchParams.has('kind') || u.searchParams.has('employment_kind') || u.searchParams.has('audience') || u.searchParams.has('posted')) {
+    } else if (u.searchParams.has('kind') || u.searchParams.has('employment_kind') || u.searchParams.has('audience') || u.searchParams.has('posted') || u.searchParams.has('sponsorship')) {
       await filterGate;
     }
     await route.continue();
@@ -168,7 +168,7 @@ test('岗位加载与筛选进度条严格裁切在列表顶部轨道内，无�
   const firstCardBefore = await page.locator('#rows .job').first().boundingBox();
   expect(firstCardBefore).not.toBeNull();
 
-  await page.locator('#qfilters [data-qf-kind="实习"]').click();
+  await page.locator('#visaFriendly').click();
   await expect(bar, '筛选请求期间顶部进度轨道激活').toHaveClass(/\bon\b/);
   await expect(page.locator('#rows'), '已有卡片时进入轻柔压暗态').toHaveClass(/\bis-filtering\b/);
 

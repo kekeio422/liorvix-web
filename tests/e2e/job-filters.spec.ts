@@ -43,18 +43,14 @@ test('编辑筛选弹窗：多选地区排序、职位类型、发布时间、�
   await expect(page.locator('#fEdit')).toBeVisible();
   await expect(page.locator('#fchips')).toContainText('No filters applied');
 
-  // 0) 顶栏快捷筛选胶囊：计算机专精 / 金融专精 + 实习 / 校招 / 近 7 天一键联动
-  await expect(page.locator('#qfilters [data-qf-domain="tech"]')).toBeVisible();
-  await expect(page.locator('#qfilters [data-qf-domain="finance"]')).toBeVisible();
-  await expect(page.locator('#qfilters [data-qf-kind="实习"]')).toBeVisible();
-  await expect(page.locator('#qfilters [data-qf-kind="校招"]')).toBeVisible();
-  await expect(page.locator('#qfilters [data-qf-posted="7d"]')).toBeVisible();
-  await page.locator('#qfilters [data-qf-kind="实习"]').click();
-  await expect(page.locator('#qfilters [data-qf-kind="实习"]')).toHaveClass(/\bon\b/);
-  await expect(page.locator('#fchips')).toContainText('Internship');
-  await page.locator('#qfilters [data-qf-posted="7d"]').click();
-  await expect(page.locator('#qfilters [data-qf-posted="7d"]')).toHaveClass(/\bon\b/);
-  await expect(page.locator('#fchips')).toContainText('Past 7 days');
+  // 0) 筛选栏统一收口（U8-12）：不外放快捷胶囊，编辑筛选位于筛选栏最左侧
+  await expect(page.locator('#qfilters'), '外放快捷胶囊已统一收进编辑筛选弹窗').toHaveCount(0);
+  const barGeo = await page.evaluate(() => {
+    const edit = document.getElementById('fEdit')?.getBoundingClientRect();
+    const chips = document.getElementById('fchips')?.getBoundingClientRect();
+    return { editX: edit?.x ?? 9999, chipsX: chips?.x ?? 0 };
+  });
+  expect(barGeo.editX, '编辑筛选按钮位于筛选栏最左侧').toBeLessThan(barGeo.chipsX);
 
   await page.locator('#fEdit').click();
   await expect(page.locator('#fdrawer')).toHaveClass(/\bon\b/);
@@ -81,11 +77,14 @@ test('编辑筛选弹窗：多选地区排序、职位类型、发布时间、�
   await expect(page.locator('#fBody .fsubbox'), '单选国家不展开州/省细分区域').toHaveCount(0);
   await expect(page.locator('#fBody [data-fdim="state"]'), '不存在州/省细分按钮').toHaveCount(0);
 
-  // 2) 职位类型（Job Type）：实习已从快捷胶囊同步选中，再加选校招
-  await expect(page.locator('#fBody [data-fdim="kind"][data-fv="实习"]')).toHaveClass(/\bon\b/);
+  // 2) 职位类型（Job Type）：实习 / 校招 / 社招 / 合同 / 兼职 全部统一在筛选弹窗内多选
+  await expect(page.locator('#fBody [data-fdim="kind"][data-fv="社招"]')).toBeVisible();
+  await page.locator('#fBody [data-fdim="kind"][data-fv="实习"]').click();
   await page.locator('#fBody [data-fdim="kind"][data-fv="校招"]').click();
+  await page.locator('#fBody [data-fdim="kind"][data-fv="社招"]').click();
+  await expect(page.locator('#fBody [data-fdim="kind"][data-fv="实习"]')).toHaveClass(/\bon\b/);
   await expect(page.locator('#fBody [data-fdim="kind"][data-fv="校招"]')).toHaveClass(/\bon\b/);
-  await expect(page.locator('#qfilters [data-qf-kind="校招"]')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#fBody [data-fdim="kind"][data-fv="社招"]')).toHaveClass(/\bon\b/);
 
   // 3) 岗位专精方向（一级两大核心板块 Tech & CS / Finance + 折叠其他 6 项 -> 点击钻取二级专精面板 + 技能联动）
   await expect(page.locator('#fBody [data-fspec-open="tech"]')).toBeVisible();
@@ -105,14 +104,13 @@ test('编辑筛选弹窗：多选地区排序、职位类型、发布时间、�
   await page.locator('#fBody [data-fspec-back]').click();
   await expect(page.locator('#fBody [data-fspec-open="tech"]')).toHaveClass(/\bon\b/);
   await expect(page.locator('#fBody [data-fspec-open="finance"]')).toHaveClass(/\bon\b/);
-  await expect(page.locator('#qfilters [data-qf-domain="tech"]')).toHaveClass(/\bon\b/);
-  await expect(page.locator('#qfilters [data-qf-domain="finance"]')).toHaveClass(/\bon\b/);
 
-  // 4) 发布时间（Date Posted）：与快捷胶囊双向同步
+  // 4) 发布时间（Date Posted）：统一在筛选弹窗内单选（7d -> 24h）
+  await page.locator('#fBody [data-fdim="posted"][data-fv="7d"]').click();
   await expect(page.locator('#fBody [data-fdim="posted"][data-fv="7d"]')).toHaveClass(/\bon\b/);
   await page.locator('#fBody [data-fdim="posted"][data-fv="24h"]').click();
   await expect(page.locator('#fBody [data-fdim="posted"][data-fv="24h"]')).toHaveClass(/\bon\b/);
-  await expect(page.locator('#qfilters [data-qf-posted="7d"]')).not.toHaveClass(/\bon\b/);
+  await expect(page.locator('#fBody [data-fdim="posted"][data-fv="7d"]')).not.toHaveClass(/\bon\b/);
 
   // 5) 经验要求：真实鼠标拖拽双把手滑块（右端拖至 0–2 年）
   const expTrack = page.locator('#fBody [data-frtrack="exp"]');
@@ -174,11 +172,11 @@ test('编辑筛选弹窗：多选地区排序、职位类型、发布时间、�
   await expect(page.locator('#fchips')).toContainText('No filters applied');
   await expect(page.locator('#fCnt')).toBeHidden();
   await expect(page.locator('#visaFriendly')).not.toHaveClass(/\bon\b/);
-  await expect(page.locator('#qfilters [data-qf-kind="实习"]')).not.toHaveClass(/\bon\b/);
 
-  // 顶栏「金融专精」胶囊一键直达金融二级面板
-  await page.locator('#qfilters [data-qf-domain="finance"]').click();
+  // 再次打开「编辑筛选」进入金融二级面板全选金融板块
+  await page.locator('#fEdit').click();
   await expect(page.locator('#fdrawer')).toHaveClass(/\bon\b/);
+  await page.locator('#fBody [data-fspec-open="finance"]').click();
   await expect(page.locator('#fBody .fspec-subview')).toBeVisible();
   await expect(page.locator('#fBody [data-fdim="track"][data-fv="fin_quant"]')).toBeVisible();
   await page.locator('#fBody [data-fspec-all="finance"]').click();

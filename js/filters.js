@@ -8,7 +8,7 @@ import {
 import { $, key, esc, toast, syncSearchUI } from './ui.js';
 import { inQueue, isSaved, isOpt } from './queue.js';
 import { t, fmtNum } from './i18n-mod.js';
-import { domainSelectionInfo, skillDisplayLabel } from './filter-specialty.js';
+import { skillDisplayLabel } from './filter-specialty.js';
 
 export function baseList() {
   if (state.S.tab !== 'saved') return state.jobs.slice();
@@ -166,7 +166,7 @@ export function renderAutoBar() {
 export function renderFilterBar(total) {
   const box = $('#fchips');
   if (!box) return;
-  const list = activeFilters(), MAX = state.S.chipsAll ? 99 : 4;
+  const list = activeFilters(), MAX = state.S.chipsAll ? 99 : 6;
   const shown = list.slice(0, MAX), rest = list.length - shown.length;
   const tot = typeof total === 'number' ? visibleTotal(total) : visibleTotal(jobFiltered().length);
   let html = shown.map((a) => (
@@ -174,7 +174,7 @@ export function renderFilterBar(total) {
     + '<span>' + esc(a.t) + '</span><i class="x" aria-hidden="true">×</i></button>'
   )).join('');
   if (rest > 0) html += '<button type="button" class="fmore" id="fMore">+' + rest + '</button>';
-  else if (state.S.chipsAll && list.length > 4) html += '<button type="button" class="fmore" id="fMore">' + esc(t('ui.collapse')) + '</button>';
+  else if (state.S.chipsAll && list.length > 6) html += '<button type="button" class="fmore" id="fMore">' + esc(t('ui.collapse')) + '</button>';
   if (!list.length) {
     html = '<span class="fempty">' + esc(tot > 0 ? t('filter.noneWithTot', { n: fmtNum(tot) }) : t('filter.none')) + '</span>';
   }
@@ -185,40 +185,6 @@ export function renderFilterBar(total) {
   if (cnt) { cnt.textContent = String(list.length); cnt.hidden = !list.length; }
   const fCount = $('#fCount');
   if (fCount) fCount.textContent = fmtNum(Number(tot || 0));
-  syncQuickFiltersUI();
-}
-
-export function syncQuickFiltersUI() {
-  const S = state.S;
-  const box = $('#qfilters');
-  if (!box) return;
-  const kindBtns = box.querySelectorAll('[data-qf-kind]');
-  for (let i = 0; i < kindBtns.length; i++) {
-    const b = kindBtns[i];
-    const on = S.kind.indexOf(b.dataset.qfKind) > -1;
-    b.classList.toggle('on', on);
-    b.setAttribute('aria-pressed', on ? 'true' : 'false');
-  }
-  const postedBtns = box.querySelectorAll('[data-qf-posted]');
-  for (let i = 0; i < postedBtns.length; i++) {
-    const b = postedBtns[i];
-    const on = S.posted === b.dataset.qfPosted;
-    b.classList.toggle('on', on);
-    b.setAttribute('aria-pressed', on ? 'true' : 'false');
-  }
-  const domBtns = box.querySelectorAll('[data-qf-domain]');
-  for (let i = 0; i < domBtns.length; i++) {
-    const b = domBtns[i];
-    const dom = b.dataset.qfDomain;
-    const info = domainSelectionInfo(dom);
-    b.classList.toggle('on', info.active);
-    b.setAttribute('aria-pressed', info.active ? 'true' : 'false');
-    const badge = b.querySelector('.qpill-cnt');
-    if (badge) {
-      badge.textContent = info.full ? t('filter.spec.allShort') : String(info.picked.length || '');
-      badge.hidden = !info.active;
-    }
-  }
 }
 
 export function syncVisaUI() {

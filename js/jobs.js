@@ -49,11 +49,11 @@ function logoHTML(j) {
   const fb = String(j.logoFallback || '') || (src !== rawSrc ? rawSrc : '');
   const mono = companyMonogram(j.c || j.i || '?');
   const tone = companyTone(j.c || j.i || '');
-  return '<div class="tile' + (src ? ' has-img' : '') + '" aria-hidden="true">'
+  return '<span class="tile' + (src ? ' has-img' : '') + '" aria-hidden="true">'
     + '<span class="tmono t' + tone + '">' + esc(mono) + '</span>'
     + (src ? '<img class="timg" src="' + esc(src) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"'
       + (fb && fb !== src ? ' data-fb="' + esc(fb) + '"' : '') + '>' : '')
-    + '</div>';
+    + '</span>';
 }
 
 function sponsorText(j) {
@@ -171,16 +171,6 @@ function factsHTML(j) {
   )).join('') + '</div>';
 }
 
-function listedBadgeHTML(j) {
-  if (j.lst !== 'public') return '';
-  const ticker = String(j.tick || '').trim();
-  const exchange = String(j.exch || '').trim();
-  const known = ticker && exchange ? exchange + ': ' + ticker : (ticker || exchange);
-  const title = known || t('jobs.card.publicCompany');
-  const label = known ? t('jobs.card.publicLabel', { known }) : t('jobs.card.publicCompany');
-  return '<span class="jlst" title="' + esc(title) + '" aria-label="' + esc(label) + '">' + esc(t('jobs.card.public')) + '</span>';
-}
-
 export function jobHTML(j) {
   const k = key(j), jid = jobIdOf(j), sv = isSaved(k, jid), od = isOpt(k), off = state.offJobs.has(k);
   const QUE = state.que;
@@ -193,24 +183,14 @@ export function jobHTML(j) {
   const mst = qm ? (qm.s === 'wait' ? 'wait' : 'done') : '';
   const mockLbl = mst === 'done' ? t('jobs.card.mockDone') : mst === 'wait' ? t('jobs.card.mockWait') : t('jobs.card.mock');
 
-  const plat = String(j.ind || '').replace(/\s*·\s*官网直采\s*$/, '');
-  const regTxt = countryLabel(j.cc);
-  const sizeTxt = String(j.sz || '').trim();
-  const sizeHTML = sizeTxt ? '<span class="jco-size">' + esc(t('jobs.card.employees', { size: sizeTxt })) + '</span>' : '';
-  const restParts = [];
-  if (plat) restParts.push(esc(plat));
-  if (sizeHTML) restParts.push(sizeHTML);
-  if (regTxt) restParts.push(esc(regTxt));
-  const companyLine = '<button type="button" class="jco jco-link" data-open-company="' + esc(j.c) + '"'
-    + ' aria-label="' + esc(t('jobs.card.openCompanyAria', { company: j.c })) + '">' + esc(j.c) + '</button>'
-    + listedBadgeHTML(j)
-    + (restParts.length
-      ? '<span class="jsub-rest"><span class="jsl">/</span>' + restParts.join('<span class="jdot">·</span>') + '</span>'
-      : '');
-  const oneLiner = String(j.onel || '').trim();
-  const oneLineHTML = oneLiner
-    ? '<div class="jone" title="' + esc(oneLiner) + '">' + esc(oneLiner) + '</div>'
-    : '';
+  const brandHTML = '<div class="jbrand">'
+    + '<button type="button" class="jbrand-go" data-open-company="' + esc(j.c) + '"'
+    + ' aria-label="' + esc(t('jobs.card.openCompanyAria', { company: j.c })) + '"'
+    + ' title="' + esc(j.c) + '">'
+    + logoHTML(j)
+    + '<span class="jco jco-link">' + esc(j.c) + '</span>'
+    + '</button>'
+    + '</div>';
 
   const skAll = (j.skills || []).filter(Boolean);
   const skShow = skAll.slice(0, 4), skRest = skAll.length - skShow.length;
@@ -223,13 +203,11 @@ export function jobHTML(j) {
   const deadline = dayText(j.deadline);
 
   return '<div class="job' + (off ? ' off' : '') + (sv ? ' is-saved' : '') + '" data-co="' + esc(j.c) + '"' + openAttr + '>'
-    + logoHTML(j)
+    + brandHTML
     + '<div class="jmain">'
     + '<div class="jt"><span class="jtitle">' + esc(j.title) + '</span>'
     + (off ? '<span class="jofftag">' + esc(t('jobs.card.offline')) + '</span>' : '')
     + '</div>'
-    + '<div class="jsub jc">' + companyLine + '</div>'
-    + oneLineHTML
     + factsHTML(j)
     + locGroupPanelHTML(j)
     + skillsHTML
